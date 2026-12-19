@@ -43,7 +43,12 @@ interface DayState {
   loadedAt: number;
 }
 
-const POLL_MS = 60_000;
+/** Poll cadence while a day is in play (or a kick-off is at hand). */
+const POLL_MS = 30_000;
+/** A scheduled kick-off this close (either side) keeps the page polling. */
+const KICKOFF_WINDOW_MS = 2 * 60 * 1000;
+/** A kick-off older than this is no longer awaited; a lagging feed must not poll forever. */
+const KICKOFF_GRACE_MS = 15 * 60 * 1000;
 
 /** Local `YYYY-MM-DD`, so "today" is the user's today, not UTC's. */
 function localIsoDate(date: Date): string {
@@ -208,7 +213,9 @@ export const LiveScores = memo(function LiveScores({ isLight, language }: LiveSc
         setError(null);
       }
       try {
-        const response = await apiFetch(`/api/live-scores?date=${targetDate}`);
+        // no-store bypasses the browser's HTTP cache: the 30s poll must reach
+        // the server (and its cache) instead of replaying a cached answer.
+        const response = await apiFetch(`/api/live-scores?date=${targetDate}`, { cache: "no-store" });
         const body = await response.json().catch(() => null);
         // A newer day was picked while this was in flight; its answer wins.
         if (ticket !== requestId.current) return;
@@ -248,7 +255,7 @@ export const LiveScores = memo(function LiveScores({ isLight, language }: LiveSc
    */
   const prefetchDay = useCallback(async (targetDate: string) => {
     try {
-      const response = await apiFetch(`/api/live-scores?date=${targetDate}`);
+      const response = await apiFetch(`/api/live-scores?date=${targetDate}`, { cache: "no-store" });
       const body = await response.json().catch(() => null);
       if (!response.ok || !body?.ok) return;
       setDays((prev) =>
@@ -283,21 +290,62 @@ export const LiveScores = memo(function LiveScores({ isLight, language }: LiveSc
 
   const hasLive = Boolean(current?.payload.matches.some((match) => match.status === "live"));
 
-  // Self-refresh only while something is actually being played.
+  /**
+   * Earliest scheduled kick-off still ahead of us. Polling only while
+   * `hasLive` meant a match that kicked off after the page loaded sat as
+   * "not started" until the reader refreshed it by hand — minutes behind
+   * the LiveScore app.
+   */
+  const nextKickoffAt = useMemo(() => {
+    const now = Date.now();
+    let earliest = Number.POSITIVE_INFINITY;
+    for (const match of current?.payload.matches ?? []) {
+      if (match.status !== "scheduled" || !match.kickoff) continue;
+      const at = Date.parse(match.kickoff);
+      if (Number.isFinite(at) && at >= now - KICKOFF_GRACE_MS && at < earliest) earliest = at;
+    }
+    return Number.isFinite(earliest) ? earliest : null;
+  }, [current]);
+
+  // Self-refresh while something is live, and around the next kick-off.
   useEffect(() => {
-    if (!hasLive) return;
     const tick = () => {
       if (document.visibilityState !== "visible") return;
-      void load(date, { silent: true });
+      if (hasLive) {
+        void load(date, { silent: true });
+        return;
+      }
+      if (nextKickoffAt !== null && nextKickoffAt - Date.now() <= KICKOFF_WINDOW_MS) {
+        void load(date, { silent: true });
+      }
     };
     const timer = window.setInterval(tick, POLL_MS);
-    // Coming back to the tab should not wait for the next interval.
-    document.addEventListener("visibilitychange", tick);
+    // Opened well before kick-off: wake when the window opens instead of
+    // waiting for the next interval to notice.
+    let wake: number | undefined;
+    if (!hasLive && nextKickoffAt !== null) {
+      const delay = nextKickoffAt - KICKOFF_WINDOW_MS - Date.now();
+      if (delay > 0 && delay < 6 * 60 * 60 * 1000) {
+        wake = window.setTimeout(tick, delay);
+      }
+    }
     return () => {
       window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", tick);
+      if (wake !== undefined) window.clearTimeout(wake);
     };
-  }, [hasLive, date, load]);
+    // `current` is deliberately excluded: a poll must not reset the interval.
+  }, [hasLive, nextKickoffAt, date, load]);
+
+  // Coming back to the tab always refreshes once — even a day with no live
+  // match yet — so the screen never sits on a stale snapshot after a switch.
+  useEffect(() => {
+    if (!current) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load(date, { silent: true });
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [current, date, load]);
 
   // A horizontal strip cannot be scrolled by a wheel on its own: a vertical
   // wheel over an `overflow-x` box is not routed sideways by any browser. So
@@ -1067,7 +1115,10 @@ export const LiveScores = memo(function LiveScores({ isLight, language }: LiveSc
             {visible.length} {copy.count} · {describeDate(date, language)}
             {current &&
               (() => {
-                const mins = Math.max(0, Math.round((Date.now() - current.loadedAt) / 60000));
+                // The feed's own snapshot time, not when this browser fetched
+                // it: the age shown should match what LiveScore's site says.
+                const snapshotAt = Number(current.payload.updatedAt) || current.loadedAt;
+                const mins = Math.max(0, Math.round((Date.now() - snapshotAt) / 60000));
                 return ` · ${mins === 0 ? copy.updatedJustNow : `${mins} ${copy.updatedAgo}`}`;
               })()}
           </p>

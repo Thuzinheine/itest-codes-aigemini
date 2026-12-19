@@ -1635,7 +1635,7 @@ export async function createApp(
   const teamLogoLimiter = createRateLimiter("team logo", 60_000, 600);
 
   /** One upstream call per day per interval, shared by every open tab. */
-  const LIVE_SCORES_TTL_MS = 45_000;
+  const LIVE_SCORES_TTL_MS = 20_000;
   /** How long a failed refresh may still answer from memory. */
   const LIVE_SCORES_STALE_MS = 10 * 60_000;
   const LIVE_SCORES_TIMEOUT_MS = Math.max(4000, Number(process.env.LIVE_SCORES_TIMEOUT_MS || 12_000));
@@ -1797,7 +1797,7 @@ export async function createApp(
     const now = Date.now();
     const cached = liveScoresCache.get(upstreamDate);
     if (cached && now - cached.fetchedAt < LIVE_SCORES_TTL_MS) {
-      res.setHeader("Cache-Control", "private, max-age=30");
+      res.setHeader("Cache-Control", "private, max-age=15");
       res.setHeader("X-Cache", "hit");
       res.json(cached.payload);
       return;
@@ -1813,7 +1813,7 @@ export async function createApp(
       }
       const payload = normalizeLiveScores(await upstream.json(), requested);
       liveScoresCache.set(upstreamDate, { fetchedAt: now, payload });
-      res.setHeader("Cache-Control", "private, max-age=30");
+      res.setHeader("Cache-Control", "private, max-age=15");
       res.setHeader("X-Cache", "miss");
       res.json(payload);
     } catch (err: any) {
