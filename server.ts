@@ -1439,6 +1439,8 @@ const namesResponseSchema = {
         type: Type.OBJECT,
         properties: {
           index: { type: Type.NUMBER },
+          // Printed only by the banded name read, to align rows by time.
+          time: { type: Type.STRING },
           homeTeam: { type: Type.STRING },
           awayTeam: { type: Type.STRING },
         },
@@ -1465,6 +1467,36 @@ Copy the Burmese spelling character by character. Do not translate, do not roman
 drop letters, and never append an English word (such as a weekday) that is not printed in that cell.
 If a cell is hard to read, return the closest exact glyphs you can see — never leave it blank.
 Return ONLY valid JSON with key "names".`;
+
+/**
+ * Name-only read of the local sheet split into 2–3 upscaled horizontal bands.
+ *
+ * The vision model gives each picture its own image-token budget, so a 47-row
+ * sheet read as one picture leaves only a few pixels per Burmese club name.
+ * The same sheet read as three bands gives every name roughly three times the
+ * detail, and the printed time lets the server align each band row back to the
+ * scanned row even when an overlapping edge repeats a row.
+ */
+const localBandNamesPrompt = `You are reading ONLY the two team-name cells of a printed Burmese football odds sheet (ကြေးစာရွက်).
+The images above are consecutive horizontal bands of ONE sheet, top to bottom, slightly overlapping.
+Do NOT read odds, goal lines or arrows. Team names only.
+
+Every match row has a LEFT team cell (home) and a RIGHT team cell (away), with the time column
+between them. Number the match rows from 0 across the whole sheet, in printed order. A row that
+appears at the edge of two overlapping bands is ONE row — count it once.
+Skip league header rows and the footer line — they are not matches.
+
+For every match row return:
+  index     the 0-based row number across the whole sheet
+  time      the printed match time exactly as written (e.g. "9:30", "3:00am", "5:00ညနေ")
+  homeTeam  the LEFT team cell, exactly as printed
+  awayTeam  the RIGHT team cell, exactly as printed
+
+Copy the Burmese spelling character by character. Do not translate, do not romanise, do not add or
+drop letters. Read the printed glyphs — never substitute a more famous club name: "လိဒ်" stays
+"လိဒ်", it is NOT "လီဗာပူး". Never append an English word (such as a weekday) that is not printed
+in that cell. If a cell is hard to read, return the closest exact glyphs you can see — never leave
+it blank. Return ONLY valid JSON with key "names".`;
 
 const teamListResponseSchema = {
   type: Type.OBJECT,
@@ -2432,8 +2464,9 @@ Return JSON only with this shape: {"teams":[{"burmese":"အတာလန္တာ
   // API endpoint to scan individual sheet (Local or Online)
   app.post("/api/scan-sheet", scanLimiter, async (req, res) => {
     try {
-      const { image, text, type, customApiKey, apiProvider = "gemini", scanMode } = req.body as {
+      const { image, imageBands, text, type, customApiKey, apiProvider = "gemini", scanMode } = req.body as {
         image?: string | null;
+        imageBands?: string[];
         text?: string;
         type?: string;
         customApiKey?: string;
@@ -2464,6 +2497,19 @@ Return JSON only with this shape: {"teams":[{"burmese":"အတာလန္တာ
         if (image.length > 4_500_000) {
           return res.status(413).json({ error: "Image is too large. Please use a smaller screenshot." });
         }
+      }
+      // Upscaled horizontal bands of the same image, built by the browser for
+      // the banded name-only read (see localBandNamesPrompt).
+      const bands = Array.isArray(imageBands)
+        ? imageBands
+            .filter(
+              (band): band is string =>
+                typeof band === "string" && /^data:image\/[a-z0-9.+-]+;base64,/i.test(band)
+            )
+            .slice(0, 4)
+        : [];
+      if (bands.reduce((sum, band) => sum + band.length, 0) > 4_500_000) {
+        return res.status(413).json({ error: "Image bands are too large. Please use a smaller screenshot." });
       }
       if (typeof text === "string" && text.length > 20_000) {
         return res.status(400).json({ error: "Text notes are too long (limit: 20,000 characters)." });
@@ -2710,13 +2756,34 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
       let rawResponseText = "";
       let extractedOcrText = "";
       let usedPipeline: "cloud-vision" | "two-step-fast" | "two-step" | "single-pass" = "single-pass";
-      let parallelNameCheckPromise: Promise<Map<number, { homeTeam: string; awayTeam: string }> | null> | null = null;
+      let parallelNameCheckPromise: Promise<
+        Map<number, { homeTeam: string; awayTeam: string; time: string }> | null
+      > | null = null;
+      let nameCheckFromBands = false;
 
       const totalScanBudgetMs = Number(
         process.env.SCAN_TIMEOUT_MS || (process.env.VERCEL ? 45000 : 50000)
       );
       const nameCheckMs = Number(process.env.NAME_CHECK_TIMEOUT_MS || 18000);
       const shouldRunNameCheck = sheetType === "local" && Boolean(image) && preset.runNameCheck && nameCheckMs > 0;
+
+      const parseNameMap = (rawNameText: string) => {
+        const nameParsed = parseJsonStrict(rawNameText, "local name check");
+        const alt = new Map<number, { homeTeam: string; awayTeam: string; time: string }>();
+        if (Array.isArray(nameParsed?.names)) {
+          nameParsed.names.forEach((entry: any) => {
+            const idx = Number(entry?.index);
+            if (Number.isInteger(idx) && idx >= 0) {
+              alt.set(idx, {
+                homeTeam: String(entry?.homeTeam ?? "").trim(),
+                awayTeam: String(entry?.awayTeam ?? "").trim(),
+                time: String(entry?.time ?? "").trim(),
+              });
+            }
+          });
+        }
+        return alt.size > 0 ? alt : null;
+      };
       const step1BudgetMs =
         mode === "accurate"
           ? Math.min(Math.floor(totalScanBudgetMs * 0.72), 34_000)
@@ -2923,22 +2990,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
               "low",
               { timeoutMs: Math.min(nameCheckMs, 16_000), totalBudgetMs: Math.min(nameCheckMs + 4000, 22_000), maxTokens: 4096 }
             )
-              .then((nameRaw) => {
-                const nameParsed = parseJsonStrict(nameRaw, "local name check");
-                const alt = new Map<number, { homeTeam: string; awayTeam: string }>();
-                if (Array.isArray(nameParsed?.names)) {
-                  nameParsed.names.forEach((entry: any) => {
-                    const idx = Number(entry?.index);
-                    if (Number.isInteger(idx) && idx >= 0) {
-                      alt.set(idx, {
-                        homeTeam: String(entry?.homeTeam ?? "").trim(),
-                        awayTeam: String(entry?.awayTeam ?? "").trim(),
-                      });
-                    }
-                  });
-                }
-                return alt.size > 0 ? alt : null;
-              })
+              .then((nameRaw) => parseNameMap(String(nameRaw || "")))
               .catch((nameErr: any) => {
                 console.warn("[scan/openrouter] parallel name check skipped:", String(nameErr?.message || nameErr).slice(0, 200));
                 return null;
@@ -3002,6 +3054,54 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
               ? geminiModelChain
               : fastTextModels;
           const ocrThinkingLevel = mode === "accurate" ? "low" : "minimal";
+
+          // Dedicated name-only read of the sheet as upscaled horizontal
+          // bands, running in parallel with Step 1. Each band gets its own
+          // image-token budget, so tiny Burmese club names arrive with
+          // several times the detail the whole sheet gave them — this is what
+          // keeps names right even when the Cloud Vision key is not working.
+          if (bands.length > 0 && shouldRunNameCheck && sheetType === "local") {
+            const bandParts: any[] = [{ text: localBandNamesPrompt }];
+            for (const band of bands) {
+              const bandMatch = band.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
+              bandParts.push({
+                inlineData: {
+                  mimeType: bandMatch ? bandMatch[1] : "image/jpeg",
+                  data: band.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, ""),
+                },
+              });
+            }
+            bandParts.push({
+              text: `[Above are ${bands.length} horizontal bands of ONE LOCAL ODDS SHEET, top to bottom, overlapping at their edges]`,
+            });
+            nameCheckFromBands = true;
+            parallelNameCheckPromise = callGeminiWithKeys(
+              geminiKeys,
+              {
+                contents: { parts: bandParts },
+                config: {
+                  responseMimeType: "application/json",
+                  responseSchema: namesResponseSchema,
+                  maxOutputTokens: 8192,
+                  systemInstruction:
+                    "You read team-name cells from a Burmese football odds sheet. Output ONLY valid JSON.",
+                },
+              },
+              {
+                models: ocrModels,
+                thinkingLevel: mode === "fast" ? "minimal" : "low",
+                maxRetries: 1,
+                // No hedge: it already runs alongside Step 1, and a third
+                // concurrent request can trip one key's rate limit.
+                totalBudgetMs: Math.min(nameCheckMs + 4000, 24_000),
+              }
+            )
+              .then((nameResponse) => parseNameMap(String(nameResponse.text || "")))
+              .catch((nameErr: any) => {
+                console.warn("[scan] band name check skipped:", String(nameErr?.message || nameErr).slice(0, 200));
+                return null;
+              });
+          }
 
           try {
             const step1StartedAt = Date.now();
@@ -3157,22 +3257,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
                 totalBudgetMs: Math.min(nameCheckMs + 2000, 18_000, remainingBudget),
               }
             )
-              .then((nameResponse) => {
-                const nameParsed = parseJsonStrict(nameResponse.text || "", "local name check");
-                const alt = new Map<number, { homeTeam: string; awayTeam: string }>();
-                if (Array.isArray(nameParsed?.names)) {
-                  nameParsed.names.forEach((entry: any) => {
-                    const idx = Number(entry?.index);
-                    if (Number.isInteger(idx) && idx >= 0) {
-                      alt.set(idx, {
-                        homeTeam: String(entry?.homeTeam ?? "").trim(),
-                        awayTeam: String(entry?.awayTeam ?? "").trim(),
-                      });
-                    }
-                  });
-                }
-                return alt.size > 0 ? alt : null;
-              })
+              .then((nameResponse) => parseNameMap(String(nameResponse.text || "")))
               .catch((nameErr: any) => {
                 console.warn("[scan] parallel name check skipped:", String(nameErr?.message || nameErr).slice(0, 200));
                 return null;
@@ -3227,30 +3312,113 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
           if (remaining > 2000) {
             const alt = await Promise.race([
               parallelNameCheckPromise,
-              new Promise<null>((resolve) => setTimeout(() => resolve(null), Math.min(remaining, 6000))),
+              new Promise<null>((resolve) =>
+                setTimeout(() => resolve(null), Math.min(remaining, nameCheckFromBands ? 9000 : 6000))
+              ),
             ]);
             if (alt && alt.size > 0) {
               nameCheckRan = true;
+              // A band read is aligned by its printed time sequence: an
+              // overlapping band can repeat a row and a missed row shifts the
+              // model's own numbering, so collapse duplicates and align the
+              // rows in order — within a near index — before trusting names.
+              const normTime = (value: string) => String(value || "").toLowerCase().replace(/\s+/g, "");
+              const bandMap = new Map<number, { homeTeam: string; awayTeam: string }>();
+              if (nameCheckFromBands) {
+                const bandEntries = [...alt.entries()]
+                  .sort((a, b) => a[0] - b[0])
+                  .map(([index, value]) => ({ index, ...value }));
+                const deduped: typeof bandEntries = [];
+                for (const entry of bandEntries) {
+                  const prevEntry = deduped[deduped.length - 1];
+                  const duplicate =
+                    prevEntry &&
+                    normTime(prevEntry.time) === normTime(entry.time) &&
+                    teamNameKey(prevEntry.homeTeam) === teamNameKey(entry.homeTeam) &&
+                    teamNameKey(prevEntry.awayTeam) === teamNameKey(entry.awayTeam);
+                  if (!duplicate) deduped.push(entry);
+                }
+                const rows = parsed.scannedMatches;
+                const n = rows.length;
+                const m = deduped.length;
+                if (m === n) {
+                  deduped.forEach((entry, i) => bandMap.set(i, entry));
+                } else if (m > 0) {
+                  const allowed = (i: number, j: number) => {
+                    const entry = deduped[j];
+                    if (Math.abs(entry.index - i) > 4) return false;
+                    const wanted = normTime(rows[i].time);
+                    if (wanted && normTime(entry.time) === wanted) return true;
+                    return (
+                      !entry.time &&
+                      teamNameKey(entry.homeTeam) === teamNameKey(rows[i].homeTeam) &&
+                      teamNameKey(entry.awayTeam) === teamNameKey(rows[i].awayTeam)
+                    );
+                  };
+                  const dp = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+                  for (let i = n - 1; i >= 0; i -= 1) {
+                    for (let j = m - 1; j >= 0; j -= 1) {
+                      let best = Math.max(dp[i + 1][j], dp[i][j + 1]);
+                      if (allowed(i, j)) best = Math.max(best, 1 + dp[i + 1][j + 1]);
+                      dp[i][j] = best;
+                    }
+                  }
+                  let i = 0;
+                  let j = 0;
+                  while (i < n && j < m) {
+                    if (allowed(i, j) && dp[i][j] === 1 + dp[i + 1][j + 1]) {
+                      bandMap.set(i, deduped[j]);
+                      i += 1;
+                      j += 1;
+                    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+                      i += 1;
+                    } else {
+                      j += 1;
+                    }
+                  }
+                }
+              }
+              const aligned = bandMap.size;
               let agree = 0;
               let differ = 0;
               parsed.scannedMatches = parsed.scannedMatches.map((row: any, idx: number) => {
-                const second = alt.get(idx);
+                const second: { homeTeam: string; awayTeam: string } | undefined = nameCheckFromBands
+                  ? bandMap.get(idx)
+                  : alt.get(idx);
                 if (!second) return { ...row, nameCheck: "unchecked" };
                 const same =
                   teamNameKey(second.homeTeam) === teamNameKey(row.homeTeam) &&
                   teamNameKey(second.awayTeam) === teamNameKey(row.awayTeam);
-                if (same) agree++;
-                else differ++;
+                if (same) {
+                  agree++;
+                  return { ...row, nameCheck: "ok" };
+                }
+                differ++;
+                if (nameCheckFromBands) {
+                  // The band read saw the name cells at higher detail, so its
+                  // spelling becomes the row; the first read stays visible as
+                  // the alternate so nothing is hidden.
+                  return {
+                    ...row,
+                    homeTeam: second.homeTeam || row.homeTeam,
+                    awayTeam: second.awayTeam || row.awayTeam,
+                    nameCheck: "diff",
+                    nameAltHome: second.homeTeam ? row.homeTeam : "",
+                    nameAltAway: second.awayTeam ? row.awayTeam : "",
+                  };
+                }
                 return {
                   ...row,
-                  nameCheck: same ? "ok" : "diff",
-                  nameAltHome: same ? "" : second.homeTeam,
-                  nameAltAway: same ? "" : second.awayTeam,
+                  nameCheck: "diff",
+                  nameAltHome: second.homeTeam,
+                  nameAltAway: second.awayTeam,
                 };
               });
               console.log(
-                `[scan ${sheetType}/${mode}] name check: ${agree} agree, ${differ} differ ` +
-                  `(${Date.now() - scanStartedAt}ms total)`
+                `[scan ${sheetType}/${mode}] name check${nameCheckFromBands ? " (bands)" : ""}: ` +
+                  `${agree} agree, ${differ} differ` +
+                  (nameCheckFromBands ? `, ${aligned}/${parsed.scannedMatches.length} aligned` : "") +
+                  ` (${Date.now() - scanStartedAt}ms total)`
               );
             }
           }
@@ -3287,6 +3455,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
         goalDownFilled: goalDownCount,
         goalUpFilled: parsed.scannedMatches.filter((r: any) => r.goalLine).length,
         nameCheckRan,
+        nameCheckBands: nameCheckFromBands,
         nameCheckAgree: parsed.scannedMatches.filter((r: any) => r.nameCheck === "ok").length,
         nameCheckDiffer: parsed.scannedMatches.filter((r: any) => r.nameCheck === "diff").length,
         cloudVision: cloudVisionDiag.status,

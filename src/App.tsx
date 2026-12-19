@@ -2361,8 +2361,109 @@ export default function App() {
     });
   };
 
+  /**
+   * Splits a tall local sheet into 2–3 overlapping horizontal bands and
+   * upscales each. The vision model gives every image its own token budget,
+   * so a 47-row sheet read as one picture leaves only a few pixels per
+   * Burmese club name; read as three bands, each name gets roughly three
+   * times the detail. The server runs a name-only read on these in parallel
+   * with the main OCR and keeps the spelling it confirms.
+   */
+  const buildNameBands = (
+    dataUrl: string | null,
+    mode: "fast" | "balanced" | "accurate"
+  ): Promise<string[]> => {
+    if (!dataUrl || !/^data:image\/[a-z0-9.+-]+;base64,/i.test(dataUrl) || mode === "fast") {
+      return Promise.resolve([]);
+    }
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const w = img.naturalWidth;
+          const h = img.naturalHeight;
+          const aspect = h / Math.max(1, w);
+          if (w < 200 || aspect < 1.1) {
+            resolve([]);
+            return;
+          }
+          const bandCount = aspect >= 1.45 ? 3 : 2;
+          const targetWidth = mode === "accurate" ? 1700 : 1500;
+          const scale = Math.min(2.4, targetWidth / w);
+          const sliceHeight = Math.ceil(h / bandCount);
+          const overlap = Math.round(sliceHeight * 0.1);
+
+          const encodeBand = (index: number, quality: number) =>
+            new Promise<string>((res, rej) => {
+              const top = Math.max(0, index * sliceHeight - overlap);
+              const bottom = Math.min(h, (index + 1) * sliceHeight + overlap);
+              const height = Math.max(1, bottom - top);
+              const canvas = document.createElement("canvas");
+              canvas.width = Math.max(1, Math.round(w * scale));
+              canvas.height = Math.max(1, Math.round(height * scale));
+              const ctx = canvas.getContext("2d");
+              if (!ctx) {
+                rej(new Error("Canvas unavailable"));
+                return;
+              }
+              ctx.imageSmoothingQuality = "high";
+              if ("filter" in ctx) {
+                ctx.filter = "contrast(1.16) saturate(1.04)";
+              }
+              ctx.drawImage(img, 0, top, w, height, 0, 0, canvas.width, canvas.height);
+              canvas.toBlob(
+                (blob) => {
+                  if (!blob) {
+                    rej(new Error("Image encoding failed"));
+                    return;
+                  }
+                  const reader = new FileReader();
+                  reader.onloadend = () => res(String(reader.result || ""));
+                  reader.onerror = () => rej(reader.error || new Error("Image read failed"));
+                  reader.readAsDataURL(blob);
+                },
+                "image/jpeg",
+                quality
+              );
+            });
+
+          void (async () => {
+            try {
+              const encodeAll = async (quality: number) => {
+                const out: string[] = [];
+                for (let i = 0; i < bandCount; i += 1) out.push(await encodeBand(i, quality));
+                return out.filter(Boolean);
+              };
+              const total = (list: string[]) => list.reduce((sum, item) => sum + item.length, 0);
+              // Vercel caps the whole request body at 4.5 MB; the main image
+              // already takes up to 2.2 MB of it, so keep the bands within
+              // 1.2 MB and rely on the per-band resolution, not size.
+              const bandBudget = 1_200_000;
+              let bands = await encodeAll(0.82);
+              for (const quality of [0.7, 0.6]) {
+                if (total(bands) <= bandBudget) break;
+                bands = await encodeAll(quality);
+              }
+              resolve(total(bands) <= bandBudget ? bands : []);
+            } catch {
+              resolve([]);
+            }
+          })();
+        } catch {
+          resolve([]);
+        }
+      };
+      img.onerror = () => resolve([]);
+      img.src = dataUrl;
+    });
+  };
+
   const executeScan = async (image: string | null, text: string, type: "local" | "online") => {
-    const sendScanRequest = async (preparedImage: string | null, effectiveMode: "fast" | "balanced" | "accurate") => {
+    const sendScanRequest = async (
+      preparedImage: string | null,
+      effectiveMode: "fast" | "balanced" | "accurate",
+      nameBands: string[] = []
+    ) => {
       const controller = new AbortController();
       const timeout = window.setTimeout(() => controller.abort(), 58_000);
       try {
@@ -2371,6 +2472,7 @@ export default function App() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             image: preparedImage,
+            ...(nameBands.length ? { imageBands: nameBands } : {}),
             text,
             type,
             customApiKey: apiProvider === "openrouter" ? "" : geminiApiKey,
@@ -2392,9 +2494,12 @@ export default function App() {
       /failed to fetch|networkerror|load failed|network request failed/i.test(String(err?.message || err));
 
     const preparedImage = await downscaleDataUrlForMode(image, scanMode, type);
+    // Tall local sheets also get overlapping upscaled bands for the dedicated
+    // team-name read (Balanced / Accurate; Fast skips it to stay quick).
+    const nameBands = type === "local" ? await buildNameBands(preparedImage, scanMode) : [];
     let response: Response;
     try {
-      response = await sendScanRequest(preparedImage, scanMode);
+      response = await sendScanRequest(preparedImage, scanMode, nameBands);
     } catch (err: any) {
       if (isFetchDrop(err) && image) {
         // One automatic retry with a smaller image & faster mode recovers from
