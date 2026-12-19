@@ -534,10 +534,12 @@ function toApiError(err: any): { status: number; message: string } {
 }
 
 // Valid Gemini models ordered for reliability and speed. Override with GEMINI_MODELS="a,b".
+// A full (non-lite) vision model sits ahead of the lite ones: if the first
+// model 404s, a lite model reads the Burmese names and they come back wrong.
 const DEFAULT_GEMINI_MODELS = [
   "gemini-4-hydrogen",
-  "gemini-3.5-flash-lite",
   "gemini-2.5-flash",
+  "gemini-3.5-flash-lite",
   "gemini-2.5-flash-lite",
 ];
 
@@ -2760,6 +2762,12 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
         Map<number, { homeTeam: string; awayTeam: string; time: string }> | null
       > | null = null;
       let nameCheckFromBands = false;
+      let fastParseDiag: { rows: number; expected: number } | null = null;
+      let bandCheckDiag: {
+        status: "not-started" | "ok" | "empty" | "error" | "timeout";
+        error?: string;
+        rows?: number;
+      } = { status: "not-started" };
 
       const totalScanBudgetMs = Number(
         process.env.SCAN_TIMEOUT_MS || (process.env.VERCEL ? 45000 : 50000)
@@ -2905,6 +2913,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
               const ocrMs = Date.now() - step1StartedAt;
               const localParseStartedAt = Date.now();
               const fastRows = parseOcrPipeText(cleanedOcr, sheetType);
+              fastParseDiag = { rows: fastRows.length, expected: countMatchTimeLines(cleanedOcr, sheetType) };
               if (isCompleteScanResult(fastRows, cleanedOcr, sheetType)) {
                 rawResponseText = JSON.stringify({ scannedMatches: fastRows });
                 usedPipeline = "two-step-fast";
@@ -3089,16 +3098,28 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
               },
               {
                 models: ocrModels,
-                thinkingLevel: mode === "fast" ? "minimal" : "low",
+                thinkingLevel: "minimal",
                 maxRetries: 1,
                 // No hedge: it already runs alongside Step 1, and a third
-                // concurrent request can trip one key's rate limit.
-                totalBudgetMs: Math.min(nameCheckMs + 4000, 24_000),
+                // concurrent request can trip one key's rate limit. The
+                // budget is the whole scan budget minus the response margin,
+                // so a slow model can still finish the bands.
+                totalBudgetMs: Math.min(totalScanBudgetMs - 6000, 40_000),
               }
             )
-              .then((nameResponse) => parseNameMap(String(nameResponse.text || "")))
+              .then((nameResponse) => {
+                const parsedNames = parseNameMap(String(nameResponse.text || ""));
+                bandCheckDiag = parsedNames
+                  ? { status: "ok", rows: parsedNames.size }
+                  : { status: "empty" };
+                return parsedNames;
+              })
               .catch((nameErr: any) => {
-                console.warn("[scan] band name check skipped:", String(nameErr?.message || nameErr).slice(0, 200));
+                bandCheckDiag = {
+                  status: "error",
+                  error: String(nameErr?.message || nameErr).slice(0, 300),
+                };
+                console.warn("[scan] band name check skipped:", bandCheckDiag.error);
                 return null;
               });
           }
@@ -3136,6 +3157,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
               const ocrMs = Date.now() - step1StartedAt;
               const localParseStartedAt = Date.now();
               const fastRows = parseOcrPipeText(copied, sheetType);
+              fastParseDiag = { rows: fastRows.length, expected: countMatchTimeLines(copied, sheetType) };
               if (isCompleteScanResult(fastRows, copied, sheetType)) {
                 rawResponseText = JSON.stringify({ scannedMatches: fastRows });
                 usedPipeline = "two-step-fast";
@@ -3313,9 +3335,12 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
             const alt = await Promise.race([
               parallelNameCheckPromise,
               new Promise<null>((resolve) =>
-                setTimeout(() => resolve(null), Math.min(remaining, nameCheckFromBands ? 9000 : 6000))
+                setTimeout(() => resolve(null), Math.min(remaining, nameCheckFromBands ? 15000 : 6000))
               ),
             ]);
+            if (!alt && nameCheckFromBands && bandCheckDiag.status === "not-started") {
+              bandCheckDiag = { status: "timeout" };
+            }
             if (alt && alt.size > 0) {
               nameCheckRan = true;
               // A band read is aligned by its printed time sequence: an
@@ -3449,6 +3474,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
       }
       parsed.scanDebug = {
         pipeline: usedPipeline,
+        mode,
         ocrChars: extractedOcrText.length,
         rows: parsed.scannedMatches.length,
         expectedRows,
@@ -3456,6 +3482,14 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
         goalUpFilled: parsed.scannedMatches.filter((r: any) => r.goalLine).length,
         nameCheckRan,
         nameCheckBands: nameCheckFromBands,
+        ...(fastParseDiag ? { fastParse: fastParseDiag } : {}),
+        ...(nameCheckFromBands
+          ? {
+              bandCheck: bandCheckDiag.status,
+              ...(bandCheckDiag.error ? { bandCheckError: bandCheckDiag.error } : {}),
+              ...(bandCheckDiag.rows !== undefined ? { bandCheckRows: bandCheckDiag.rows } : {}),
+            }
+          : {}),
         nameCheckAgree: parsed.scannedMatches.filter((r: any) => r.nameCheck === "ok").length,
         nameCheckDiffer: parsed.scannedMatches.filter((r: any) => r.nameCheck === "diff").length,
         cloudVision: cloudVisionDiag.status,
