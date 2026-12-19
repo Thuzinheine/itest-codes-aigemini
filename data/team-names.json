@@ -1,10 +1,15 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-16",
+  "updatedAt": "2026-12-19",
   "leagues": [
     {
       "league": "England Premier League",
-      "leagueAliases": [],
+      "leagueAliases": [
+        "English Premier League",
+        "EPL",
+        "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+        "ပရီးမီးယားလိဂ်"
+      ],
       "teams": [
         {
           "name": "အာဆင်နယ်",
@@ -99,7 +104,8 @@
             "Fulham",
             "Fulham FC",
             "Cottagers",
-            "ဖူလ်ဟမ် FC"
+            "ဖူလ်ဟမ် FC",
+            "ဖူဟမ်"
           ]
         },
         {
@@ -110,7 +116,8 @@
             "Leeds Utd",
             "Leeds United FC",
             "လိဒ်စ်",
-            "လိဒ်ယူနိုက်တက်"
+            "လိဒ်ယူနိုက်တက်",
+            "လိဒ်"
           ]
         },
         {
@@ -187,7 +194,8 @@
             "Spurs",
             "Tottenham Hotspur FC",
             "စပါး",
-            "တော့တင်ဟမ်"
+            "တော့တင်ဟမ်",
+            "စပယ်"
           ]
         },
         {
@@ -212,6 +220,662 @@
             "ဝုဗ်ဗာဟမ်တန် ဝန်ဒါးရားစ်",
             "ဝုလ်ဗ်စ်"
           ]
+        },
+        {
+          "name": "ကိုဗင်ထရီ",
+          "aliases": [
+            "Coventry",
+            "Coventry City",
+            "Coventry City FC",
+            "ကိုဗင်ထရီ FC"
+          ]
+        },
+        {
+          "name": "ဟူးစ်တီး",
+          "aliases": [
+            "Hull City",
+            "Hull",
+            "Hull City FC",
+            "ဟူးစ်တီး FC"
+          ]
+        }
+      ]
+    },
+    {
+      "league": "Italy Serie A",
+      "leagueAliases": [
+        "Serie A",
+        "Italian Serie A",
+        "အီတလီ စီးရီးအေ",
+        "စီးရီးအေ"
+      ],
+      "teams": [
+        {
+          "name": "ဆက်ဆော်လီ",
+          "aliases": [
+            "Sassuolo",
+            "Sassuolo Calcio"
+          ]
+        },
+        {
+          "name": "ပါးမား",
+          "aliases": [
+            "Parma",
+            "Parma Calcio"
+          ]
+        },
+        {
+          "name": "AC မီလန်",
+          "aliases": [
+            "AC",
+            "AC Milan",
+            "Milan",
+            "အေစီမီလန်"
+          ]
+        },
+        {
+          "name": "ကိုမို",
+          "aliases": [
+            "Como",
+            "Como 1907"
+          ]
+        },
+        {
+          "name": "ရိုးမား",
+          "aliases": [
+            "Roma",
+            "AS Roma"
+          ]
+        },
+        {
+          "name": "ဂျူဗင်တပ်",
+          "aliases": [
+            "Juventus",
+            "Juve"
+          ]
+        }
+      ]
+    },
+    {
+      "league": "Spain La Liga",
+      "leagueAliases": [
+        "La Liga",
+        "Spanish La Liga",
+        "စပိန် လာလီဂါ",
+        "လာလီဂါ"
+      ],
+      "teams": [
+        {
+          "name": "ဆီးဗီးလား",
+          "aliases": [
+            "Sevilla",
+            "Sevilla FC"
+          ]
+        },
+        {
+          "name": "ရေဆင်း",
+          "aliases": [
+            "Rayo Vallecano",
+            "Rayo"
+          ]
+        },
+        {
+          "name": "ဗလင်စီယာ",
+          "aliases": [
+            "Valencia",
+            "Valencia CF"
+          ]
+        },
+        {
+          "name": "အစ်ပန်နီယို",
+          "aliases": [
+            "Espanyol",
+            "RCD Espanyol"
+          ]
+        },
+        {
+          "name": "အီသာဆူနာ",
+          "aliases": [
+            "Athletic Club",
+            "Athletic Bilbao",
+            "Athletic"
+          ]
+        },
+        {
+          "name": "ဗီလာရီးရဲလ်",
+          "aliases": [
+            "Villarreal",
+            "Villarreal CF"
+          ]
+        },
+        {
+          "name": "ဘာစီလိုနာ",
+          "aliases": [
+            "Barcelona",
+            "FC Barcelona",
+            "Barca"
+          ]
+        },
+        {
+          "name": "ဆိုဆီဒက်",
+          "aliases": [
+            "Real Sociedad",
+            "Sociedad"
+          ]
+        }
+      ]
+    },
+    {
+      "league": "Germany Bundesliga 1",
+      "leagueAliases": [
+        "Bundesliga",
+        "Germany Bundesliga",
+        "ဂျာမန် ဘွန်ဒက်လီဂါ - ၁",
+        "ဂျာမန် ဘွန်ဒက်လီဂါ - 1",
+        "ဂျာမန် ဘွန်ဒက်လီဂါ"
+      ],
+      "teams": [
+        {
+          "name": "အော့စဘတ်",
+          "aliases": [
+            "Augsburg",
+            "FC Augsburg"
+          ]
+        },
+        {
+          "name": "ပီတာဘွန်း",
+          "aliases": [
+            "Paderborn",
+            "SC Paderborn"
+          ]
+        },
+        {
+          "name": "လေဗာကူဆင်",
+          "aliases": [
+            "Leverkusen",
+            "Bayer Leverkusen"
+          ]
+        },
+        {
+          "name": "ဖရန့်ဖတ်",
+          "aliases": [
+            "Frankfurt",
+            "Eintracht Frankfurt"
+          ]
+        },
+        {
+          "name": "မိန်း",
+          "aliases": [
+            "Mainz",
+            "Mainz 05"
+          ]
+        },
+        {
+          "name": "ကိုလုံး",
+          "aliases": [
+            "Köln",
+            "FC Köln",
+            "Cologne"
+          ]
+        },
+        {
+          "name": "အံမားဘတ်",
+          "aliases": []
+        },
+        {
+          "name": "ဟာမ့်ဘတ်",
+          "aliases": [
+            "Hamburg",
+            "HSV"
+          ]
+        },
+        {
+          "name": "RB လစ်ဇီ",
+          "aliases": [
+            "RB Leipzig",
+            "Leipzig"
+          ]
+        },
+        {
+          "name": "ဒေ့မန်",
+          "aliases": [
+            "Dortmund",
+            "Borussia Dortmund"
+          ]
+        }
+      ]
+    },
+    {
+      "league": "Germany Bundesliga 2",
+      "leagueAliases": [
+        "2. Bundesliga",
+        "Bundesliga 2",
+        "ဂျာမန် ဘွန်ဒက်လီဂါ - ၂",
+        "ဂျာမန် ဘွန်ဒက်လီဂါ - 2"
+      ],
+      "teams": [
+        {
+          "name": "စိန့်ပေါ်လီ",
+          "aliases": [
+            "St. Pauli",
+            "St Pauli"
+          ]
+        },
+        {
+          "name": "ဟာသာဘာလင်",
+          "aliases": [
+            "Hertha Berlin",
+            "Hertha BSC",
+            "Hertha"
+          ]
+        },
+        {
+          "name": "ကာလ်စရူး",
+          "aliases": [
+            "Karlsruhe",
+            "Karlsruher SC"
+          ]
+        },
+        {
+          "name": "ဒရက်စ်ဒန်",
+          "aliases": [
+            "Dresden",
+            "Dynamo Dresden"
+          ]
+        },
+        {
+          "name": "ဝုဖ်ဘတ်",
+          "aliases": []
+        },
+        {
+          "name": "ဘီလီဖီး",
+          "aliases": [
+            "Bielefeld",
+            "Arminia Bielefeld"
+          ]
+        },
+        {
+          "name": "ဘိုချမ်",
+          "aliases": [
+            "Bochum",
+            "VfL Bochum"
+          ]
+        },
+        {
+          "name": "မာဒ်ဘတ်",
+          "aliases": [
+            "Magdeburg",
+            "1. FC Magdeburg"
+          ]
+        }
+      ]
+    },
+    {
+      "league": "England Championship",
+      "leagueAliases": [
+        "Championship",
+        "အင်္ဂလန် ချန်ပီယံရှစ်",
+        "ချန်ပီယံရှစ်"
+      ],
+      "teams": [
+        {
+          "name": "ဘာမင်ဂမ်",
+          "aliases": [
+            "Birmingham",
+            "Birmingham City"
+          ]
+        },
+        {
+          "name": "ဝက်ဟမ်း",
+          "aliases": []
+        },
+        {
+          "name": "ဘရစ်စတိုမီးတီး",
+          "aliases": []
+        },
+        {
+          "name": "ကာဒစ်",
+          "aliases": []
+        },
+        {
+          "name": "မီးဝေါ",
+          "aliases": [
+            "Millwall",
+            "Millwall FC"
+          ]
+        },
+        {
+          "name": "ချာတန်",
+          "aliases": [
+            "Charlton",
+            "Charlton Athletic"
+          ]
+        },
+        {
+          "name": "ဆွမ်ဆီး",
+          "aliases": [
+            "Swansea",
+            "Swansea City"
+          ]
+        },
+        {
+          "name": "ပရက်စတန်",
+          "aliases": [
+            "Preston",
+            "Preston North End"
+          ]
+        },
+        {
+          "name": "ဝတ်ဖို့ဒ်",
+          "aliases": [
+            "Watford",
+            "Watford FC"
+          ]
+        },
+        {
+          "name": "ဘော်တန်",
+          "aliases": [
+            "Bolton",
+            "Bolton Wanderers"
+          ]
+        },
+        {
+          "name": "ဘန်လေ",
+          "aliases": [
+            "Burnley",
+            "Burnley FC"
+          ]
+        },
+        {
+          "name": "စတုတ်စီးတီး",
+          "aliases": [
+            "Stoke City",
+            "Stoke"
+          ]
+        },
+        {
+          "name": "ဒါဗီ",
+          "aliases": [
+            "Derby",
+            "Derby County"
+          ]
+        },
+        {
+          "name": "လင်ကွန်းစီးတီး",
+          "aliases": [
+            "Lincoln City",
+            "Lincoln"
+          ]
+        },
+        {
+          "name": "မိဒယ်ဘရောဝ်",
+          "aliases": [
+            "Middlesbrough",
+            "Boro"
+          ]
+        },
+        {
+          "name": "ပို့စမောက်",
+          "aliases": [
+            "Portsmouth",
+            "Pompey"
+          ]
+        },
+        {
+          "name": "နော့ဝှစ်",
+          "aliases": [
+            "Norwich",
+            "Norwich City"
+          ]
+        },
+        {
+          "name": "နော့ဝှစ်ဘတန်",
+          "aliases": [
+            "Northampton",
+            "Northampton Town"
+          ]
+        },
+        {
+          "name": "ဆောက်သလ်ပတန်",
+          "aliases": [
+            "Southampton",
+            "Saints"
+          ]
+        },
+        {
+          "name": "ဘလက္ခဘန်း",
+          "aliases": [
+            "Blackburn",
+            "Blackburn Rovers"
+          ]
+        },
+        {
+          "name": "ဝရက်ဟမ်း",
+          "aliases": [
+            "Wrexham",
+            "Wrexham AFC"
+          ]
+        },
+        {
+          "name": "QPR",
+          "aliases": [
+            "Queens Park Rangers",
+            "QPR FC"
+          ]
+        }
+      ]
+    },
+    {
+      "league": "Netherlands Eredivisie",
+      "leagueAliases": [
+        "Eredivisie",
+        "ဟော်လန် လီဂါ",
+        "ဒတ်ခ်ျ လီဂါ"
+      ],
+      "teams": [
+        {
+          "name": "အိတ်ဇယ်ဆီယာ",
+          "aliases": [
+            "Excelsior",
+            "Excelsior Rotterdam"
+          ]
+        },
+        {
+          "name": "အယ်ခမာ",
+          "aliases": [
+            "Almere City",
+            "Almere"
+          ]
+        },
+        {
+          "name": "ဖော့ကျူနာစီတက်",
+          "aliases": [
+            "Fortuna Sittard",
+            "Fortuna"
+          ]
+        },
+        {
+          "name": "ရိုသာဒမ်",
+          "aliases": [
+            "Sparta Rotterdam",
+            "Sparta"
+          ]
+        },
+        {
+          "name": "ဥဒရက်",
+          "aliases": [
+            "Utrecht",
+            "FC Utrecht"
+          ]
+        },
+        {
+          "name": "ဟီရန်ဗင်း",
+          "aliases": [
+            "Heerenveen",
+            "SC Heerenveen"
+          ]
+        }
+      ]
+    },
+    {
+      "league": "Portugal Primeira Liga",
+      "leagueAliases": [
+        "Primeira Liga",
+        "ပေါ်တူဂီလီဂါ",
+        "ပေါ်တူဂီ လီဂါ"
+      ],
+      "teams": [
+        {
+          "name": "အယ်ဗာကာ",
+          "aliases": [
+            "Alverca",
+            "FC Alverca"
+          ]
+        },
+        {
+          "name": "စီဇင်တီ",
+          "aliases": []
+        },
+        {
+          "name": "အေရီကာ",
+          "aliases": [
+            "Arouca",
+            "FC Arouca"
+          ]
+        },
+        {
+          "name": "ကားဆာ",
+          "aliases": [
+            "Casa Pia",
+            "Casa Pia AC"
+          ]
+        }
+      ]
+    },
+    {
+      "league": "Spain LaLiga 2",
+      "leagueAliases": [
+        "LaLiga 2",
+        "Spanish La Liga 2",
+        "စပိန် လာဂီ - 2",
+        "စပိန် လာလီဂါ - 2",
+        "စပိန် လာဂီ - ၂",
+        "စပိန် လာလီဂါ - ၂"
+      ],
+      "teams": [
+        {
+          "name": "ဆာဘာဒဲ",
+          "aliases": []
+        },
+        {
+          "name": "လာပါးမား",
+          "aliases": []
+        },
+        {
+          "name": "စီယုတာ",
+          "aliases": []
+        },
+        {
+          "name": "အိုဘာ",
+          "aliases": []
+        },
+        {
+          "name": "ဘားရ်စ်",
+          "aliases": []
+        },
+        {
+          "name": "ကိုယိုနာ",
+          "aliases": []
+        },
+        {
+          "name": "အယ်မာရီးယား",
+          "aliases": [
+            "Almeria",
+            "UD Almeria"
+          ]
+        },
+        {
+          "name": "ဗယ်လာ့ရ်လစ်",
+          "aliases": []
+        }
+      ]
+    },
+    {
+      "league": "Belgium Pro League",
+      "leagueAliases": [
+        "Belgian Pro League",
+        "ဘယ်လ်ဂျီယမ်လီဂါ",
+        "ဘယ်လ်ဂျင်မ်လီဂါ",
+        "ဘယ်လ်ဂျီယမ် လီဂါ"
+      ],
+      "teams": [
+        {
+          "name": "ဘီဘာရင်",
+          "aliases": []
+        },
+        {
+          "name": "မီချယ်လင်း",
+          "aliases": [
+            "Mechelen",
+            "KV Mechelen"
+          ]
+        },
+        {
+          "name": "ဆာကယ်ဘရူဂျက်",
+          "aliases": [
+            "Cercle Brugge"
+          ]
+        },
+        {
+          "name": "ဝါရီဂျန်",
+          "aliases": []
+        },
+        {
+          "name": "ချာလီယို",
+          "aliases": [
+            "Charleroi",
+            "Sporting Charleroi"
+          ]
+        },
+        {
+          "name": "ရေဆင်းဂျူ့န်",
+          "aliases": []
+        },
+        {
+          "name": "လွဒ်မယ်",
+          "aliases": []
+        },
+        {
+          "name": "RAAL",
+          "aliases": [
+            "RAAL La Louviere"
+          ]
+        }
+      ]
+    },
+    {
+      "league": "Turkey Super Lig",
+      "leagueAliases": [
+        "Süper Lig",
+        "တူရကီ စူပါလိဂ်",
+        "တူရကီ စူပါ လိဂ်"
+      ],
+      "teams": [
+        {
+          "name": "ကိုရာစူပန်း",
+          "aliases": []
+        },
+        {
+          "name": "အီးယူစွန်း",
+          "aliases": []
+        },
+        {
+          "name": "အစ္စတန်ဘူ",
+          "aliases": []
+        },
+        {
+          "name": "အာလူးရန့်စ်ဘွန်း",
+          "aliases": []
         }
       ]
     }

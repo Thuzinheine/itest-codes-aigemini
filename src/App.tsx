@@ -745,9 +745,51 @@ function leagueKey(raw?: string): string {
 }
 
 /**
- * Looks a scanned name up in the saved list. Only EXACT (whitespace/case
- * insensitive) matches are corrected — near matches are shown untouched so the
- * user decides, never the app.
+ * Consonant skeleton of a name: OCR mostly swaps the Burmese combining marks
+ * (vowel signs, medials, asat…), so two readings of the same club still share
+ * their base consonants. Latin text is kept as-is (lower-case, no spaces).
+ */
+function nameSkeleton(raw?: string): string {
+  return teamKey(raw)
+    .replace(/[\u102B-\u103E\u1036\u1037]/g, "")
+    .replace(/\s+/g, "");
+}
+
+/** 1 = same skeleton, 0 = nothing in common (Levenshtein on the skeleton). */
+function nameSimilarity(a: string, b: string): number {
+  const x = nameSkeleton(a);
+  const y = nameSkeleton(b);
+  if (!x || !y) return 0;
+  if (x === y) return 1;
+  const longer = Math.max(x.length, y.length);
+  const shorter = Math.min(x.length, y.length);
+  if (shorter / longer < 0.55) return 0;
+  const prev = new Array<number>(y.length + 1);
+  const curr = new Array<number>(y.length + 1);
+  for (let j = 0; j <= y.length; j += 1) prev[j] = j;
+  for (let i = 1; i <= x.length; i += 1) {
+    curr[0] = i;
+    for (let j = 1; j <= y.length; j += 1) {
+      const cost = x[i - 1] === y[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    for (let j = 0; j <= y.length; j += 1) prev[j] = curr[j];
+  }
+  return 1 - prev[y.length] / longer;
+}
+
+/** A fuzzy team match must clear this score and lead the runner-up by the margin. */
+const FUZZY_TEAM_MIN = 0.75;
+const FUZZY_TEAM_MARGIN = 0.05;
+/** Same for a misread league header. */
+const FUZZY_LEAGUE_MIN = 0.82;
+const FUZZY_LEAGUE_MARGIN = 0.04;
+
+/**
+ * Looks a scanned name up in the saved list. An EXACT (whitespace/case
+ * insensitive) match wins first; with none, the closest registry club is used
+ * only when its consonant skeleton clearly matches (score >= 0.75 and 0.05
+ * ahead of the next club), so a weak resemblance never renames a club.
  */
 function resolveTeamName(raw: string, teams: TeamName[]): string {
   // This is fed hand-edited values (a pasted cell, an OCR line), so anything
@@ -761,6 +803,28 @@ function resolveTeamName(raw: string, teams: TeamName[]): string {
     const aliases = Array.isArray(team.aliases) ? team.aliases : [];
     if (teamKey(team.name) === key) return team.name;
     if (aliases.some((alias) => teamKey(String(alias)) === key)) return team.name;
+  }
+  let bestName = "";
+  let bestScore = 0;
+  let secondScore = 0;
+  for (const team of list) {
+    if (!team || typeof team.name !== "string") continue;
+    const aliases = Array.isArray(team.aliases) ? team.aliases : [];
+    let score = 0;
+    for (const candidate of [team.name, ...aliases]) {
+      const value = nameSimilarity(raw, String(candidate));
+      if (value > score) score = value;
+    }
+    if (score > bestScore) {
+      secondScore = bestScore;
+      bestScore = score;
+      bestName = team.name;
+    } else if (score > secondScore) {
+      secondScore = score;
+    }
+  }
+  if (bestScore >= FUZZY_TEAM_MIN && bestScore - secondScore >= FUZZY_TEAM_MARGIN) {
+    return bestName;
   }
   return raw;
 }
@@ -846,15 +910,63 @@ function findRegistryTeam(
   return null;
 }
 
+/** How close a scanned league header is to any name of a registry league. */
+function leagueSimilarity(league: string, group: LeagueTeamNames): number {
+  let best = 0;
+  for (const name of [group.league, ...(group.leagueAliases || [])]) {
+    const score = nameSimilarity(league, String(name));
+    if (score > best) best = score;
+  }
+  return best;
+}
+
 /**
  * Resolves a team within its own league only. A name saved under another
  * league never leaks in, and a league with no list leaves the row as scanned.
+ * When the league header itself was misread, the nearest league is tried, and
+ * when the registry does not name that league at all, a club is taken only if
+ * exactly one registry club carries that exact name.
  */
 function resolveTeamNameInLeague(raw: string, league: string, groups: LeagueTeamNames[]): string {
   const list = Array.isArray(groups) ? groups : [];
-  const group = list.find((candidate) => candidate && leagueMatchesGroup(league, candidate));
-  if (!group) return raw;
-  return resolveTeamName(raw, group.teams);
+  if (!raw || !teamKey(raw)) return raw;
+  const exactGroup = list.find((candidate) => candidate && leagueMatchesGroup(league, candidate));
+  if (exactGroup) {
+    const resolved = resolveTeamName(raw, exactGroup.teams);
+    if (resolved !== raw) return resolved;
+  }
+  if (!exactGroup && league) {
+    let bestGroup: LeagueTeamNames | null = null;
+    let bestScore = 0;
+    let secondScore = 0;
+    for (const group of list) {
+      const score = leagueSimilarity(league, group);
+      if (score > bestScore) {
+        secondScore = bestScore;
+        bestScore = score;
+        bestGroup = group;
+      } else if (score > secondScore) {
+        secondScore = score;
+      }
+    }
+    if (bestGroup && bestScore >= FUZZY_LEAGUE_MIN && bestScore - secondScore >= FUZZY_LEAGUE_MARGIN) {
+      const resolved = resolveTeamName(raw, bestGroup.teams);
+      if (resolved !== raw) return resolved;
+    }
+  }
+  const exactNames = new Set<string>();
+  const rawKey = teamKey(raw);
+  for (const group of list) {
+    for (const team of group.teams) {
+      if (!team || typeof team.name !== "string") continue;
+      const aliases = Array.isArray(team.aliases) ? team.aliases : [];
+      if (teamKey(team.name) === rawKey || aliases.some((alias) => teamKey(String(alias)) === rawKey)) {
+        exactNames.add(team.name);
+      }
+    }
+  }
+  if (exactNames.size === 1) return [...exactNames][0];
+  return raw;
 }
 
 /**
