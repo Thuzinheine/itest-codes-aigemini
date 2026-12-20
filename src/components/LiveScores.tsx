@@ -30,10 +30,19 @@ import {
   type LiveScoresPayload,
   type MatchStatus,
 } from "../../lib/livescores";
+import { LiveTeamFilterChips } from "./LiveTeamFilterChips";
+import {
+  countLiveMatchesForFilter,
+  liveMatchMatchesFilter,
+  type LiveTeamFilterId,
+  type LiveTeamFilterSets,
+} from "../lib/liveTeamFilter";
 
 interface LiveScoresProps {
   isLight: boolean;
   language: "mm" | "en";
+  /** Team keys from the scanned sheets, for the local/online/compared filters. */
+  teamFilterSets?: LiveTeamFilterSets | null;
 }
 
 /** Cached day payload plus the wall-clock time it was loaded. */
@@ -144,7 +153,11 @@ function readableOn(hex: string): string {
  * every show/hide toggle. Without memo, that re-rendered every fixture row of
  * this page while the reader was scrolling — the scroll jank on phones.
  */
-export const LiveScores = memo(function LiveScores({ isLight, language }: LiveScoresProps) {
+export const LiveScores = memo(function LiveScores({
+  isLight,
+  language,
+  teamFilterSets,
+}: LiveScoresProps) {
   const today = localIsoDate(new Date());
   const [date, setDate] = useState(today);
   const [days, setDays] = useState<Record<string, DayState>>({});
@@ -153,6 +166,8 @@ export const LiveScores = memo(function LiveScores({ isLight, language }: LiveSc
   const [leagueId, setLeagueId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [liveOnly, setLiveOnly] = useState(false);
+  /** Which scanned-team source to show: all, local sheet, online sheet, compared. */
+  const [teamFilter, setTeamFilter] = useState<LiveTeamFilterId>("all");
   /** Leagues the reader folded shut. Kept per visit, not persisted. */
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   /** Crests that returned 404, so the initials badge is used instead. */
@@ -431,9 +446,31 @@ export const LiveScores = memo(function LiveScores({ isLight, language }: LiveSc
       });
   }, [leagues, matches]);
 
-  const visible = useMemo(
-    () => filterLiveMatches(matches, { leagueId, query, liveOnly }),
-    [matches, leagueId, query, liveOnly]
+  const visible = useMemo(() => {
+    const list = filterLiveMatches(matches, { leagueId, query, liveOnly });
+    if (teamFilter === "all" || !teamFilterSets) return list;
+    const keys = teamFilterSets[teamFilter];
+    if (!keys || keys.length === 0) return list;
+    return list.filter((match) => liveMatchMatchesFilter(match, keys));
+  }, [matches, leagueId, query, liveOnly, teamFilter, teamFilterSets]);
+
+  /** Fixtures on this day that involve a club from each scanned source. */
+  const teamFilterCounts = useMemo(
+    () => ({
+      all: matches.length,
+      local: teamFilterSets ? countLiveMatchesForFilter(matches, teamFilterSets.local) : 0,
+      online: teamFilterSets ? countLiveMatchesForFilter(matches, teamFilterSets.online) : 0,
+      compared: teamFilterSets ? countLiveMatchesForFilter(matches, teamFilterSets.compared) : 0,
+    }),
+    [matches, teamFilterSets]
+  );
+  const teamFilterAvailable = useMemo(
+    () => ({
+      local: Boolean(teamFilterSets && teamFilterSets.local.length > 0),
+      online: Boolean(teamFilterSets && teamFilterSets.online.length > 0),
+      compared: Boolean(teamFilterSets && teamFilterSets.compared.length > 0),
+    }),
+    [teamFilterSets]
   );
 
   /** Group the filtered list for display, keeping the engine's ordering. */
@@ -457,12 +494,14 @@ export const LiveScores = memo(function LiveScores({ isLight, language }: LiveSc
   }, [visible, leagueChips]);
 
   const liveCount = matches.filter((match) => match.status === "live").length;
-  const hasActiveFilters = Boolean(query.trim()) || liveOnly || leagueId !== null;
+  const hasActiveFilters =
+    Boolean(query.trim()) || liveOnly || leagueId !== null || teamFilter !== "all";
   const isPresetDate = [-1, 0, 1].some((offset) => date === shiftDate(today, offset));
   const clearFilters = () => {
     setQuery("");
     setLiveOnly(false);
     setLeagueId(null);
+    setTeamFilter("all");
   };
   const canScrollLeft = edges.left;
   const canScrollRight = edges.right;
@@ -944,6 +983,15 @@ export const LiveScores = memo(function LiveScores({ isLight, language }: LiveSc
           )}
         </div>
       )}
+
+      <LiveTeamFilterChips
+        language={language}
+        isLight={isLight}
+        value={teamFilter}
+        counts={teamFilterCounts}
+        available={teamFilterAvailable}
+        onChange={setTeamFilter}
+      />
 
       {current?.stale && (
         <div

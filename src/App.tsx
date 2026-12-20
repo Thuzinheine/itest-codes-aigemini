@@ -70,6 +70,7 @@ import {
   GoogleAuthExpiredError,
   saveTeamNamesViaGoogleSheetsApi,
 } from "./lib/googleSheetsClient";
+import { buildLiveTeamFilterSets } from "./lib/liveTeamFilter";
 
 interface OddsDetail {
   handicap: string;
@@ -2995,6 +2996,26 @@ export default function App() {
     });
   };
 
+  /**
+   * Scans saved before the registry knew a name keep the spelling the model
+   * read. Whenever the registry arrives or changes, the stored rows are passed
+   * through the registry once more, so the Scan Result and the Live Scores
+   * filters show its spelling without a rescan. Rows the registry does not
+   * match are left untouched, and storage is written only when a row changed.
+   */
+  useEffect(() => {
+    if (!leagueTeams.length) return;
+    const snapRows = (current: ScannedMatch[], storageKey: string): ScannedMatch[] => {
+      const next = applySavedTeamNames(current);
+      if (!next.some((row, index) => row !== current[index])) return current;
+      safeSetLocalStorage(storageKey, JSON.stringify(next));
+      return next;
+    };
+    setLocalScanned((current) => snapRows(current, "odds_local_scanned"));
+    setOnlineScanned((current) => snapRows(current, "odds_online_scanned"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leagueTeams, localScanned, onlineScanned]);
+
   /* ── Registry sync ───────────────────────────────────────────────────
    * data/team-names.txt is compiled into a validated JSON file before deploy.
    * This browser never writes a team name; it only pulls `GET /api/team-names`
@@ -3130,6 +3151,25 @@ export default function App() {
     });
     return [...groups.values()];
   }, [missingTeams]);
+
+  /**
+   * Live-score filters by scanned team: the clubs from the local sheet, the
+   * online sheet, and the comparison result (or the latest saved comparison
+   * when no result is open), expanded to the English names the live feed uses.
+   */
+  const liveTeamFilterSets = useMemo(() => {
+    const comparedRows = (() => {
+      if (Array.isArray(result?.matches) && result.matches.length > 0) return result.matches;
+      const latest = history[0]?.result?.matches;
+      return Array.isArray(latest) ? latest : [];
+    })();
+    return buildLiveTeamFilterSets({
+      local: localScanned,
+      online: onlineScanned,
+      compared: comparedRows,
+      registry: leagueTeams,
+    });
+  }, [localScanned, onlineScanned, result, history, leagueTeams]);
 
   useEffect(() => {
     let active = true;
@@ -7703,7 +7743,11 @@ export default function App() {
 
           {activeTab === "liveScores" && (
             <div className="mx-auto max-w-3xl">
-              <LiveScores isLight={isLight} language={language} />
+              <LiveScores
+                isLight={isLight}
+                language={language}
+                teamFilterSets={liveTeamFilterSets}
+              />
             </div>
           )}
 
