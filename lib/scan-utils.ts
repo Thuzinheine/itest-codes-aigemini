@@ -494,6 +494,59 @@ function looksLikeHeaderLine(cells: string[]): boolean {
 }
 
 /**
+ * Odds tokens inside one cell. A cell can hold two of them once the sheet has
+ * been updated after ~5:30pm: the struck-through (old) price and the new one.
+ */
+const PIPE_ODDS_TOKEN_RE = /(=|\d{1,2})\s*([+\-=])(?:\s*(\d{1,3}|=))?/g;
+const PIPE_STRIKE_RE = /~~\s*([^~]+?)\s*~~/;
+
+function oddsTokensIn(text: string): string[] {
+  const tokens: string[] = [];
+  PIPE_ODDS_TOKEN_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = PIPE_ODDS_TOKEN_RE.exec(text)) !== null) {
+    const value = normalizeOddsToken(`${match[1]} ${match[2]}${match[3] ?? ""}`);
+    if (value) tokens.push(value);
+    if (match[0].length === 0) PIPE_ODDS_TOKEN_RE.lastIndex += 1;
+  }
+  return tokens;
+}
+
+/** True when a cell holds one price, two prices, or a struck-out price. */
+function isPriceCell(text: string): boolean {
+  if (!text) return false;
+  if (PIPE_ODDS_RE.test(text)) return true;
+  if (PIPE_STRIKE_RE.test(text)) return true;
+  return oddsTokensIn(text).length >= 2;
+}
+
+/**
+ * Splits one price cell into the current price and the struck-through one.
+ *
+ * The printed sheet marks an updated price by crossing out the old value and
+ * writing the new one beside it, so a cell with two prices reads left (old) →
+ * right (new). Step 1 OCR is also told to keep the crossing as `~~old~~ new`,
+ * which is handled before the position rule so a markdown strike always wins.
+ */
+export function splitPricePair(raw: string): { current: string; prev: string } {
+  const value = cleanPipeCell(String(raw ?? ""));
+  if (!value) return { current: "", prev: "" };
+
+  const strike = value.match(PIPE_STRIKE_RE);
+  const struckPrev = strike ? normalizeOddsToken(strike[1]) : "";
+  const remaining = strike ? value.replace(strike[0], " ").trim() : value;
+  const tokens = oddsTokensIn(remaining);
+
+  if (struckPrev) {
+    return { current: tokens.length ? tokens[tokens.length - 1] : "", prev: struckPrev };
+  }
+  if (tokens.length >= 2) {
+    return { current: tokens[tokens.length - 1], prev: tokens[0] };
+  }
+  return { current: tokens[0] ?? "", prev: "" };
+}
+
+/**
  * Deterministically parses Step 1 plain-text OCR pipe lines into normalized
  * match rows in <1ms without making a second slow LLM JSON-generation call.
  * Uses the central match-time cell as an anchor for local sheets so blank
@@ -549,6 +602,10 @@ export function parseOcrPipeText(
       let awayOdds = "";
       let goalLine = "";
       let goalDown = "";
+      let prevHandicap = "";
+      let prevAwayOdds = "";
+      let prevGoalLine = "";
+      let prevGoalDown = "";
 
       // Parse LEFT side: [G↑?, Body1, arrow?, HomeTeam] (trailing blanks ignored).
       const leftNonEmpty: string[] = [];
@@ -560,19 +617,26 @@ export function parseOcrPipeText(
         if (text) leftNonEmpty.push(text);
       }
       if (leftNonEmpty.length === 0) continue;
-      // Home team is the rightmost non-odds cell on the left side.
+      // Home team is the rightmost non-price cell on the left side.
       homeTeam = leftNonEmpty.pop() || "";
-      const leftOdds = leftNonEmpty.filter((t) => PIPE_ODDS_RE.test(t));
-      if (leftOdds.length >= 2) {
-        handicap = leftOdds[leftOdds.length - 1];
-        goalLine = leftOdds[leftOdds.length - 2];
-      } else if (leftOdds.length === 1) {
+      const leftPrices = leftNonEmpty.filter((t) => isPriceCell(t));
+      if (leftPrices.length >= 2) {
+        const body = splitPricePair(leftPrices[leftPrices.length - 1]);
+        const goal = splitPricePair(leftPrices[leftPrices.length - 2]);
+        handicap = body.current;
+        prevHandicap = body.prev;
+        goalLine = goal.current;
+        prevGoalLine = goal.prev;
+      } else if (leftPrices.length === 1) {
+        const only = splitPricePair(leftPrices[0]);
         // When only one number is left of Home, check whether column 0 was blank
         // (i.e. blank G↑, Body1 filled) — Body1 is always present on local sheets.
-        handicap = leftOdds[0];
-        if (leftCells.length >= 3 && leftCells[0] && !leftCells[1] && PIPE_ODDS_RE.test(stripArrowAndFlag(leftCells[0]).text)) {
-          goalLine = handicap;
-          handicap = "";
+        if (leftCells.length >= 3 && leftCells[0] && !leftCells[1] && isPriceCell(stripArrowAndFlag(leftCells[0]).text)) {
+          goalLine = only.current;
+          prevGoalLine = only.prev;
+        } else {
+          handicap = only.current;
+          prevHandicap = only.prev;
         }
       }
 
@@ -587,21 +651,28 @@ export function parseOcrPipeText(
       }
       if (rightNonEmpty.length === 0) continue;
       awayTeam = rightNonEmpty.shift() || "";
-      const rightOdds = rightNonEmpty.filter((t) => PIPE_ODDS_RE.test(t));
-      if (rightOdds.length >= 2) {
-        awayOdds = rightOdds[0];
-        goalDown = rightOdds[1];
-      } else if (rightOdds.length === 1) {
-        awayOdds = rightOdds[0];
+      const rightPrices = rightNonEmpty.filter((t) => isPriceCell(t));
+      if (rightPrices.length >= 2) {
+        const body = splitPricePair(rightPrices[0]);
+        const goal = splitPricePair(rightPrices[1]);
+        awayOdds = body.current;
+        prevAwayOdds = body.prev;
+        goalDown = goal.current;
+        prevGoalDown = goal.prev;
+      } else if (rightPrices.length === 1) {
+        const only = splitPricePair(rightPrices[0]);
+        awayOdds = only.current;
+        prevAwayOdds = only.prev;
       }
 
-      if (!homeTeam || !awayTeam || PIPE_ODDS_RE.test(homeTeam) || PIPE_ODDS_RE.test(awayTeam)) {
+      if (!homeTeam || !awayTeam || isPriceCell(homeTeam) || isPriceCell(awayTeam)) {
         continue;
       }
 
       // Mathematical Burmese-sheet guard: if Body1 (e.g. "= -") was dropped by OCR
       // and G↑ slid into handicap (e.g. "3 =" with awayOdds "= +80" and goalDown "3 -20"),
-      // move it back to goalLine where it belongs.
+      // move it back to goalLine where it belongs. The struck-through partner moves
+      // with it so the old price stays on its own market.
       if (!goalLine && handicap && awayOdds && goalDown) {
         const baseOf = (tok: string): number | null => {
           const m = tok.match(/^(=|\d{1,2})(?:\s|[+\-=]|$)/);
@@ -619,7 +690,9 @@ export function parseOcrPipeText(
           Math.abs(hBase - gdBase) <= 1
         ) {
           goalLine = handicap;
+          prevGoalLine = prevHandicap;
           handicap = "";
+          prevHandicap = "";
         }
       }
 
@@ -634,6 +707,10 @@ export function parseOcrPipeText(
         awayHasArrow,
         goalLine,
         goalDown,
+        prevHandicap,
+        prevAwayOdds,
+        prevGoalLine,
+        prevGoalDown,
       });
     }
   } else {

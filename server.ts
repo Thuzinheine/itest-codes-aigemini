@@ -2796,6 +2796,15 @@ G↑ | Body1 | HomeTeam | Time | AwayTeam | Body2 | G↓
 DO NOT SKIP short two-symbol Body1 odds like "= -", "= =", "1 =", "2 -", "3 =", "4 -" right next to G↑ — never slide G↑ into Body1.
 Check the narrow vertical arrow gap immediately left of EVERY HomeTeam AND immediately right of EVERY AwayTeam for "↑", and keep "↑" attached to whichever side it is printed on (e.g. "↑စတုဂတ်", "↑လီဗာပူး", "↑= -60", "↑1 +60").
 Preserve zero-water values verbatim (e.g. "= =", "= -", "4 -", "3 -", "1 =", "3 =").
+UPDATED PRICES — when a cell holds TWO prices:
+- The sheet is updated after ~5:30pm by crossing out the old price and writing the new one beside it
+  (the new price is printed in RED, the crossed-out one in BLACK).
+- Copy BOTH values in the order printed, wrapped as: ~~old price~~ new price
+  For example a Body cell printed as a struck "2 +60" with a red "2 +80" beside it becomes:
+  ~~2 +60~~ 2 +80
+- Use the SAME wrapping inside G↑, Body1, Body2 and G↓ cells. Never merge the two into one number and
+  never drop the crossed-out value.
+- A cell with a single unchanged price is copied as-is, with no ~~ mark.
 NAME CELLS — read them, do not reconstruct them:
 - A team cell is one printed line. Copy every glyph of that line and nothing from a neighbouring column: no
   weekday, no date, no odds, no country name.

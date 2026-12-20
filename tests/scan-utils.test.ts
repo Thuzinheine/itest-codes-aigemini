@@ -406,6 +406,46 @@ describe("parseOcrPipeText", () => {
     assert.equal(rows[0].awayOdds, "1 +50");
     assert.equal(rows[0].goalDown, "");
   });
+
+  it("keeps the new price current and the struck-through price as prev", () => {
+    const sample = [
+      "[LEAGUE] အင်္ဂလန် ပရီးမီးယားလိဂ်",
+      "~~3 -30~~ 3 -20 | ~~2 +60~~ 2 +80 | ↑ဘရိုက်တန် | 8:30 | အစ်ပွစ် | 2 -80 | 3 +10",
+      "3 -30 | 2 +80 | ↑နော်တင်ဟမ် | 8:30 | အဲဗာတန် | ~~2 +50~~ 2 +60 | 3 -10",
+    ].join("\n");
+
+    const rows = parseOcrPipeText(sample, "local");
+    assert.equal(rows.length, 2);
+
+    assert.equal(rows[0].goalLine, "3 -20");
+    assert.equal(rows[0].prevGoalLine, "3 -30");
+    assert.equal(rows[0].handicap, "2 +80");
+    assert.equal(rows[0].prevHandicap, "2 +60");
+    assert.equal(rows[0].awayOdds, "2 -80");
+    assert.equal(rows[0].prevAwayOdds, "");
+    assert.equal(rows[0].goalDown, "3 +10");
+    assert.equal(rows[0].prevGoalDown, "");
+
+    // Unchanged goal line keeps no prev value; the updated Body 2 does.
+    assert.equal(rows[1].goalLine, "3 -30");
+    assert.equal(rows[1].prevGoalLine, "");
+    assert.equal(rows[1].awayOdds, "2 +60");
+    assert.equal(rows[1].prevAwayOdds, "2 +50");
+  });
+
+  it("reads two unmarked prices in one cell as old-then-new", () => {
+    const sample = [
+      "[LEAGUE] အင်္ဂလန် ပရီးမီးယားလိဂ်",
+      "3 -20 | 2 +60 2 +80 | ↑ဘရိုက်တန် | 8:30 | အစ်ပွစ် | 2 -80 | 3 +10",
+    ].join("\n");
+
+    const rows = parseOcrPipeText(sample, "local");
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].handicap, "2 +80");
+    assert.equal(rows[0].prevHandicap, "2 +60");
+    assert.equal(rows[0].homeTeam, "ဘရိုက်တန်");
+    assert.equal(rows[0].awayTeam, "အစ်ပွစ်");
+  });
 });
 
 describe("baseline price comparison", () => {
