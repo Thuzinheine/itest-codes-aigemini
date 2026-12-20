@@ -1,0 +1,46 @@
+name: Scan LiveScore team names
+
+on:
+  workflow_dispatch:
+    inputs:
+      month:
+        description: "Month to read as YYYY-MM (empty = last month)"
+        required: false
+        default: ""
+  push:
+    paths:
+      - scripts/teams-from-livescores.ts
+      - .github/workflows/teams-scan.yml
+
+permissions:
+  contents: write
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install
+      - name: Read a month of LiveScore fixtures
+        env:
+          MONTH: ${{ inputs.month }}
+        run: |
+          if [ -n "$MONTH" ]; then
+            npx tsx scripts/teams-from-livescores.ts --month="$MONTH" --out=reports/livescore-teams.md
+          else
+            npx tsx scripts/teams-from-livescores.ts --out=reports/livescore-teams.md
+          fi
+      - name: Push the report to the report branch
+        run: |
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c livescore-report
+          git add -f reports/livescore-teams.md
+          git commit -m "chore: LiveScore team report"
+          git push --force origin livescore-report

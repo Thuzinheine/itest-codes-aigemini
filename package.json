@@ -14,6 +14,7 @@
     "validate:teams": "tsx scripts/validate-team-names.ts",
     "teams:pull": "tsx scripts/pull-team-names.ts",
     "teams:compile": "tsx scripts/compile-team-names.ts",
+    "teams:livescores": "tsx scripts/teams-from-livescores.ts",
     "preview": "vite preview"
   },
   "dependencies": {
