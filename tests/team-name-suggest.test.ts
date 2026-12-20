@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildAliasSaveInput,
   MAX_SUGGESTIONS,
   rankTeamSuggestions,
   resolveNameStatus,
@@ -117,5 +118,42 @@ describe("resolveNameStatus", () => {
 
   it("does not accept a name that belongs to another league", () => {
     assert.equal(resolveNameStatus("လာဇီယို", groups, "England Premier League"), "unknown");
+  });
+});
+
+describe("buildAliasSaveInput", () => {
+  it("keeps the scanned spelling first and carries existing aliases forward", () => {
+    // Saving must never drop what the registry already accepted: an override
+    // replaces the entry wholesale, so omitted aliases would be lost.
+    const out = buildAliasSaveInput("လီဒ်", {
+      name: "လိဒ်စ် ယူနိုက်တက်",
+      aliases: ["Leeds", "Leeds United"],
+    });
+    assert.ok("aliases" in out);
+    assert.deepEqual(out.aliases, ["လီဒ်", "Leeds", "Leeds United"]);
+  });
+
+  it("never repeats the canonical name as an alias", () => {
+    const out = buildAliasSaveInput("လီဒ်", {
+      name: "လိဒ်စ် ယူနိုက်တက်",
+      aliases: ["လိဒ်စ် ယူနိုက်တက်", "Leeds"],
+    });
+    assert.ok("aliases" in out);
+    assert.ok(!out.aliases.includes("လိဒ်စ် ယူနိုက်တက်"));
+  });
+
+  it("refuses to save the name as its own alias", () => {
+    const out = buildAliasSaveInput("လိဒ်စ် ယူနိုက်တက်", { name: "လိဒ်စ် ယူနိုက်တက်" });
+    assert.deepEqual(out, { error: "same-name" });
+  });
+
+  it("refuses an empty scanned name", () => {
+    assert.deepEqual(buildAliasSaveInput("   ", { name: "လိဒ်" }), { error: "empty" });
+  });
+
+  it("collapses whitespace so a pasted name still matches", () => {
+    const out = buildAliasSaveInput("  လီဒ်   ", { name: "လိဒ်စ် ယူနိုက်တက်", aliases: [] });
+    assert.ok("aliases" in out);
+    assert.deepEqual(out.aliases, ["လီဒ်"]);
   });
 });

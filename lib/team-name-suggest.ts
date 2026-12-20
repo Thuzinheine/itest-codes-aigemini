@@ -134,3 +134,33 @@ export function resolveNameStatus(
   }
   return "unknown";
 }
+
+/**
+ * Builds the alias list for saving a scanned spelling against a registry team.
+ *
+ * `mergeTeamRegistry` replaces an overridden entry outright, so the existing
+ * aliases have to be carried forward or a save would silently drop every
+ * spelling the group already knew. The team's own canonical name is excluded
+ * (it is stored separately), and the canonical word of the saved team is kept,
+ * which is the one that teaches the next scan that `လီဒ်` means `လိဒ်စ် ယူနိုက်တက်`.
+ */
+export function buildAliasSaveInput(
+  rawName: string,
+  target: { name: string; aliases?: string[] }
+): { aliases: string[] } | { error: "same-name" | "empty" } {
+  const scanned = (rawName || "").normalize("NFC").replace(/\s+/g, " ").trim();
+  if (!scanned) return { error: "empty" };
+  if (normalizeKey(scanned) === normalizeKey(target.name)) return { error: "same-name" };
+
+  const seen = new Set<string>([normalizeKey(target.name)]);
+  const aliases: string[] = [];
+  // The scanned spelling goes first so the registry list reads as "what we
+  // learned last", then the spellings it already accepted.
+  for (const candidate of [scanned, ...(target.aliases || [])]) {
+    const key = normalizeKey(candidate);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    aliases.push(candidate.normalize("NFC").replace(/\s+/g, " ").trim());
+  }
+  return { aliases };
+}

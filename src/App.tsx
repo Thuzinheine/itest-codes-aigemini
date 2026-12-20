@@ -71,6 +71,7 @@ import {
 } from "./lib/googleSheetsClient";
 import { TeamEditorModal, type TeamEditorDraft } from "./components/TeamEditorModal";
 import { TeamNameField } from "./components/TeamNameField";
+import { buildAliasSaveInput } from "../lib/team-name-suggest";
 import {
   buildTeamOverrideId,
   findLeagueGroupIndex,
@@ -854,6 +855,25 @@ function findRegistryTeam(
 }
 
 /**
+ * Finds the registry entry and its league group by canonical name, anywhere in
+ * the registry. The alias save starts from a team name the dropdown offered,
+ * which is always canonical, so an exact key match is enough — and searching
+ * the whole registry means the caller does not have to know the league.
+ */
+function findTeamEntryByName(
+  rawName: string,
+  groups: LeagueTeamNames[]
+): { group: LeagueTeamNames; team: TeamName } | null {
+  const key = teamKey(rawName);
+  if (!key) return null;
+  for (const group of groups) {
+    const team = group.teams.find((item) => teamKey(item.name) === key);
+    if (team) return { group, team };
+  }
+  return null;
+}
+
+/**
  * The List ⇄ Grid switch, and what is deliberately not in it.
  *
  * Three approaches were tried and each was rejected: a staggered
@@ -1342,6 +1362,8 @@ export default function App() {
   const [teamEditorSaving, setTeamEditorSaving] = useState(false);
   const [teamEditorError, setTeamEditorError] = useState<string | null>(null);
   const [quickAddingKey, setQuickAddingKey] = useState<string | null>(null);
+  /** Which team's alias save is in flight, so only that row's button spins. */
+  const [aliasSavingKey, setAliasSavingKey] = useState<string | null>(null);
   /** Effective team registry used everywhere (UI, missing report, scan matching). */
   const leagueTeams = useMemo(
     () => mergeTeamRegistry(baseLeagueTeams, teamOverrides),
@@ -3228,6 +3250,65 @@ export default function App() {
       setTimeout(() => setToastMsg(null), 3000);
     } finally {
       setQuickAddingKey(null);
+    }
+  };
+
+  /**
+   * Saves the spelling a sheet printed as an alias of the registry team it was
+   * corrected to. `saveTeamOverride` replaces the override entry outright, so
+   * the existing aliases are carried forward — otherwise remembering one
+   * spelling would forget every other one the team already accepted.
+   *
+   * The override's document ID is derived from `league::originalName`, so the
+   * original name of an existing override has to be reused. Passing the team's
+   * current canonical name instead created a second document for the same club
+   * and left the first one behind.
+   *
+   * This is what makes a name fix stick: the server merges these overrides into
+   * the registry before it corrects a scan, so the next sheet is read right
+   * without anyone retyping it.
+   */
+  const handleSaveAlias = async (scannedName: string, targetName: string) => {
+    const target = findTeamEntryByName(targetName, leagueTeams);
+    if (!target) return;
+
+    const pending = buildAliasSaveInput(scannedName, target.team);
+    if ("error" in pending) return;
+
+    if (!firebaseUid) {
+      openEditTeamModal(target.group.league, target.team);
+      return;
+    }
+
+    const existing = findOverrideForTeam(target.group.league, target.team.name);
+    const key = `alias::${teamKey(target.group.league)}::${teamKey(targetName)}`;
+    setAliasSavingKey(key);
+    try {
+      const saved = await saveTeamOverride(
+        firebaseUid,
+        {
+          action: "upsert",
+          league: target.group.league,
+          teamName: target.team.name,
+          originalName: existing?.originalName || target.team.name,
+          aliases: pending.aliases,
+        },
+        existing?.id
+      );
+      applyLocalOverride([...teamOverrides.filter((item) => item.id !== saved.id), saved]);
+      setToastMsg(
+        language === "mm"
+          ? `"${scannedName}" ကို "${saved.teamName}" အဖြစ် မှတ်ထားပြီးပါပြီ`
+          : `Remembered "${scannedName}" as "${saved.teamName}"`
+      );
+      setTimeout(() => setToastMsg(null), 2800);
+    } catch {
+      setToastMsg(
+        language === "mm" ? "မှတ်မထားနိုင်ပါ — နောက်မှ ပြန်ကြိုးစားပါ" : "Could not remember the name"
+      );
+      setTimeout(() => setToastMsg(null), 3000);
+    } finally {
+      setAliasSavingKey(null);
     }
   };
 
@@ -5500,6 +5581,10 @@ export default function App() {
                                             language={language}
                                             placeholder="Home team"
                                             inputClassName={inputClass}
+                                            onSaveAlias={(scanned, target) =>
+                                              void handleSaveAlias(scanned, target)
+                                            }
+                                            savingAlias={aliasSavingKey !== null}
                                             onChange={(next) =>
                                               handleMatchFieldChange(scanSubTab, globalIndex, "homeTeam", next)
                                             }
@@ -5556,6 +5641,10 @@ export default function App() {
                                             language={language}
                                             placeholder="Away team"
                                             inputClassName={inputClass}
+                                            onSaveAlias={(scanned, target) =>
+                                              void handleSaveAlias(scanned, target)
+                                            }
+                                            savingAlias={aliasSavingKey !== null}
                                             onChange={(next) =>
                                               handleMatchFieldChange(scanSubTab, globalIndex, "awayTeam", next)
                                             }
@@ -5945,6 +6034,10 @@ export default function App() {
                                           language={language}
                                           placeholder="Home team"
                                           inputClassName={`${cardInputBase} w-full font-medium`}
+                                          onSaveAlias={(scanned, target) =>
+                                            void handleSaveAlias(scanned, target)
+                                          }
+                                          savingAlias={aliasSavingKey !== null}
                                           onChange={(next) =>
                                             handleMatchFieldChange(scanSubTab, globalIndex, "homeTeam", next)
                                           }
@@ -5972,6 +6065,10 @@ export default function App() {
                                           language={language}
                                           placeholder="Away team"
                                           inputClassName={`${cardInputBase} w-full font-medium`}
+                                          onSaveAlias={(scanned, target) =>
+                                            void handleSaveAlias(scanned, target)
+                                          }
+                                          savingAlias={aliasSavingKey !== null}
                                           onChange={(next) =>
                                             handleMatchFieldChange(scanSubTab, globalIndex, "awayTeam", next)
                                           }

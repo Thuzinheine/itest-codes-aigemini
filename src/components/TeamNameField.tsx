@@ -34,6 +34,13 @@ interface TeamNameFieldProps {
   /** Input styling from the caller, so table and card keep their own look. */
   inputClassName: string;
   placeholder?: string;
+  /**
+   * Saves the spelling that was on the sheet as an alias of the picked team, so
+   * the next scan recognises it without anyone retyping. Omit to hide the
+   * button entirely (the field then only offers spellings).
+   */
+  onSaveAlias?: (scannedName: string, targetName: string) => void | Promise<void>;
+  savingAlias?: boolean;
 }
 
 /**
@@ -50,12 +57,32 @@ export function TeamNameField({
   language,
   inputClassName,
   placeholder,
+  onSaveAlias,
+  savingAlias,
 }: TeamNameFieldProps) {
   const [open, setOpen] = useState(false);
   const [highlighted, setHighlighted] = useState(0);
   const [box, setBox] = useState<{ top: number; left: number; width: number } | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  /**
+   * The spelling that was on the sheet, captured before the user changes it.
+   * It is what gets saved as an alias — once a suggestion is picked `value`
+   * already holds the registry spelling, so the original would be lost.
+   */
+  const scannedRef = useRef(value);
+
+  /**
+   * Opens the list and remembers the current text first. Only called when the
+   * list is closed, so typing after the panel is open does not overwrite the
+   * spelling that was really printed on the sheet.
+   */
+  const openList = useCallback(() => {
+    setOpen((wasOpen) => {
+      if (!wasOpen) scannedRef.current = value;
+      return true;
+    });
+  }, [value]);
 
   const suggestions = open ? rankTeamSuggestions(value, groups, league) : [];
   const status = resolveNameStatus(value, groups, league);
@@ -169,9 +196,9 @@ export function TeamNameField({
           title={dotTitle}
           onChange={(event) => {
             onChange(event.target.value);
-            setOpen(true);
+            openList();
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={openList}
           onKeyDown={onKeyDown}
           className={inputClassName}
         />
@@ -182,9 +209,15 @@ export function TeamNameField({
           type="button"
           aria-label={dotTitle || "Team names"}
           title={dotTitle}
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
-            setOpen((o) => !o);
-            inputRef.current?.focus();
+            if (open) {
+              setOpen(false);
+              inputRef.current?.blur();
+            } else {
+              openList();
+              inputRef.current?.focus();
+            }
           }}
           className="flex h-11 w-6 shrink-0 items-center justify-center md:h-8 md:w-5"
         >
@@ -227,6 +260,44 @@ export function TeamNameField({
                 </button>
               ))}
             </div>
+
+            {/* The alias prompt. Offered only when the sheet's spelling is not
+                already known, because saving it would add nothing then. */}
+            {(() => {
+              const scanned = scannedRef.current.trim();
+              if (!onSaveAlias || !scanned) return null;
+              if (status === "known") return null;
+              const matchesSomeTeam = suggestions.some(
+                (s) => s.team.name.normalize("NFC").trim() === scanned.normalize("NFC").trim()
+              );
+              if (matchesSomeTeam) return null;
+              // The label names the destination, so it is never ambiguous which
+              // club the sheet's spelling is being attached to.
+              const target = suggestions[highlighted] || suggestions[0];
+              if (!target) return null;
+              return (
+                <button
+                  type="button"
+                  disabled={savingAlias}
+                  onClick={async () => {
+                    await onSaveAlias(scanned, target.team.name);
+                    setOpen(false);
+                  }}
+                  className={`flex min-h-11 w-full flex-col items-start justify-center gap-0.5 border-t px-2.5 py-2 text-left text-[11px] font-semibold transition-colors disabled:opacity-60 ${
+                    isLight
+                      ? "border-slate-200 text-slate-700 hover:bg-slate-50"
+                      : "border-slate-700 text-slate-300 hover:bg-slate-800"
+                  }`}
+                >
+                  <span className="w-full truncate">
+                    {language === "mm" ? "ဒီစာလုံးကို မှတ်ထားမယ်" : "Remember this spelling"}
+                  </span>
+                  <span className={`w-full truncate text-[10px] font-normal ${hintClass}`}>
+                    {scanned} → {target.team.name}
+                  </span>
+                </button>
+              );
+            })()}
           </div>,
           document.body
         )}
