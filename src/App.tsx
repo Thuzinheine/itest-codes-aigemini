@@ -55,6 +55,7 @@ import {
 import {
   clearGoogleSheetsAccessToken,
   clearFirebaseIdToken,
+  continueAsGuest,
   getGoogleSheetsAccessToken,
   getGoogleSheetsTokenExpiresAt,
   getStoredGoogleProfile,
@@ -1471,6 +1472,11 @@ function googleSignInErrorMessage(err: unknown, language: "mm" | "en"): string {
     return language === "mm"
       ? `ဤ Domain (${host}) ကို Firebase Authentication ၏ Authorized domains ထဲတွင် မထည့်ရသေးပါ။ Firebase Console > Authentication > Settings > Authorized domains တွင် ထည့်သွင်းပြီး ထပ်စမ်းပါ။`
       : `This domain (${host}) is not in Firebase Authorized domains. Add it under Firebase Console > Authentication > Settings > Authorized domains.`;
+  }
+  if (code === "auth/operation-not-allowed" || code === "auth/admin-restricted-operation") {
+    return language === "mm"
+      ? "Guest ဝင်ရောက်မှု မဖွင့်ရသေးပါ။ Firebase Console → Authentication → Sign-in method → Anonymous ကို Enable လုပ်ပြီး Save ပါ။"
+      : "Guest sign-in is not enabled. In Firebase Console → Authentication → Sign-in method, enable Anonymous and Save.";
   }
   return (
     message ||
@@ -3841,6 +3847,24 @@ export default function App() {
     }
   };
 
+  const handleContinueAsGuest = async () => {
+    if (googleAuthLoading) return;
+    setGoogleAuthLoading(true);
+    setTeamSaveError(null);
+    setAuthNotice(null);
+    try {
+      const result = await continueAsGuest();
+      setGoogleAuthUser(result.user);
+      setGoogleAccessToken(null);
+      setNeedsAuth(false);
+      setIsCheckingAuth(false);
+    } catch (err) {
+      setAuthNotice(googleSignInErrorMessage(err, language));
+    } finally {
+      setGoogleAuthLoading(false);
+    }
+  };
+
   const handleGoogleSheetsSignOut = async () => {
     setTeamSaveError(null);
     setAuthNotice(null);
@@ -4898,6 +4922,28 @@ export default function App() {
                   }
                   className="w-full h-12 text-sm font-semibold shadow-sm hover:shadow-md"
                 />
+
+                <div className="space-y-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void handleContinueAsGuest()}
+                    disabled={googleAuthLoading}
+                    className={`w-full h-11 rounded-xl border text-sm font-semibold transition disabled:opacity-60 ${
+                      isLight
+                        ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        : "border-slate-700 bg-slate-900/70 text-slate-200 hover:bg-slate-800"
+                    }`}
+                  >
+                    {language === "mm"
+                      ? "Google မပါဘဲ ဧည့်သည်အဖြစ် ဆက်သွားရန်"
+                      : "Continue as guest"}
+                  </button>
+                  <p className={`text-[11px] leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                    {language === "mm"
+                      ? "Guest အနေဖြင့် Scan နှင့် Compare အလုပ်လုပ်ပါမည်။ Google Sheet သိမ်းရန် Google sign-in လိုပါမည်။"
+                      : "Scanning and comparison work as a guest. Saving to Google Sheets needs Google sign-in."}
+                  </p>
+                </div>
               </div>
             </div>
           </div>
