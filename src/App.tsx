@@ -4573,6 +4573,10 @@ export default function App() {
       return language === "mm"
         ? "ဒီနေ့ ဤပွဲစဉ်ကို Live ဒေတာမှာ မတွေ့ပါ"
         : "No live fixture for this pair today";
+    if (reason === "duplicate")
+      return language === "mm"
+        ? "အိမ်ရှင်နဲ့ ဧည့်သည် အသင်းနာမည် တူနေပါတယ် — စာဖတ်မှားထားလို့ ပြင်ပါ"
+        : "The home and away cells print the same club — one cell was misread";
     return language === "mm" ? "ဒီပွဲကို Live မှာ မတွေ့ပါ" : "No live fixture for this row";
   };
 

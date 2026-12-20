@@ -2625,6 +2625,20 @@ CRITICAL ACCURACY RULES:
   the narrowest column of the sheet and is easy to skip.
 - Return ONLY valid JSON with key "scannedMatches".
 
+TEAM NAME READING — the four mistakes this sheet actually produces:
+1. DO NOT INVENT A CLUB. If the glyphs are unfamiliar, copy what is printed. Do NOT replace them with
+   a famous club that "fits the space". A printed name you cannot place is still the right answer.
+2. DO NOT REPEAT ONE CLUB TWICE. Home and Away are two different cells; if you find yourself writing
+   the same name in both, you misread one of them. Look again at both cells before writing the row.
+3. DO NOT DROP THE DISCRIMINATING TAIL. "ဘရစ္စတိုး စီးတီး", "ကာဒစ်ဖ် စီးတီး", "ဟားလ်စီးတီး"
+   keep the city and the club word together. Reading only "စီးတီး" (City) is not a team name.
+4. KEEP THE SCRIPT. Burmese cells stay in Myanmar Unicode (U+1000–U+109F). English abbreviations
+   printed in Latin letters ("QPR", "AC", "RB", "RAAL", "B", "RC") stay in Latin letters exactly as
+   printed — do not transliterate them and do not expand them.
+- Team cells carry no weekday, no date and no odds. If your reading of a team cell contains the day
+  of the week, you have slipped a column.
+- The league header names a competition, never a team. Do not leak a country word into a team cell.
+
 Worked examples (exact column order: G ↑ | Body 1 | Home | time | Away | Body 2 | G ↓):
   "3 -50 | 1 -70 | ↑အယ်ခမာ | 12:15 | စတမ်းဂရုပ် | 1 +50 | 3 +30"
     → homeTeam="အယ်ခမာ", awayTeam="စတမ်းဂရုပ်",
@@ -2757,6 +2771,13 @@ G↑ | Body1 | HomeTeam | Time | AwayTeam | Body2 | G↓
 DO NOT SKIP short two-symbol Body1 odds like "= -", "= =", "1 =", "2 -", "3 =", "4 -" right next to G↑ — never slide G↑ into Body1.
 Check the narrow vertical arrow gap immediately left of EVERY HomeTeam AND immediately right of EVERY AwayTeam for "↑", and keep "↑" attached to whichever side it is printed on (e.g. "↑စတုဂတ်", "↑လီဗာပူး", "↑= -60", "↑1 +60").
 Preserve zero-water values verbatim (e.g. "= =", "= -", "4 -", "3 -", "1 =", "3 =").
+NAME CELLS — read them, do not reconstruct them:
+- A team cell is one printed line. Copy every glyph of that line and nothing from a neighbouring column: no
+  weekday, no date, no odds, no country name.
+- If the same name comes out for the Home and the Away cell of one match, one of the two readings is wrong.
+  Re-read both cells; a match always has two different clubs.
+- Never substitute a better-known club for an unfamiliar printed name. Copy the unfamiliar glyphs.
+- Latin abbreviations print as Latin ("QPR", "AC", "RB", "RAAL", "RC", "B") — keep them, do not translate.
 Copy every match row from top to bottom. Do not skip any row or recalculate any number.`;
 
       const ocrOnlinePrompt = `Copy EVERY fixture from this betting-screen screenshot verbatim into plain text.

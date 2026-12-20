@@ -284,6 +284,85 @@ describe("linkScannedFixtures", () => {
     });
     assert.equal(hits.size, 0);
   });
+
+  it("explains a row that prints one club twice as a misread", () => {
+    const { hits, reasons } = linkScannedFixtures({
+      rows: [{ league: "အင်္ဂလန် ပရီးမီးယားလိဂ်", homeTeam: "ဘရိုက်တန်", awayTeam: "ဘရိုက်တန်" }],
+      registry,
+      fixtures: [fixture()],
+      leagues,
+    });
+    assert.equal(hits.size, 0);
+    // A club cannot play itself, so the dash must blame the sheet, not the feed.
+    assert.equal(reasons.get(0), "duplicate");
+  });
+});
+
+describe("linkScannedFixtures — both clubs misread", () => {
+  // Mirrors the real sheet: the printed names are recognizable but neither is
+  // the registry spelling, and the competition lists exactly one fixture that
+  // fits both at once.
+  const championship: ScannedLeagueLike[] = [
+    {
+      league: "England Championship",
+      leagueAliases: ["အင်္ဂလန် ချန်ပီယံရှစ်"],
+      teams: [
+        { name: "Bristol ဘရစ္စတိုး", aliases: ["Bristol City", "Bristol", "ဘရစ္စတိုး စီးတီး"] },
+        { name: "Cardiff ကာဒစ်ဖ်", aliases: ["Cardiff City", "Cardiff", "ကာဒစ်ဖ် စီးတီး", "ကာဒစ်"] },
+        { name: "Birmingham ဘာမင်ဂမ်", aliases: ["Birmingham City"] },
+      ],
+    },
+  ];
+  const championshipLeagues = [{ id: "cha", name: "Championship", country: "England" }];
+  const championshipFixtures: LiveFixtureLike[] = [
+    {
+      id: "bristol-cardiff",
+      leagueId: "cha",
+      status: "finished",
+      statusLabel: "FT",
+      minute: null,
+      kickoff: "2026-12-20T12:00:00.000Z",
+      home: { name: "Bristol City", score: 1 },
+      away: { name: "Cardiff City", score: 4 },
+    },
+    {
+      id: "birmingham-westham",
+      leagueId: "cha",
+      status: "finished",
+      statusLabel: "FT",
+      minute: null,
+      kickoff: "2026-12-20T12:30:00.000Z",
+      home: { name: "Birmingham City", score: 0 },
+      away: { name: "West Ham United", score: 2 },
+    },
+  ];
+
+  it("pairs the row when both spellings point at one fixture", () => {
+    const { hits } = linkScannedFixtures({
+      rows: [
+        { league: "အင်္ဂလန် ချန်ပီယံရှစ်", homeTeam: "ဘရွတ်တိုင်တီး", awayTeam: "ကားဘက်" },
+      ],
+      registry: championship,
+      fixtures: championshipFixtures,
+      leagues: championshipLeagues,
+    });
+    assert.equal(hits.get(0)?.fixture.id, "bristol-cardiff");
+    assert.equal(hits.get(0)?.confidence, "guess");
+  });
+
+  it("refuses a pair the registry files in another competition", () => {
+    const { hits } = linkScannedFixtures({
+      rows: [
+        { league: "အင်္ဂလန် ချန်ပီယံရှစ်", homeTeam: "ဘရွတ်တိုင်တီး", awayTeam: "ကားဘက်" },
+      ],
+      registry: championship,
+      fixtures: [championshipFixtures[0]],
+      // The same fixture labelled as a different division: the registry says both
+      // clubs belong to the Championship, so this cannot be their match.
+      leagues: [{ id: "cha", name: "Premier League", country: "England" }],
+    });
+    assert.equal(hits.size, 0);
+  });
 });
 
 describe("describeLiveFixture", () => {

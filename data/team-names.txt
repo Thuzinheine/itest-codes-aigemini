@@ -402,7 +402,7 @@ FUS ရာဘတ် | FUS Rabat
 မာဂရက် ဖက်စ် | Maghreb Fes; Maghreb Fès; MAS
 မာဂရက် တက်တူအန် | Maghreb Tetouan; Maghreb Tétouan; MAT
 ကော်ကပ် မာရာကက်ရှ် | Kawkab Marrakech; KACM
-CODM မက်နက်စ် | CODM Meknes; CODM Meknès
+CODM မက်နက်စ် | CODM Meknes; CODM Meknès; COD Meknes
 ဒီဖာ အယ်လ်ဂျာဒီဒီ | Difaa El Jadidi; Difaâ El Jadidi; DHJ
 ဇီမမ်ရာ | Renaissance Zemamra; RCAZ
 ယူနီယံ တူအာဂါ | Union Touarga Sports; UTS

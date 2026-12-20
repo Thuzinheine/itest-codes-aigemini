@@ -14,6 +14,7 @@
  * women's sides are rejected before any name comparison runs.
  */
 import { liveNameKey, liveTeamMatchesKeys } from "./liveTeamFilter";
+import { myanmarSimilarity } from "../../lib/myanmar-ocr-fix.ts";
 
 export interface ScannedFixtureLike {
   league?: string;
@@ -97,6 +98,12 @@ export interface TeamNameIndex {
   burmese: string;
   /** English names the feed may print, e.g. "Brighton & Hove Albion". */
   english: string[];
+  /**
+   * Every non-Latin spelling the registry stores for the club. Used only to
+   * measure how close an unreadable sheet cell sits to a known club; the Latin
+   * spellings are what the feed is matched against.
+   */
+  spellings: string[];
   /** Registry league, e.g. "England Premier League". */
   league: string;
   /**
@@ -123,7 +130,13 @@ export function buildLiveTeamNameIndex(
       const aliases = Array.isArray(team?.aliases) ? team.aliases.map(String) : [];
       const english = [name, ...aliases].filter((value) => /[a-z]/i.test(value));
       if (english.length === 0) continue;
-      const entry: TeamNameIndex = { burmese: name, english, league: String(group?.league ?? "") };
+      const spellings = [name, ...aliases].filter((value) => value && !/[a-z]/i.test(value));
+      const entry: TeamNameIndex = {
+        burmese: name,
+        english,
+        spellings,
+        league: String(group?.league ?? ""),
+      };
       for (const spelling of [name, ...aliases]) {
         const key = liveNameKey(spelling);
         if (!key) continue;
@@ -368,9 +381,11 @@ export interface LinkResult<T extends LiveFixtureLike = LiveFixtureLike> {
    * Why a row was left without a score, so a dash can explain itself:
    * `registry` = a club name the registry does not know yet,
    * `no-fixture` = both clubs known but no senior fixture carried them today,
-   * `ambiguous` = the feed offered more than one equally good pairing.
+   * `ambiguous` = the feed offered more than one equally good pairing,
+   * `duplicate` = the row prints the same club on both sides, which no fixture
+   * can be, so the sheet has to be corrected before a score can be shown.
    */
-  reasons: Map<number, "registry" | "no-fixture" | "ambiguous">;
+  reasons: Map<number, "registry" | "no-fixture" | "ambiguous" | "duplicate">;
 }
 
 /**
@@ -397,7 +412,7 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
 
   const hits = new Map<number, LiveFixtureHit<T>>();
   const unresolved: number[] = [];
-  const reasons: Map<number, "registry" | "no-fixture" | "ambiguous"> = new Map();
+  const reasons: Map<number, "registry" | "no-fixture" | "ambiguous" | "duplicate"> = new Map();
 
   rows.forEach((row, index) => {
     const home = nameIndex.get(liveNameKey(row.homeTeam));
@@ -405,6 +420,14 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
     if (!home || !away) {
       unresolved.push(index);
       reasons.set(index, "registry");
+      return;
+    }
+    // One club cannot play itself. A row that prints the same name twice is a
+    // misread of one of the two cells, and saying so is more useful than
+    // claiming the feed has no such fixture.
+    if (!home.ambiguous && home === away) {
+      unresolved.push(index);
+      reasons.set(index, "duplicate");
       return;
     }
     // The sheet's league, translated to the feed's English signature. A registry
@@ -517,6 +540,115 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
     if (candidates.length !== 1) return;
 
     hits.set(index, { fixture: candidates[0], confidence: "guess" });
+    reasons.delete(index);
+    const at = unresolved.indexOf(index);
+    if (at >= 0) unresolved.splice(at, 1);
+  });
+
+  /**
+   * Third pass for the rows where *both* clubs were misread.
+   *
+   * The anchor pass needs one club to be correct, and the exact pass needs both,
+   * so a row such as "ဘရွတ်တိုင်တီး v ကားဘက်" (Bristol City v Cardiff City) fell
+   * through both even though both clubs exist in the registry and the sheet's
+   * competition lists exactly one fixture that fits both spellings.
+   *
+   * A wrong score is worse than a dash, so the bar is deliberately high and
+   * every condition below must hold:
+   *   • both clubs of the candidate fixture are in the registry (so similarity
+   *     is being measured against a real club, not against an empty set);
+   *   • when the registry files both clubs in one league, the fixture must sit in
+   *     that same competition — a pair that the registry places elsewhere can
+   *     never be the sheet's match;
+   *   • each side is at least recognizable on its own — one good side can never
+   *     drag an unrelated opponent in — and the two together clear a floor;
+   *   • the pair beats the runner-up by a clear margin, and the plain fixture
+   *     must not already be claimed by another row.
+   *
+   * An exact spelling on either side is treated as a fact: when the sheet says a
+   * club the registry knows verbatim, a candidate that swaps in a different club
+   * is rejected outright. That is what keeps "အယ်ဗာကာ v ကာဆာ" — where "အယ်ဗာ
+   * ကာ" is exactly Alverca — from being reported as Arouca v Casa Pia just
+   * because two vowels happen to line up.
+   */
+  const PAIR_MIN_SIDE = 0.35;
+  const PAIR_MIN_SUM = 0.85;
+  const PAIR_MIN_MARGIN = 0.3;
+
+  const englishIndex = new Map<string, TeamNameIndex>();
+  for (const entry of nameIndex.values()) {
+    for (const name of entry.english) {
+      const key = liveNameKey(name);
+      if (key && !englishIndex.has(key)) englishIndex.set(key, entry);
+    }
+  }
+  const claimed = new Set<string>(Array.from(hits.values()).map((hit) => hit.fixture.id));
+  const closest = (raw: string | undefined, club: TeamNameIndex): number => {
+    const value = String(raw ?? "").trim();
+    if (!value || club.spellings.length === 0) return 0;
+    let best = 0;
+    for (const spelling of club.spellings) {
+      const score = myanmarSimilarity(value, spelling);
+      if (score > best) best = score;
+    }
+    return best;
+  };
+
+  rows.forEach((row, index) => {
+    if (reasons.get(index) !== "registry") return;
+    // A row that prints the same club twice is a misread, not a fixture.
+    if (liveNameKey(row.homeTeam) === liveNameKey(row.awayTeam)) return;
+    const rowLeague = resolveRowLeague(row.league, leagueIndex).signature;
+    if (!rowLeague) return;
+
+    const anchorHome = nameIndex.get(liveNameKey(row.homeTeam));
+    const anchorAway = nameIndex.get(liveNameKey(row.awayTeam));
+
+    let best: { fixture: T; sum: number } | null = null;
+    let runnerUp = 0;
+
+    for (const fixture of senior) {
+      if (claimed.has(fixture.id)) continue;
+      const leagueKey = liveLeagueSignature(leagueById.get(fixture.leagueId));
+      if (!leagueKey || !leaguesLikelySame(rowLeague, leagueKey)) continue;
+
+      const homeClub = englishIndex.get(liveNameKey(fixture.home?.name));
+      const awayClub = englishIndex.get(liveNameKey(fixture.away?.name));
+      if (!homeClub || !awayClub) continue;
+      if (anchorHome && homeClub !== anchorHome) continue;
+      if (anchorAway && awayClub !== anchorAway) continue;
+
+      // The registry already knows which competition these two clubs share.
+      // When it names one for both, a fixture from another division is a
+      // different match between names that merely look similar.
+      if (
+        homeClub.league &&
+        homeClub.league === awayClub.league &&
+        !homeClub.ambiguous &&
+        !awayClub.ambiguous &&
+        !leaguesLikelySame(homeClub.league, leagueKey)
+      ) {
+        continue;
+      }
+
+      const homeScore = closest(row.homeTeam, homeClub);
+      const awayScore = closest(row.awayTeam, awayClub);
+      if (homeScore < PAIR_MIN_SIDE || awayScore < PAIR_MIN_SIDE) continue;
+
+      const sum = homeScore + awayScore;
+      if (sum < PAIR_MIN_SUM) continue;
+      if (!best || sum > best.sum) {
+        runnerUp = best ? best.sum : 0;
+        best = { fixture, sum };
+      } else if (sum > runnerUp) {
+        runnerUp = sum;
+      }
+    }
+
+    if (!best || best.sum - runnerUp < PAIR_MIN_MARGIN) return;
+
+    hits.set(index, { fixture: best.fixture, confidence: "guess" });
+    claimed.add(best.fixture.id);
     reasons.delete(index);
     const at = unresolved.indexOf(index);
     if (at >= 0) unresolved.splice(at, 1);
