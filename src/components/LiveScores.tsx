@@ -17,6 +17,7 @@ import {
   Radio,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   Trophy,
   WifiOff,
   X,
@@ -168,12 +169,16 @@ export const LiveScores = memo(function LiveScores({
   const [liveOnly, setLiveOnly] = useState(false);
   /** Which scanned-team source to show: all, local sheet, online sheet, compared. */
   const [teamFilter, setTeamFilter] = useState<LiveTeamFilterId>("all");
+  /** The filter drawer, opened from the button beside the calendar. */
+  const [filterOpen, setFilterOpen] = useState(false);
   /** Leagues the reader folded shut. Kept per visit, not persisted. */
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   /** Crests that returned 404, so the initials badge is used instead. */
   const [failedLogos, setFailedLogos] = useState<Set<string>>(() => new Set());
   const requestId = useRef(0);
   const chipStripRef = useRef<HTMLDivElement | null>(null);
+  /** The filter button + drawer, so an outside tap or Escape closes it. */
+  const filterWrapRef = useRef<HTMLDivElement | null>(null);
   /** Which edges still hide chips, so the arrow buttons only appear when useful. */
   const [edges, setEdges] = useState({ left: false, right: false });
 
@@ -216,6 +221,16 @@ export const LiveScores = memo(function LiveScores({
       count: language === "mm" ? "ပွဲ" : "fixtures",
       collapse: language === "mm" ? "ခေါက်သိမ်းမည်" : "Collapse league",
       expand: language === "mm" ? "ဖြန့်မည်" : "Expand league",
+      filter: language === "mm" ? "စစ်ထုတ်" : "Filter",
+      filterTitle: language === "mm" ? "စစ်ထုတ်မှုများ" : "Filters",
+      filterTeams: language === "mm" ? "အသင်းအလိုက်" : "By scanned team",
+      filterLive: language === "mm" ? "ကစားနေဆဲသာ" : "Live only",
+      filterClose: language === "mm" ? "ပိတ်မည်" : "Close",
+      filterReset: language === "mm" ? "အားလုံး ရှင်းမည်" : "Reset all",
+      filterNoScans:
+        language === "mm"
+          ? "အနည်းဆုံး စာရွက်တစ်ခု Scan ဖတ်ပြီးမှ အသင်းအလိုက် စစ်ထုတ်နိုင်ပါမည်။"
+          : "Scan at least one sheet to filter by its clubs.",
     }),
     [language]
   );
@@ -417,6 +432,33 @@ export const LiveScores = memo(function LiveScores({
     // length is what tells this effect to try again.
   }, [matches.length, language]);
 
+  /**
+   * Drawer dismissal. The scrim handles taps, but a hardware Escape is the
+   * expected way out on a keyboard and a tap that lands on the button again
+   * must toggle rather than reopen straight away.
+   */
+  useEffect(() => {
+    if (!filterOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFilterOpen(false);
+    };
+    const onPointer = (event: MouseEvent | TouchEvent) => {
+      const wrap = filterWrapRef.current;
+      if (!wrap) return;
+      const target = event.target as Node | null;
+      if (target && wrap.contains(target)) return;
+      setFilterOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("touchstart", onPointer, { passive: true });
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("touchstart", onPointer);
+    };
+  }, [filterOpen]);
+
   /** Competition chips, ordered by how relevant their fixtures are right now. */
   const leagueChips = useMemo(() => {
     const counts = new Map<string, number>();
@@ -505,6 +547,9 @@ export const LiveScores = memo(function LiveScores({
   };
   const canScrollLeft = edges.left;
   const canScrollRight = edges.right;
+  /** The scanned-team chips only exist once at least one sheet has rows. */
+  const hasTeamFilters =
+    teamFilterAvailable.local || teamFilterAvailable.online || teamFilterAvailable.compared;
 
   /**
    * Slide the chip strip by roughly a view (not a chip) so one click reveals
@@ -854,6 +899,100 @@ export const LiveScores = memo(function LiveScores({
             style={{ fontSize: "16px" }}
           />
         </label>
+
+        {/*
+         * Filter opens a drawer instead of leaving the team chips on the page.
+         * The chip row was permanent, so a reader who never scans a sheet still
+         * had a second row of pills under the competitions competing for the
+         * eye. Now the only cue is this button, which carries a dot and a count
+         * when something is actually filtered.
+         */}
+        <div ref={filterWrapRef} className="relative shrink-0">
+          <button
+            type="button"
+            onClick={() => setFilterOpen((open) => !open)}
+            aria-expanded={filterOpen}
+            aria-haspopup="dialog"
+            aria-label={copy.filter}
+            className={`inline-flex h-9 sm:h-10 shrink-0 items-center gap-1.5 rounded-xl px-2.5 sm:px-3 text-xs sm:text-sm font-bold transition-colors duration-150 ${
+              hasActiveFilters ? chipActive : chipIdle
+            }`}
+          >
+            <SlidersHorizontal className="h-4 w-4 sm:h-4.5 sm:w-4.5 shrink-0" aria-hidden="true" />
+            {/* The strip already carries a calendar, two arrows and three days.
+                A label here would push the day buttons to ~48px and truncate
+                "Yesterday", so the phone gets the icon alone and the word from
+                `sm` up, where the card is wide enough to spend it. */}
+            <span className="hidden sm:inline">{copy.filter}</span>
+            {hasActiveFilters && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current opacity-80" />}
+          </button>
+
+          {filterOpen && (
+            <>
+              {/* Scrim: catches the tap outside on every screen size, so the
+                  drawer cannot be left open behind a scroll. */}
+              <div
+                role="presentation"
+                onClick={() => setFilterOpen(false)}
+                className="fixed inset-0 z-40 bg-slate-950/20 sm:bg-transparent"
+              />
+              <div
+                role="dialog"
+                aria-label={copy.filterTitle}
+                className={`absolute right-0 top-[calc(100%+0.5rem)] z-50 w-[min(20rem,calc(100vw-2rem))] origin-top-right animate-fadeIn rounded-2xl border p-3 shadow-xl ${
+                  isLight
+                    ? "border-slate-200 bg-white shadow-slate-900/10"
+                    : "border-slate-800 bg-slate-900 shadow-black/40"
+                }`}
+              >
+                <div className="mb-2.5 flex items-center justify-between gap-2">
+                  <span className={`text-sm font-bold ${strong}`}>{copy.filterTitle}</span>
+                  <button
+                    type="button"
+                    onClick={() => setFilterOpen(false)}
+                    aria-label={copy.filterClose}
+                    className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors ${chipIdle}`}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <p className={`mb-1.5 text-[11px] font-semibold uppercase tracking-wide ${muted}`}>
+                  {copy.filterTeams}
+                </p>
+                {hasTeamFilters ? (
+                  <LiveTeamFilterChips
+                    language={language}
+                    isLight={isLight}
+                    value={teamFilter}
+                    counts={teamFilterCounts}
+                    available={teamFilterAvailable}
+                    onChange={setTeamFilter}
+                    layout="stack"
+                  />
+                ) : (
+                  /* Nothing scanned yet: the chips would all be absent and the
+                     heading would sit over empty space. Say why instead. */
+                  <p className={`text-xs leading-relaxed ${muted}`}>{copy.filterNoScans}</p>
+                )}
+
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className={`mt-3 w-full rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
+                      isLight
+                        ? "border-slate-200 text-slate-700 hover:bg-slate-100"
+                        : "border-slate-700 text-slate-200 hover:bg-slate-800"
+                    }`}
+                  >
+                    {copy.filterReset}
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Search + live-only toggle side-by-side on both mobile and desktop */}
@@ -983,15 +1122,6 @@ export const LiveScores = memo(function LiveScores({
           )}
         </div>
       )}
-
-      <LiveTeamFilterChips
-        language={language}
-        isLight={isLight}
-        value={teamFilter}
-        counts={teamFilterCounts}
-        available={teamFilterAvailable}
-        onChange={setTeamFilter}
-      />
 
       {current?.stale && (
         <div
