@@ -201,7 +201,7 @@ QPR | Queens Park Rangers; QPR FC
 ပေါ်တို | FC Porto; Porto
 မာရီတီမို | Maritimo; Marítimo; CS Maritimo
 မိုရေရင်ဆီ | Moreirense; Moreirense FC
-စပိုးတင်းလစ်စဘွန်း | Sporting CP; Sporting Lisbon; Sporting Portugal; Sporting de Portugal
+စပိုးတင်း လစ်စဘွန်း | Sporting CP; Sporting Lisbon; Sporting Portugal; Sporting de Portugal
 အက်စ်တိုရီလ် | Estoril; Estoril Praia; GD Estoril
 
 [Spain LaLiga 2 | LaLiga 2; Spanish La Liga 2; စပိန် လာဂီ - 2; စပိန် လာလီဂါ - 2; စပိန် လာဂီ - ၂; စပိန် လာလီဂါ - ၂]
