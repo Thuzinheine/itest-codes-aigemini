@@ -16,6 +16,7 @@ import { LIVESCORES_BASE } from "../lib/livescores.ts";
 import {
   normalizeRegistryText,
   registryKey,
+  type TeamName,
   type TeamNamesRegistry,
 } from "../lib/team-names-types.ts";
 
@@ -148,15 +149,12 @@ async function main(): Promise<void> {
   const days = daysOfMonth(year, monthNumber);
 
   const registry = JSON.parse(fs.readFileSync(registryFile, "utf8")) as TeamNamesRegistry;
-  const registryByLeague = new Map<string, string[]>();
+  const registryByLeague = new Map<string, TeamName[]>();
   for (const target of FEED_LEAGUES) {
     const entry = registry.leagues.find(
       (league) => registryKey(league.league) === registryKey(target.league)
     );
-    registryByLeague.set(
-      target.league,
-      (entry?.teams ?? []).flatMap((team) => [team.name, ...(team.aliases ?? [])])
-    );
+    registryByLeague.set(target.league, entry?.teams ?? []);
   }
 
   /** Registry league → feed team name → matches played in the month. */
@@ -215,7 +213,9 @@ async function main(): Promise<void> {
   for (const target of FEED_LEAGUES) {
     const bucket = seen.get(target.league) ?? new Map<string, number>();
     const knownKeys = new Set(
-      (registryByLeague.get(target.league) ?? []).map((name) => registryKey(name))
+      (registryByLeague.get(target.league) ?? []).flatMap((team) =>
+        [team.name, ...(team.aliases ?? [])].map((name) => registryKey(name))
+      )
     );
     const rows = [...bucket.entries()].sort(
       (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
@@ -239,9 +239,14 @@ async function main(): Promise<void> {
     );
 
     const feedKeys = new Set(rows.map(([name]) => registryKey(name)));
-    const unseen = (registryByLeague.get(target.league) ?? []).filter(
-      (name) => !feedKeys.has(registryKey(name))
-    );
+    const unseen = (registryByLeague.get(target.league) ?? [])
+      .filter(
+        (team) =>
+          ![team.name, ...(team.aliases ?? [])].some((name) =>
+            feedKeys.has(registryKey(name))
+          )
+      )
+      .map((team) => team.name);
     if (unseen.length) {
       lines.push(`Registry entries not seen this month (first 12): ${unseen.slice(0, 12).join(", ")}`, "");
     }

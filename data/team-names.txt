@@ -13,9 +13,11 @@
 #
 # Source: Google Sheet "iodds" (Leagues / Teams / Aliases)
 # Synced: 2026-12-16
+# LiveScore 2026-11 fixtures (added 2026-12-20) — every club that played in
+# these leagues last month, so the live feed's English names resolve too.
 
 [England Premier League | English Premier League; EPL; အင်္ဂလန် ပရီးမီးယားလိဂ်; ပရီးမီးယားလိဂ်]
-အာဆင်နယ်, အက်စတွန်ဗီလာ, ဘုန်းမောက်, ဘရန့်ဖို့ဒ်, ဘရိုက်တန်, ဘာန်လေ, ချဲလ်ဆီး, ခရစ္စတယ် ပဲလေ့စ်, အဲဗာတန်, ဖူလ်ဟမ်, လိဒ်စ် ယူနိုက်တက်, လီဗာပူး, မန်ချက်စတာ စီးတီး, မန်ချက်စတာ ယူနိုက်တက်, နယူးကာဆယ် ယူနိုက်တက်, နော်တင်ဟမ် ဖောရက်စ်, ဆန်းဒါးလန်း, တော့တင်ဟမ် ဟော့စပါး, ဝက်စ်ဟမ်း ယူနိုက်တက်, ဝုဗ်ဗာဟမ်တန်, ကိုဗင်ထရီ, ဟူးစ်တီး
+အာဆင်နယ်, အက်စတွန်ဗီလာ, ဘုန်းမောက်, ဘရန့်ဖို့ဒ်, ဘရိုက်တန်, ဘာန်လေ, ချဲလ်ဆီး, ခရစ္စတယ် ပဲလေ့စ်, အဲဗာတန်, ဖူလ်ဟမ်, လိဒ်စ် ယူနိုက်တက်, လီဗာပူး, မန်ချက်စတာ စီးတီး, မန်ချက်စတာ ယူနိုက်တက်, နယူးကာဆယ် ယူနိုက်တက်, နော်တင်ဟမ် ဖောရက်စ်, ဆန်းဒါးလန်း, တော့တင်ဟမ် ဟော့စပါး, ဝက်စ်ဟမ်း ယူနိုက်တက်, ဝုဗ်ဗာဟမ်တန်, ကိုဗင်ထရီ, ဟူးစ်တီး, အစ်ပ်စ်ဝစ်ချ် တောင်း
 အာဆင်နယ် | Arsenal; Arsenal FC; Gunners; အာဆင်နယ် FC; ဂန်းနားများ
 အက်စတွန်ဗီလာ | Aston Villa; Aston Villa FC; Villa; ဗီလာ; အက်စတွန်ဗီလာ FC
 ဘုန်းမောက် | Bournemouth; AFC Bournemouth; Bournemouth FC; Cherries; ဘုန်းမောက် FC
@@ -38,21 +40,36 @@
 ဝုဗ်ဗာဟမ်တန် | Wolverhampton Wanderers; Wolves; Wolverhampton Wanderers FC; Wolverhampton; ဝုဗ်ဗာဟမ်တန် ဝန်ဒါးရားစ်; ဝုလ်ဗ်စ်
 ကိုဗင်ထရီ | Coventry; Coventry City; Coventry City FC; ကိုဗင်ထရီ FC
 ဟူးစ်တီး | Hull City; Hull; Hull City FC; ဟူးစ်တီး FC
+အစ်ပ်စ်ဝစ်ချ် တောင်း | Ipswich Town; Ipswich; Ipswich Town FC
 
 #
 # Printed local-sheet leagues (added 2026-12-19) — the league line carries
 # the Burmese header as printed, so the league matches before the teams do.
 [Italy Serie A | Serie A; Italian Serie A; အီတလီ စီးရီးအေ; စီးရီးအေ]
-ဆက်ဆော်လီ, ပါးမား, AC မီလန်, ကိုမို, ရိုးမား, ဂျူဗင်တပ်
+ဆက်ဆော်လီ, ပါးမား, AC မီလန်, ကိုမို, ရိုးမား, ဂျူဗင်တပ်, အတာလန်တာ, ဘိုလော့ဂနာ, ကာဂလီယာရီ, ဖီအိုရင်တီးနား, ဖရိုစီနိုနေး, ဂျီနိုအာ, အင်တာမီလန်, လာဇီယို, လက်ချီ, မွန်ဇာ, နာပိုလီ, တိုရီနို, အူဒီနေဆီး, ဗင်နီဇီယာ
 ဆက်ဆော်လီ | Sassuolo; Sassuolo Calcio
 ပါးမား | Parma; Parma Calcio
 AC မီလန် | AC; AC Milan; Milan; အေစီမီလန်
 ကိုမို | Como; Como 1907
 ရိုးမား | Roma; AS Roma
 ဂျူဗင်တပ် | Juventus; Juve
+အတာလန်တာ | Atalanta; Atalanta BC
+ဘိုလော့ဂနာ | Bologna; Bologna FC
+ကာဂလီယာရီ | Cagliari; Cagliari Calcio
+ဖီအိုရင်တီးနား | Fiorentina; ACF Fiorentina
+ဖရိုစီနိုနေး | Frosinone; Frosinone Calcio
+ဂျီနိုအာ | Genoa; Genoa CFC
+အင်တာမီလန် | Inter; Inter Milan; Internazionale
+လာဇီယို | Lazio; SS Lazio
+လက်ချီ | Lecce; US Lecce
+မွန်ဇာ | Monza; AC Monza
+နာပိုလီ | Napoli; SSC Napoli
+တိုရီနို | Torino; FC Torino
+အူဒီနေဆီး | Udinese; Udinese Calcio
+ဗင်နီဇီယာ | Venezia; Venezia FC
 
 [Spain La Liga | La Liga; Spanish La Liga; စပိန် လာလီဂါ; လာလီဂါ]
-ဆီးဗီးလား, ရေဆင်း, ဗလင်စီယာ, အစ်ပန်နီယို, အီသာဆူနာ, ဗီလာရီးရဲလ်, ဘာစီလိုနာ, ဆိုဆီဒက်
+ဆီးဗီးလား, ရေဆင်း, ဗလင်စီယာ, အစ်ပန်နီယို, အီသာဆူနာ, ဗီလာရီးရဲလ်, ဘာစီလိုနာ, ဆိုဆီဒက်, ဒက်ပေါ်တီဗို လာကိုရူးညာ, အယ်လ်ချီ, ဂျီတာဖေ, အိုဆာဆူနာ, ရေးစင်း ဆန်တန်ဒါ, ရီးရဲလ် မက်ဒရစ်, အက်တလက်တီကို မက်ဒရစ်, ဆယ်လ်တာ ဗီဂို, အာလာဗက်စ်, လီဗန်တီ, မာလာဂါ, ရီးရဲလ် ဘီတစ်
 ဆီးဗီးလား | Sevilla; Sevilla FC
 ရေဆင်း | Rayo Vallecano; Rayo
 ဗလင်စီယာ | Valencia; Valencia CF
@@ -61,21 +78,42 @@ AC မီလန် | AC; AC Milan; Milan; အေစီမီလန်
 ဗီလာရီးရဲလ် | Villarreal; Villarreal CF
 ဘာစီလိုနာ | Barcelona; FC Barcelona; Barca
 ဆိုဆီဒက် | Real Sociedad; Sociedad
+ဒက်ပေါ်တီဗို လာကိုရူးညာ | Deportivo A Coruna; Deportivo La Coruna; Deportivo; La Coruna
+အယ်လ်ချီ | Elche; Elche CF
+ဂျီတာဖေ | Getafe; Getafe CF
+အိုဆာဆူနာ | Osasuna; CA Osasuna
+ရေးစင်း ဆန်တန်ဒါ | Racing Santander; Real Racing Santander; Racing
+ရီးရဲလ် မက်ဒရစ် | Real Madrid; Real Madrid CF; Madrid
+အက်တလက်တီကို မက်ဒရစ် | Atletico Madrid; Atlético Madrid; Atletico; Atleti
+ဆယ်လ်တာ ဗီဂို | Celta Vigo; Celta; RC Celta
+အာလာဗက်စ် | Deportivo Alaves; Alaves; Deportivo Alavés; Alavés
+လီဗန်တီ | Levante; Levante UD
+မာလာဂါ | Malaga; Málaga; Malaga CF
+ရီးရဲလ် ဘီတစ် | Real Betis; Betis; Real Betis Balompie
 
 [Germany Bundesliga 1 | Bundesliga; Germany Bundesliga; ဂျာမန် ဘွန်ဒက်လီဂါ - ၁; ဂျာမန် ဘွန်ဒက်လီဂါ - 1; ဂျာမန် ဘွန်ဒက်လီဂါ]
-အော့စဘတ်, ပီတာဘွန်း, လေဗာကူဆင်, ဖရန့်ဖတ်, မိန်း, ကိုလုံး, အံမားဘတ်, ဟာမ့်ဘတ်, RB လစ်ဇီ, ဒေ့မန်
+အော့စဘတ်, ပီတာဘွန်း, လေဗာကူဆင်, ဖရန့်ဖတ်, မိန်း, ကိုလုံး, အံမားဘတ်, ဟာမ့်ဘတ်, RB လစ်ဇီ, ဒေ့မန်, ယူနီယံ ဘာလင်, ဘိုင်ယန်မြူးနစ်, ဘော်ရူးဆီးယား မန်ချင်ဂလတ်ဘတ်, အယ်လ်ဗာ့စ်ဘတ်, ဖရိုက်ဘာ့ဂ်, ဟော့ဖင်ဟိုင်, ရှာလ်ကေ 04, စတုဂတ်, ဗါဒါး ဘရီမင်
 အော့စဘတ် | Augsburg; FC Augsburg
 ပီတာဘွန်း | Paderborn; SC Paderborn
 လေဗာကူဆင် | Leverkusen; Bayer Leverkusen
 ဖရန့်ဖတ် | Frankfurt; Eintracht Frankfurt
 မိန်း | Mainz; Mainz 05
-ကိုလုံး | Köln; FC Köln; Cologne
-ဟာမ့်ဘတ် | Hamburg; HSV
+ကိုလုံး | Köln; FC Köln; Cologne; FC Cologne
+ဟာမ့်ဘတ် | Hamburg; HSV; Hamburger SV
 RB လစ်ဇီ | RB Leipzig; Leipzig
 ဒေ့မန် | Dortmund; Borussia Dortmund
+ယူနီယံ ဘာလင် | Union Berlin; 1. FC Union Berlin; Union
+ဘိုင်ယန်မြူးနစ် | Bayern Munich; Bayern; FC Bayern; Bayern München
+ဘော်ရူးဆီးယား မန်ချင်ဂလတ်ဘတ် | Borussia M'gladbach; Borussia Monchengladbach; Borussia Mönchengladbach; Mönchengladbach; Gladbach
+အယ်လ်ဗာ့စ်ဘတ် | Elversberg; SV Elversberg
+ဖရိုက်ဘာ့ဂ် | Freiburg; SC Freiburg
+ဟော့ဖင်ဟိုင် | Hoffenheim; TSG Hoffenheim
+ရှာလ်ကေ 04 | Schalke 04; Schalke; FC Schalke 04
+စတုဂတ် | VfB Stuttgart; Stuttgart
+ဗါဒါး ဘရီမင် | Werder Bremen; Werder; SV Werder Bremen
 
 [Germany Bundesliga 2 | 2. Bundesliga; Bundesliga 2; ဂျာမန် ဘွန်ဒက်လီဂါ - ၂; ဂျာမန် ဘွန်ဒက်လီဂါ - 2]
-စိန့်ပေါ်လီ, ဟာသာဘာလင်, ကာလ်စရူး, ဒရက်စ်ဒန်, ဝုဖ်ဘတ်, ဘီလီဖီး, ဘိုချမ်, မာဒ်ဘတ်
+စိန့်ပေါ်လီ, ဟာသာဘာလင်, ကာလ်စရူး, ဒရက်စ်ဒန်, ဝုဖ်ဘတ်, ဘီလီဖီး, ဘိုချမ်, မာဒ်ဘတ်, နူရင်ဘာ့ဂ်, ဂရွိုက်သာ ဖူသ်, ဟန်နိုဗာ 96, ဟိုလ်စတိုင်း ကီးလ်, ဒါရ်မ်စတက်, အိုင်းထရာ့ချ် ဘရောင်းစ်ဝိုက်, အင်နာဂျီ ကော့ဘတ်စ်, ဟိုက်ဒင်ဟိုင်, ကိုင်ဇာစ်လောက်တန်, အော့စ်နာဘရု, ဝုဖ်စ်ဘာ့ဂ်
 စိန့်ပေါ်လီ | St. Pauli; St Pauli
 ဟာသာဘာလင် | Hertha Berlin; Hertha BSC; Hertha
 ကာလ်စရူး | Karlsruhe; Karlsruher SC
@@ -83,10 +121,23 @@ RB လစ်ဇီ | RB Leipzig; Leipzig
 ဘီလီဖီး | Bielefeld; Arminia Bielefeld
 ဘိုချမ် | Bochum; VfL Bochum
 မာဒ်ဘတ် | Magdeburg; 1. FC Magdeburg
+နူရင်ဘာ့ဂ် | 1. FC Nuremberg; Nuremberg; Nürnberg; 1. FC Nürnberg
+ဂရွိုက်သာ ဖူသ် | Greuther Furth; Greuther Fürth; SpVgg Greuther Furth
+ဟန်နိုဗာ 96 | Hannover 96; Hannover
+ဟိုလ်စတိုင်း ကီးလ် | Holstein Kiel; Kiel
+ဒါရ်မ်စတက် | Darmstadt; SV Darmstadt 98
+အိုင်းထရာ့ချ် ဘရောင်းစ်ဝိုက် | Eintracht Braunschweig; Braunschweig
+အင်နာဂျီ ကော့ဘတ်စ် | Energie Cottbus; Cottbus
+ဟိုက်ဒင်ဟိုင် | FC Heidenheim; Heidenheim; 1. FC Heidenheim
+ကိုင်ဇာစ်လောက်တန် | Kaiserslautern; 1. FC Kaiserslautern
+အော့စ်နာဘရု | VfL Osnabrück; Osnabruck; Osnabrück
+ဝုဖ်စ်ဘာ့ဂ် | Wolfsburg; VfL Wolfsburg
 
 [England Championship | Championship; အင်္ဂလန် ချန်ပီယံရှစ်; ချန်ပီယံရှစ်]
-ဘာမင်ဂမ်, ဝက်ဟမ်း, ဘရစ်စတိုမီးတီး, ကာဒစ်, မီးဝေါ, ချာတန်, ဆွမ်ဆီး, ပရက်စတန်, ဝတ်ဖို့ဒ်, ဘော်တန်, ဘန်လေ, စတုတ်စီးတီး, ဒါဗီ, လင်ကွန်းစီးတီး, မိဒယ်ဘရောဝ်, ပို့စမောက်, နော့ဝှစ်, နော့ဝှစ်ဘတန်, ဆောက်သလ်ပတန်, ဘလက္ခဘန်း, ဝရက်ဟမ်း, QPR
+ဘာမင်ဂမ်, ဝက်ဟမ်း, ဘရစ်စတုမီးတီး, ကာဒစ်, မီးဝေါ, ချာတန်, ဆွမ်ဆီး, ပရက်စတန်, ဝတ်ဖို့ဒ်, ဘော်တန်, ဘန်လေ, စတုတ်စီးတီး, ဒါဗီ, လင်ကွန်းစီးတီး, မိဒယ်ဘရောဝ်, ပို့စမောက်, နော့ဝှစ်, နော့ဝှစ်ဘတန်, ဆောက်သလ်ပတန်, ဘလက္ခဘန်း, ဝရက်ဟမ်း, QPR, ရှက်ဖီးလ် ယူနိုက်တက်, ဝက်စ်ဘရော့ဝစ် အယ်လ်ဘီယွန်, ဝုလ်ဗ်စ်
 ဘာမင်ဂမ် | Birmingham; Birmingham City
+ဘရစ်စတုမီးတီး | Bristol City; Bristol
+ကာဒစ် | Cardiff City; Cardiff
 မီးဝေါ | Millwall; Millwall FC
 ချာတန် | Charlton; Charlton Athletic
 ဆွမ်ဆီး | Swansea; Swansea City
@@ -104,33 +155,118 @@ RB လစ်ဇီ | RB Leipzig; Leipzig
 ဆောက်သလ်ပတန် | Southampton; Saints
 ဘလက္ခဘန်း | Blackburn; Blackburn Rovers
 ဝရက်ဟမ်း | Wrexham; Wrexham AFC
+ဝက်ဟမ်း | West Ham United; West Ham; West Ham Utd; ဝက်စ်ဟမ်း
 QPR | Queens Park Rangers; QPR FC
+ရှက်ဖီးလ် ယူနိုက်တက် | Sheffield United; Sheffield Utd; Blades
+ဝက်စ်ဘရော့ဝစ် အယ်လ်ဘီယွန် | West Bromwich Albion; West Brom; WBA
+ဝုလ်ဗ်စ် | Wolves; Wolverhampton Wanderers; Wolverhampton
 
 [Netherlands Eredivisie | Eredivisie; ဟော်လန် လီဂါ; ဒတ်ခ်ျ လီဂါ]
-အိတ်ဇယ်ဆီယာ, အယ်ခမာ, ဖော့ကျူနာစီတက်, ရိုသာဒမ်, ဥဒရက်, ဟီရန်ဗင်း
+အိတ်ဇယ်ဆီယာ, အယ်ခမာ, ဖော့ကျူနာစီတက်, ရိုသာဒမ်, ဥဒရက်, ဟီရန်ဗင်း, အေဒီအို ဒန်ဟာ့ဂ်, ဂရိုနင်ဂန်, တွင့်တေး, ပီအီးစီ ဇ်ဝေါလ်, တယ်လ်စတား, အာဂျက်စ်, အေဇက် အာလ်ခမာ, ကမ်ဘူး, ဖီယေးနုတ်, ဂိုးအဟက် အီဂယ်စ်, အင်န်အီးစီ နိုက်မီဂန်, ပီအက်စ်ဗီ အိုက်န်ဟိုဗင်, ဝီလမ် ၂
 အိတ်ဇယ်ဆီယာ | Excelsior; Excelsior Rotterdam
 အယ်ခမာ | Almere City; Almere
 ဖော့ကျူနာစီတက် | Fortuna Sittard; Fortuna
 ရိုသာဒမ် | Sparta Rotterdam; Sparta
 ဥဒရက် | Utrecht; FC Utrecht
 ဟီရန်ဗင်း | Heerenveen; SC Heerenveen
+အေဒီအို ဒန်ဟာ့ဂ် | ADO Den Haag; Den Haag; ADO
+ဂရိုနင်ဂန် | FC Groningen; Groningen
+တွင့်တေး | FC Twente; Twente
+ပီအီးစီ ဇ်ဝေါလ် | PEC Zwolle; Zwolle
+တယ်လ်စတား | Telstar; SC Telstar
+အာဂျက်စ် | Ajax; AFC Ajax
+အေဇက် အာလ်ခမာ | AZ Alkmaar; AZ; Alkmaar
+ကမ်ဘူး | Cambuur; SC Cambuur
+ဖီယေးနုတ် | Feyenoord; Feyenoord Rotterdam
+ဂိုးအဟက် အီဂယ်စ် | Go Ahead Eagles; Go Ahead
+အင်န်အီးစီ နိုက်မီဂန် | NEC Nijmegen; NEC; Nijmegen
+ပီအက်စ်ဗီ အိုက်န်ဟိုဗင် | PSV Eindhoven; PSV; Eindhoven
+ဝီလမ် ၂ | Willem II; Willem II Tilburg
 
 [Portugal Primeira Liga | Primeira Liga; ပေါ်တူဂီလီဂါ; ပေါ်တူဂီ လီဂါ]
-အယ်ဗာကာ, စီဇင်တီ, အေရီကာ, ကားဆာ
+အယ်ဗာကာ, စီဇင်တီ, အေရီကာ, ကားဆာ, အာကာဒီးမိုကို ဗီဆေး, ဘင်ဖီကာ, ဖာမာလီကာအို, ဂျစ်လ် ဗီဆန်တီ, နာစီယိုနယ်, ရီယို အေဗီ, ဆန်တာ ကလာရာ, ဘရာဂါ, ဗီတိုရီယာ ဂီမာရေး, အက်စထရယ်လာ ဒါ အာမာဒိုရာ, ပေါ်တို, မာရီတီမို, မိုရေရင်ဆီ, စပိုးတင်း လစ်စဘွန်း, အက်စ်တိုရီလ်
 အယ်ဗာကာ | Alverca; FC Alverca
 အေရီကာ | Arouca; FC Arouca
 ကားဆာ | Casa Pia; Casa Pia AC
+အာကာဒီးမိုကို ဗီဆေး | Academico Viseu; Académico de Viseu; Viseu
+ဘင်ဖီကာ | Benfica; SL Benfica
+ဖာမာလီကာအို | Famalicao; Famalicão; FC Famalicao
+ဂျစ်လ် ဗီဆန်တီ | Gil Vicente; Gil Vicente FC
+နာစီယိုနယ် | Nacional; CD Nacional; Nacional Madeira
+ရီယို အေဗီ | Rio Ave; Rio Ave FC
+ဆန်တာ ကလာရာ | Santa Clara; CD Santa Clara
+ဘရာဂါ | SC Braga; Braga
+ဗီတိုရီယာ ဂီမာရေး | Vitoria de Guimaraes; Vitória de Guimarães; Guimaraes; Vitoria SC
+အက်စထရယ်လာ ဒါ အာမာဒိုရာ | CF Estrela da Amadora; Estrela da Amadora; Estrela
+ပေါ်တို | FC Porto; Porto
+မာရီတီမို | Maritimo; Marítimo; CS Maritimo
+မိုရေရင်ဆီ | Moreirense; Moreirense FC
+စပိုးတင်းလစ်စဘွန်း | Sporting CP; Sporting Lisbon; Sporting Portugal; Sporting de Portugal
+အက်စ်တိုရီလ် | Estoril; Estoril Praia; GD Estoril
 
 [Spain LaLiga 2 | LaLiga 2; Spanish La Liga 2; စပိန် လာဂီ - 2; စပိန် လာလီဂါ - 2; စပိန် လာဂီ - ၂; စပိန် လာလီဂါ - ၂]
-ဆာဘာဒဲ, လာပါးမား, စီယုတာ, အိုဘာ, ဘားရ်စ်, ကိုယိုနာ, အယ်မာရီးယား, ဗယ်လာ့ရ်လစ်
+ဆာဘာဒဲ, လာပါးမား, စီယုတာ, အိုဘာ, ဘားရ်စ်, ကိုယိုနာ, အယ်မာရီးယား, ဗယ်လာ့ရ်လစ်, အာလ်ဘာစီတီ, ဘာဂို့စ်, ကာဒစ်, အယ်လ်ဒန်ဆီ, ကော်ဒိုဘာ, အိုင်ဘာ, အန်ဒိုရာ, ဂျီရိုနာ, ဂရာနာဒါ, လီဂါနက်စ်, မာယောကာ, အိုဗီဒို, ရီးရဲလ် ဆိုစီဒက် B, ဆယ်လ်တာ ဗီဂို B, စပိုးတင် ဂီဂျွန်, တီနာရီဖီ, ကာစတယ်လွန်
+ဆာဘာဒဲ | Sabadell; CE Sabadell
+လာပါးမား | Las Palmas; UD Las Palmas
+စီယုတာ | AD Ceuta FC; Ceuta; AD Ceuta
 အယ်မာရီးယား | Almeria; UD Almeria
+ဗယ်လာ့ရ်လစ် | Real Valladolid; Valladolid
+အာလ်ဘာစီတီ | Albacete; Albacete Balompie
+ဘာဂို့စ် | Burgos CF; Burgos
+ကာဒစ် | Cadiz; Cádiz; Cadiz CF
+အယ်လ်ဒန်ဆီ | CD Eldense; Eldense
+ကော်ဒိုဘာ | Cordoba; Córdoba; Cordoba CF
+အိုင်ဘာ | Eibar; SD Eibar
+အန်ဒိုရာ | FC Andorra; Andorra
+ဂျီရိုနာ | Girona; Girona FC
+ဂရာနာဒါ | Granada; Granada CF
+လီဂါနက်စ် | Leganes; Leganés; CD Leganes
+မာယောကာ | Mallorca; RCD Mallorca
+အိုဗီဒို | Real Oviedo; Oviedo
+ရီးရဲလ် ဆိုစီဒက် B | Real Sociedad B; Real Sociedad II; Sociedad B
+ဆယ်လ်တာ ဗီဂို B | Celta Vigo B; Celta B
+စပိုးတင် ဂီဂျွန် | Sporting Gijon; Sporting de Gijón; Gijon
+တီနာရီဖီ | Tenerife; CD Tenerife
+ကာစတယ်လွန် | Castellon; CD Castellon
 
 [Belgium Pro League | Belgian Pro League; ဘယ်လ်ဂျီယမ်လီဂါ; ဘယ်လ်ဂျင်မ်လီဂါ; ဘယ်လ်ဂျီယမ် လီဂါ]
-ဘီဘာရင်, မီချယ်လင်း, ဆာကယ်ဘရူဂျက်, ဝါရီဂျန်, ချာလီယို, ရေဆင်းဂျူ့န်, လွဒ်မယ်, RAAL
+ဘီဘာရင်, မီချယ်လင်း, ဆာကယ်ဘရူဂျက်, ဝါရီဂျန်, ချာလီယို, ရေဆင်းဂျူ့န်, လွဒ်မယ်, RAAL, ဂန့်, ကော်ထရိုက်, အိုဟာဗာလီ လူဗန်, အန့်တွပ်ပ်, စိန့်ထရွိုက်ဒင်, အန်ဒါလက်ခ်, ကလပ် ဘရူဂျ်, ဂန့်ခ်, စတန်ဒါ လီအ့ဂျ်, ဝက်စ်တာလို
 မီချယ်လင်း | Mechelen; KV Mechelen
 ဆာကယ်ဘရူဂျက် | Cercle Brugge
 ချာလီယို | Charleroi; Sporting Charleroi
 RAAL | RAAL La Louviere
+ဘီဘာရင် | SK Beveren; Beveren
+ဝါရီဂျန် | Zulte Waregem; Waregem
+ရေဆင်းဂျူ့န် | Union St.Gilloise; Union Saint-Gilloise; Union SG
+လွဒ်မယ် | Lommel; Lommel SK
+ဂန့် | Gent; KAA Gent; Ghent
+ကော်ထရိုက် | Kortrijk; KV Kortrijk
+အိုဟာဗာလီ လူဗန် | Oud-Heverlee Leuven; OH Leuven; Leuven
+အန့်တွပ်ပ် | Royal Antwerp; Antwerp; Royal Antwerp FC
+စိန့်ထရွိုက်ဒင် | St.Truiden; Sint-Truiden; STVV
+အန်ဒါလက်ခ် | Anderlecht; RSC Anderlecht
+ကလပ် ဘရူဂျ် | Club Brugge; Brugge; Club Brugge KV
+ဂန့်ခ် | Genk; KRC Genk
+စတန်ဒါ လီအ့ဂျ် | Standard Liege; Standard Liège; Standard
+ဝက်စ်တာလို | Westerlo; KVC Westerlo
 
 [Turkey Super Lig | Süper Lig; တူရကီ စူပါလိဂ်; တူရကီ စူပါ လိဂ်]
-ကိုရာစူပန်း, အီးယူစွန်း, အစ္စတန်ဘူ, အာလူးရန့်စ်ဘွန်း
+ကိုရာစူပန်း, အီးယူစွန်း, အစ္စတန်ဘူ, အာလူးရန့်စ်ဘွန်း, အာလန်ယာစပို, အမေ့ စပိုတစ်, ဘီရှစ်တက်ရှ်, ဂါဇီအန်တက်, ဂင်ချ်လာ ဘာလစ်ဂီ, အစ္စတန်ဘူလ် ဘာဆာခ်ရှီဟာ, ကဆင်ပါရှာ, ဆမ်ဆွန်စပို, တဘူဇွန်စပို, ချိုရမ် FK, အာဇူရမ်စပို, ဖီနာဘာချီ, ဂါလာတာဆာရေး, ဂိုးဇတီပီ, ကိုဂျာအယ်လီစပို, ကိုန်ညာစပို, ရီဇီစပို
+အီးယူစွန်း | Eyupspor; Eyüpspor; Eyup
+အာလန်ယာစပို | Alanyaspor; Alanya
+အမေ့ စပိုတစ် | Amed Sportif; Amedspor; Amed
+ဘီရှစ်တက်ရှ် | Beşiktaş; Besiktas
+ဂါဇီအန်တက် | Gaziantep FK; Gaziantep
+ဂင်ချ်လာ ဘာလစ်ဂီ | Gençlerbirliği; Genclerbirligi
+အစ္စတန်ဘူလ် ဘာဆာခ်ရှီဟာ | İstanbul Başakşehir; Istanbul Basaksehir; Basaksehir
+ကဆင်ပါရှာ | Kasımpaşa; Kasimpasa
+ဆမ်ဆွန်စပို | Samsunspor; Samsun
+တဘူဇွန်စပို | Trabzonspor; Trabzon
+ချိုရမ် FK | Corum FK; Çorum FK; Corum
+အာဇူရမ်စပို | Erzurumspor FK; Erzurumspor; Erzurum
+ဖီနာဘာချီ | Fenerbahçe; Fenerbahce; Fener
+ဂါလာတာဆာရေး | Galatasaray; Gala
+ဂိုးဇတီပီ | Goztepe; Göztepe
+ကိုဂျာအယ်လီစပို | Kocaelispor; Kocaeli
+ကိုန်ညာစပို | Konyaspor; Konya
+ရီဇီစပို | Rizespor; Rize
