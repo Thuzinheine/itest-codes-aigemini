@@ -161,8 +161,32 @@ export function parseJsonStrict(rawText: string, contextLabel: string) {
  * "3=" → "3 =", "=-" → "= -". Decimal / Asian-handicap forms ("-0.5",
  * "0/0.5", "2.5/3") are left untouched.
  */
+const FULLWIDTH_SIGN_MAP: Record<string, string> = {
+  "\uFF0B": "+",
+  "\uFF0D": "-",
+  "\uFF1D": "=",
+  "\uFF0E": ".",
+  "\u2212": "-",
+  "\u2012": "-",
+  "\u2013": "-",
+  "\u2014": "-",
+};
+
+/**
+ * Folds full-width digits/signs and Unicode dashes into sheet notation.
+ *
+ * `normalizeMyanmarDigits` covers Myanmar digits (U+1040–U+1049) only. Some
+ * scanners emit full-width ASCII ("２＋６５"), which compares unequal to
+ * "2 +65" and silently drops the odds cell, so both are folded here.
+ */
+function foldWidthCharacters(raw: string): string {
+  return raw
+    .replace(/[\uFF10-\uFF19]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/[\uFF0B\uFF0D\uFF1D\uFF0E\u2212\u2012\u2013\u2014]/g, (ch) => FULLWIDTH_SIGN_MAP[ch] || ch);
+}
+
 export function normalizeOddsToken(raw: string): string {
-  const value = normalizeMyanmarDigits(raw).replace(/\u2212/g, "-").replace(/\s+/g, " ").trim();
+  const value = foldWidthCharacters(normalizeMyanmarDigits(raw)).replace(/\s+/g, " ").trim();
   if (!value) return "";
   const zeroWater = value.match(/^(\d+|=)\s*([+\-=])$/);
   if (zeroWater) return `${zeroWater[1]} ${zeroWater[2]}`;
@@ -205,6 +229,68 @@ export function cleanClockOnly(raw: unknown): string {
   const withoutLabel = value.replace(/^[^:\d]*:\s*/, "").trim() || value;
   const clock = withoutLabel.replace(/\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}/g, " ").replace(/\s+/g, " ").trim();
   return clock || withoutLabel;
+}
+
+/** Base goals of a Burmese odds token: "=" → 0, "2 +65" → 2, else null. */
+function parsedOddsBase(token: string): number | null {
+  const match = String(token ?? "").match(/^(=|\d{1,2})(?:\s|[+\-=]|$)/);
+  if (!match) return null;
+  if (match[1] === "=") return 0;
+  const value = Number(match[1]);
+  return Number.isFinite(value) ? value : null;
+}
+
+/**
+ * When OCR drops one cell of a local row, the neighbouring value slides into
+ * the wrong column (G ↑ into Body 1, or G ↓ into Body 2). The base-goal number
+ * is the tell: a slid value matches the base of the opposite line, not the
+ * base of its own market partner. These guards move the value back.
+ */
+function repairLocalOddsColumns(cells: {
+  handicap: string;
+  awayOdds: string;
+  goalLine: string;
+  goalDown: string;
+}): { handicap: string; awayOdds: string; goalLine: string; goalDown: string } {
+  let { handicap, awayOdds, goalLine, goalDown } = cells;
+
+  // Body 1 dropped → G ↑ slid into handicap.
+  if (!goalLine && handicap && awayOdds && goalDown) {
+    const hBase = parsedOddsBase(handicap);
+    const aBase = parsedOddsBase(awayOdds);
+    const gdBase = parsedOddsBase(goalDown);
+    if (
+      hBase !== null &&
+      aBase !== null &&
+      gdBase !== null &&
+      Math.abs(hBase - aBase) >= 2 &&
+      Math.abs(hBase - gdBase) <= 1
+    ) {
+      goalLine = handicap;
+      handicap = "";
+    }
+  }
+
+  // Body 2 dropped → G ↓ slid into awayOdds. Only move it when the two Body
+  // bases differ by at least two goals: Body lines can legitimately differ by
+  // one, so a smaller gap is not proof of a missing cell.
+  if (goalLine && awayOdds && !goalDown && handicap) {
+    const gBase = parsedOddsBase(goalLine);
+    const aBase = parsedOddsBase(awayOdds);
+    const hBase = parsedOddsBase(handicap);
+    if (
+      gBase !== null &&
+      aBase !== null &&
+      hBase !== null &&
+      gBase === aBase &&
+      Math.abs(hBase - aBase) >= 2
+    ) {
+      goalDown = awayOdds;
+      awayOdds = "";
+    }
+  }
+
+  return { handicap, awayOdds, goalLine, goalDown };
 }
 
 /**
@@ -250,6 +336,9 @@ export function normalizeScannedMatches(
       if (!goalLine && overOdds) {
         goalLine = overOdds;
       }
+      handicap = normalizeOddsToken(handicap);
+      awayOdds = normalizeOddsToken(awayOdds);
+      goalLine = normalizeOddsToken(goalLine);
       overOdds = goalLine;
       underOdds = "";
       goalDown = "";
@@ -263,6 +352,11 @@ export function normalizeScannedMatches(
       awayOdds = normalizeOddsToken(awayOdds);
       goalLine = normalizeOddsToken(goalLine);
       goalDown = normalizeOddsToken(goalDown);
+      const repaired = repairLocalOddsColumns({ handicap, awayOdds, goalLine, goalDown });
+      handicap = repaired.handicap;
+      awayOdds = repaired.awayOdds;
+      goalLine = repaired.goalLine;
+      goalDown = repaired.goalDown;
     }
 
     const arrowPicked = homeHasArrow || awayHasArrow;
@@ -292,15 +386,16 @@ export function normalizeScannedMatches(
   });
 }
 
-const PIPE_BLANK_RE = /^(?:\(blank\)|blank|empty|n\/a|none|—|–)$/i;
+const PIPE_BLANK_RE = /^\(?\s*(?:blank|empty|n\/a|none|[-—–])\s*\)?$/i;
 const PIPE_ARROW_RE = /[↑▲^⇧⬆]/g;
-const PIPE_TIME_RE = /^\d{1,2}:\d{2}(?:\s*(?:am|pm))?$/i;
+// Accepts "8.30 PM" and "၆:၀၀ နာရီ" as well as the plain "6:00 PM": the model
+// prints all three, and a rejected time makes the whole row unparseable.
+const PIPE_TIME_RE = /^\(?\s*\d{1,2}\s*[:.]\s*\d{2}(?:\s*(?:am|pm|နာရီ))?\s*\)?$/i;
 const PIPE_ODDS_RE = /^(?:=|\d{1,2})\s*(?:[+\-=]\s*(?:\d{1,3}|=)?)$|^=$/;
 const PIPE_DATE_LINE_RE = /^\s*\(?\s*\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\s*\)?/;
 
 function cleanPipeCell(raw: string): string {
-  const val = String(raw ?? "")
-    .replace(/\u2212/g, "-")
+  const val = foldWidthCharacters(normalizeMyanmarDigits(String(raw ?? "")))
     .replace(/\s+/g, " ")
     .trim();
   if (!val || PIPE_BLANK_RE.test(val)) return "";

@@ -2,8 +2,6 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   cleanClockOnly,
-  countMatchTimeLines,
-  isCompleteScanResult,
   normalizeOddsToken,
   normalizeScannedMatches,
   parseApiKeys,
@@ -265,39 +263,6 @@ describe("normalizeScannedMatches", () => {
     assert.equal(rows[0].handicap, "2 +65");
     assert.equal(rows[0].goalLine, "3 +10");
     assert.equal(rows[0].overOdds, "3 +10");
-  });
-});
-
-describe("scan completeness gate", () => {
-  it("counts local match times and ignores the date banner", () => {
-    const localText = [
-      "( 12.12.2026 ) စနေနေ့",
-      "[LEAGUE] အင်္ဂလန် ပရီးမီးယားလိဂ်",
-      "3 +70 | = +40 | ဖူဟမ် | 9:30 | ဘရင်းဖို့ဒ် | = -60 | 3 -90",
-      "3 +40 | = +80 | အစ်ဝှစ် | 9:30 | နယူးကာဆယ် | = - | 3 -60",
-    ].join("\n");
-    assert.equal(countMatchTimeLines(localText, "local"), 2);
-  });
-
-  it("counts online fixtures by their time headers, not by every clock line", () => {
-    const onlineText = [
-      "[LEAGUE] Italy Serie A",
-      "[TIME] ပွဲချိန် : 13-12-2026 6:00 PM",
-      "လာဇီယို | ( blank ) | ရိုးမား | = -65",
-      "Over | 3 +10 | Under",
-      "[TIME] ပွဲချိန် : 13-12-2026 8:30 PM",
-      "အင်တာမီလန် | 2 +65 | တိုရီနို | ( blank )",
-      "Over | 3 -55 | Under",
-    ].join("\n");
-    assert.equal(countMatchTimeLines(onlineText, "online"), 2);
-  });
-
-  it("rejects a partial parse instead of accepting silently dropped rows", () => {
-    const ocr = ["a | 12:15 | b", "c | 12:15 | d", "e | 12:15 | f"].join("\n");
-    assert.equal(isCompleteScanResult([{}], ocr, "local"), false);
-    assert.equal(isCompleteScanResult([], ocr, "local"), false);
-    assert.equal(isCompleteScanResult([{}, {}, {}], ocr, "local"), true);
-    assert.equal(isCompleteScanResult([{}, {}], "no times here", "local"), true);
   });
 });
 

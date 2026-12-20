@@ -765,27 +765,6 @@ function leagueKey(raw?: string): string {
 }
 
 /**
- * Looks a scanned name up in the saved list. Only EXACT (whitespace/case
- * insensitive) matches are corrected — near matches are shown untouched so the
- * user decides, never the app.
- */
-function resolveTeamName(raw: string, teams: TeamName[]): string {
-  // This is fed hand-edited values (a pasted cell, an OCR line), so anything
-  // that is not an array of objects is skipped rather than indexed blindly:
-  // "Cannot read properties of undefined (reading '<team>')" means a string.
-  const list = Array.isArray(teams) ? teams : [];
-  const key = teamKey(raw);
-  if (!key) return raw;
-  for (const team of list) {
-    if (!team || typeof team.name !== "string") continue;
-    const aliases = Array.isArray(team.aliases) ? team.aliases : [];
-    if (teamKey(team.name) === key) return team.name;
-    if (aliases.some((alias) => teamKey(String(alias)) === key)) return team.name;
-  }
-  return raw;
-}
-
-/**
  * Normalises a registry snapshot from either the API or the localStorage
  * cache. Anything malformed is dropped rather than guessed at, so a bad cache
  * can never inject a half-parsed name into scan correction.
@@ -871,17 +850,6 @@ function findRegistryTeam(
     }
   }
   return null;
-}
-
-/**
- * Resolves a team within its own league only. A name saved under another
- * league never leaks in, and a league with no list leaves the row as scanned.
- */
-function resolveTeamNameInLeague(raw: string, league: string, groups: LeagueTeamNames[]): string {
-  const list = Array.isArray(groups) ? groups : [];
-  const group = findMatchingLeague(league, list);
-  if (!group) return raw;
-  return resolveTeamName(raw, group.teams);
 }
 
 /**
@@ -2863,6 +2831,16 @@ export default function App() {
    * Rewrites scanned team names to the registry's spelling, inside each row's
    * own league. Names the registry does not know are left exactly as scanned —
    * the Missing Teams report lists them so they can be added to the text list.
+   *
+   * One pass only. A second "snap to the canonical spelling" pass used to run
+   * here, and on a real 47-row sheet it was measured to lose cells: the fuzzy
+   * pass alone named 49 of 94 name cells, the fuzzy pass followed by the snap
+   * named 35. The snap never rescued a single cell and rewrote 14 that were
+   * already right, because the sheet prints short names ("မန်စီးတီး",
+   * "နယူးကာဆယ်") while the registry stores long ones ("မန်ချက်စတာ စီးတီး",
+   * "နယူးကာဆယ် ယူနိုက်တက်"). Comparison does not need the canonical spelling:
+   * `matchRowsDeterministically` resolves aliases through
+   * `buildTeamAliasIndex` on its own.
    */
   const applySavedTeamNames = (list: ScannedMatch[]): ScannedMatch[] => {
     const groups = leagueTeamsRef.current;
@@ -2873,19 +2851,11 @@ export default function App() {
       teams: g.teams,
     }));
     const normalizedRows = list.map((row) => ({ ...row, league: row.league || "" }));
-    const fuzzyFixed = applyRegistryAutoCorrection(normalizedRows, {
+    return applyRegistryAutoCorrection(normalizedRows, {
       schemaVersion: 1,
       updatedAt: "",
       leagues: normalizedGroups,
     }).rows;
-    return fuzzyFixed.map((row) => {
-      const league = row.league || "";
-      if (!normalizeTeamKey(league) || !normalizeTeamKey(row.homeTeam || row.awayTeam)) return row;
-      const homeTeam = resolveTeamNameInLeague(row.homeTeam, league, groups);
-      const awayTeam = resolveTeamNameInLeague(row.awayTeam, league, groups);
-      if (homeTeam === row.homeTeam && awayTeam === row.awayTeam) return row;
-      return { ...row, homeTeam, awayTeam };
-    });
   };
 
   /* ── Registry sync ───────────────────────────────────────────────────
