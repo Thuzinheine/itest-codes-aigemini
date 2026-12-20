@@ -7,9 +7,23 @@
  * so "ဘရန့်ဖို့ဒ်" finds "Brentford" and "နယူးကာဆယ်" finds
  * "Newcastle United".
  */
-import type { LeagueTeamNames } from "../../lib/team-names-types";
-
 export type LiveTeamFilterId = "all" | "local" | "online" | "compared";
+
+/**
+ * Only the parts of the registry this module reads. The browser copy of
+ * `LeagueTeamNames` leaves `leagueAliases` optional, so the filter takes a
+ * looser shape that both the app and the shared registry types satisfy.
+ */
+export interface FilterRegistryTeam {
+  name?: string;
+  aliases?: string[];
+}
+
+export interface FilterRegistryLeague {
+  league?: string;
+  leagueAliases?: string[];
+  teams?: FilterRegistryTeam[];
+}
 
 export interface LiveTeamFilterSets {
   local: string[];
@@ -96,7 +110,7 @@ function similarity(a: string, b: string): number {
  * all aliases. Falls back to the closest consonant-skeleton match (>= 0.78 and
  * 0.05 ahead of the runner-up) for a misread scanned name.
  */
-function registryEntriesFor(raw: string, registry: LeagueTeamNames[]): string[] {
+function registryEntriesFor(raw: string, registry: FilterRegistryLeague[]): string[] {
   const key = liveNameKey(raw);
   if (!key) return [];
   let best: string[] = [];
@@ -136,7 +150,7 @@ export function buildLiveTeamFilterSets(input: {
   local: ScannedTeamRow[];
   online: ScannedTeamRow[];
   compared: ScannedTeamRow[];
-  registry: LeagueTeamNames[];
+  registry: FilterRegistryLeague[];
 }): LiveTeamFilterSets {
   const registry = Array.isArray(input.registry) ? input.registry : [];
   const build = (rows: ScannedTeamRow[]) => {
