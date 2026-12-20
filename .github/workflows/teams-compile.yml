@@ -5,6 +5,7 @@ on:
     paths:
       - data/team-names.txt
       - scripts/compile-team-names.ts
+      - .github/workflows/teams-compile.yml
   workflow_dispatch:
 
 permissions:
@@ -30,7 +31,7 @@ jobs:
         run: |
           npm run teams:compile
           npm run validate:teams
-      - name: Commit the compiled registry
+      - name: Publish the compiled registry on the compile branch
         run: |
           git config --local user.name "github-actions[bot]"
           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -38,6 +39,10 @@ jobs:
             echo "data/team-names.json is already up to date"
             exit 0
           fi
+          # main is a protected branch (verify must pass first), so the compiled
+          # file waits on its own branch for a push from an account allowed to
+          # update main.
+          git switch -c teams-compiled
           git add data/team-names.json
           git commit -m "chore(team-names): compile registry"
-          git push
+          git push --force origin teams-compiled
