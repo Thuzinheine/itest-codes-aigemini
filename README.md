@@ -319,5 +319,3 @@ npm run validate:teams
 ## 📄 လိုင်စင်
 
 ဤ project ကို ကိုယ်ပိုင် အသုံးပြုရန် ရည်ရွယ်ထားသည်။
-"# itest-codes" 
-# itestcode
