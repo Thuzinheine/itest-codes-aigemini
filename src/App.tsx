@@ -5626,13 +5626,15 @@ export default function App() {
               {missingTeams.length > 0 && (
                 <div
                   className={`border rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 ${
-                    isLight
-                      ? "bg-amber-50/80 border-amber-200"
-                      : "bg-amber-500/10 border-amber-500/30"
+                    isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-800"
                   }`}
                 >
                   <div className="min-w-0 flex-1 space-y-1.5">
-                    <p className={`text-xs font-bold flex items-center gap-1.5 ${isLight ? "text-amber-900" : "text-warn"}`}>
+                    {/* One accent, on the heading and the add glyph. The chips
+                        stay neutral so the list reads as a list rather than a
+                        wall of colour, and the palette swaps with the theme
+                        instead of being picked per shade. */}
+                    <p className={`text-xs font-bold flex items-center gap-1.5 ${warnText}`}>
                       <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
                       {language === "mm"
                         ? `စာရင်းထဲ မပါသေးသော အသင်း ${missingTeams.length} ခု — တစ်ချက်နှိပ်ပြီး ထည့်နိုင်သည်`
@@ -5651,17 +5653,17 @@ export default function App() {
                             title={team.league}
                             className={`inline-flex min-h-8 items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg border transition disabled:opacity-50 ${
                               isLight
-                                ? "bg-white border-amber-300 text-amber-900 hover:bg-emerald-50 hover:border-emerald-400 hover:text-emerald-800"
-                                : "bg-slate-900 border-amber-500/40 text-amber-100 hover:bg-emerald-500/20 hover:border-emerald-400 hover:text-good"
+                                ? "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 hover:border-slate-300"
+                                : "bg-slate-950/60 border-slate-700 text-slate-200 hover:bg-slate-800"
                             }`}
                           >
-                            <Plus className="w-3.5 h-3.5 shrink-0" />
+                            <Plus className={`w-3.5 h-3.5 shrink-0 ${warnText}`} />
                             <span>{team.name}</span>
                             <span
                               className={`text-[10px] font-normal pl-1.5 border-l ${
                                 isLight
-                                  ? "border-amber-200 text-amber-700"
-                                  : "border-amber-500/30 text-amber-200/75"
+                                  ? "border-slate-200 text-slate-500"
+                                  : "border-slate-700 text-slate-400"
                               }`}
                             >
                               {team.league}
@@ -5673,9 +5675,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setActiveTab("teamNames")}
-                          className={`inline-flex min-h-8 items-center text-xs font-semibold underline px-2 py-1 ${
-                            isLight ? "text-amber-800 hover:text-amber-950" : "text-warn hover:text-amber-200"
-                          }`}
+                          className={`inline-flex min-h-8 items-center text-xs font-semibold underline px-2 py-1 ${warnText}`}
                         >
                           {language === "mm"
                             ? `+${missingTeams.length - 12} အားလုံးကြည့်`
@@ -5767,39 +5767,45 @@ export default function App() {
                         <FileText className="w-4 h-4" />
                         {scanSubTab === "local" ? "Local Baseline Odds Sheet" : "Online Website Odds Sheet"}
                       </h3>
-                      <span className={`hidden md:inline text-xs font-mono ${warnText}`}>
-                        {isEditMode
-                          ? language === "mm"
-                            ? "ပြင်ဆင်နေသည်"
-                            : "Editing"
-                          : language === "mm"
-                          ? "Clean View Mode"
-                          : "View Mode"}
-                      </span>
-                      {/* One explicit switch for every screen. Rows used to be
-                          toggled by double-click, but that hid the control on
-                          PC and fought with text selection. */}
-                      <button
-                        type="button"
-                        onClick={() => setIsEditMode((on) => !on)}
-                        aria-pressed={isEditMode}
-                        className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3.5 text-xs font-bold transition md:min-h-0 md:px-3 md:py-1.5 ${
-                          isEditMode
-                            ? "bg-amber-500 border-amber-400 text-slate-950"
-                            : isLight
-                            ? "bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200"
-                            : "bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700"
-                        }`}
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                        {isEditMode
-                          ? language === "mm"
-                            ? "ပြင်ဆင်မှု ပြီးပါပြီ"
-                            : "Done"
-                          : language === "mm"
-                          ? "ပြင်ဆင်ရန်"
-                          : "Edit"}
-                      </button>
+                      {/* The mode label belongs beside the switch that changes
+                          it. As a third flex child of a justify-between row it
+                          drifted into the middle of the header, reading as a
+                          separate column title. */}
+                      <div className="flex items-center gap-2 ml-auto">
+                        <span className={`hidden md:inline text-xs font-mono ${warnText}`}>
+                          {isEditMode
+                            ? language === "mm"
+                              ? "ပြင်ဆင်နေသည်"
+                              : "Editing"
+                            : language === "mm"
+                            ? "Clean View Mode"
+                            : "View Mode"}
+                        </span>
+                        {/* One explicit switch for every screen. Rows used to be
+                            toggled by double-click, but that hid the control on
+                            PC and fought with text selection. */}
+                        <button
+                          type="button"
+                          onClick={() => setIsEditMode((on) => !on)}
+                          aria-pressed={isEditMode}
+                          className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3.5 text-xs font-bold transition md:min-h-0 md:px-3 md:py-1.5 ${
+                            isEditMode
+                              ? "bg-amber-500 border-amber-400 text-slate-950"
+                              : isLight
+                              ? "bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200"
+                              : "bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700"
+                          }`}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          {isEditMode
+                            ? language === "mm"
+                              ? "ပြင်ဆင်မှု ပြီးပါပြီ"
+                              : "Done"
+                            : language === "mm"
+                            ? "ပြင်ဆင်ရန်"
+                            : "Edit"}
+                        </button>
+                      </div>
                     </div>
 
                     {/* Price-change toolbar: freeze today's prices, re-scan, then
@@ -5885,7 +5891,7 @@ export default function App() {
                                     <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500" />
                                   </span>
                                 )}
-                                {language === "mm" ? "ရလဒ်" : "Live"}
+                                {language === "mm" ? "Live / ရလဒ်" : "Live / Result"}
                               </span>
                             </th>
                           </tr>
