@@ -6,7 +6,7 @@
  * here is same-origin, so the token is attached only when the URL is relative
  * — a Google Sheets, Firebase or OpenRouter request must never receive it.
  */
-import { getFirebaseIdToken } from "./googleSheetsAuth";
+import { getFirebaseIdToken, isSignInInProgress } from "./googleSheetsAuth";
 
 type AuthFailureHandler = (info: { code: string; message: string }) => void;
 
@@ -57,27 +57,61 @@ const SESSION_ERROR_CODES = new Set([
   "bad-issued-at",
 ]);
 
+async function readSessionError(response: Response): Promise<{ isSessionError: boolean; code: string; message: string }> {
+  try {
+    const body: any = await response.clone().json();
+    const code = typeof body?.code === "string" ? body.code : "";
+    return {
+      isSessionError: SESSION_ERROR_CODES.has(code) || code === "",
+      code,
+      message: String(body?.error || ""),
+    };
+  } catch {
+    return { isSessionError: true, code: "", message: "" };
+  }
+}
+
 export async function apiFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  const ownApi = isOwnApiRequest(input);
   const headers = new Headers(init.headers || {});
-  if (isOwnApiRequest(input)) {
+  const hadExplicitAuth = headers.has("Authorization");
+  if (ownApi && !hadExplicitAuth) {
     // The SDK reuses a cached ID token for up to an hour and only reaches out
     // to Google when the current one is close to expiry.
-    const idToken = await getFirebaseIdToken();
-    if (idToken && !headers.has("Authorization")) {
+    const idToken = await getFirebaseIdToken(false);
+    if (idToken) {
       headers.set("Authorization", `Bearer ${idToken}`);
     }
   }
-  const response = await fetch(input, { ...init, headers });
-  if (response.status === 401 && authFailureHandler) {
-    // Read the body without consuming it for the caller.
-    try {
-      const body: any = await response.clone().json();
-      const code = typeof body?.code === "string" ? body.code : "";
-      if (SESSION_ERROR_CODES.has(code) || code === "") {
-        authFailureHandler({ code, message: String(body?.error || "") });
+  let response = await fetch(input, { ...init, headers });
+
+  if (response.status === 401 && ownApi) {
+    const info = await readSessionError(response);
+    // Avoid bouncing a user back to login while a sign-in popup/redirect is running.
+    if (!info.isSessionError || isSignInInProgress()) {
+      return response;
+    }
+
+    // Retry once with a force-refreshed Firebase ID token before giving up.
+    if (!hadExplicitAuth) {
+      const refreshedToken = await getFirebaseIdToken(true);
+      if (refreshedToken) {
+        const retryHeaders = new Headers(init.headers || {});
+        retryHeaders.set("Authorization", `Bearer ${refreshedToken}`);
+        response = await fetch(input, { ...init, headers: retryHeaders });
+        if (response.status !== 401) {
+          return response;
+        }
+        const retryInfo = await readSessionError(response);
+        if (retryInfo.isSessionError && authFailureHandler && !isSignInInProgress()) {
+          authFailureHandler({ code: retryInfo.code, message: retryInfo.message });
+        }
+        return response;
       }
-    } catch {
-      authFailureHandler({ code: "", message: "" });
+    }
+
+    if (authFailureHandler && !isSignInInProgress()) {
+      authFailureHandler({ code: info.code, message: info.message });
     }
   }
   return response;

@@ -1,0 +1,189 @@
+import {
+  normalizeRegistryText,
+  registryKey,
+  type LeagueTeamNames,
+  type TeamName,
+} from "./team-names-types.ts";
+import { findMatchingLeague } from "./myanmar-ocr-fix.ts";
+
+export type TeamOverrideAction = "upsert" | "delete";
+
+export interface TeamOverride {
+  id: string;
+  ownerId: string;
+  action: TeamOverrideAction;
+  league: string;
+  teamName: string;
+  originalName: string;
+  aliases: string[];
+  updatedAtMs?: number;
+}
+
+export interface TeamOverrideInput {
+  action: TeamOverrideAction;
+  league: string;
+  teamName: string;
+  originalName?: string;
+  aliases?: string[];
+}
+
+export const TEAM_OVERRIDE_LIMITS = {
+  maxLeagueLen: 120,
+  maxTeamNameLen: 120,
+  maxAliases: 32,
+  maxAliasLen: 120,
+} as const;
+
+/**
+ * Deterministic, Firestore-safe document ID (`^[a-zA-Z0-9_-]+$`, <= 128 chars)
+ * for a `(league, teamName)` pair so editing the same team updates in place
+ * instead of creating duplicate override docs.
+ */
+export function buildTeamOverrideId(league: string, teamName: string): string {
+  const raw = `${registryKey(league)}::${registryKey(teamName)}`;
+  // Dual 32-bit FNV-1a hashes → fixed 16 hex chars, ASCII-only, collision-safe for hundreds of edits.
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch + (i & 0xff);
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  const hex1 = (h1 >>> 0).toString(16).padStart(8, "0");
+  const hex2 = (h2 >>> 0).toString(16).padStart(8, "0");
+  return `ov_${hex1}${hex2}`;
+}
+
+/** Parses comma/semicolon/newline-delimited aliases into a clean deduplicated array. */
+export function parseAliasesInput(raw: string | string[] | undefined, teamName: string): string[] {
+  const parts = Array.isArray(raw) ? raw : String(raw ?? "").split(/[,;\n]+/);
+  const nameKey = registryKey(teamName);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of parts) {
+    const cleaned = normalizeRegistryText(part).slice(0, TEAM_OVERRIDE_LIMITS.maxAliasLen);
+    if (!cleaned) continue;
+    const key = registryKey(cleaned);
+    if (!key || key === nameKey || seen.has(key)) continue;
+    seen.add(key);
+    out.push(cleaned);
+    if (out.length >= TEAM_OVERRIDE_LIMITS.maxAliases) break;
+  }
+  return out;
+}
+
+/** Validates and normalizes an outgoing override payload before writing to Firestore. */
+export function normalizeTeamOverrideInput(
+  input: TeamOverrideInput
+): { ok: true; value: Required<TeamOverrideInput> } | { ok: false; error: string } {
+  const league = normalizeRegistryText(input.league).slice(0, TEAM_OVERRIDE_LIMITS.maxLeagueLen);
+  const teamName = normalizeRegistryText(input.teamName).slice(0, TEAM_OVERRIDE_LIMITS.maxTeamNameLen);
+  const originalName = normalizeRegistryText(input.originalName || "").slice(
+    0,
+    TEAM_OVERRIDE_LIMITS.maxTeamNameLen
+  );
+  const action: TeamOverrideAction = input.action === "delete" ? "delete" : "upsert";
+  if (!league) return { ok: false, error: "League name is required." };
+  if (!teamName) return { ok: false, error: "Team name is required." };
+  const aliases = action === "delete" ? [] : parseAliasesInput(input.aliases, teamName);
+  return {
+    ok: true,
+    value: { action, league, teamName, originalName, aliases },
+  };
+}
+
+export type LeagueTeamNamesLike = {
+  league: string;
+  leagueAliases?: string[];
+  teams: TeamName[];
+};
+
+/**
+ * Matches a user-supplied league label against an existing league group by
+ * canonical name or any declared alias.
+ */
+export function findLeagueGroupIndex(leagues: LeagueTeamNamesLike[], rawLeague: string): number {
+  const target = registryKey(rawLeague);
+  if (!target) return -1;
+  const exactIdx = leagues.findIndex(
+    (g) =>
+      registryKey(g.league) === target ||
+      (g.leagueAliases ?? []).some((a) => registryKey(a) === target)
+  );
+  if (exactIdx !== -1) return exactIdx;
+  const hinted = findMatchingLeague(rawLeague, leagues);
+  return hinted ? leagues.indexOf(hinted) : -1;
+}
+
+/**
+ * Pure merge of the bundled/server base registry with user-scoped Firestore overrides.
+ * Applies overrides in chronological order (`updatedAtMs` ascending) so newer edits win.
+ */
+export function mergeTeamRegistry(
+  baseLeagues: LeagueTeamNamesLike[],
+  overrides: TeamOverride[]
+): LeagueTeamNames[] {
+  const merged: LeagueTeamNames[] = baseLeagues.map((g) => ({
+    league: g.league,
+    leagueAliases: [...(g.leagueAliases ?? [])],
+    teams: g.teams.map((t) => ({ name: t.name, aliases: [...t.aliases] })),
+  }));
+
+  if (!overrides || overrides.length === 0) return merged;
+
+  const sorted = [...overrides].sort((a, b) => (a.updatedAtMs ?? 0) - (b.updatedAtMs ?? 0));
+
+  for (const ov of sorted) {
+    const leagueName = normalizeRegistryText(ov.league);
+    const teamName = normalizeRegistryText(ov.teamName);
+    const origName = normalizeRegistryText(ov.originalName);
+    if (!leagueName || !teamName) continue;
+
+    let leagueIdx = findLeagueGroupIndex(merged, leagueName);
+
+    if (ov.action === "delete") {
+      if (leagueIdx === -1) continue;
+      const targetKey = registryKey(teamName);
+      const origKey = origName ? registryKey(origName) : "";
+      merged[leagueIdx].teams = merged[leagueIdx].teams.filter((t) => {
+        const tk = registryKey(t.name);
+        return tk !== targetKey && (!origKey || tk !== origKey);
+      });
+      continue;
+    }
+
+    // upsert
+    if (leagueIdx === -1) {
+      merged.push({ league: leagueName, leagueAliases: [], teams: [] });
+      leagueIdx = merged.length - 1;
+    }
+
+    const group = merged[leagueIdx];
+    const cleanAliases = parseAliasesInput(ov.aliases, teamName);
+    const origKey = origName ? registryKey(origName) : "";
+    const targetKey = registryKey(teamName);
+
+    // If renaming an existing entry, drop the old canonical slot first (preserving position if found).
+    let insertIdx = group.teams.findIndex((t) => registryKey(t.name) === targetKey);
+    if (insertIdx === -1 && origKey) {
+      insertIdx = group.teams.findIndex((t) => registryKey(t.name) === origKey);
+    }
+
+    const entry: TeamName = { name: teamName, aliases: cleanAliases };
+    if (insertIdx >= 0) {
+      group.teams[insertIdx] = entry;
+      // Remove any stray duplicate matching targetKey or origKey outside insertIdx.
+      group.teams = group.teams.filter((t, i) => {
+        if (i === insertIdx) return true;
+        const tk = registryKey(t.name);
+        return tk !== targetKey && (!origKey || tk !== origKey);
+      });
+    } else {
+      group.teams.push(entry);
+    }
+  }
+
+  return merged;
+}

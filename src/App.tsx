@@ -55,7 +55,6 @@ import {
 import {
   clearGoogleSheetsAccessToken,
   clearFirebaseIdToken,
-  continueAsGuest,
   getGoogleSheetsAccessToken,
   getGoogleSheetsTokenExpiresAt,
   getStoredGoogleProfile,
@@ -70,7 +69,27 @@ import {
   GoogleAuthExpiredError,
   saveTeamNamesViaGoogleSheetsApi,
 } from "./lib/googleSheetsClient";
-import { buildLiveTeamFilterSets } from "./lib/liveTeamFilter";
+import { TeamEditorModal, type TeamEditorDraft } from "./components/TeamEditorModal";
+import {
+  buildTeamOverrideId,
+  findLeagueGroupIndex,
+  mergeTeamRegistry,
+  type TeamOverride,
+} from "../lib/team-overrides";
+import {
+  applyRegistryAutoCorrection,
+  comparisonSkeleton,
+  findMatchingLeague,
+} from "../lib/myanmar-ocr-fix";
+import {
+  loadTeamOverrides,
+  readCachedTeamOverrides,
+  removeTeamOverride,
+  saveTeamOverride,
+  subscribeFirebaseUser,
+  testFirestoreConnection,
+  writeCachedTeamOverrides,
+} from "./lib/teamOverridesStore";
 
 interface OddsDetail {
   handicap: string;
@@ -746,51 +765,9 @@ function leagueKey(raw?: string): string {
 }
 
 /**
- * Consonant skeleton of a name: OCR mostly swaps the Burmese combining marks
- * (vowel signs, medials, asat…), so two readings of the same club still share
- * their base consonants. Latin text is kept as-is (lower-case, no spaces).
- */
-function nameSkeleton(raw?: string): string {
-  return teamKey(raw)
-    .replace(/[\u102B-\u103E\u1036\u1037]/g, "")
-    .replace(/\s+/g, "");
-}
-
-/** 1 = same skeleton, 0 = nothing in common (Levenshtein on the skeleton). */
-function nameSimilarity(a: string, b: string): number {
-  const x = nameSkeleton(a);
-  const y = nameSkeleton(b);
-  if (!x || !y) return 0;
-  if (x === y) return 1;
-  const longer = Math.max(x.length, y.length);
-  const shorter = Math.min(x.length, y.length);
-  if (shorter / longer < 0.55) return 0;
-  const prev = new Array<number>(y.length + 1);
-  const curr = new Array<number>(y.length + 1);
-  for (let j = 0; j <= y.length; j += 1) prev[j] = j;
-  for (let i = 1; i <= x.length; i += 1) {
-    curr[0] = i;
-    for (let j = 1; j <= y.length; j += 1) {
-      const cost = x[i - 1] === y[j - 1] ? 0 : 1;
-      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
-    }
-    for (let j = 0; j <= y.length; j += 1) prev[j] = curr[j];
-  }
-  return 1 - prev[y.length] / longer;
-}
-
-/** A fuzzy team match must clear this score and lead the runner-up by the margin. */
-const FUZZY_TEAM_MIN = 0.75;
-const FUZZY_TEAM_MARGIN = 0.05;
-/** Same for a misread league header. */
-const FUZZY_LEAGUE_MIN = 0.82;
-const FUZZY_LEAGUE_MARGIN = 0.04;
-
-/**
- * Looks a scanned name up in the saved list. An EXACT (whitespace/case
- * insensitive) match wins first; with none, the closest registry club is used
- * only when its consonant skeleton clearly matches (score >= 0.75 and 0.05
- * ahead of the next club), so a weak resemblance never renames a club.
+ * Looks a scanned name up in the saved list. Only EXACT (whitespace/case
+ * insensitive) matches are corrected — near matches are shown untouched so the
+ * user decides, never the app.
  */
 function resolveTeamName(raw: string, teams: TeamName[]): string {
   // This is fed hand-edited values (a pasted cell, an OCR line), so anything
@@ -804,28 +781,6 @@ function resolveTeamName(raw: string, teams: TeamName[]): string {
     const aliases = Array.isArray(team.aliases) ? team.aliases : [];
     if (teamKey(team.name) === key) return team.name;
     if (aliases.some((alias) => teamKey(String(alias)) === key)) return team.name;
-  }
-  let bestName = "";
-  let bestScore = 0;
-  let secondScore = 0;
-  for (const team of list) {
-    if (!team || typeof team.name !== "string") continue;
-    const aliases = Array.isArray(team.aliases) ? team.aliases : [];
-    let score = 0;
-    for (const candidate of [team.name, ...aliases]) {
-      const value = nameSimilarity(raw, String(candidate));
-      if (value > score) score = value;
-    }
-    if (score > bestScore) {
-      secondScore = bestScore;
-      bestScore = score;
-      bestName = team.name;
-    } else if (score > secondScore) {
-      secondScore = score;
-    }
-  }
-  if (bestScore >= FUZZY_TEAM_MIN && bestScore - secondScore >= FUZZY_TEAM_MARGIN) {
-    return bestName;
   }
   return raw;
 }
@@ -900,74 +855,33 @@ function findRegistryTeam(
   league: string,
   groups: LeagueTeamNames[]
 ): TeamName | null {
-  const group = groups.find((candidate) => leagueMatchesGroup(league, candidate));
+  const group = findMatchingLeague(league, groups);
   if (!group) return null;
   const key = teamKey(raw);
-  if (!key) return null;
+  const skel = comparisonSkeleton(raw);
+  if (!key && !skel) return null;
   for (const team of group.teams) {
     if (teamKey(team.name) === key) return team;
     if (team.aliases.some((alias) => teamKey(alias) === key)) return team;
   }
-  return null;
-}
-
-/** How close a scanned league header is to any name of a registry league. */
-function leagueSimilarity(league: string, group: LeagueTeamNames): number {
-  let best = 0;
-  for (const name of [group.league, ...(group.leagueAliases || [])]) {
-    const score = nameSimilarity(league, String(name));
-    if (score > best) best = score;
+  if (skel.length >= 2) {
+    for (const team of group.teams) {
+      if (comparisonSkeleton(team.name) === skel) return team;
+      if (team.aliases.some((alias) => comparisonSkeleton(alias) === skel)) return team;
+    }
   }
-  return best;
+  return null;
 }
 
 /**
  * Resolves a team within its own league only. A name saved under another
  * league never leaks in, and a league with no list leaves the row as scanned.
- * When the league header itself was misread, the nearest league is tried, and
- * when the registry does not name that league at all, a club is taken only if
- * exactly one registry club carries that exact name.
  */
 function resolveTeamNameInLeague(raw: string, league: string, groups: LeagueTeamNames[]): string {
   const list = Array.isArray(groups) ? groups : [];
-  if (!raw || !teamKey(raw)) return raw;
-  const exactGroup = list.find((candidate) => candidate && leagueMatchesGroup(league, candidate));
-  if (exactGroup) {
-    const resolved = resolveTeamName(raw, exactGroup.teams);
-    if (resolved !== raw) return resolved;
-  }
-  if (!exactGroup && league) {
-    let bestGroup: LeagueTeamNames | null = null;
-    let bestScore = 0;
-    let secondScore = 0;
-    for (const group of list) {
-      const score = leagueSimilarity(league, group);
-      if (score > bestScore) {
-        secondScore = bestScore;
-        bestScore = score;
-        bestGroup = group;
-      } else if (score > secondScore) {
-        secondScore = score;
-      }
-    }
-    if (bestGroup && bestScore >= FUZZY_LEAGUE_MIN && bestScore - secondScore >= FUZZY_LEAGUE_MARGIN) {
-      const resolved = resolveTeamName(raw, bestGroup.teams);
-      if (resolved !== raw) return resolved;
-    }
-  }
-  const exactNames = new Set<string>();
-  const rawKey = teamKey(raw);
-  for (const group of list) {
-    for (const team of group.teams) {
-      if (!team || typeof team.name !== "string") continue;
-      const aliases = Array.isArray(team.aliases) ? team.aliases : [];
-      if (teamKey(team.name) === rawKey || aliases.some((alias) => teamKey(String(alias)) === rawKey)) {
-        exactNames.add(team.name);
-      }
-    }
-  }
-  if (exactNames.size === 1) return [...exactNames][0];
-  return raw;
+  const group = findMatchingLeague(league, list);
+  if (!group) return raw;
+  return resolveTeamName(raw, group.teams);
 }
 
 /**
@@ -987,8 +901,7 @@ function resolveTeamNameInLeague(raw: string, league: string, groups: LeagueTeam
  */
 
 /**
- * One registry team, drawn read-only. Editing happens in data/team-names.txt,
- * then the validated JSON registry is regenerated and deployed.
+ * One registry team with inline Edit action backed by per-user Firestore overrides.
  */
 function TeamDisplay(props: {
   team: TeamName;
@@ -998,59 +911,142 @@ function TeamDisplay(props: {
   language: "mm" | "en";
   view: "list" | "grid";
   showLeague: boolean;
+  badge?: "custom" | "edited";
+  onEdit?: () => void;
 }) {
-  const { team, index, isLight, view, language } = props;
+  const { team, index, isLight, view, language, badge, onEdit } = props;
   const grid = view === "grid";
+
+  const editButton = onEdit ? (
+    <button
+      type="button"
+      onClick={onEdit}
+      title={language === "mm" ? "ပြင်ရန် / ဖျက်ရန်" : "Edit / Delete"}
+      aria-label={language === "mm" ? `${team.name} ပြင်ရန်` : `Edit ${team.name}`}
+      className={`shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-lg border transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 ${
+        isLight
+          ? "border-slate-200 bg-slate-50 text-slate-600 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"
+          : "border-slate-700/80 bg-slate-900/90 text-slate-300 hover:border-emerald-500/50 hover:bg-emerald-500/15 hover:text-good"
+      }`}
+    >
+      <Pencil className="w-3.5 h-3.5" />
+    </button>
+  ) : null;
+
+  const badgeEl = badge ? (
+    <span
+      className={`shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${
+        badge === "custom"
+          ? isLight
+            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+            : "bg-emerald-500/15 text-good border border-emerald-500/30"
+          : isLight
+          ? "bg-amber-50 text-amber-700 border border-amber-200"
+          : "bg-amber-500/15 text-warn border border-amber-500/30"
+      }`}
+    >
+      {badge === "custom"
+        ? language === "mm"
+          ? "အသစ်"
+          : "New"
+        : language === "mm"
+        ? "ပြင်ပြီး"
+        : "Edited"}
+    </span>
+  ) : null;
+
+  const aliasesEl =
+    team.aliases.length > 0 ? (
+      <div className={`flex flex-wrap items-center gap-1 ${grid ? "mt-auto pt-0.5 pl-7" : ""}`}>
+        {team.aliases.map((alias) => (
+          <span
+            key={alias}
+            className={`text-[11px] leading-tight px-2 py-[3px] rounded-md ${
+              isLight
+                ? "bg-slate-100 text-slate-600 border border-slate-200/80"
+                : "bg-amber-500/15 text-warn"
+            }`}
+          >
+            {alias}
+          </span>
+        ))}
+      </div>
+    ) : null;
+
+  if (grid) {
+    return (
+      <div
+        className={`flex flex-col gap-2 rounded-xl border p-3 transition-colors ${
+          isLight
+            ? "border-slate-200 bg-white hover:border-slate-300"
+            : "border-slate-800 bg-slate-950/60 hover:border-slate-700"
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-start gap-2 min-w-0 flex-1 pt-1">
+            <span
+              className={`shrink-0 w-5 text-right text-xs font-mono tabular-nums pt-0.5 ${
+                isLight ? "text-slate-400" : "text-slate-500"
+              }`}
+            >
+              {index + 1}
+            </span>
+            <div className="min-w-0 flex-1 flex flex-wrap items-center gap-1.5">
+              <span
+                className={`min-w-0 text-sm font-medium leading-snug break-words ${
+                  isLight ? "text-slate-900" : "text-slate-100"
+                }`}
+              >
+                {team.name}
+              </span>
+              {badgeEl}
+              {props.showLeague && (
+                <span
+                  className={`shrink-0 text-[10px] px-1.5 py-0.5 rounded ${
+                    isLight ? "bg-slate-100 text-slate-600" : "bg-slate-800 text-slate-400"
+                  }`}
+                >
+                  {props.league}
+                </span>
+              )}
+            </div>
+          </div>
+          {editButton}
+        </div>
+        {aliasesEl}
+      </div>
+    );
+  }
 
   return (
     <div
-      className={`rounded-xl border ${
-        grid ? "flex flex-col gap-1.5 p-2.5 sm:p-3" : "flex flex-wrap items-center gap-1.5 px-3 py-2"
-      } ${isLight ? "border-slate-200 bg-white" : "border-slate-800 bg-slate-950/60"}`}
+      className={`flex items-start sm:items-center gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
+        isLight
+          ? "border-slate-200 bg-white hover:border-slate-300"
+          : "border-slate-800 bg-slate-950/60 hover:border-slate-700"
+      }`}
     >
-      <div className={`flex items-center gap-2 min-w-0 ${grid ? "" : "flex-1"}`}>
-        <span
-          className={`shrink-0 text-right text-xs font-mono tabular-nums ${
-            grid ? "w-5" : "w-6"
-          } ${isLight ? "text-slate-400" : "text-slate-500"}`}
-        >
-          {index + 1}
-        </span>
-        <span
-          className={`min-w-0 text-sm leading-snug break-words ${
-            isLight ? "text-slate-900" : "text-slate-100"
-          }`}
-        >
-          {team.name}
-        </span>
-        {grid && props.showLeague && (
+      <span
+        className={`shrink-0 w-6 text-right text-xs font-mono tabular-nums pt-1.5 sm:pt-0 ${
+          isLight ? "text-slate-400" : "text-slate-500"
+        }`}
+      >
+        {index + 1}
+      </span>
+      <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           <span
-            className={`shrink-0 text-[10px] px-1.5 py-0.5 rounded ${
-              isLight ? "bg-slate-100 text-slate-600" : "bg-slate-800 text-slate-400"
+            className={`min-w-0 text-sm font-medium leading-snug break-words ${
+              isLight ? "text-slate-900" : "text-slate-100"
             }`}
           >
-            {props.league}
+            {team.name}
           </span>
-        )}
-      </div>
-
-      {team.aliases.length > 0 && (
-        <div className={`flex flex-wrap items-center gap-1 ${grid ? "mt-auto w-full" : ""}`}>
-          {team.aliases.map((alias) => (
-            <span
-              key={alias}
-              title={language === "mm" ? "data/team-names.txt မှ ပြင်ရန်" : "Edit data/team-names.txt"}
-              className={`text-[11px] leading-tight px-2 py-[3px] rounded-full ${
-                isLight
-                  ? "bg-slate-100 text-slate-600 border border-slate-200"
-                  : "bg-amber-500/15 text-warn"
-              }`}
-            >
-              {alias}
-            </span>
-          ))}
+          {badgeEl}
         </div>
-      )}
+        {aliasesEl}
+      </div>
+      {editButton}
     </div>
   );
 }
@@ -1249,11 +1245,6 @@ function googleSignInErrorMessage(err: unknown, language: "mm" | "en"): string {
       ? `ဤ Domain (${host}) ကို Firebase Authentication ၏ Authorized domains ထဲတွင် မထည့်ရသေးပါ။ Firebase Console > Authentication > Settings > Authorized domains တွင် ထည့်သွင်းပြီး ထပ်စမ်းပါ။`
       : `This domain (${host}) is not in Firebase Authorized domains. Add it under Firebase Console > Authentication > Settings > Authorized domains.`;
   }
-  if (code === "auth/operation-not-allowed" || code === "auth/admin-restricted-operation") {
-    return language === "mm"
-      ? "Guest ဝင်ရောက်မှု မဖွင့်ရသေးပါ။ Firebase Console → Authentication → Sign-in method → Anonymous ကို Enable လုပ်ပြီး Save ပါ။"
-      : "Guest sign-in is not enabled. In Firebase Console → Authentication → Sign-in method, enable Anonymous and Save.";
-  }
   return (
     message ||
     (language === "mm" ? "Google Sign-In မအောင်မြင်ပါ။" : "Google Sign-In failed.")
@@ -1361,17 +1352,6 @@ export default function App() {
   // Editable Scanned Data State
   const [localScanned, setLocalScanned] = useState<ScannedMatch[]>([]);
   const [onlineScanned, setOnlineScanned] = useState<ScannedMatch[]>([]);
-  // Last scan diagnostics per sheet ("Read by Cloud Vision OCR" label + errors).
-  const [scanDebugByType, setScanDebugByType] = useState<{ local: any; online: any }>(() => {
-    const read = (sheet: "local" | "online") => {
-      try {
-        return JSON.parse(localStorage.getItem(`odds_scan_debug_${sheet}`) || "null");
-      } catch {
-        return null;
-      }
-    };
-    return { local: read("local"), online: read("online") };
-  });
 
   const [loadingLocal, setLoadingLocal] = useState(false);
   const [loadingOnline, setLoadingOnline] = useState(false);
@@ -1382,14 +1362,32 @@ export default function App() {
   const [result, setResult] = useState<ComparisonResult | null>(null);
   const [comparisonFilter, setComparisonFilter] = useState<"all" | "discrepancy" | "matched">("all");
   const [history, setHistory] = useState<SavedHistoryItem[]>([]);
-  /** Curated team spellings, grouped per league. Reused by every scan. */
-  const [leagueTeams, setLeagueTeams] = useState<LeagueTeamNames[]>([]);
+  /** Base curated team spellings from `/api/team-names` (26 leagues, 452 teams). */
+  const [baseLeagueTeams, setBaseLeagueTeams] = useState<LeagueTeamNames[]>([]);
+  /** Signed-in Firebase Auth UID backing per-user Firestore team overrides. */
+  const [firebaseUid, setFirebaseUid] = useState<string | null>(null);
+  /** Per-user Firestore additions, edits, and deletions layered over the base list. */
+  const [teamOverrides, setTeamOverrides] = useState<TeamOverride[]>([]);
+  const [teamEditorOpen, setTeamEditorOpen] = useState(false);
+  const [teamEditorDraft, setTeamEditorDraft] = useState<TeamEditorDraft | null>(null);
+  const [teamEditorSaving, setTeamEditorSaving] = useState(false);
+  const [teamEditorError, setTeamEditorError] = useState<string | null>(null);
+  const [quickAddingKey, setQuickAddingKey] = useState<string | null>(null);
+  /** Effective team registry used everywhere (UI, missing report, scan matching). */
+  const leagueTeams = useMemo(
+    () => mergeTeamRegistry(baseLeagueTeams, teamOverrides),
+    [baseLeagueTeams, teamOverrides]
+  );
   /** Mirror of `leagueTeams` for handlers that must compute the next list
    *  outside a state updater (updaters must stay pure). */
   const leagueTeamsRef = useRef<LeagueTeamNames[]>([]);
   useEffect(() => {
     leagueTeamsRef.current = leagueTeams;
   }, [leagueTeams]);
+  const teamOverridesRef = useRef<TeamOverride[]>([]);
+  useEffect(() => {
+    teamOverridesRef.current = teamOverrides;
+  }, [teamOverrides]);
   const [registryMeta, setRegistryMeta] = useState<RegistryMeta>(EMPTY_REGISTRY_META);
   const [registryLoading, setRegistryLoading] = useState(false);
   const [registryError, setRegistryError] = useState<string | null>(null);
@@ -1428,34 +1426,8 @@ export default function App() {
   // Until the server answers, assume it writes for us: showing a key prompt
   // for a moment and then hiding it is worse than showing it late.
   const effectiveTeamSaveMode = teamSaveMode ?? "auto";
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const res = await apiFetch("/api/sheet-status", { headers: { Accept: "application/json" }, cache: "no-store" });
-        const data: any = await res.json();
-        if (cancelled || !res.ok || data?.ok !== true) return;
-        const hasUrl = typeof data.hasWebAppUrl === "boolean" ? data.hasWebAppUrl : Boolean(data.connected);
-        setSheetWebAppConfigured(hasUrl);
-        const serverMode = data.saveMode === "auto" ? "auto" : data.saveMode === "key" ? "key" : "";
-        let stored: string | null = null;
-        try {
-          stored = localStorage.getItem(TEAM_SAVE_MODE_KEY);
-        } catch {
-          stored = null;
-        }
-        // "auto" from the server is final. Otherwise let the user pick between
-        // typing the key and redeeming an unlock, defaulting to "key" when not configured.
-        setTeamSaveMode(serverMode === "auto" ? "auto" : stored === "open" || stored === "key" ? stored : "key");
-      } catch {
-        setSheetWebAppConfigured(false);
-        setTeamSaveMode((current) => current ?? "key");
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const didInitialTeamSyncRef = useRef(false);
+  const didInitialSheetStatusRef = useRef(false);
   const [teamUnlockToken, setTeamUnlockToken] = useState("");
   const [teamSaveToken, setTeamSaveToken] = useState("");
   const [teamSaveLoading, setTeamSaveLoading] = useState(false);
@@ -1514,36 +1486,63 @@ export default function App() {
       unsubscribe();
     };
   }, []);
-  // Any API that answers 401 means the Firebase session the server checks is
-  // gone (signed out elsewhere, token revoked, storage cleared). Drop the
-  // cached ID token and return to the sign-in screen instead of leaving each
-  // panel to fail on its own.
+  // Any API that still answers 401 after apiFetch force-refreshes the Firebase
+  // ID token means the session is genuinely gone (signed out elsewhere, token
+  // revoked, storage cleared). Drop the cached token and return to sign-in.
   useEffect(() => {
     setApiAuthFailureHandler(() => {
       clearFirebaseIdToken();
       setGoogleAuthUser(null);
       setNeedsAuth(true);
+      setIsCheckingAuth(false);
     });
     return () => setApiAuthFailureHandler(null);
   }, []);
+  // Wait until auth is settled before hitting authenticated status endpoint so
+  // initial mount never sends a tokenless request during redirect/reload.
+  useEffect(() => {
+    if (isCheckingAuth || needsAuth || didInitialSheetStatusRef.current) return;
+    didInitialSheetStatusRef.current = true;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await apiFetch("/api/sheet-status", { headers: { Accept: "application/json" }, cache: "no-store" });
+        const data: any = await res.json();
+        if (cancelled || !res.ok || data?.ok !== true) return;
+        const hasUrl = typeof data.hasWebAppUrl === "boolean" ? data.hasWebAppUrl : Boolean(data.connected);
+        setSheetWebAppConfigured(hasUrl);
+        const serverMode = data.saveMode === "auto" ? "auto" : data.saveMode === "key" ? "key" : "";
+        let stored: string | null = null;
+        try {
+          stored = localStorage.getItem(TEAM_SAVE_MODE_KEY);
+        } catch {
+          stored = null;
+        }
+        setTeamSaveMode(serverMode === "auto" ? "auto" : stored === "open" || stored === "key" ? stored : "key");
+      } catch {
+        setSheetWebAppConfigured(false);
+        setTeamSaveMode((current) => current ?? "key");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isCheckingAuth, needsAuth]);
   // The Google access token outlives a refresh (persisted in googleSheetsAuth),
   // but still expires after about an hour. Clear it when that happens: the
-  // signed-in user stays inside the app, and only the Google Sheets save
-  // panel asks them to reconnect. The account stays signed in until the user
-  // explicitly signs out.
+  // signed-in Firebase user stays inside the app, and only the Google Sheets
+  // save panel asks them to reconnect that scope.
   useEffect(() => {
     if (!googleAccessToken) return;
     const expiresAt = getGoogleSheetsTokenExpiresAt();
     if (!expiresAt) {
       clearGoogleSheetsAccessToken();
       setGoogleAccessToken(null);
-      setNeedsAuth(true);
       return;
     }
     const timer = window.setTimeout(() => {
       clearGoogleSheetsAccessToken();
       setGoogleAccessToken(null);
-      setNeedsAuth(true);
     }, Math.max(0, expiresAt - Date.now()));
     return () => window.clearTimeout(timer);
   }, [googleAccessToken]);
@@ -1826,7 +1825,7 @@ export default function App() {
     }
     if (cachedGroups.length) {
       leagueTeamsRef.current = cachedGroups;
-      setLeagueTeams(cachedGroups);
+      setBaseLeagueTeams(cachedGroups);
     }
     const savedLocalScanned = localStorage.getItem("odds_local_scanned");
     if (savedLocalScanned) {
@@ -2378,14 +2377,10 @@ export default function App() {
     if (!dataUrl || !/^data:image\/[a-z0-9.+-]+;base64,/i.test(dataUrl)) {
       return Promise.resolve(dataUrl);
     }
-    const maxSide = mode === "fast" ? 2000 : mode === "balanced" ? 2560 : 3072;
-    const minWidth = mode === "fast" ? 1280 : mode === "balanced" ? 1500 : 1600;
-    const quality = mode === "fast" ? 0.76 : mode === "balanced" ? 0.8 : 0.84;
-    const targetBytes = mode === "fast" ? 750_000 : mode === "balanced" ? 1_400_000 : 2_000_000;
-    // Small sheets / phone screenshots (e.g. 872×1440) are too small for the
-    // vision model to read tiny Burmese club names. Upscaling before OCR gives
-    // every name cell more image tokens; Fast mode skips it to stay quick.
-    const minSide = mode === "fast" ? 0 : mode === "balanced" ? 2000 : 2400;
+    const maxSide = mode === "fast" ? 2000 : 2560;
+    const minWidth = mode === "fast" ? 1280 : 1500;
+    const quality = mode === "fast" ? 0.76 : mode === "balanced" ? 0.78 : 0.8;
+    const targetBytes = mode === "fast" ? 750_000 : mode === "balanced" ? 1_300_000 : 1_800_000;
 
     return new Promise((resolve) => {
       const img = new Image();
@@ -2394,19 +2389,14 @@ export default function App() {
         const h = img.naturalHeight;
         const longestSide = Math.max(w, h);
         const needsResize = longestSide > maxSide;
-        const needsUpscale = minSide > 0 && longestSide < minSide;
         const shouldEnhance = sheetType === "local" && mode === "fast";
-        if (!needsResize && !needsUpscale && !shouldEnhance && dataUrl.length <= targetBytes) {
+        if (!needsResize && !shouldEnhance && dataUrl.length <= targetBytes) {
           resolve(dataUrl);
           return;
         }
-        let scale = needsResize
-          ? maxSide / longestSide
-          : needsUpscale
-          ? Math.min(2.2, minSide / longestSide)
-          : 1;
+        let scale = needsResize ? maxSide / longestSide : 1;
         if (w * scale < minWidth) {
-          scale = Math.max(scale, minWidth / w);
+          scale = Math.min(1, minWidth / w);
         }
         if (longestSide * scale > MAX_SCAN_CANVAS_SIDE) {
           scale = MAX_SCAN_CANVAS_SIDE / longestSide;
@@ -2460,7 +2450,7 @@ export default function App() {
             }
             const fitsCap = best && best.length <= MAX_SCAN_IMAGE_BYTES;
             resolve(
-              best && (fitsCap ? shouldEnhance || needsUpscale || best.length < dataUrl.length : best.length < dataUrl.length)
+              best && (fitsCap ? shouldEnhance || best.length < dataUrl.length : best.length < dataUrl.length)
                 ? best
                 : dataUrl
             );
@@ -2474,109 +2464,8 @@ export default function App() {
     });
   };
 
-  /**
-   * Splits a tall local sheet into 2–3 overlapping horizontal bands and
-   * upscales each. The vision model gives every image its own token budget,
-   * so a 47-row sheet read as one picture leaves only a few pixels per
-   * Burmese club name; read as three bands, each name gets roughly three
-   * times the detail. The server runs a name-only read on these in parallel
-   * with the main OCR and keeps the spelling it confirms.
-   */
-  const buildNameBands = (
-    dataUrl: string | null,
-    mode: "fast" | "balanced" | "accurate"
-  ): Promise<string[]> => {
-    if (!dataUrl || !/^data:image\/[a-z0-9.+-]+;base64,/i.test(dataUrl) || mode === "fast") {
-      return Promise.resolve([]);
-    }
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => {
-        try {
-          const w = img.naturalWidth;
-          const h = img.naturalHeight;
-          const aspect = h / Math.max(1, w);
-          if (w < 200 || aspect < 1.1) {
-            resolve([]);
-            return;
-          }
-          const bandCount = aspect >= 1.45 ? 3 : 2;
-          const targetWidth = mode === "accurate" ? 1700 : 1500;
-          const scale = Math.min(2.4, targetWidth / w);
-          const sliceHeight = Math.ceil(h / bandCount);
-          const overlap = Math.round(sliceHeight * 0.1);
-
-          const encodeBand = (index: number, quality: number) =>
-            new Promise<string>((res, rej) => {
-              const top = Math.max(0, index * sliceHeight - overlap);
-              const bottom = Math.min(h, (index + 1) * sliceHeight + overlap);
-              const height = Math.max(1, bottom - top);
-              const canvas = document.createElement("canvas");
-              canvas.width = Math.max(1, Math.round(w * scale));
-              canvas.height = Math.max(1, Math.round(height * scale));
-              const ctx = canvas.getContext("2d");
-              if (!ctx) {
-                rej(new Error("Canvas unavailable"));
-                return;
-              }
-              ctx.imageSmoothingQuality = "high";
-              if ("filter" in ctx) {
-                ctx.filter = "contrast(1.16) saturate(1.04)";
-              }
-              ctx.drawImage(img, 0, top, w, height, 0, 0, canvas.width, canvas.height);
-              canvas.toBlob(
-                (blob) => {
-                  if (!blob) {
-                    rej(new Error("Image encoding failed"));
-                    return;
-                  }
-                  const reader = new FileReader();
-                  reader.onloadend = () => res(String(reader.result || ""));
-                  reader.onerror = () => rej(reader.error || new Error("Image read failed"));
-                  reader.readAsDataURL(blob);
-                },
-                "image/jpeg",
-                quality
-              );
-            });
-
-          void (async () => {
-            try {
-              const encodeAll = async (quality: number) => {
-                const out: string[] = [];
-                for (let i = 0; i < bandCount; i += 1) out.push(await encodeBand(i, quality));
-                return out.filter(Boolean);
-              };
-              const total = (list: string[]) => list.reduce((sum, item) => sum + item.length, 0);
-              // Vercel caps the whole request body at 4.5 MB; the main image
-              // already takes up to 2.2 MB of it, so keep the bands within
-              // 1.2 MB and rely on the per-band resolution, not size.
-              const bandBudget = 1_200_000;
-              let bands = await encodeAll(0.82);
-              for (const quality of [0.7, 0.6]) {
-                if (total(bands) <= bandBudget) break;
-                bands = await encodeAll(quality);
-              }
-              resolve(total(bands) <= bandBudget ? bands : []);
-            } catch {
-              resolve([]);
-            }
-          })();
-        } catch {
-          resolve([]);
-        }
-      };
-      img.onerror = () => resolve([]);
-      img.src = dataUrl;
-    });
-  };
-
   const executeScan = async (image: string | null, text: string, type: "local" | "online") => {
-    const sendScanRequest = async (
-      preparedImage: string | null,
-      effectiveMode: "fast" | "balanced" | "accurate",
-      nameBands: string[] = []
-    ) => {
+    const sendScanRequest = async (preparedImage: string | null, effectiveMode: "fast" | "balanced" | "accurate") => {
       const controller = new AbortController();
       const timeout = window.setTimeout(() => controller.abort(), 58_000);
       try {
@@ -2585,7 +2474,6 @@ export default function App() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             image: preparedImage,
-            ...(nameBands.length ? { imageBands: nameBands } : {}),
             text,
             type,
             customApiKey: apiProvider === "openrouter" ? "" : geminiApiKey,
@@ -2594,6 +2482,14 @@ export default function App() {
               ? { openRouterEntries: serializeOpenRouterConnections(openRouterConnections) }
               : {}),
             scanMode: effectiveMode,
+            teamOverrides: teamOverridesRef.current.slice(0, 500).map((ov) => ({
+              action: ov.action,
+              league: ov.league,
+              teamName: ov.teamName,
+              originalName: ov.originalName,
+              aliases: ov.aliases,
+              updatedAtMs: ov.updatedAtMs ?? 0,
+            })),
           }),
           signal: controller.signal,
         });
@@ -2607,12 +2503,9 @@ export default function App() {
       /failed to fetch|networkerror|load failed|network request failed/i.test(String(err?.message || err));
 
     const preparedImage = await downscaleDataUrlForMode(image, scanMode, type);
-    // Tall local sheets also get overlapping upscaled bands for the dedicated
-    // team-name read (Balanced / Accurate; Fast skips it to stay quick).
-    const nameBands = type === "local" ? await buildNameBands(preparedImage, scanMode) : [];
     let response: Response;
     try {
-      response = await sendScanRequest(preparedImage, scanMode, nameBands);
+      response = await sendScanRequest(preparedImage, scanMode);
     } catch (err: any) {
       if (isFetchDrop(err) && image) {
         // One automatic retry with a smaller image & faster mode recovers from
@@ -2658,13 +2551,6 @@ export default function App() {
     if (!response.ok) throw new Error(data.error || `Failed to scan ${type} sheet`);
     if (data.scanDebug) {
       console.info(`[scan ${type}] rows=${data.scanDebug.rows} G↑=${data.scanDebug.goalUpFilled} G↓=${data.scanDebug.goalDownFilled}`);
-      try {
-        localStorage.setItem(
-          `odds_scan_debug_${type}`,
-          JSON.stringify({ ...data.scanDebug, at: new Date().toISOString() })
-        );
-      } catch {}
-      setScanDebugByType((prev) => ({ ...prev, [type]: data.scanDebug }));
       if (data.scanDebug.nameCheckRan) {
         console.info(
           `[scan ${type}] name check: ${data.scanDebug.nameCheckAgree} agree, ${data.scanDebug.nameCheckDiffer} differ`
@@ -2672,20 +2558,6 @@ export default function App() {
       }
       if (type === "local" && data.scanDebug.rows > 0 && data.scanDebug.goalDownFilled === 0) {
         console.warn(`[scan ${type}] the model returned no G ↓ values at all — check the sheet or retry the scan.`);
-      }
-      if (
-        Number(data.scanDebug.expectedRows || 0) > Number(data.scanDebug.rows || 0) &&
-        Number(data.scanDebug.rows || 0) > 0
-      ) {
-        console.warn(
-          `[scan ${type}] ${data.scanDebug.rows}/${data.scanDebug.expectedRows} matches returned — rows are missing.`
-        );
-        setToastMsg(
-          language === "mm"
-            ? `${data.scanDebug.rows}/${data.scanDebug.expectedRows} ပွဲသာ ဖတ်ရပါသည် — ကျန်ပွဲများကို Edit Mode မှာ စစ်ပြီး ဖြည့်ပါ။`
-            : `Read ${data.scanDebug.rows}/${data.scanDebug.expectedRows} matches — check the missing rows in Edit Mode.`
-        );
-        window.setTimeout(() => setToastMsg(null), 5200);
       }
     }
     // Every scan runs through the saved team names, so a spelling the user has
@@ -2860,6 +2732,14 @@ export default function App() {
             ? { openRouterEntries: serializeOpenRouterConnections(openRouterConnections) }
             : {}),
           language,
+          teamOverrides: teamOverridesRef.current.slice(0, 500).map((ov) => ({
+            action: ov.action,
+            league: ov.league,
+            teamName: ov.teamName,
+            originalName: ov.originalName,
+            aliases: ov.aliases,
+            updatedAtMs: ov.updatedAtMs ?? 0,
+          })),
         }),
       });
 
@@ -2985,36 +2865,28 @@ export default function App() {
    * the Missing Teams report lists them so they can be added to the text list.
    */
   const applySavedTeamNames = (list: ScannedMatch[]): ScannedMatch[] => {
-    if (!leagueTeams.length) return list;
-    return list.map((row) => {
+    const groups = leagueTeamsRef.current;
+    if (!groups.length) return list;
+    const normalizedGroups = groups.map((g) => ({
+      league: g.league,
+      leagueAliases: g.leagueAliases ?? [],
+      teams: g.teams,
+    }));
+    const normalizedRows = list.map((row) => ({ ...row, league: row.league || "" }));
+    const fuzzyFixed = applyRegistryAutoCorrection(normalizedRows, {
+      schemaVersion: 1,
+      updatedAt: "",
+      leagues: normalizedGroups,
+    }).rows;
+    return fuzzyFixed.map((row) => {
       const league = row.league || "";
       if (!normalizeTeamKey(league) || !normalizeTeamKey(row.homeTeam || row.awayTeam)) return row;
-      const homeTeam = resolveTeamNameInLeague(row.homeTeam, league, leagueTeams);
-      const awayTeam = resolveTeamNameInLeague(row.awayTeam, league, leagueTeams);
+      const homeTeam = resolveTeamNameInLeague(row.homeTeam, league, groups);
+      const awayTeam = resolveTeamNameInLeague(row.awayTeam, league, groups);
       if (homeTeam === row.homeTeam && awayTeam === row.awayTeam) return row;
       return { ...row, homeTeam, awayTeam };
     });
   };
-
-  /**
-   * Scans saved before the registry knew a name keep the spelling the model
-   * read. Whenever the registry arrives or changes, the stored rows are passed
-   * through the registry once more, so the Scan Result and the Live Scores
-   * filters show its spelling without a rescan. Rows the registry does not
-   * match are left untouched, and storage is written only when a row changed.
-   */
-  useEffect(() => {
-    if (!leagueTeams.length) return;
-    const snapRows = (current: ScannedMatch[], storageKey: string): ScannedMatch[] => {
-      const next = applySavedTeamNames(current);
-      if (!next.some((row, index) => row !== current[index])) return current;
-      safeSetLocalStorage(storageKey, JSON.stringify(next));
-      return next;
-    };
-    setLocalScanned((current) => snapRows(current, "odds_local_scanned"));
-    setOnlineScanned((current) => snapRows(current, "odds_online_scanned"));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [leagueTeams, localScanned, onlineScanned]);
 
   /* ── Registry sync ───────────────────────────────────────────────────
    * data/team-names.txt is compiled into a validated JSON file before deploy.
@@ -3052,10 +2924,13 @@ export default function App() {
         syncedAt: new Date().toISOString(),
       };
 
-      leagueTeamsRef.current = groups;
-      setLeagueTeams(groups);
+      setBaseLeagueTeams(groups);
       setRegistryMeta(nextMeta);
       safeSetLocalStorage(TEAM_NAMES_CACHE_KEY, JSON.stringify({ meta: nextMeta, leagues: groups }));
+      if (firebaseUid) {
+        const freshOverrides = await loadTeamOverrides(firebaseUid).catch(() => null);
+        if (freshOverrides) setTeamOverrides(freshOverrides);
+      }
 
       if (manual) {
         const teamCount = groups.reduce((sum, group) => sum + group.teams.length, 0);
@@ -3082,13 +2957,15 @@ export default function App() {
     }
   };
 
-  // Refresh on start. The cached copy is already on screen, so a failure here
-  // only changes the status line — it never empties the team list.
+  // Refresh once auth settles. The cached copy is already on screen, so a
+  // failure here only changes the status line — it never empties the team list.
   useEffect(() => {
+    if (isCheckingAuth || needsAuth || didInitialTeamSyncRef.current) return;
+    didInitialTeamSyncRef.current = true;
     void syncTeamNames(false);
-    // Intentionally once: a language switch must not re-fetch the registry.
+    // Intentionally once per authenticated load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [isCheckingAuth, needsAuth]);
 
   /* ── Missing teams ───────────────────────────────────────────────────
    * Every scanned spelling the registry cannot resolve is listed per league,
@@ -3111,7 +2988,7 @@ export default function App() {
       // A scan often prints an alias ("Serie A"). Group under the registry's
       // canonical league so copied rows paste into the right Teams block
       // instead of creating a second, colliding league.
-      const matchedLeague = leagueTeams.find((group) => leagueMatchesGroup(league, group));
+      const matchedLeague = findMatchingLeague(league, leagueTeams);
       const canonicalLeague = matchedLeague ? matchedLeague.league : league;
       [row.homeTeam, row.awayTeam].forEach((raw) => {
         const name = normalizeTeamKey(raw);
@@ -3152,26 +3029,239 @@ export default function App() {
     return [...groups.values()];
   }, [missingTeams]);
 
-  /**
-   * Live-score filters by scanned team: the clubs from the local sheet, the
-   * online sheet, and the comparison result (or the latest saved comparison
-   * when no result is open), expanded to the English names the live feed uses.
-   */
-  const liveTeamFilterSets = useMemo(() => {
-    const comparedRows = (() => {
-      if (Array.isArray(result?.matches) && result.matches.length > 0) return result.matches;
-      const latest = history[0]?.result?.matches;
-      return Array.isArray(latest) ? latest : [];
-    })();
-    return buildLiveTeamFilterSets({
-      local: localScanned,
-      online: onlineScanned,
-      compared: comparedRows,
-      registry: leagueTeams,
+  // Startup Firestore connection check + subscribe to Firebase Auth UID for syncing overrides.
+  useEffect(() => {
+    testFirestoreConnection();
+    const unsub = subscribeFirebaseUser((user) => {
+      const uid = user?.uid ?? null;
+      setFirebaseUid(uid);
+      if (!uid) {
+        setTeamOverrides([]);
+        return;
+      }
+      const cached = readCachedTeamOverrides(uid);
+      if (cached.length) setTeamOverrides(cached);
+      void loadTeamOverrides(uid)
+        .then((items) => setTeamOverrides(items))
+        .catch(() => {});
     });
-  }, [localScanned, onlineScanned, result, history, leagueTeams]);
+    return unsub;
+  }, []);
+
+  const findOverrideForTeam = (league: string, teamName: string): TeamOverride | undefined => {
+    const lk = teamKey(league);
+    const tk = teamKey(teamName);
+    return teamOverrides.find(
+      (ov) =>
+        ov.action === "upsert" &&
+        teamKey(ov.league) === lk &&
+        teamKey(ov.teamName) === tk
+    );
+  };
+
+  const getTeamBadge = (league: string, teamName: string): "custom" | "edited" | undefined => {
+    const ov = findOverrideForTeam(league, teamName);
+    if (!ov) return undefined;
+    const baseIdx = findLeagueGroupIndex(baseLeagueTeams, league);
+    if (baseIdx === -1) return "custom";
+    const lookupName = ov.originalName || ov.teamName;
+    const existsInBase = baseLeagueTeams[baseIdx].teams.some(
+      (t) => teamKey(t.name) === teamKey(lookupName)
+    );
+    return existsInBase ? "edited" : "custom";
+  };
+
+  const openAddTeamModal = (prefillLeague = "", prefillName = "", prefillAliases = "") => {
+    setTeamEditorError(null);
+    setTeamEditorDraft({
+      mode: "add",
+      league: prefillLeague || activeTeamLeague || "",
+      teamName: prefillName,
+      originalName: "",
+      aliasesText: prefillAliases,
+      hasOverride: false,
+    });
+    setTeamEditorOpen(true);
+  };
+
+  const openEditTeamModal = (league: string, team: TeamName) => {
+    const existingOv = findOverrideForTeam(league, team.name);
+    setTeamEditorError(null);
+    setTeamEditorDraft({
+      mode: "edit",
+      league,
+      teamName: team.name,
+      originalName: existingOv?.originalName || team.name,
+      aliasesText: team.aliases.join(", "),
+      hasOverride: Boolean(existingOv),
+      overrideId: existingOv?.id,
+    });
+    setTeamEditorOpen(true);
+  };
+
+  const applyLocalOverride = (nextList: TeamOverride[]) => {
+    setTeamOverrides(nextList);
+    if (firebaseUid) writeCachedTeamOverrides(firebaseUid, nextList);
+  };
+
+  const handleSaveTeamOverride = async (payload: {
+    league: string;
+    teamName: string;
+    originalName: string;
+    aliases: string[];
+    overrideId?: string;
+  }) => {
+    if (!firebaseUid) {
+      setTeamEditorError(
+        language === "mm"
+          ? "အရင်ဆုံး Google Account ဝင်ပေးပါ။"
+          : "Please sign in with Google first."
+      );
+      return;
+    }
+    setTeamEditorSaving(true);
+    setTeamEditorError(null);
+    try {
+      const saved = await saveTeamOverride(
+        firebaseUid,
+        {
+          action: "upsert",
+          league: payload.league,
+          teamName: payload.teamName,
+          originalName: payload.originalName,
+          aliases: payload.aliases,
+        },
+        payload.overrideId
+      );
+      const next = [...teamOverrides.filter((item) => item.id !== saved.id), saved];
+      applyLocalOverride(next);
+      setTeamEditorOpen(false);
+      setToastMsg(
+        language === "mm"
+          ? `"${saved.teamName}" ကို သိမ်းပြီးပါပြီ (ဖုန်း/PC sync ပြီး)`
+          : `Saved "${saved.teamName}" (synced)`
+      );
+      setTimeout(() => setToastMsg(null), 2800);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setTeamEditorError(msg);
+    } finally {
+      setTeamEditorSaving(false);
+    }
+  };
+
+  const handleDeleteTeamOverride = async (payload: {
+    league: string;
+    teamName: string;
+    originalName: string;
+    overrideId?: string;
+  }) => {
+    if (!firebaseUid) return;
+    setTeamEditorSaving(true);
+    setTeamEditorError(null);
+    try {
+      const baseIdx = findLeagueGroupIndex(baseLeagueTeams, payload.league);
+      const baseName = payload.originalName || payload.teamName;
+      const inBase =
+        baseIdx >= 0 &&
+        baseLeagueTeams[baseIdx].teams.some((t) => teamKey(t.name) === teamKey(baseName));
+
+      if (!inBase && payload.overrideId) {
+        await removeTeamOverride(firebaseUid, payload.overrideId);
+        applyLocalOverride(teamOverrides.filter((item) => item.id !== payload.overrideId));
+      } else {
+        const docId =
+          payload.overrideId || buildTeamOverrideId(payload.league, baseName);
+        const saved = await saveTeamOverride(
+          firebaseUid,
+          {
+            action: "delete",
+            league: payload.league,
+            teamName: baseName,
+            originalName: payload.originalName,
+            aliases: [],
+          },
+          docId
+        );
+        applyLocalOverride([...teamOverrides.filter((item) => item.id !== saved.id), saved]);
+      }
+      setTeamEditorOpen(false);
+      setToastMsg(
+        language === "mm"
+          ? `"${payload.teamName}" ကို ဖယ်ရှားပြီးပါပြီ`
+          : `Removed "${payload.teamName}"`
+      );
+      setTimeout(() => setToastMsg(null), 2800);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setTeamEditorError(msg);
+    } finally {
+      setTeamEditorSaving(false);
+    }
+  };
+
+  const handleResetTeamOverride = async (overrideId: string) => {
+    if (!firebaseUid) return;
+    setTeamEditorSaving(true);
+    setTeamEditorError(null);
+    try {
+      await removeTeamOverride(firebaseUid, overrideId);
+      applyLocalOverride(teamOverrides.filter((item) => item.id !== overrideId));
+      setTeamEditorOpen(false);
+      setToastMsg(
+        language === "mm"
+          ? "မူလစာရင်းအတိုင်း ပြန်ထားပြီးပါပြီ"
+          : "Restored base registry entry"
+      );
+      setTimeout(() => setToastMsg(null), 2600);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setTeamEditorError(msg);
+    } finally {
+      setTeamEditorSaving(false);
+    }
+  };
+
+  const handleQuickAddMissingTeam = async (league: string, teamName: string) => {
+    const matched = findMatchingLeague(league, leagueTeamsRef.current);
+    const targetLeague = matched ? matched.league : normalizeTeamKey(league);
+    if (!targetLeague) {
+      openAddTeamModal("", teamName);
+      return;
+    }
+    if (!firebaseUid) {
+      openAddTeamModal(targetLeague, teamName);
+      return;
+    }
+    const key = `${teamKey(targetLeague)}::${teamKey(teamName)}`;
+    setQuickAddingKey(key);
+    try {
+      const saved = await saveTeamOverride(firebaseUid, {
+        action: "upsert",
+        league: targetLeague,
+        teamName,
+        originalName: "",
+        aliases: [],
+      });
+      applyLocalOverride([...teamOverrides.filter((item) => item.id !== saved.id), saved]);
+      setToastMsg(
+        language === "mm"
+          ? `"${saved.teamName}" ကို ${saved.league} ထဲ ထည့်ပြီးပါပြီ`
+          : `Added "${saved.teamName}" to ${saved.league}`
+      );
+      setTimeout(() => setToastMsg(null), 2800);
+    } catch {
+      setToastMsg(
+        language === "mm" ? "အသင်းထည့်မရပါ — ထပ်စမ်းပါ" : "Could not add team"
+      );
+      setTimeout(() => setToastMsg(null), 3000);
+    } finally {
+      setQuickAddingKey(null);
+    }
+  };
 
   useEffect(() => {
+    if (isCheckingAuth || needsAuth) return;
     let active = true;
     apiFetch("/api/team-name-providers")
       .then((response) => (response.ok ? readJson(response) : null))
@@ -3187,7 +3277,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isCheckingAuth, needsAuth]);
 
   const runGenerateTeamSuggestions = async (providerOverride?: "gemini" | "openrouter") => {
     const league = teamListLeague.trim();
@@ -3322,24 +3412,6 @@ export default function App() {
       setAuthNotice(msg);
     } finally {
       if (!redirecting) setGoogleAuthLoading(false);
-    }
-  };
-
-  const handleContinueAsGuest = async () => {
-    if (googleAuthLoading) return;
-    setGoogleAuthLoading(true);
-    setTeamSaveError(null);
-    setAuthNotice(null);
-    try {
-      const result = await continueAsGuest();
-      setGoogleAuthUser(result.user);
-      setGoogleAccessToken(null);
-      setNeedsAuth(false);
-      setIsCheckingAuth(false);
-    } catch (err) {
-      setAuthNotice(googleSignInErrorMessage(err, language));
-    } finally {
-      setGoogleAuthLoading(false);
     }
   };
 
@@ -4347,28 +4419,6 @@ export default function App() {
                   }
                   className="w-full h-12 text-sm font-semibold shadow-sm hover:shadow-md"
                 />
-
-                <div className="space-y-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => void handleContinueAsGuest()}
-                    disabled={googleAuthLoading}
-                    className={`w-full h-11 rounded-xl border text-sm font-semibold transition disabled:opacity-60 ${
-                      isLight
-                        ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                        : "border-slate-700 bg-slate-900/70 text-slate-200 hover:bg-slate-800"
-                    }`}
-                  >
-                    {language === "mm"
-                      ? "Google မပါဘဲ ဧည့်သည်အဖြစ် ဆက်သွားရန်"
-                      : "Continue as guest"}
-                  </button>
-                  <p className={`text-[11px] leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                    {language === "mm"
-                      ? "Guest အနေဖြင့် Scan နှင့် Compare အလုပ်လုပ်ပါမည်။ Google Sheet သိမ်းရန် Google sign-in လိုပါမည်။"
-                      : "Scanning and comparison work as a guest. Saving to Google Sheets needs Google sign-in."}
-                  </p>
-                </div>
               </div>
             </div>
           </div>
@@ -4379,7 +4429,7 @@ export default function App() {
 
   return (
     <div
-      className={`h-dvh overflow-hidden flex flex-col md:flex-row font-sans text-base transition-colors duration-200 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] md:pt-0 md:pb-0 ${
+      className={`h-screen overflow-hidden flex flex-col md:flex-row font-sans text-base transition-colors duration-200 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] md:pt-0 md:pb-0 ${
         isLight
           ? "bg-slate-50 text-slate-900"
           : "bg-slate-950 text-slate-100 selection:bg-fill selection:text-slate-950"
@@ -4417,10 +4467,10 @@ export default function App() {
             Phones hide it on downward scroll and bring it back on any upward
             swipe, so content gets the full small screen while reading. */}
         <header
-          className={`h-header px-shell md:px-shell-lg flex items-center justify-between gap-3 sticky top-0 z-20 shrink-0 border-b transition-transform duration-200 ease-out md:translate-y-0 ${
+          className={`h-header px-shell md:px-shell-lg flex items-center justify-between gap-3 sticky top-0 z-20 shrink-0 backdrop-blur border-b transition-transform duration-200 ease-out md:translate-y-0 ${
             headerHidden ? "-translate-y-full" : "translate-y-0"
           } ${
-            isLight ? "bg-white/95 border-slate-200" : "bg-slate-900/95 border-slate-800"
+            isLight ? "bg-white/90 border-slate-200" : "bg-slate-900/90 border-slate-800"
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
@@ -4994,31 +5044,6 @@ export default function App() {
                       ? "စာရွက်မှားဖတ်မိပါက အတန်းကို နှစ်ချက် (သို့) ဖုန်းပေါ်တွင် Edit ကိုနှိပ်၍ တိုက်ရိုက်ပြင်ဆင်/ထပ်ထည့်နိုင်သည်"
                       : "Double-click a row — or tap Edit on a phone — to edit it in place"}
                   </p>
-                  {(() => {
-                    const dbg = scanSubTab === "online" ? scanDebugByType.online : scanDebugByType.local;
-                    if (!dbg) return null;
-                    const engine =
-                      dbg.pipeline === "cloud-vision"
-                        ? "Cloud Vision OCR"
-                        : dbg.pipeline === "two-step-fast" || dbg.pipeline === "two-step"
-                        ? language === "mm"
-                          ? "AI OCR (၂ အဆင့်)"
-                          : "AI OCR (2-step)"
-                        : dbg.pipeline === "single-pass"
-                        ? language === "mm"
-                          ? "AI OCR (၁ ကြိမ်)"
-                          : "AI OCR (1-pass)"
-                        : String(dbg.pipeline || "");
-                    return (
-                      <p className={`mt-1 text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                        {language === "mm" ? "ဖတ်သည့်စနစ်" : "Read by"}: {engine}
-                        {Number(dbg.expectedRows || 0) > 0 ? ` · ${dbg.rows}/${dbg.expectedRows}` : ""}
-                        {dbg.cloudVision && dbg.cloudVision !== "used" && dbg.cloudVision !== "not-configured"
-                          ? ` · Cloud Vision: ${String(dbg.cloudVisionError || dbg.cloudVision).slice(0, 120)}`
-                          : ""}
-                      </p>
-                    );
-                  })()}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -5118,6 +5143,70 @@ export default function App() {
                   </div>
                 </div>
               </div>
+
+              {missingTeams.length > 0 && (
+                <div
+                  className={`border rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 ${
+                    isLight
+                      ? "bg-amber-50/80 border-amber-200"
+                      : "bg-amber-500/10 border-amber-500/30"
+                  }`}
+                >
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <p className={`text-xs font-bold flex items-center gap-1.5 ${isLight ? "text-amber-900" : "text-warn"}`}>
+                      <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                      {language === "mm"
+                        ? `စာရင်းထဲ မပါသေးသော အသင်း ${missingTeams.length} ခု — တစ်ချက်နှိပ်ပြီး ထည့်နိုင်သည်`
+                        : `${missingTeams.length} unlisted team(s) — click to add`}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {missingTeams.slice(0, 12).map((team) => {
+                        const addKey = `${teamKey(team.league)}::${teamKey(team.name)}`;
+                        const busy = quickAddingKey === addKey;
+                        return (
+                          <button
+                            key={addKey}
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void handleQuickAddMissingTeam(team.league, team.name)}
+                            title={team.league}
+                            className={`inline-flex min-h-8 items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg border transition disabled:opacity-50 ${
+                              isLight
+                                ? "bg-white border-amber-300 text-amber-900 hover:bg-emerald-50 hover:border-emerald-400 hover:text-emerald-800"
+                                : "bg-slate-900 border-amber-500/40 text-amber-100 hover:bg-emerald-500/20 hover:border-emerald-400 hover:text-good"
+                            }`}
+                          >
+                            <Plus className="w-3.5 h-3.5 shrink-0" />
+                            <span>{team.name}</span>
+                            <span
+                              className={`text-[10px] font-normal pl-1.5 border-l ${
+                                isLight
+                                  ? "border-amber-200 text-amber-700"
+                                  : "border-amber-500/30 text-amber-200/75"
+                              }`}
+                            >
+                              {team.league}
+                            </span>
+                          </button>
+                        );
+                      })}
+                      {missingTeams.length > 12 && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("teamNames")}
+                          className={`inline-flex min-h-8 items-center text-xs font-semibold underline px-2 py-1 ${
+                            isLight ? "text-amber-800 hover:text-amber-950" : "text-warn hover:text-amber-200"
+                          }`}
+                        >
+                          {language === "mm"
+                            ? `+${missingTeams.length - 12} အားလုံးကြည့်`
+                            : `+${missingTeams.length - 12} more`}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {showReferenceImage && currentReferenceImage && (
                 <div
@@ -6628,8 +6717,8 @@ export default function App() {
                   </h2>
                   <p className={`text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                     {language === "mm"
-                      ? "data/team-names.txt ကို Notepad မှာ ရိုးရိုးစာရင်းအဖြစ် ပြင်ပါ။ App က အတည်ပြုပြီးသား JSON မိတ္တူကိုသာ ဖတ်သည်။"
-                      : "Edit data/team-names.txt as a plain list in Notepad. The app reads only its validated JSON copy."}
+                      ? "App ထဲကနေပဲ တိုက်ရိုက် ပြင်/ထည့်နိုင်ပါပြီ — ဖုန်းနဲ့ ကွန်ပျူတာ အကုန် အလိုအလျောက် sync ဖြစ်ပါမယ်။"
+                      : "Add, edit, or delete teams directly here — synced automatically across your devices."}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -6656,11 +6745,23 @@ export default function App() {
                   )}
                   <button
                     type="button"
+                    onClick={() => openAddTeamModal()}
+                    className="inline-flex h-10 md:h-9 items-center gap-1.5 px-3.5 rounded-lg text-sm font-semibold bg-fill text-on-fill hover:opacity-90 transition"
+                  >
+                    <Plus className="w-4 h-4 shrink-0" />
+                    {language === "mm" ? "အသင်းထည့်ရန်" : "Add team"}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => void syncTeamNames(true)}
                     disabled={registryLoading}
-                    className="flex min-h-11 md:min-h-0 items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-bold bg-fill text-on-fill hover:opacity-90 transition disabled:opacity-60 disabled:cursor-wait"
+                    className={`inline-flex h-10 md:h-9 items-center gap-1.5 px-3.5 rounded-lg text-sm font-semibold border transition disabled:opacity-60 disabled:cursor-wait ${
+                      isLight
+                        ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                        : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
+                    }`}
                   >
-                    <RefreshCw className={`w-4 h-4 ${registryLoading ? "animate-spin" : ""}`} />
+                    <RefreshCw className={`w-4 h-4 shrink-0 ${registryLoading ? "animate-spin" : ""}`} />
                     {registryLoading
                       ? language === "mm"
                         ? "Sync လုပ်နေသည်…"
@@ -7387,8 +7488,8 @@ export default function App() {
                     </h3>
                     <p className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                       {language === "mm"
-                        ? "Scan မှာ registry ထဲမပါသေးတဲ့ နာမည်တွေပါ။ အောက်က TXT စာရင်းကို ကူးပြီး data/team-names.txt ထဲ ထည့်ပါ။"
-                        : "Names missing from the registry. Copy the TXT list below into data/team-names.txt."}
+                        ? "Scan မှာ registry ထဲမပါသေးတဲ့ နာမည်တွေပါ — “+” နှိပ်ပြီး ချက်ချင်း စာရင်းထဲ ထည့်နိုင်ပါတယ်။"
+                        : "Names missing from the registry — click + to add immediately."}
                     </p>
                   </div>
                   <button
@@ -7432,20 +7533,54 @@ export default function App() {
                             {group.teams.length}
                           </span>
                         </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {group.teams.map((team) => (
-                            <span
-                              key={team.name}
-                              className={`text-xs px-2 py-0.5 rounded-full ${
-                                isLight ? "bg-slate-100 text-slate-700" : "bg-slate-800 text-slate-300"
-                              }`}
-                            >
-                              {team.name}
-                              {team.count > 1 && (
-                                <span className={isLight ? "text-slate-400" : "text-slate-500"}> ×{team.count}</span>
-                              )}
-                            </span>
-                          ))}
+                        <div className="flex flex-wrap gap-2">
+                          {group.teams.map((team) => {
+                            const addKey = `${teamKey(group.league)}::${teamKey(team.name)}`;
+                            const busy = quickAddingKey === addKey;
+                            return (
+                              <div
+                                key={team.name}
+                                className={`inline-flex items-stretch overflow-hidden rounded-lg border divide-x ${
+                                  isLight
+                                    ? "border-slate-200 divide-slate-200 bg-slate-50"
+                                    : "border-slate-700 divide-slate-700 bg-slate-800/80"
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => void handleQuickAddMissingTeam(group.league, team.name)}
+                                  title={language === "mm" ? "တစ်ချက်နှိပ်ပြီး စာရင်းထဲ ထည့်ရန်" : "Click to add to registry"}
+                                  className={`inline-flex min-h-8 items-center gap-1.5 text-xs px-2.5 py-1.5 transition disabled:opacity-50 ${
+                                    isLight
+                                      ? "text-slate-800 hover:bg-emerald-50 hover:text-emerald-800"
+                                      : "text-slate-200 hover:bg-emerald-500/20 hover:text-good"
+                                  }`}
+                                >
+                                  <Plus className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                                  <span className="leading-snug">{team.name}</span>
+                                  {team.count > 1 && (
+                                    <span className={`font-mono text-[11px] ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                                      ×{team.count}
+                                    </span>
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => openAddTeamModal(group.league, team.name)}
+                                  title={language === "mm" ? "အမည်ခွဲထည့်ပြီး သိမ်းရန်" : "Edit aliases before adding"}
+                                  aria-label={language === "mm" ? `${team.name} ပြင်ပြီးထည့်ရန်` : `Edit ${team.name} before adding`}
+                                  className={`inline-flex w-8 items-center justify-center transition ${
+                                    isLight
+                                      ? "text-slate-500 hover:bg-slate-200/70 hover:text-slate-800"
+                                      : "text-slate-400 hover:bg-slate-700 hover:text-slate-100"
+                                  }`}
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
                     ))}
@@ -7582,6 +7717,8 @@ export default function App() {
                             language={language}
                             view={teamViewMode}
                             showLeague={false}
+                            badge={getTeamBadge(group.league, team.name)}
+                            onEdit={() => openEditTeamModal(group.league, team)}
                           />
                         ))}
                       </div>
@@ -7685,6 +7822,14 @@ export default function App() {
                         {activeTeams().length} {language === "mm" ? "သင်း" : "teams"}
                       </span>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => openAddTeamModal(activeTeamLeague)}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-fill px-3 text-xs font-semibold text-on-fill hover:opacity-90 transition"
+                    >
+                      <Plus className="w-3.5 h-3.5 shrink-0" />
+                      {language === "mm" ? "အသင်းထည့်ရန်" : "Add team"}
+                    </button>
                   </div>
 
                   <div
@@ -7694,8 +7839,8 @@ export default function App() {
                   >
                     <p className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                       {language === "mm"
-                        ? "ဒီစာရင်းကို data/team-names.txt မှ ထုတ်ပေးသည်။ Notepad မှာ ပြင်ပြီး teams:compile လုပ်ပါ။"
-                        : "This list is generated from data/team-names.txt. Edit it in Notepad, then run teams:compile."}
+                        ? "အသင်းတစ်ခုချင်းစီဘေးက ခဲတံပုံလေးနှိပ်ပြီး နာမည်/အတိုကောက် ပြင်နိုင်၊ ဖျက်နိုင်ပါတယ်။"
+                        : "Click the pencil icon next to any team to edit names, aliases, or delete it."}
                     </p>
 
                     {activeTeams().length === 0 ? (
@@ -7730,6 +7875,8 @@ export default function App() {
                             language={language}
                             view={teamViewMode}
                             showLeague={false}
+                            badge={getTeamBadge(activeTeamLeague, team.name)}
+                            onEdit={() => openEditTeamModal(activeTeamLeague, team)}
                           />
                         ))}
                       </div>
@@ -7743,11 +7890,7 @@ export default function App() {
 
           {activeTab === "liveScores" && (
             <div className="mx-auto max-w-3xl">
-              <LiveScores
-                isLight={isLight}
-                language={language}
-                teamFilterSets={liveTeamFilterSets}
-              />
+              <LiveScores isLight={isLight} language={language} />
             </div>
           )}
 
@@ -8611,6 +8754,21 @@ export default function App() {
           )}
         </main>
       </div>
+      <TeamEditorModal
+        open={teamEditorOpen}
+        draft={teamEditorDraft}
+        leagues={leagueTeams.map((g) => g.league)}
+        isLight={isLight}
+        language={language}
+        saving={teamEditorSaving}
+        signedIn={Boolean(firebaseUid)}
+        error={teamEditorError}
+        onClose={() => setTeamEditorOpen(false)}
+        onSignIn={() => void handleGoogleSheetsSignIn()}
+        onSave={(payload) => void handleSaveTeamOverride(payload)}
+        onDelete={(payload) => void handleDeleteTeamOverride(payload)}
+        onResetOverride={(id) => void handleResetTeamOverride(id)}
+      />
     </div>
   );
 }

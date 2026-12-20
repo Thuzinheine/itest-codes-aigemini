@@ -1,0 +1,320 @@
+import type { LeagueTeamNames, TeamNamesRegistry } from "./team-names-types.ts";
+
+const MYANMAR_DIGIT_RE = /[\u1040-\u1049]/g;
+const STRIP_ZERO_WIDTH_RE = /[\u200B-\u200D\uFEFF]/g;
+const HAS_MYANMAR_RE = /[\u1000-\u109F]/;
+
+/**
+ * Lexo-inspired Myanmar Unicode normalization for OCR output.
+ * Fixes the exact combining-mark ordering glitches emitted by OCR engines
+ * (e.g. `ဖရန့်ဖတ်` U+103A+U+1037 → `ဖရန့်ဖတ်` U+1037+U+103A,
+ * `ဒါ်ဘီ` U+102B+U+103A → `ဒါဘီ`, visual `ုိ` → `ို`, duplicate marks).
+ */
+export function normalizeMyanmarText(raw: unknown): string {
+  let s = String(raw ?? "")
+    .replace(STRIP_ZERO_WIDTH_RE, "")
+    .normalize("NFC");
+  if (!s) return "";
+
+  if (!HAS_MYANMAR_RE.test(s)) {
+    return s.replace(/\s+/g, " ").trim();
+  }
+
+  // 1. Deduplicate consecutive identical Myanmar combining marks.
+  s = s.replace(/([\u102B-\u1032\u1036-\u103A\u103B-\u103E])\1+/g, "$1");
+
+  // 2. Fix medial ordering: ya/ra (103B/103C) -> wa (103D) -> ha (103E).
+  s = s.replace(/\u103E([\u103B-\u103D])/g, "$1\u103E");
+  s = s.replace(/\u103D([\u103B\u103C])/g, "$1\u103D");
+
+  // 3. Fix reversed vowel stacking: u/uu (102F/1030) before i/ii (102D/102E) -> i/ii before u/uu.
+  s = s.replace(/([\u102F\u1030])([\u102D\u102E])/g, "$2$1");
+
+  // 4. Fix invalid visual-order leading E vowel (1031) at word start only.
+  // Never move 1031 when already preceded by a Myanmar consonant (e.g. လေဆင်း).
+  s = s.replace(
+    /(^|[^\u1000-\u1021\u103F])\u1031([\u1000-\u1021\u103F][\u103B-\u103E]*)/g,
+    "$1$2\u1031"
+  );
+
+  // 5. Fix reversed asat (103A) + dot-below (1037) -> standard Unicode dot-below + asat (1037 + 103A).
+  // Matches `data/team-names.json` (`ဘရန့်ဖို့ဒ်`) and Unicode Ch. 16.3.
+  s = s.replace(/\u103A\u1037/g, "\u1037\u103A");
+  // Also handle rare `ံ`/`း` before `့`/`်`.
+  s = s.replace(/\u1038(\u1037|\u103A)/g, "$1\u1038");
+
+  // 6. Strip stray asat (103A) directly after tall/short AA (102B/102C) when NOT preceded by E (1031).
+  // Fixes OCR artifacts like `ဒါ်ဘီ` -> `ဒါဘီ` while preserving `ဒေါ်`, `ဘော်`, `ဖော်`, `နော်`, `ကော်`.
+  s = s.replace(/(?<!\u1031)([\u102B\u102C])\u103A/g, "$1");
+
+  // 7. Re-run dot-below + asat in case step 6 exposed a reversed pair.
+  s = s.replace(/\u103A\u1037/g, "\u1037\u103A");
+
+  return s.replace(/\s+/g, " ").trim();
+}
+
+/** Converts Myanmar digits (၀-၉) to ASCII digits (0-9) for clocks and odds cells. */
+export function normalizeMyanmarDigits(raw: unknown): string {
+  return String(raw ?? "").replace(MYANMAR_DIGIT_RE, (ch) =>
+    String(ch.charCodeAt(0) - 0x1040)
+  );
+}
+
+/**
+ * Strips common club suffixes and normalizes Myanmar visually-similar marks
+ * for comparison against the Team Names registry.
+ */
+export function comparisonSkeleton(raw: string): string {
+  return normalizeMyanmarText(raw)
+    .toLowerCase()
+    .replace(/\b(?:fc|afc|sc|cf|ac|bk|fk|sk|rb|rc)\b/g, " ")
+    .replace(/[\s\-_.'"()]/g, "")
+    .replace(/\u102B/g, "\u102C") // tall AA vs AA
+    .replace(/\u103A/g, "") // asat optional in OCR typo comparison (ဖူဟမ် vs ဖူလ်ဟမ်)
+    .replace(/\u1037/g, ""); // dot-below optional in OCR typo comparison
+}
+
+const CONFUSABLE_GROUPS: string[] = [
+  "ဗဘဖပ",
+  "ဂဃ",
+  "ကခ",
+  "စဆဇ",
+  "တထဋဌ",
+  "ဒဓဍဎ",
+  "ငနဏ",
+  "ယရ",
+  "ဝဂ",
+  "လဠ",
+  "\u102D\u102E", // i / ii
+  "\u102F\u1030", // u / uu
+  "\u103B\u103C", // ya / ra medial
+  "\u103D\u103E", // wa / ha medial
+];
+
+function charSubCost(a: string, b: string): number {
+  if (a === b) return 0;
+  for (const group of CONFUSABLE_GROUPS) {
+    if (group.includes(a) && group.includes(b)) return 0.4;
+  }
+  return 1;
+}
+
+/**
+ * Weighted Levenshtein similarity in [0, 1] tuned for Myanmar OCR confusables.
+ */
+export function myanmarSimilarity(rawA: string, rawB: string): number {
+  const a = [...comparisonSkeleton(rawA)];
+  const b = [...comparisonSkeleton(rawB)];
+  if (a.length === 0 || b.length === 0) return 0;
+  if (a.length === b.length && a.every((ch, i) => ch === b[i])) return 1;
+
+  const dp: number[][] = Array.from({ length: a.length + 1 }, () =>
+    new Array<number>(b.length + 1).fill(0)
+  );
+  for (let i = 0; i <= a.length; i += 1) dp[i][0] = i;
+  for (let j = 0; j <= b.length; j += 1) dp[0][j] = j;
+
+  for (let i = 1; i <= a.length; i += 1) {
+    for (let j = 1; j <= b.length; j += 1) {
+      const sub = dp[i - 1][j - 1] + charSubCost(a[i - 1], b[j - 1]);
+      const del = dp[i - 1][j] + 1;
+      const ins = dp[i][j - 1] + 1;
+      dp[i][j] = Math.min(sub, del, ins);
+    }
+  }
+
+  const maxLen = Math.max(a.length, b.length);
+  return Math.max(0, 1 - dp[a.length][b.length] / maxLen);
+}
+
+const KNOWN_LEAGUE_HINTS: Array<{ pattern: RegExp; canonical: string }> = [
+  // Country-specific & tier-2 hints first to avoid matching generic "ပရီးမီးယားလိဂ်" / "ဘွန်ဒက်" / "ချန်ပီယံရှစ်".
+  { pattern: /အီဂျစ်|egypt/i, canonical: "egypt premier league" },
+  { pattern: /ယူကရိန်း|ukraine/i, canonical: "ukraine premier league" },
+  { pattern: /ဩစတြီးယား.*(?:2|၂)|2\.\s*liga/i, canonical: "austria 2. liga" },
+  { pattern: /ဩစတြီးယား|austria/i, canonical: "austria bundesliga" },
+  { pattern: /စီးရီးဘီ|serie\s*b/i, canonical: "italy serie b" },
+  { pattern: /စီးရီးအေ|serie\s*a/i, canonical: "italy serie a" },
+  { pattern: /စပိန်.*(?:2|၂)|segunda\s*divisi[oó]n|la\s*liga\s*2/i, canonical: "spain la liga 2" },
+  { pattern: /လာလီဂါ|la\s*liga/i, canonical: "spain la liga" },
+  { pattern: /ဂျာမန်.*ဘွန်ဒက်.*(?:2|၂)|ဘွန်ဒက်.*(?:2|၂)|2\.\s*bundesliga/i, canonical: "germany bundesliga 2" },
+  { pattern: /ဘွန်ဒက်|bundesliga/i, canonical: "germany bundesliga" },
+  { pattern: /ပြင်သစ်.*လီဂူး|ligue\s*1/i, canonical: "france ligue 1" },
+  { pattern: /ဟော်လန်|အာစတီဗီဇီ|eredivisie/i, canonical: "netherlands eredivisie" },
+  { pattern: /ပေါ်တူဂီ.*(?:2|၂)|liga\s*portugal\s*2|segunda\s*liga/i, canonical: "portugal liga portugal 2" },
+  { pattern: /ပေါ်တူဂီ|primeira/i, canonical: "portugal primeira liga" },
+  { pattern: /ဘယ်.*ဂျီယံ|ဘယ်လ်ဂျီယမ်|belgium|jupiler/i, canonical: "belgium pro league" },
+  { pattern: /တူရကီ|super\s*lig|süper\s*lig/i, canonical: "turkey super lig" },
+  { pattern: /ဆိုက်ပရပ်|cyprus/i, canonical: "cyprus first division" },
+  { pattern: /မော်ရိုကို|ဘိုတိုလာ|botola/i, canonical: "morocco botola pro" },
+  { pattern: /အင်တာကွန်တီနင်တယ်|intercontinental/i, canonical: "fifa intercontinental cup" },
+  { pattern: /အင်ဒိုနီးရှား|indonesia/i, canonical: "indonesia super league" },
+  { pattern: /ကိုး?ရီးယား|k\s*league/i, canonical: "south korea k league 1" },
+  { pattern: /ဂျပန်|j1\s*league|j-?league/i, canonical: "japan j1 league" },
+  { pattern: /အိန္ဒိယ|\bisl\b/i, canonical: "india super league" },
+  { pattern: /ပိုလန်|ekstraklasa/i, canonical: "poland ekstraklasa" },
+  { pattern: /အင်္ဂလန်.*ပရီးမီးယားလိဂ်|english\s*premier\s*league|\bepl\b/i, canonical: "england premier league" },
+  { pattern: /အင်္ဂလန်.*ချန်ပီယံရှစ်|efl\s*championship/i, canonical: "england championship" },
+  // Generic fallbacks (only reached when no country word is present).
+  { pattern: /ပရီးမီးယားလိဂ်|premier\s*league/i, canonical: "england premier league" },
+  { pattern: /ချန်ပီယံရှစ်|championship/i, canonical: "england championship" },
+];
+
+export function findMatchingLeague<T extends { league: string; leagueAliases?: string[] }>(
+  rowLeague: string,
+  leagues: T[]
+): T | null {
+  const norm = normalizeMyanmarText(rowLeague).toLowerCase();
+  if (!norm) return null;
+
+  for (const l of leagues) {
+    if (normalizeMyanmarText(l.league).toLowerCase() === norm) return l;
+    if ((l.leagueAliases ?? []).some((a) => normalizeMyanmarText(a).toLowerCase() === norm)) return l;
+  }
+
+  for (const hint of KNOWN_LEAGUE_HINTS) {
+    if (!hint.pattern.test(norm)) continue;
+    const match = leagues.find((l) => {
+      const target = normalizeMyanmarText(l.league).toLowerCase();
+      return (
+        target === hint.canonical ||
+        (l.leagueAliases ?? []).some((a) => normalizeMyanmarText(a).toLowerCase() === hint.canonical)
+      );
+    });
+    if (match) return match;
+  }
+
+  return null;
+}
+
+interface CandidateEntry {
+  /** Normalized spelling to replace an OCR typo with (may be canonical or alias). */
+  spelling: string;
+  /** Canonical team name for deduplicating margin checks across aliases of the same club. */
+  canonical: string;
+  hasMyanmar: boolean;
+}
+
+function buildCandidates(leagues: LeagueTeamNames[]): CandidateEntry[] {
+  const out: CandidateEntry[] = [];
+  for (const l of leagues) {
+    for (const t of l.teams) {
+      const canonical = normalizeMyanmarText(t.name);
+      out.push({ spelling: canonical, canonical, hasMyanmar: HAS_MYANMAR_RE.test(canonical) });
+      for (const alias of t.aliases) {
+        const spelling = normalizeMyanmarText(alias);
+        out.push({ spelling, canonical, hasMyanmar: HAS_MYANMAR_RE.test(spelling) });
+      }
+    }
+  }
+  return out;
+}
+
+export interface AutoCorrectionResult {
+  name: string;
+  corrected: boolean;
+  confidence: number;
+}
+
+/**
+ * Corrects a single OCR-scanned team name against the Team Names registry.
+ * - Already exact matches (after Myanmar Unicode normalization) are left untouched
+ *   so short sheet names like "မန်စီးတီး" stay concise.
+ * - Only fuzzy OCR typos with high similarity and a clear margin over the
+ *   runner-up club are rewritten, preventing false changes to unknown teams.
+ */
+export function correctTeamNameWithRegistry(
+  rawName: string,
+  rowLeague: string,
+  registry: TeamNamesRegistry | null | undefined
+): AutoCorrectionResult {
+  const normalized = normalizeMyanmarText(rawName);
+  if (!normalized || !registry || registry.leagues.length === 0) {
+    return { name: normalized, corrected: false, confidence: 0 };
+  }
+
+  const inputSkel = comparisonSkeleton(normalized);
+  if (inputSkel.length < 2) {
+    return { name: normalized, corrected: false, confidence: 0 };
+  }
+
+  const inputIsMyanmar = HAS_MYANMAR_RE.test(normalized);
+  const leagueMatch = findMatchingLeague(rowLeague, registry.leagues);
+  const scopedLeagues = leagueMatch ? [leagueMatch] : registry.leagues;
+  const candidates = buildCandidates(scopedLeagues).filter(
+    (c) => c.hasMyanmar === inputIsMyanmar
+  );
+
+  // 1. Exact match after Myanmar Unicode normalization: keep concise sheet spellings untouched.
+  const normLower = normalized.toLowerCase();
+  for (const c of candidates) {
+    if (c.spelling.toLowerCase() === normLower) {
+      return { name: normalized, corrected: false, confidence: 1 };
+    }
+  }
+
+  // 2. Skeleton match (differs only by OCR-dropped/extra asat, dot-below, or tall AA):
+  // snap to the registry spelling so strict downstream matching never flags it missing.
+  for (const c of candidates) {
+    if (comparisonSkeleton(c.spelling) === inputSkel) {
+      return { name: c.spelling, corrected: true, confidence: 1 };
+    }
+  }
+
+  // Track best score per canonical club so multiple aliases of the same club
+  // don't artificially kill the margin between #1 and #2.
+  const bestByClub = new Map<string, { spelling: string; score: number }>();
+  for (const c of candidates) {
+    const score = myanmarSimilarity(normalized, c.spelling);
+    const prev = bestByClub.get(c.canonical);
+    if (!prev || score > prev.score) {
+      bestByClub.set(c.canonical, { spelling: c.spelling, score });
+    }
+  }
+
+  const ranked = [...bestByClub.entries()]
+    .map(([canonical, v]) => ({ canonical, spelling: v.spelling, score: v.score }))
+    .sort((a, b) => b.score - a.score);
+
+  if (ranked.length === 0) {
+    return { name: normalized, corrected: false, confidence: 0 };
+  }
+
+  const top = ranked[0];
+  const secondScore = ranked[1]?.score ?? 0;
+  const minThreshold = leagueMatch ? 0.68 : 0.85;
+  const minMargin = leagueMatch ? 0.12 : 0.15;
+
+  if (top.score >= minThreshold && top.score - secondScore >= minMargin && top.spelling !== normalized) {
+    return { name: top.spelling, corrected: true, confidence: Number(top.score.toFixed(3)) };
+  }
+
+  return { name: normalized, corrected: false, confidence: Number(top.score.toFixed(3)) };
+}
+
+/**
+ * Applies Lexo-inspired Myanmar Unicode normalization + safe fuzzy registry
+ * auto-correction across all scanned rows in place (returning new row objects).
+ */
+export function applyRegistryAutoCorrection<
+  T extends { league: string; homeTeam: string; awayTeam: string }
+>(
+  rows: T[],
+  registry: TeamNamesRegistry | null | undefined
+): { rows: T[]; correctedCount: number } {
+  let correctedCount = 0;
+  const updated = rows.map((row) => {
+    const league = normalizeMyanmarText(row.league);
+    const homeFix = correctTeamNameWithRegistry(row.homeTeam, league, registry);
+    const awayFix = correctTeamNameWithRegistry(row.awayTeam, league, registry);
+    if (homeFix.corrected) correctedCount += 1;
+    if (awayFix.corrected) correctedCount += 1;
+    return {
+      ...row,
+      league,
+      homeTeam: homeFix.name,
+      awayTeam: awayFix.name,
+    };
+  });
+  return { rows: updated, correctedCount };
+}

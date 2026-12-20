@@ -1,15 +1,18 @@
 import { getApp, getApps, initializeApp } from "firebase/app";
 import {
   browserLocalPersistence,
+  browserPopupRedirectResolver,
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
+  indexedDBLocalPersistence,
+  initializeAuth,
   onAuthStateChanged,
   setPersistence,
-  signInAnonymously,
   signInWithPopup,
   signInWithRedirect,
   signOut,
+  type Auth,
   type User,
   type UserCredential,
 } from "firebase/auth";
@@ -26,16 +29,32 @@ export interface GoogleAccountProfile {
   photoURL?: string | null;
 }
 
-const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-const auth = getAuth(app);
+export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 
-// Firebase defaults to IndexedDB on the web, which some mobile browsers and
-// standalone PWAs evict — the same reason the id token lives in localStorage
-// below. Mirroring the session into localStorage keeps a Safari/Android home
-// screen install signed in, and it is what `getFirebaseIdToken()` reads from.
-void setPersistence(auth, browserLocalPersistence).catch(() => {
-  // Persistence is best-effort; the in-memory session still works.
-});
+// Initialize Auth synchronously with localStorage persistence first (IndexedDB fallback)
+// so sign-in survives reloads, menu switches, and mobile/PWA storage policies without
+// racing against an asynchronous setPersistence() call after getAuth().
+function createSharedAuth(): Auth {
+  if (typeof window !== "undefined") {
+    try {
+      return initializeAuth(app, {
+        persistence: [browserLocalPersistence, indexedDBLocalPersistence],
+        popupRedirectResolver: browserPopupRedirectResolver,
+      });
+    } catch {
+      // Already initialized (e.g. hot reload); reuse existing instance.
+    }
+  }
+  return getAuth(app);
+}
+
+export const auth: Auth = createSharedAuth();
+
+const authPersistenceReady: Promise<void> = setPersistence(auth, browserLocalPersistence).catch(
+  () => {
+    // Persistence is best-effort; fallback persistence/in-memory still works.
+  }
+);
 
 /** Firebase ID token cache used to call our own API (memory only). */
 let cachedIdToken: string | null = null;
@@ -49,6 +68,10 @@ for (const scope of GOOGLE_SHEETS_SCOPES) {
 provider.setCustomParameters({ prompt: "select_account" });
 
 let isSigningIn = false;
+
+export function isSignInInProgress(): boolean {
+  return isSigningIn;
+}
 
 /**
  * Google Sheets OAuth token + account profile. Persisted so a page refresh
@@ -71,18 +94,6 @@ let cachedProfile: GoogleAccountProfile | null = null;
 
 const EMPTY_PROFILE: GoogleAccountProfile = {
   displayName: null,
-  email: null,
-  photoURL: null,
-};
-
-/**
- * Label for an anonymous Firebase session. In-app browsers without real popup
- * windows cannot finish Google's auth handler (its third-party storage is
- * partitioned), so a guest signs in anonymously instead and scans with the
- * server accepting the anonymous Firebase ID token.
- */
-const GUEST_PROFILE: GoogleAccountProfile = {
-  displayName: "Guest",
   email: null,
   photoURL: null,
 };
@@ -209,6 +220,12 @@ if (restoredToken) {
 }
 cachedProfile = readStoredProfile();
 
+function cacheIdTokenValue(token: string, expirationTime?: string): void {
+  cachedIdToken = token;
+  const parsed = expirationTime ? Date.parse(expirationTime) : NaN;
+  cachedIdTokenExpiresAt = Number.isFinite(parsed) ? parsed : Date.now() + 5 * 60 * 1000;
+}
+
 function completeSignIn(result: UserCredential): {
   user: GoogleAccountProfile;
   accessToken: string;
@@ -219,6 +236,11 @@ function completeSignIn(result: UserCredential): {
   }
   const profile = pickProfile(result.user);
   persistAccessToken(credential.accessToken, profile);
+  // Warm the Firebase ID token right away so immediate API calls never race.
+  void result.user
+    .getIdTokenResult()
+    .then((tokenResult) => cacheIdTokenValue(tokenResult.token, tokenResult.expirationTime))
+    .catch(() => {});
   return { user: profile, accessToken: credential.accessToken };
 }
 
@@ -248,7 +270,7 @@ function settleRedirectSignIn(): Promise<RedirectOutcome> {
 }
 
 export function initGoogleSheetsAuth(
-  onAuthSuccess?: (user: GoogleAccountProfile, accessToken: string) => void,
+  onAuthSuccess?: (user: GoogleAccountProfile, accessToken: string | null) => void,
   onAuthFailure?: (user: GoogleAccountProfile | null) => void,
   onRedirectError?: (error: unknown) => void
 ) {
@@ -280,26 +302,16 @@ export function initGoogleSheetsAuth(
         }
         const resolvedProfile =
           cachedProfile ?? (Object.values(profile).some(Boolean) ? profile : EMPTY_PROFILE);
-        if (accessToken) {
-          onAuthSuccess?.(resolvedProfile, accessToken);
-        } else if (user.isAnonymous) {
-          // Anonymous Firebase session: signed in for the app's API, but no
-          // Google Sheets token. The UI stays usable; Sheet save asks for
-          // Google sign-in.
-          onAuthSuccess?.(cachedProfile ?? GUEST_PROFILE, "");
-        } else if (!isSigningIn) {
-          onAuthFailure?.(resolvedProfile);
-        }
+        // Firebase Auth is the primary app session. Keep the user inside the app
+        // even after the 55-min Google Sheets OAuth scope expires; only the
+        // Google Sheets save panel asks them to reconnect that scope.
+        onAuthSuccess?.(resolvedProfile, accessToken);
         return;
       }
 
-      // Firebase's own session may be missing after a reload (private tab,
-      // evicted IndexedDB, some mobile/PWA storage policies). Our persisted token
-      // is the session source of truth, so stay signed in while it is valid.
-      if (accessToken) {
-        onAuthSuccess?.(cachedProfile ?? EMPTY_PROFILE, accessToken);
-        return;
-      }
+      // Firebase's own session may be missing on reload only if storage was
+      // cleared/evicted. Clear stale ID cache and ask the user to sign in.
+      clearFirebaseIdToken();
       onAuthFailure?.(cachedProfile);
     };
     if (redirectSettled) {
@@ -322,6 +334,7 @@ export type GoogleSheetsSignInResult =
 export async function signInWithGoogleSheets(): Promise<GoogleSheetsSignInResult> {
   isSigningIn = true;
   try {
+    await authPersistenceReady;
     let result: UserCredential;
     try {
       result = await signInWithPopup(auth, provider);
@@ -339,30 +352,14 @@ export async function signInWithGoogleSheets(): Promise<GoogleSheetsSignInResult
       }
       throw error;
     }
-    return { status: "signed-in", ...completeSignIn(result) };
-  } finally {
-    isSigningIn = false;
-  }
-}
-
-export type GoogleGuestSignInResult = { status: "guest"; user: GoogleAccountProfile };
-
-/**
- * Guest sign-in with an anonymous Firebase account. Gives the app a valid
- * Firebase ID token for its own API without opening Google's auth handler
- * (which in-app browsers cannot finish because its storage is partitioned).
- * The anonymous provider must be enabled in the Firebase console.
- */
-export async function continueAsGuest(): Promise<GoogleGuestSignInResult> {
-  isSigningIn = true;
-  try {
-    const result = await signInAnonymously(auth);
-    if (!result.user.isAnonymous) {
-      return { status: "guest", user: pickProfile(result.user) };
+    const completed = completeSignIn(result);
+    try {
+      const tokenResult = await result.user.getIdTokenResult();
+      cacheIdTokenValue(tokenResult.token, tokenResult.expirationTime);
+    } catch {
+      // Best-effort warmup; apiFetch fetches on demand if this fails.
     }
-    clearGoogleSheetsAccessToken();
-    persistProfile(GUEST_PROFILE);
-    return { status: "guest", user: GUEST_PROFILE };
+    return { status: "signed-in", ...completed };
   } finally {
     isSigningIn = false;
   }
@@ -393,17 +390,26 @@ const ID_TOKEN_REFRESH_MARGIN_MS = 60 * 1000;
  * nobody is signed in, which lets the request go out and receive the server's
  * clear 401 instead of hanging.
  */
-export async function getFirebaseIdToken(): Promise<string | null> {
+export async function getFirebaseIdToken(forceRefresh = false): Promise<string | null> {
   const now = Date.now();
-  if (cachedIdToken && cachedIdTokenExpiresAt - ID_TOKEN_REFRESH_MARGIN_MS > now) {
+  if (!forceRefresh && cachedIdToken && cachedIdTokenExpiresAt - ID_TOKEN_REFRESH_MARGIN_MS > now) {
     return cachedIdToken;
   }
-  if (idTokenInFlight) return idTokenInFlight;
+  if (!forceRefresh && idTokenInFlight) return idTokenInFlight;
 
-  idTokenInFlight = (async () => {
-    // On the first call after a reload the SDK is still restoring its session
-    // from storage, so `currentUser` can be null for a tick even though the
-    // user never signed out. Waiting avoids a spurious 401 → login bounce.
+  const task = (async () => {
+    try {
+      await authPersistenceReady;
+    } catch {
+      // Best-effort wait.
+    }
+    // Ensure any returning redirect sign-in finishes before inspecting currentUser,
+    // preventing a spurious 401 → login bounce right after redirect.
+    try {
+      await settleRedirectSignIn();
+    } catch {
+      // Ignore redirect settlement errors here.
+    }
     try {
       await auth.authStateReady();
     } catch {
@@ -416,10 +422,8 @@ export async function getFirebaseIdToken(): Promise<string | null> {
       return null;
     }
     try {
-      const result = await user.getIdTokenResult();
-      cachedIdToken = result.token;
-      const expiresAt = Date.parse(result.expirationTime);
-      cachedIdTokenExpiresAt = Number.isFinite(expiresAt) ? expiresAt : now + 5 * 60 * 1000;
+      const result = await user.getIdTokenResult(forceRefresh);
+      cacheIdTokenValue(result.token, result.expirationTime);
       return cachedIdToken;
     } catch {
       cachedIdToken = null;
@@ -427,10 +431,11 @@ export async function getFirebaseIdToken(): Promise<string | null> {
       return null;
     }
   })().finally(() => {
-    idTokenInFlight = null;
+    if (idTokenInFlight === task) idTokenInFlight = null;
   });
 
-  return idTokenInFlight;
+  idTokenInFlight = task;
+  return task;
 }
 
 /** Drops the cached ID token after sign-out or a 401. */

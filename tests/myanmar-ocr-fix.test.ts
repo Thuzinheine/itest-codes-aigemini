@@ -1,0 +1,111 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { loadRegistry } from "../lib/team-names.ts";
+import {
+  applyRegistryAutoCorrection,
+  correctTeamNameWithRegistry,
+  normalizeMyanmarDigits,
+  normalizeMyanmarText,
+} from "../lib/myanmar-ocr-fix.ts";
+
+describe("normalizeMyanmarText", () => {
+  it("reorders reversed asat + dot-below (U+103A U+1037) to standard Unicode order (U+1037 U+103A)", () => {
+    // Exact broken sequences observed in the user's real CSV export:
+    assert.equal(normalizeMyanmarText("\u1016\u101B\u1014\u103A\u1037\u1016\u1010\u103A"), "ဖရန့်ဖတ်");
+    assert.equal(normalizeMyanmarText("\u1019\u102D\u1014\u103A\u1037"), "မိန့်");
+    assert.equal(normalizeMyanmarText("\u1018\u1014\u103A\u1037\u101C\u1031"), "ဘန့်လေ");
+    // Must match canonical data/team-names.json code-point order!
+    assert.equal(
+      normalizeMyanmarText("ဘရန်\u103A\u1037ဖို့ဒ်"),
+      "ဘရန့်ဖို့ဒ်"
+    );
+  });
+
+  it("strips stray asat after AA/tall-AA (ဒါ်ဘီ -> ဒါဘီ) without breaking ေ+ါ် words", () => {
+    assert.equal(normalizeMyanmarText("ဒ\u102B\u103Aဘီ"), "ဒါဘီ");
+    assert.equal(normalizeMyanmarText("ဒေါ်"), "ဒေါ်");
+    assert.equal(normalizeMyanmarText("ဖော်ကျူနာ"), "ဖော်ကျူနာ");
+    assert.equal(normalizeMyanmarText("နော်တင်ဟမ်"), "နော်တင်ဟမ်");
+  });
+
+  it("normalizes stacked vowels, duplicate marks, and leading visual E", () => {
+    assert.equal(normalizeMyanmarText("က\u102F\u102D"), "ကို");
+    assert.equal(normalizeMyanmarText("မ\u103A\u103A"), "မ်");
+    assert.equal(normalizeMyanmarText("\u1031လ"), "လေ");
+    // Must NOT move valid ေ from လ in လေဆင်း!
+    assert.equal(normalizeMyanmarText("လေဆင်း"), "လေဆင်း");
+  });
+
+  it("converts Myanmar digits to ASCII digits", () => {
+    assert.equal(normalizeMyanmarDigits("၃ -၁၀"), "3 -10");
+    assert.equal(normalizeMyanmarDigits("၉:၃၀"), "9:30");
+  });
+});
+
+describe("correctTeamNameWithRegistry", () => {
+  const registry = loadRegistry().registry;
+
+  it("keeps exact canonical names and declared short aliases concise", () => {
+    const city = correctTeamNameWithRegistry("မန်စီးတီး", "အင်္ဂလန် ပရီးမီးယားလိဂ်", registry);
+    assert.equal(city.name, "မန်စီးတီး");
+    assert.equal(city.corrected, false);
+
+    const pool = correctTeamNameWithRegistry("လီဗာပူး", "အင်္ဂလန် ပရီးမီးယားလိဂ်", registry);
+    assert.equal(pool.name, "လီဗာပူး");
+    assert.equal(pool.corrected, false);
+  });
+
+  it("auto-corrects genuine Burmese OCR typos inside the matched league", () => {
+    const brentAlias = correctTeamNameWithRegistry("ဘာရင်းဖို့ဒ်", "အင်္ဂလန် ပရီးမီးယားလိဂ်", registry);
+    assert.equal(brentAlias.name, "ဘရင်းဖို့ဒ်");
+    assert.equal(brentAlias.corrected, true);
+
+    const brentCanonical = correctTeamNameWithRegistry("ဘရန့်ဖို့", "အင်္ဂလန် ပရီးမီးယားလိဂ်", registry);
+    assert.equal(brentCanonical.name, "ဘရန့်ဖို့ဒ်");
+    assert.equal(brentCanonical.corrected, true);
+
+    const newcastle = correctTeamNameWithRegistry("နူးကပ်ဆယ်", "အင်္ဂလန် ပရီးမီးယားလိဂ်", registry);
+    assert.equal(newcastle.name, "နယူးကာဆယ်");
+    assert.equal(newcastle.corrected, true);
+
+    const wolves = correctTeamNameWithRegistry("ဝုစာဟမ်တန်", "အင်္ဂလန် ချန်ပီယံရှစ်", registry);
+    assert.equal(wolves.name, "ဝူဗာဟမ်တန်");
+    assert.equal(wolves.corrected, true);
+  });
+
+  it("does not corrupt unknown lower-league or foreign clubs", () => {
+    const rows = [
+      { league: "ဂျာမန် ဘွန်ဒက်လီဂါ - ၁", homeTeam: "ဖရန်\u103A\u1037ဖတ်", awayTeam: "RB လစ်ဇီ" },
+      { league: "အင်္ဂလန် ချန်ပီယံရှစ်", homeTeam: "ဒ\u102B\u103Aဘီ", awayTeam: "QPR" },
+    ];
+    const result = applyRegistryAutoCorrection(rows, registry);
+    assert.equal(result.rows[0].homeTeam, "ဖရန့်ဖတ်");
+    assert.equal(result.rows[0].awayTeam, "RB လစ်ဇီ");
+    assert.equal(result.rows[1].homeTeam, "ဒါဘီ");
+    assert.equal(result.rows[1].awayTeam, "QPR");
+    assert.equal(result.correctedCount, 0);
+  });
+
+  it("snaps combining-mark-only variants and resolves Germany Bundesliga 1/2 Myanmar headers", () => {
+    const coventry = correctTeamNameWithRegistry("ကိုဗင့်ထရီ", "အင်္ဂလန် ပရီးမီးယားလိဂ်", registry);
+    assert.equal(coventry.name, "ကိုဗင်ထရီ");
+    assert.equal(coventry.corrected, true);
+
+    const watford = correctTeamNameWithRegistry("ဝတ့်ဖို့ဒ်", "အင်္ဂလန် ချန်ပီယံရှစ်", registry);
+    assert.equal(watford.name, "ဝတ်ဖို့ဒ်");
+    assert.equal(watford.corrected, true);
+
+    const burnley = correctTeamNameWithRegistry("ဘန့်လေ", "အင်္ဂလန် ချန်ပီယံရှစ်", registry);
+    assert.equal(burnley.name, "ဘန်လေ");
+    assert.equal(burnley.corrected, true);
+
+    const ger1 = correctTeamNameWithRegistry("မာဒီဘတ်", "ဂျာမနီ ဘွန်ဒက်လီဂါ - ၂", registry);
+    assert.equal(ger1.name, "မာဒီဘတ်");
+
+    const ger2 = correctTeamNameWithRegistry("ကာဇူဟီ", "ဂျာမနီ ဘွန်ဒက်လီဂါ - ၂", registry);
+    assert.equal(ger2.name, "ကာဇူဟီ");
+
+    const gerTop = correctTeamNameWithRegistry("မိန့်", "ဂျာမနီ ဘွန်ဒက်လီဂါ - ၁", registry);
+    assert.equal(gerTop.name, "မိန့်");
+  });
+});

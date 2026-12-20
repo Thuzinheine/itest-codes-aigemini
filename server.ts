@@ -6,15 +6,20 @@ import dns from "dns/promises";
 import { createHash, timingSafeEqual } from "crypto";
 import dotenv from "dotenv";
 import { loadRegistry } from "./lib/team-names.ts";
+import type { TeamNamesRegistry } from "./lib/team-names-types.ts";
 import {
-  countMatchTimeLines,
-  isCompleteScanResult,
+  mergeTeamRegistry,
+  normalizeTeamOverrideInput,
+  type TeamOverride,
+} from "./lib/team-overrides.ts";
+import {
   normalizeScannedMatches,
   parseJsonStrict as parseJsonStrictCore,
   parseOcrPipeText,
   teamNameKey,
 } from "./lib/scan-utils.ts";
 import { callCloudVisionOcr } from "./lib/vision-ocr.ts";
+import { applyRegistryAutoCorrection } from "./lib/myanmar-ocr-fix.ts";
 import {
   buildDeterministicComparison,
   matchRowsDeterministically,
@@ -45,6 +50,57 @@ const Type = {
   ARRAY: "ARRAY",
   OBJECT: "OBJECT",
 };
+
+const MAX_REQUEST_TEAM_OVERRIDES = 500;
+
+/**
+ * Safely merges client-supplied per-user Firestore team overrides over the
+ * compiled base registry for a single scan or compare request.
+ */
+function buildEffectiveRegistry(
+  baseRegistry: TeamNamesRegistry,
+  rawOverrides: unknown
+): { registry: TeamNamesRegistry; appliedOverrides: number } {
+  if (!Array.isArray(rawOverrides) || rawOverrides.length === 0) {
+    return { registry: baseRegistry, appliedOverrides: 0 };
+  }
+  const sanitized: TeamOverride[] = [];
+  const limit = Math.min(rawOverrides.length, MAX_REQUEST_TEAM_OVERRIDES);
+  for (let i = 0; i < limit; i += 1) {
+    const item = rawOverrides[i];
+    if (!item || typeof item !== "object") continue;
+    const raw = item as Record<string, unknown>;
+    const normalized = normalizeTeamOverrideInput({
+      action: raw.action === "delete" ? "delete" : "upsert",
+      league: String(raw.league ?? ""),
+      teamName: String(raw.teamName ?? ""),
+      originalName: String(raw.originalName ?? ""),
+      aliases: Array.isArray(raw.aliases) ? raw.aliases.map((a) => String(a ?? "")) : [],
+    });
+    if (!normalized.ok) continue;
+    const updatedAtMs = Number(raw.updatedAtMs);
+    sanitized.push({
+      id: `req_${i}`,
+      ownerId: "",
+      action: normalized.value.action,
+      league: normalized.value.league,
+      teamName: normalized.value.teamName,
+      originalName: normalized.value.originalName,
+      aliases: normalized.value.aliases,
+      updatedAtMs: Number.isFinite(updatedAtMs) && updatedAtMs >= 0 ? updatedAtMs : i,
+    });
+  }
+  if (sanitized.length === 0) {
+    return { registry: baseRegistry, appliedOverrides: 0 };
+  }
+  return {
+    registry: {
+      ...baseRegistry,
+      leagues: mergeTeamRegistry(baseRegistry.leagues, sanitized),
+    },
+    appliedOverrides: sanitized.length,
+  };
+}
 // Nothing in this file may import `vite`. The dev middleware lives in
 // dev-server.ts for that reason — see the note above createApp().
 
@@ -533,14 +589,11 @@ function toApiError(err: any): { status: number; message: string } {
   return { status: 502, message: `Gemini request failed: ${message}` };
 }
 
-// Valid Gemini models ordered for reliability and speed. Override with GEMINI_MODELS="a,b".
-// A full (non-lite) vision model sits ahead of the lite ones: if the first
-// model 404s, a lite model reads the Burmese names and they come back wrong.
+// Valid current Gemini models ordered for reliability and speed. Override with GEMINI_MODELS="a,b".
 const DEFAULT_GEMINI_MODELS = [
+  "gemini-helium",
   "gemini-4-hydrogen",
-  "gemini-2.5-flash",
   "gemini-3.5-flash-lite",
-  "gemini-2.5-flash-lite",
 ];
 
 function resolveGeminiModels(): string[] {
@@ -561,9 +614,8 @@ function getTeamNameModelChain(): string[] {
   const available = getGeminiModelChain();
   const preferredOrder = [
     "gemini-3.5-flash-lite",
+    "gemini-helium",
     "gemini-4-hydrogen",
-    "gemini-2.5-flash-lite",
-    "gemini-2.5-flash",
   ];
   const preferred = preferredOrder.filter((m) => available.includes(m));
   const rest = available.filter((m) => !preferred.includes(m));
@@ -597,21 +649,21 @@ const SCAN_MODE_PRESETS: Record<
   { models: string[]; thinkingLevel: string; fastFallback: boolean; hedgeMs: number; runNameCheck: boolean }
 > = {
   fast: {
-    models: ["gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-2.5-flash-lite", "gemini-2.5-flash"],
+    models: ["gemini-3.5-flash-lite", "gemini-helium", "gemini-4-hydrogen"],
     thinkingLevel: "minimal",
     fastFallback: true,
     hedgeMs: 3500,
     runNameCheck: false,
   },
   balanced: {
-    models: ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"],
+    models: ["gemini-helium", "gemini-4-hydrogen", "gemini-3.5-flash-lite"],
     thinkingLevel: "low",
     fastFallback: true,
     hedgeMs: 5500,
     runNameCheck: true,
   },
   accurate: {
-    models: ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"],
+    models: ["gemini-4-hydrogen", "gemini-helium", "gemini-3.5-flash-lite"],
     thinkingLevel: "low",
     fastFallback: true,
     hedgeMs: 7000,
@@ -632,8 +684,8 @@ function resolveScanMode(value?: string): ScanMode {
 }
 
 // Model quirks: gemini-4-hydrogen/neon/argon/carbon reject "minimal" with HTTP 400;
-// only flash-lite supports "minimal", and 2.5 models take a token budget.
-const MINIMAL_CAPABLE = /flash-lite/i;
+// flash-lite and gemini-helium support "minimal", and 2.5 models take a token budget.
+const MINIMAL_CAPABLE = /flash-lite|gemini-helium/i;
 
 function thinkingConfigFor(model: string, level: string) {
   if (/^gemini-2\.5/.test(model)) {
@@ -1032,12 +1084,17 @@ async function callOpenRouterModel(opts: {
       body.reasoning = disableReasoning ? { enabled: false } : { effort: effectiveEffort };
     }
     try {
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+        "X-Title": "Football Odds Matcher",
+      };
+      if (process.env.APP_URL) {
+        headers["HTTP-Referer"] = String(process.env.APP_URL).trim();
+      }
       resp = await fetch(targetUrl, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
-        },
+        headers,
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(remainingMs),
       });
@@ -1076,7 +1133,7 @@ async function callOpenRouterModel(opts: {
   } catch (err: any) {
     const msg = String(err?.message || "");
     if (
-      err?.status === 400 &&
+      (err?.status === 400 || err?.status === 422) &&
       !/insufficient|credits|balance|context length|maximum context|not a valid model|does not support image|image input|vision/i.test(msg)
     ) {
       try {
@@ -1086,13 +1143,13 @@ async function callOpenRouterModel(opts: {
           if (/max_tokens|max output|token limit|too large|must be <=|exceeds/i.test(msg)) {
             activeMaxTokens = Math.min(activeMaxTokens, 4096);
           }
-          // Many OpenRouter providers reject `response_format` or `reasoning` with HTTP 400.
+          // Many OpenRouter providers reject `response_format` or `reasoning` with HTTP 400/422.
           usedJsonFormat = false;
           omittedReasoning = true;
           data = await attempt(true, false, true);
         }
       } catch (retryErr: any) {
-        if (retryErr?.status === 400) retryErr.retryable = true;
+        if (retryErr?.status === 400 || retryErr?.status === 422) retryErr.retryable = true;
         throw retryErr;
       }
     } else if (
@@ -1209,16 +1266,17 @@ async function callOpenRouter(
     }
   };
 
-  // One connection is one key + endpoint + model bundle. For image scans, try
-  // likely-vision models first; if none match our heuristic (e.g. a new model
-  // or custom OpenAI-compatible alias), still try the saved connections and let
-  // the endpoint itself accept or reject the image instead of blocking locally.
-  const orderedForRequest = hasImage
-    ? (() => {
-        const visionLikely = ordered.filter((c) => modelAcceptsImages(c.model));
-        return visionLikely.length > 0 ? visionLikely : ordered;
-      })()
-    : ordered;
+  // One connection is one key + endpoint + model bundle. Never silently drop any
+  // OpenRouter model slug the user chose — for multi-connection image scans,
+  // try vision-likely models first and still keep the rest behind them so any
+  // newly released or custom OpenRouter model can be used.
+  const orderedForRequest =
+    hasImage && ordered.length > 1
+      ? [
+          ...ordered.filter((c) => modelAcceptsImages(c.model)),
+          ...ordered.filter((c) => !modelAcceptsImages(c.model)),
+        ]
+      : ordered;
   // Share the budget across multiple saved connections so one slow endpoint
   // cannot starve the remaining working connection.
   const perConnectionTimeoutMs =
@@ -1441,8 +1499,6 @@ const namesResponseSchema = {
         type: Type.OBJECT,
         properties: {
           index: { type: Type.NUMBER },
-          // Printed only by the banded name read, to align rows by time.
-          time: { type: Type.STRING },
           homeTeam: { type: Type.STRING },
           awayTeam: { type: Type.STRING },
         },
@@ -1469,36 +1525,6 @@ Copy the Burmese spelling character by character. Do not translate, do not roman
 drop letters, and never append an English word (such as a weekday) that is not printed in that cell.
 If a cell is hard to read, return the closest exact glyphs you can see — never leave it blank.
 Return ONLY valid JSON with key "names".`;
-
-/**
- * Name-only read of the local sheet split into 2–3 upscaled horizontal bands.
- *
- * The vision model gives each picture its own image-token budget, so a 47-row
- * sheet read as one picture leaves only a few pixels per Burmese club name.
- * The same sheet read as three bands gives every name roughly three times the
- * detail, and the printed time lets the server align each band row back to the
- * scanned row even when an overlapping edge repeats a row.
- */
-const localBandNamesPrompt = `You are reading ONLY the two team-name cells of a printed Burmese football odds sheet (ကြေးစာရွက်).
-The images above are consecutive horizontal bands of ONE sheet, top to bottom, slightly overlapping.
-Do NOT read odds, goal lines or arrows. Team names only.
-
-Every match row has a LEFT team cell (home) and a RIGHT team cell (away), with the time column
-between them. Number the match rows from 0 across the whole sheet, in printed order. A row that
-appears at the edge of two overlapping bands is ONE row — count it once.
-Skip league header rows and the footer line — they are not matches.
-
-For every match row return:
-  index     the 0-based row number across the whole sheet
-  time      the printed match time exactly as written (e.g. "9:30", "3:00am", "5:00ညနေ")
-  homeTeam  the LEFT team cell, exactly as printed
-  awayTeam  the RIGHT team cell, exactly as printed
-
-Copy the Burmese spelling character by character. Do not translate, do not romanise, do not add or
-drop letters. Read the printed glyphs — never substitute a more famous club name: "လိဒ်" stays
-"လိဒ်", it is NOT "လီဗာပူး". Never append an English word (such as a weekday) that is not printed
-in that cell. If a cell is hard to read, return the closest exact glyphs you can see — never leave
-it blank. Return ONLY valid JSON with key "names".`;
 
 const teamListResponseSchema = {
   type: Type.OBJECT,
@@ -1669,10 +1695,10 @@ export async function createApp(
   const teamLogoLimiter = createRateLimiter("team logo", 60_000, 600);
 
   /** One upstream call per day per interval, shared by every open tab. */
-  const LIVE_SCORES_TTL_MS = 20_000;
+  const LIVE_SCORES_TTL_MS = 45_000;
   /** How long a failed refresh may still answer from memory. */
   const LIVE_SCORES_STALE_MS = 10 * 60_000;
-  const LIVE_SCORES_TIMEOUT_MS = Math.max(4000, Number(process.env.LIVE_SCORES_TIMEOUT_MS || 12_000));
+  const LIVE_SCORES_TIMEOUT_MS = 8_000;
   const liveScoresCache = new Map<string, { fetchedAt: number; payload: LiveScoresPayload }>();
   /** Crest bytes, shared across warm invocations. Small PNGs, capped. */
   const liveLogoCache = new Map<string, { fetchedAt: number; body: Buffer }>();
@@ -1831,7 +1857,7 @@ export async function createApp(
     const now = Date.now();
     const cached = liveScoresCache.get(upstreamDate);
     if (cached && now - cached.fetchedAt < LIVE_SCORES_TTL_MS) {
-      res.setHeader("Cache-Control", "private, max-age=15");
+      res.setHeader("Cache-Control", "private, max-age=30");
       res.setHeader("X-Cache", "hit");
       res.json(cached.payload);
       return;
@@ -1847,7 +1873,7 @@ export async function createApp(
       }
       const payload = normalizeLiveScores(await upstream.json(), requested);
       liveScoresCache.set(upstreamDate, { fetchedAt: now, payload });
-      res.setHeader("Cache-Control", "private, max-age=15");
+      res.setHeader("Cache-Control", "private, max-age=30");
       res.setHeader("X-Cache", "miss");
       res.json(payload);
     } catch (err: any) {
@@ -2324,7 +2350,7 @@ Return JSON only with this shape: {"teams":[{"burmese":"အတာလန္တာ
         let probeFailure: any = null;
         for (let attempt = 1; attempt <= 2; attempt++) {
           try {
-            probe = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", {
+            probe = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100", {
               headers: { "x-goog-api-key": key },
               signal: AbortSignal.timeout(20_000),
             });
@@ -2438,9 +2464,14 @@ Return JSON only with this shape: {"teams":[{"burmese":"အတာလန္တာ
       const models = (Array.isArray(data?.data) ? data.data : [])
         .map((m: any) => {
           const id = String(m?.id || "");
-          const hasModalities = Array.isArray(m?.architecture?.input_modalities);
-          const vision = hasModalities
-            ? m.architecture.input_modalities.includes("image")
+          const inputModalities = Array.isArray(m?.architecture?.input_modalities)
+            ? m.architecture.input_modalities
+            : null;
+          const modalityStr = String(m?.architecture?.modality || "").toLowerCase();
+          const vision = inputModalities
+            ? inputModalities.includes("image")
+            : modalityStr.includes("image->") || modalityStr.includes("+image")
+            ? true
             : modelAcceptsImages(id);
           return {
             id,
@@ -2466,14 +2497,14 @@ Return JSON only with this shape: {"teams":[{"burmese":"အတာလန္တာ
   // API endpoint to scan individual sheet (Local or Online)
   app.post("/api/scan-sheet", scanLimiter, async (req, res) => {
     try {
-      const { image, imageBands, text, type, customApiKey, apiProvider = "gemini", scanMode } = req.body as {
+      const { image, text, type, customApiKey, apiProvider = "gemini", scanMode, teamOverrides } = req.body as {
         image?: string | null;
-        imageBands?: string[];
         text?: string;
         type?: string;
         customApiKey?: string;
         apiProvider?: ApiProvider;
         scanMode?: string;
+        teamOverrides?: unknown;
       };
 
       const scanStartedAt = Date.now();
@@ -2499,19 +2530,6 @@ Return JSON only with this shape: {"teams":[{"burmese":"အတာလန္တာ
         if (image.length > 4_500_000) {
           return res.status(413).json({ error: "Image is too large. Please use a smaller screenshot." });
         }
-      }
-      // Upscaled horizontal bands of the same image, built by the browser for
-      // the banded name-only read (see localBandNamesPrompt).
-      const bands = Array.isArray(imageBands)
-        ? imageBands
-            .filter(
-              (band): band is string =>
-                typeof band === "string" && /^data:image\/[a-z0-9.+-]+;base64,/i.test(band)
-            )
-            .slice(0, 4)
-        : [];
-      if (bands.reduce((sum, band) => sum + band.length, 0) > 4_500_000) {
-        return res.status(413).json({ error: "Image bands are too large. Please use a smaller screenshot." });
       }
       if (typeof text === "string" && text.length > 20_000) {
         return res.status(400).json({ error: "Text notes are too long (limit: 20,000 characters)." });
@@ -2758,40 +2776,13 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
       let rawResponseText = "";
       let extractedOcrText = "";
       let usedPipeline: "cloud-vision" | "two-step-fast" | "two-step" | "single-pass" = "single-pass";
-      let parallelNameCheckPromise: Promise<
-        Map<number, { homeTeam: string; awayTeam: string; time: string }> | null
-      > | null = null;
-      let nameCheckFromBands = false;
-      let fastParseDiag: { rows: number; expected: number } | null = null;
-      let bandCheckDiag: {
-        status: "not-started" | "ok" | "empty" | "error" | "timeout";
-        error?: string;
-        rows?: number;
-      } = { status: "not-started" };
+      let parallelNameCheckPromise: Promise<Map<number, { homeTeam: string; awayTeam: string }> | null> | null = null;
 
       const totalScanBudgetMs = Number(
         process.env.SCAN_TIMEOUT_MS || (process.env.VERCEL ? 45000 : 50000)
       );
       const nameCheckMs = Number(process.env.NAME_CHECK_TIMEOUT_MS || 18000);
       const shouldRunNameCheck = sheetType === "local" && Boolean(image) && preset.runNameCheck && nameCheckMs > 0;
-
-      const parseNameMap = (rawNameText: string) => {
-        const nameParsed = parseJsonStrict(rawNameText, "local name check");
-        const alt = new Map<number, { homeTeam: string; awayTeam: string; time: string }>();
-        if (Array.isArray(nameParsed?.names)) {
-          nameParsed.names.forEach((entry: any) => {
-            const idx = Number(entry?.index);
-            if (Number.isInteger(idx) && idx >= 0) {
-              alt.set(idx, {
-                homeTeam: String(entry?.homeTeam ?? "").trim(),
-                awayTeam: String(entry?.awayTeam ?? "").trim(),
-                time: String(entry?.time ?? "").trim(),
-              });
-            }
-          });
-        }
-        return alt.size > 0 ? alt : null;
-      };
       const step1BudgetMs =
         mode === "accurate"
           ? Math.min(Math.floor(totalScanBudgetMs * 0.72), 34_000)
@@ -2803,10 +2794,9 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
       // Falls back seamlessly to Gemini/OpenRouter if unset or if Vision fails.
       const cloudVisionKey = String(process.env.GOOGLE_CLOUD_VISION_API_KEY || "").trim();
       let cloudVisionDiag: {
-        status: "not-configured" | "used" | "no-rows" | "incomplete" | "error" | "blocked";
+        status: "not-configured" | "used" | "no-rows" | "error" | "blocked";
         words?: number;
         rows?: number;
-        expected?: number;
         error?: string;
       } = { status: cloudVisionKey ? (serverApiKeysAllowed() ? "no-rows" : "blocked") : "not-configured" };
 
@@ -2819,8 +2809,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
             sheetType,
             Math.min(20_000, totalScanBudgetMs - 5000)
           );
-          const cvExpected = countMatchTimeLines(cvResult.rawText, sheetType);
-          if (isCompleteScanResult(cvResult.rows, cvResult.rawText, sheetType)) {
+          if (cvResult.rows.length > 0) {
             extractedOcrText = cvResult.rawText;
             rawResponseText = JSON.stringify({ scannedMatches: cvResult.rows });
             usedPipeline = "cloud-vision";
@@ -2828,16 +2817,6 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
             console.log(
               `[scan ${sheetType}/${mode}] cloud-vision ok: ` +
                 `time=${Date.now() - cvStartedAt}ms, words=${cvResult.wordCount}, rows=${cvResult.rows.length}`
-            );
-          } else if (cvResult.rows.length > 0) {
-            cloudVisionDiag = {
-              status: "incomplete",
-              words: cvResult.wordCount,
-              rows: cvResult.rows.length,
-              expected: cvExpected,
-            };
-            console.warn(
-              `[scan ${sheetType}/${mode}] cloud-vision read ${cvResult.rows.length}/${cvExpected} rows; falling back to AI OCR`
             );
           } else {
             cloudVisionDiag = { status: "no-rows", words: cvResult.wordCount, rows: 0 };
@@ -2852,25 +2831,13 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
         }
       }
 
-      // Surfaced only when a scan has to stop for a missing AI key: explains
-      // why the exact Cloud Vision OCR step did not produce the result.
-      const cloudVisionHint = () => {
-        if (cloudVisionDiag.status === "not-configured" || cloudVisionDiag.status === "used") return "";
-        const detail = cloudVisionDiag.error
-          ? ` — ${String(cloudVisionDiag.error).slice(0, 180)}`
-          : cloudVisionDiag.status === "incomplete"
-          ? ` (${cloudVisionDiag.rows}/${cloudVisionDiag.expected} rows)`
-          : "";
-        return ` [Cloud Vision: ${cloudVisionDiag.status}${detail}]`;
-      };
-
       if (rawResponseText) {
         // Already extracted by dedicated Cloud Vision OCR — skip LLM providers.
       } else if (apiProvider === "openrouter") {
         const openRouterConnections = resolveOpenRouterConnections(req.body);
         if (openRouterConnections.length === 0) {
           return res.status(400).json({
-            error: `OpenRouter API Key မရှိသေးပါ။ Settings တွင် API Key ထည့်သွင်းပါ (သို့မဟုတ် .env တွင် OPENROUTER_API_KEYS ထည့်ပါ)။${cloudVisionHint()}`,
+            error: "OpenRouter API Key မရှိသေးပါ။ Settings တွင် API Key ထည့်သွင်းပါ (သို့မဟုတ် .env တွင် OPENROUTER_API_KEYS ထည့်ပါ)။",
           });
         }
 
@@ -2913,8 +2880,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
               const ocrMs = Date.now() - step1StartedAt;
               const localParseStartedAt = Date.now();
               const fastRows = parseOcrPipeText(cleanedOcr, sheetType);
-              fastParseDiag = { rows: fastRows.length, expected: countMatchTimeLines(cleanedOcr, sheetType) };
-              if (isCompleteScanResult(fastRows, cleanedOcr, sheetType)) {
+              if (fastRows.length > 0) {
                 rawResponseText = JSON.stringify({ scannedMatches: fastRows });
                 usedPipeline = "two-step-fast";
                 console.log(
@@ -2999,7 +2965,22 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
               "low",
               { timeoutMs: Math.min(nameCheckMs, 16_000), totalBudgetMs: Math.min(nameCheckMs + 4000, 22_000), maxTokens: 4096 }
             )
-              .then((nameRaw) => parseNameMap(String(nameRaw || "")))
+              .then((nameRaw) => {
+                const nameParsed = parseJsonStrict(nameRaw, "local name check");
+                const alt = new Map<number, { homeTeam: string; awayTeam: string }>();
+                if (Array.isArray(nameParsed?.names)) {
+                  nameParsed.names.forEach((entry: any) => {
+                    const idx = Number(entry?.index);
+                    if (Number.isInteger(idx) && idx >= 0) {
+                      alt.set(idx, {
+                        homeTeam: String(entry?.homeTeam ?? "").trim(),
+                        awayTeam: String(entry?.awayTeam ?? "").trim(),
+                      });
+                    }
+                  });
+                }
+                return alt.size > 0 ? alt : null;
+              })
               .catch((nameErr: any) => {
                 console.warn("[scan/openrouter] parallel name check skipped:", String(nameErr?.message || nameErr).slice(0, 200));
                 return null;
@@ -3028,7 +3009,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
         const geminiKeys = resolveGeminiKeys(customApiKey);
         if (geminiKeys.length === 0) {
           return res.status(400).json({
-            error: `Gemini API Key မရှိသေးပါ။ Settings တွင် API Key ထည့်သွင်းပါ (သို့မဟုတ် .env / .env.local တွင် GEMINI_API_KEY ထည့်ပါ)။${cloudVisionHint()}`,
+            error: "Gemini API Key မရှိသေးပါ။ Settings တွင် API Key ထည့်သွင်းပါ (သို့မဟုတ် .env / .env.local တွင် GEMINI_API_KEY ထည့်ပါ)။",
           });
         }
 
@@ -3064,66 +3045,6 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
               : fastTextModels;
           const ocrThinkingLevel = mode === "accurate" ? "low" : "minimal";
 
-          // Dedicated name-only read of the sheet as upscaled horizontal
-          // bands, running in parallel with Step 1. Each band gets its own
-          // image-token budget, so tiny Burmese club names arrive with
-          // several times the detail the whole sheet gave them — this is what
-          // keeps names right even when the Cloud Vision key is not working.
-          if (bands.length > 0 && shouldRunNameCheck && sheetType === "local") {
-            const bandParts: any[] = [{ text: localBandNamesPrompt }];
-            for (const band of bands) {
-              const bandMatch = band.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
-              bandParts.push({
-                inlineData: {
-                  mimeType: bandMatch ? bandMatch[1] : "image/jpeg",
-                  data: band.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, ""),
-                },
-              });
-            }
-            bandParts.push({
-              text: `[Above are ${bands.length} horizontal bands of ONE LOCAL ODDS SHEET, top to bottom, overlapping at their edges]`,
-            });
-            nameCheckFromBands = true;
-            parallelNameCheckPromise = callGeminiWithKeys(
-              geminiKeys,
-              {
-                contents: { parts: bandParts },
-                config: {
-                  responseMimeType: "application/json",
-                  responseSchema: namesResponseSchema,
-                  maxOutputTokens: 8192,
-                  systemInstruction:
-                    "You read team-name cells from a Burmese football odds sheet. Output ONLY valid JSON.",
-                },
-              },
-              {
-                models: ocrModels,
-                thinkingLevel: "minimal",
-                maxRetries: 1,
-                // No hedge: it already runs alongside Step 1, and a third
-                // concurrent request can trip one key's rate limit. The
-                // budget is the whole scan budget minus the response margin,
-                // so a slow model can still finish the bands.
-                totalBudgetMs: Math.min(totalScanBudgetMs - 6000, 40_000),
-              }
-            )
-              .then((nameResponse) => {
-                const parsedNames = parseNameMap(String(nameResponse.text || ""));
-                bandCheckDiag = parsedNames
-                  ? { status: "ok", rows: parsedNames.size }
-                  : { status: "empty" };
-                return parsedNames;
-              })
-              .catch((nameErr: any) => {
-                bandCheckDiag = {
-                  status: "error",
-                  error: String(nameErr?.message || nameErr).slice(0, 300),
-                };
-                console.warn("[scan] band name check skipped:", bandCheckDiag.error);
-                return null;
-              });
-          }
-
           try {
             const step1StartedAt = Date.now();
             const ocrResponse = await callGeminiWithKeys(
@@ -3157,8 +3078,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
               const ocrMs = Date.now() - step1StartedAt;
               const localParseStartedAt = Date.now();
               const fastRows = parseOcrPipeText(copied, sheetType);
-              fastParseDiag = { rows: fastRows.length, expected: countMatchTimeLines(copied, sheetType) };
-              if (isCompleteScanResult(fastRows, copied, sheetType)) {
+              if (fastRows.length > 0) {
                 rawResponseText = JSON.stringify({ scannedMatches: fastRows });
                 usedPipeline = "two-step-fast";
                 console.log(
@@ -3279,7 +3199,22 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
                 totalBudgetMs: Math.min(nameCheckMs + 2000, 18_000, remainingBudget),
               }
             )
-              .then((nameResponse) => parseNameMap(String(nameResponse.text || "")))
+              .then((nameResponse) => {
+                const nameParsed = parseJsonStrict(nameResponse.text || "", "local name check");
+                const alt = new Map<number, { homeTeam: string; awayTeam: string }>();
+                if (Array.isArray(nameParsed?.names)) {
+                  nameParsed.names.forEach((entry: any) => {
+                    const idx = Number(entry?.index);
+                    if (Number.isInteger(idx) && idx >= 0) {
+                      alt.set(idx, {
+                        homeTeam: String(entry?.homeTeam ?? "").trim(),
+                        awayTeam: String(entry?.awayTeam ?? "").trim(),
+                      });
+                    }
+                  });
+                }
+                return alt.size > 0 ? alt : null;
+              })
               .catch((nameErr: any) => {
                 console.warn("[scan] parallel name check skipped:", String(nameErr?.message || nameErr).slice(0, 200));
                 return null;
@@ -3334,116 +3269,30 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
           if (remaining > 2000) {
             const alt = await Promise.race([
               parallelNameCheckPromise,
-              new Promise<null>((resolve) =>
-                setTimeout(() => resolve(null), Math.min(remaining, nameCheckFromBands ? 15000 : 6000))
-              ),
+              new Promise<null>((resolve) => setTimeout(() => resolve(null), Math.min(remaining, 6000))),
             ]);
-            if (!alt && nameCheckFromBands && bandCheckDiag.status === "not-started") {
-              bandCheckDiag = { status: "timeout" };
-            }
             if (alt && alt.size > 0) {
               nameCheckRan = true;
-              // A band read is aligned by its printed time sequence: an
-              // overlapping band can repeat a row and a missed row shifts the
-              // model's own numbering, so collapse duplicates and align the
-              // rows in order — within a near index — before trusting names.
-              const normTime = (value: string) => String(value || "").toLowerCase().replace(/\s+/g, "");
-              const bandMap = new Map<number, { homeTeam: string; awayTeam: string }>();
-              if (nameCheckFromBands) {
-                const bandEntries = [...alt.entries()]
-                  .sort((a, b) => a[0] - b[0])
-                  .map(([index, value]) => ({ index, ...value }));
-                const deduped: typeof bandEntries = [];
-                for (const entry of bandEntries) {
-                  const prevEntry = deduped[deduped.length - 1];
-                  const duplicate =
-                    prevEntry &&
-                    normTime(prevEntry.time) === normTime(entry.time) &&
-                    teamNameKey(prevEntry.homeTeam) === teamNameKey(entry.homeTeam) &&
-                    teamNameKey(prevEntry.awayTeam) === teamNameKey(entry.awayTeam);
-                  if (!duplicate) deduped.push(entry);
-                }
-                const rows = parsed.scannedMatches;
-                const n = rows.length;
-                const m = deduped.length;
-                if (m === n) {
-                  deduped.forEach((entry, i) => bandMap.set(i, entry));
-                } else if (m > 0) {
-                  const allowed = (i: number, j: number) => {
-                    const entry = deduped[j];
-                    if (Math.abs(entry.index - i) > 4) return false;
-                    const wanted = normTime(rows[i].time);
-                    if (wanted && normTime(entry.time) === wanted) return true;
-                    return (
-                      !entry.time &&
-                      teamNameKey(entry.homeTeam) === teamNameKey(rows[i].homeTeam) &&
-                      teamNameKey(entry.awayTeam) === teamNameKey(rows[i].awayTeam)
-                    );
-                  };
-                  const dp = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
-                  for (let i = n - 1; i >= 0; i -= 1) {
-                    for (let j = m - 1; j >= 0; j -= 1) {
-                      let best = Math.max(dp[i + 1][j], dp[i][j + 1]);
-                      if (allowed(i, j)) best = Math.max(best, 1 + dp[i + 1][j + 1]);
-                      dp[i][j] = best;
-                    }
-                  }
-                  let i = 0;
-                  let j = 0;
-                  while (i < n && j < m) {
-                    if (allowed(i, j) && dp[i][j] === 1 + dp[i + 1][j + 1]) {
-                      bandMap.set(i, deduped[j]);
-                      i += 1;
-                      j += 1;
-                    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
-                      i += 1;
-                    } else {
-                      j += 1;
-                    }
-                  }
-                }
-              }
-              const aligned = bandMap.size;
               let agree = 0;
               let differ = 0;
               parsed.scannedMatches = parsed.scannedMatches.map((row: any, idx: number) => {
-                const second: { homeTeam: string; awayTeam: string } | undefined = nameCheckFromBands
-                  ? bandMap.get(idx)
-                  : alt.get(idx);
+                const second = alt.get(idx);
                 if (!second) return { ...row, nameCheck: "unchecked" };
                 const same =
                   teamNameKey(second.homeTeam) === teamNameKey(row.homeTeam) &&
                   teamNameKey(second.awayTeam) === teamNameKey(row.awayTeam);
-                if (same) {
-                  agree++;
-                  return { ...row, nameCheck: "ok" };
-                }
-                differ++;
-                if (nameCheckFromBands) {
-                  // The band read saw the name cells at higher detail, so its
-                  // spelling becomes the row; the first read stays visible as
-                  // the alternate so nothing is hidden.
-                  return {
-                    ...row,
-                    homeTeam: second.homeTeam || row.homeTeam,
-                    awayTeam: second.awayTeam || row.awayTeam,
-                    nameCheck: "diff",
-                    nameAltHome: second.homeTeam ? row.homeTeam : "",
-                    nameAltAway: second.awayTeam ? row.awayTeam : "",
-                  };
-                }
+                if (same) agree++;
+                else differ++;
                 return {
                   ...row,
-                  nameCheck: "diff",
-                  nameAltHome: second.homeTeam,
-                  nameAltAway: second.awayTeam,
+                  nameCheck: same ? "ok" : "diff",
+                  nameAltHome: same ? "" : second.homeTeam,
+                  nameAltAway: same ? "" : second.awayTeam,
                 };
               });
               console.log(
-                `[scan ${sheetType}/${mode}] name check${nameCheckFromBands ? " (bands)" : ""}: ` +
-                  `${agree} agree, ${differ} differ` +
-                  (nameCheckFromBands ? `, ${aligned}/${parsed.scannedMatches.length} aligned` : "") +
-                  ` (${Date.now() - scanStartedAt}ms total)`
+                `[scan ${sheetType}/${mode}] name check: ${agree} agree, ${differ} differ ` +
+                  `(${Date.now() - scanStartedAt}ms total)`
               );
             }
           }
@@ -3465,36 +3314,34 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
           );
         }
       }
-      const expectedRows = extractedOcrText ? countMatchTimeLines(extractedOcrText, sheetType) : 0;
-      if (expectedRows > parsed.scannedMatches.length && parsed.scannedMatches.length > 0) {
-        console.warn(
-          `[scan ${sheetType}/${mode}] ${parsed.scannedMatches.length}/${expectedRows} rows returned — ` +
-            `the transcription shows more matches than the result contains`
-        );
+      // Lexo-inspired post-OCR cleanup: apply Myanmar Unicode normalization +
+      // safe fuzzy auto-correction from the base Team Names registry merged
+      // with any per-user Firestore overrides sent by this browser.
+      let autoCorrectedCount = 0;
+      let customOverridesApplied = 0;
+      try {
+        const reg = loadRegistry();
+        if (reg.ok && reg.registry) {
+          const merged = buildEffectiveRegistry(reg.registry, teamOverrides);
+          customOverridesApplied = merged.appliedOverrides;
+          const fixed = applyRegistryAutoCorrection(parsed.scannedMatches, merged.registry);
+          parsed.scannedMatches = fixed.rows;
+          autoCorrectedCount = fixed.correctedCount;
+        }
+      } catch (fixErr: any) {
+        console.warn("[scan] registry auto-correction skipped:", String(fixErr?.message || fixErr).slice(0, 120));
       }
       parsed.scanDebug = {
         pipeline: usedPipeline,
-        mode,
         ocrChars: extractedOcrText.length,
         rows: parsed.scannedMatches.length,
-        expectedRows,
         goalDownFilled: goalDownCount,
         goalUpFilled: parsed.scannedMatches.filter((r: any) => r.goalLine).length,
+        autoCorrected: autoCorrectedCount,
+        customOverridesApplied,
         nameCheckRan,
-        nameCheckBands: nameCheckFromBands,
-        ...(fastParseDiag ? { fastParse: fastParseDiag } : {}),
-        ...(nameCheckFromBands
-          ? {
-              bandCheck: bandCheckDiag.status,
-              ...(bandCheckDiag.error ? { bandCheckError: bandCheckDiag.error } : {}),
-              ...(bandCheckDiag.rows !== undefined ? { bandCheckRows: bandCheckDiag.rows } : {}),
-            }
-          : {}),
         nameCheckAgree: parsed.scannedMatches.filter((r: any) => r.nameCheck === "ok").length,
         nameCheckDiffer: parsed.scannedMatches.filter((r: any) => r.nameCheck === "diff").length,
-        cloudVision: cloudVisionDiag.status,
-        ...(cloudVisionDiag.error ? { cloudVisionError: cloudVisionDiag.error } : {}),
-        ...(cloudVisionDiag.expected ? { cloudVisionExpected: cloudVisionDiag.expected } : {}),
       };
       // Local dev only: keep the last scan result on disk so it can be
       // inspected without opening the browser's localStorage.
@@ -3526,12 +3373,14 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
         customApiKey,
         apiProvider = "gemini",
         language = "mm",
+        teamOverrides,
       } = req.body as {
         localScanned?: any[];
         onlineScanned?: any[];
         customApiKey?: string;
         apiProvider?: ApiProvider;
         language?: "mm" | "en";
+        teamOverrides?: unknown;
       };
 
       if (!Array.isArray(localScanned) || localScanned.length === 0) {
@@ -3573,10 +3422,13 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
       const analysisLang: "mm" | "en" = language === "en" ? "en" : "mm";
       const compareStartedAt = Date.now();
 
-      // 1. Deterministic matching using exact keys, team-name registry aliases,
-      //    and high-confidence fuzzy matching.
+      // 1. Deterministic matching using exact keys, team-name registry aliases
+      //    (including per-user Firestore overrides), and high-confidence fuzzy matching.
       const registry = loadRegistry();
-      const leagues = registry.registry?.leagues || [];
+      const effectiveRegistry = registry.registry
+        ? buildEffectiveRegistry(registry.registry, teamOverrides).registry
+        : null;
+      const leagues = effectiveRegistry?.leagues || [];
       const plan = matchRowsDeterministically(localRows, onlineRows, leagues);
       const finalMatches = new Map<
         number,

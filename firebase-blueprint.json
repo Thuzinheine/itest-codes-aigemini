@@ -1,0 +1,63 @@
+{
+  "entities": {
+    "TeamOverride": {
+      "title": "TeamOverride",
+      "description": "A user-scoped addition, edit, rename, alias update, or deletion applied on top of the base football team registry.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "description": "Whether this override adds/updates a team or removes it from the user's effective registry.",
+          "enum": ["upsert", "delete"]
+        },
+        "league": {
+          "type": "string",
+          "description": "Normalized league name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "teamName": {
+          "type": "string",
+          "description": "Normalized canonical team name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "originalName": {
+          "type": "string",
+          "description": "Previous canonical team name when renaming an existing entry; empty otherwise.",
+          "maxLength": 120
+        },
+        "aliases": {
+          "type": "array",
+          "description": "Alternate spellings and short sheet names for this team (max 32)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": ["ownerId", "action", "league", "teamName", "originalName", "aliases", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/team_overrides/{overrideId}": {
+      "schema": {
+        "$ref": "#/entities/TeamOverride"
+      },
+      "description": "Private per-user team registry overrides synced across devices and merged over the base 26-league registry."
+    }
+  }
+}

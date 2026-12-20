@@ -1,0 +1,294 @@
+import React, { useEffect, useState } from "react";
+import { RotateCcw, Save, Trash2, X } from "lucide-react";
+import { parseAliasesInput } from "../../lib/team-overrides.ts";
+
+export interface TeamEditorDraft {
+  mode: "add" | "edit";
+  league: string;
+  teamName: string;
+  originalName: string;
+  aliasesText: string;
+  hasOverride: boolean;
+  overrideId?: string;
+}
+
+interface TeamEditorModalProps {
+  open: boolean;
+  draft: TeamEditorDraft | null;
+  leagues: string[];
+  isLight: boolean;
+  language: "mm" | "en";
+  saving: boolean;
+  signedIn: boolean;
+  error: string | null;
+  onClose: () => void;
+  onSignIn: () => void;
+  onSave: (payload: {
+    league: string;
+    teamName: string;
+    originalName: string;
+    aliases: string[];
+    overrideId?: string;
+  }) => void;
+  onDelete: (payload: {
+    league: string;
+    teamName: string;
+    originalName: string;
+    overrideId?: string;
+  }) => void;
+  onResetOverride?: (overrideId: string) => void;
+}
+
+export function TeamEditorModal(props: TeamEditorModalProps) {
+  const { open, draft, leagues, isLight, language, saving, signedIn, error } = props;
+  const [league, setLeague] = useState("");
+  const [teamName, setTeamName] = useState("");
+  const [aliasesText, setAliasesText] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    if (!open || !draft) return;
+    setLeague(draft.league);
+    setTeamName(draft.teamName);
+    setAliasesText(draft.aliasesText);
+    setConfirmDelete(false);
+  }, [open, draft]);
+
+  if (!open || !draft) return null;
+
+  const previewAliases = parseAliasesInput(aliasesText, teamName);
+  const canSubmit = Boolean(league.trim() && teamName.trim() && !saving && signedIn);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canSubmit) return;
+    props.onSave({
+      league: league.trim(),
+      teamName: teamName.trim(),
+      originalName: draft.mode === "edit" ? draft.originalName : "",
+      aliases: previewAliases,
+      overrideId: draft.overrideId,
+    });
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
+      onClick={props.onClose}
+    >
+      <div
+        className={`w-full max-w-md rounded-2xl border p-5 shadow-2xl space-y-4 ${
+          isLight ? "bg-white border-slate-200 text-slate-900" : "bg-slate-900 border-slate-700 text-slate-100"
+        }`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-base font-bold">
+            {draft.mode === "add"
+              ? language === "mm"
+                ? "အသင်းအသစ် ထည့်ရန်"
+                : "Add team"
+              : language === "mm"
+              ? "အသင်းနာမည် ပြင်ရန်"
+              : "Edit team"}
+          </h3>
+          <button
+            type="button"
+            onClick={props.onClose}
+            aria-label="Close"
+            className={`rounded-lg p-1.5 transition ${
+              isLight ? "text-slate-500 hover:bg-slate-100" : "text-slate-400 hover:bg-slate-800"
+            }`}
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {!signedIn && (
+          <div
+            className={`rounded-xl border p-3 text-xs space-y-2 ${
+              isLight
+                ? "border-amber-200 bg-amber-50 text-amber-900"
+                : "border-amber-500/30 bg-amber-500/10 text-warn"
+            }`}
+          >
+            <p>
+              {language === "mm"
+                ? "ဖုန်းနဲ့ ကွန်ပျူတာ အကုန် sync ဖြစ်အောင် သိမ်းဖို့ Google Account ဝင်ပေးပါ။"
+                : "Sign in with Google to save team changes across all your devices."}
+            </p>
+            <button
+              type="button"
+              onClick={props.onSignIn}
+              className="rounded-lg bg-fill px-3 py-1.5 text-xs font-bold text-on-fill hover:opacity-90 transition"
+            >
+              {language === "mm" ? "Google နဲ့ ဝင်မည်" : "Sign in with Google"}
+            </button>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <label className="block space-y-1">
+            <span className={`text-xs font-semibold ${isLight ? "text-slate-700" : "text-slate-300"}`}>
+              {language === "mm" ? "လိဂ်အမည်" : "League"}
+            </span>
+            <input
+              list="team-editor-leagues"
+              value={league}
+              onChange={(e) => setLeague(e.target.value)}
+              maxLength={120}
+              disabled={draft.mode === "edit"}
+              placeholder={language === "mm" ? "ဥပမာ — England Premier League" : "e.g. England Premier League"}
+              className={`w-full rounded-xl px-3 py-2 text-sm border focus:outline-none focus:ring-1 focus:ring-emerald-400 disabled:opacity-60 ${
+                isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"
+              }`}
+            />
+            <datalist id="team-editor-leagues">
+              {leagues.map((l) => (
+                <option key={l} value={l} />
+              ))}
+            </datalist>
+          </label>
+
+          <label className="block space-y-1">
+            <span className={`text-xs font-semibold ${isLight ? "text-slate-700" : "text-slate-300"}`}>
+              {language === "mm" ? "မြန်မာ / အဓိက နာမည်" : "Canonical team name"}
+            </span>
+            <input
+              value={teamName}
+              onChange={(e) => setTeamName(e.target.value)}
+              maxLength={120}
+              autoFocus
+              placeholder={language === "mm" ? "ဥပမာ — အာဆင်နယ်" : "e.g. Arsenal"}
+              className={`w-full rounded-xl px-3 py-2 text-sm border focus:outline-none focus:ring-1 focus:ring-emerald-400 ${
+                isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"
+              }`}
+            />
+          </label>
+
+          <label className="block space-y-1">
+            <span className={`text-xs font-semibold ${isLight ? "text-slate-700" : "text-slate-300"}`}>
+              {language === "mm"
+                ? "အခြားနာမည် / အတိုကောက် (ကော်မာဖြင့်ခွဲပါ)"
+                : "Aliases / short names (comma-separated)"}
+            </span>
+            <textarea
+              rows={2}
+              value={aliasesText}
+              onChange={(e) => setAliasesText(e.target.value)}
+              placeholder="Arsenal, Arsenal FC, Gunners"
+              className={`w-full rounded-xl px-3 py-2 text-sm border focus:outline-none focus:ring-1 focus:ring-emerald-400 ${
+                isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"
+              }`}
+            />
+          </label>
+
+          {previewAliases.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {previewAliases.map((alias) => (
+                <span
+                  key={alias}
+                  className={`text-[11px] px-2 py-0.5 rounded-full ${
+                    isLight
+                      ? "bg-slate-100 text-slate-700 border border-slate-200"
+                      : "bg-amber-500/15 text-warn"
+                  }`}
+                >
+                  {alias}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {error && (
+            <p className="text-xs text-bad break-words">{error}</p>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-500/20">
+            <div className="flex items-center gap-2">
+              {draft.mode === "edit" && signedIn && (
+                confirmDelete ? (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() =>
+                      props.onDelete({
+                        league: draft.league,
+                        teamName: draft.teamName,
+                        originalName: draft.originalName,
+                        overrideId: draft.overrideId,
+                      })
+                    }
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700 transition disabled:opacity-60"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    {language === "mm" ? "အတည်ပြု ဖျက်မည်" : "Confirm delete"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => setConfirmDelete(true)}
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition ${
+                      isLight
+                        ? "border-red-200 bg-red-50/50 text-red-700 hover:bg-red-50"
+                        : "border-red-500/30 bg-red-500/10 text-bad hover:bg-red-500/20"
+                    }`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    {language === "mm" ? "ဖျက်မည်" : "Delete"}
+                  </button>
+                )
+              )}
+
+              {draft.mode === "edit" && draft.hasOverride && draft.overrideId && props.onResetOverride && signedIn && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => props.onResetOverride?.(draft.overrideId!)}
+                  title={language === "mm" ? "မူလစာရင်းအတိုင်း ပြန်ထားမည်" : "Reset to base list"}
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition ${
+                    isLight
+                      ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                      : "border-slate-700 bg-slate-800/60 text-slate-200 hover:bg-slate-800"
+                  }`}
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  {language === "mm" ? "မူလအတိုင်း" : "Reset"}
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 ml-auto">
+              <button
+                type="button"
+                onClick={props.onClose}
+                className={`inline-flex h-9 items-center rounded-lg border px-3.5 text-xs font-semibold transition ${
+                  isLight
+                    ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                    : "border-slate-700 bg-slate-800/60 text-slate-200 hover:bg-slate-800"
+                }`}
+              >
+                {language === "mm" ? "ပိတ်မည်" : "Cancel"}
+              </button>
+              <button
+                type="submit"
+                disabled={!canSubmit}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-fill px-4 text-xs font-bold text-on-fill hover:opacity-90 transition disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5" />
+                {saving
+                  ? language === "mm"
+                    ? "သိမ်းနေသည်…"
+                    : "Saving…"
+                  : language === "mm"
+                  ? "သိမ်းမည်"
+                  : "Save"}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
