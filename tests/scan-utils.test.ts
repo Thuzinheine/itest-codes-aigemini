@@ -1,6 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  applyBaselineToScan,
+  baselineRowKey,
   cleanClockOnly,
   normalizeOddsToken,
   normalizeScannedMatches,
@@ -8,9 +10,11 @@ import {
   parseJsonStrict,
   parseModelList,
   parseOcrPipeText,
+  snapshotBaselineRows,
   stripStrayWeekday,
   teamNameKey,
 } from "../lib/scan-utils.ts";
+import type { ScannedMatchRow } from "../lib/scan-utils.ts";
 
 describe("normalizeOddsToken", () => {
   it("normalizes Burmese odds spacing without altering meaning", () => {
@@ -401,6 +405,76 @@ describe("parseOcrPipeText", () => {
     assert.equal(rows[0].handicap, "1 -70");
     assert.equal(rows[0].awayOdds, "1 +50");
     assert.equal(rows[0].goalDown, "");
+  });
+});
+
+describe("baseline price comparison", () => {
+  const row = (overrides: Partial<ScannedMatchRow> = {}): ScannedMatchRow => ({
+    league: "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+    time: "7:00 PM",
+    homeTeam: "ဖူဟမ်",
+    awayTeam: "ဘရန့်ဖို့ဒ်",
+    handicap: "1 -70",
+    homeOdds: "",
+    awayOdds: "1 +50",
+    homeHasArrow: true,
+    awayHasArrow: false,
+    arrowPicked: true,
+    goalLine: "3 +70",
+    goalDown: "3 -10",
+    overOdds: "3 +70",
+    underOdds: "",
+    prevHandicap: "",
+    prevAwayOdds: "",
+    prevGoalLine: "",
+    prevGoalDown: "",
+    ...overrides,
+  });
+
+  it("keys a fixture the same way when spacing and clock differ", () => {
+    assert.equal(
+      baselineRowKey(row({ time: "7:00 PM" })),
+      baselineRowKey(row({ time: "7:30 PM", homeTeam: " ဖူဟမ်  " }))
+    );
+  });
+
+  it("stamps every priced field into its prev slot", () => {
+    const [stamped] = snapshotBaselineRows([row()]);
+    assert.equal(stamped.prevHandicap, "1 -70");
+    assert.equal(stamped.prevAwayOdds, "1 +50");
+    assert.equal(stamped.prevGoalLine, "3 +70");
+    assert.equal(stamped.prevGoalDown, "3 -10");
+  });
+
+  it("marks only the prices that actually moved", () => {
+    const baseline = snapshotBaselineRows([row()]);
+    const [next] = applyBaselineToScan(baseline, [
+      row({ handicap: "1 -80", goalDown: "3 -10" }),
+    ]);
+    assert.equal(next.prevHandicap, "1 -70");
+    assert.equal(next.prevAwayOdds, "");
+    assert.equal(next.prevGoalDown, "");
+  });
+
+  it("leaves a row alone when the saved fixture is missing", () => {
+    const baseline = snapshotBaselineRows([row()]);
+    const other = row({ homeTeam: "လီဗာပူး", awayTeam: "ချယ်လ်ဆီး" });
+    const [next] = applyBaselineToScan(baseline, [other]);
+    assert.equal(next.prevHandicap, "");
+  });
+
+  it("keeps a price the sheet itself marked over the saved baseline", () => {
+    const baseline = snapshotBaselineRows([row()]);
+    const [next] = applyBaselineToScan(baseline, [
+      row({ handicap: "1 -40", prevHandicap: "1 -30" }),
+    ]);
+    assert.equal(next.prevHandicap, "1 -30");
+  });
+
+  it("does nothing when no baseline was saved", () => {
+    const rows = [row()];
+    assert.deepEqual(applyBaselineToScan(null, rows), rows);
+    assert.deepEqual(applyBaselineToScan([], rows), rows);
   });
 });
 

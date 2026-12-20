@@ -84,6 +84,10 @@ import {
   findMatchingLeague,
 } from "../lib/myanmar-ocr-fix";
 import {
+  applyBaselineToScan,
+  snapshotBaselineRows,
+} from "../lib/scan-utils";
+import {
   loadTeamOverrides,
   readCachedTeamOverrides,
   removeTeamOverride,
@@ -433,6 +437,50 @@ function downloadBlobFile(filename: string, content: string, mimeType: string) {
   link.click();
   document.body.removeChild(link);
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * A price the sheet updated, printed the way the sheet prints it: the old value
+ * stays BLACK and struck through on the left, the new value is RED on the right.
+ *
+ * The strike is drawn by hand rather than with `line-through`, because a browser
+ * only offers a horizontal line while the sheet's markup is hand-slanted. The
+ * line is decorative, so the struck price stays plain text for search and
+ * screen readers.
+ *
+ * The colour has to sit on each value rather than on the cell, because a cell
+ * painted red also paints the struck-through price red — which reads as two new
+ * prices and loses the "this is the old one" signal the sheet relies on.
+ */
+function PriceChange({
+  previous,
+  current,
+  isLight,
+  bold = false,
+  className = "",
+}: {
+  previous: string;
+  current: string;
+  isLight: boolean;
+  bold?: boolean;
+  className?: string;
+}) {
+  return (
+    <span className={`inline-flex items-baseline gap-1.5 whitespace-nowrap ${className}`}>
+      <span
+        className={`relative inline-block text-xs opacity-70 ${
+          isLight ? "text-slate-600" : "text-slate-400"
+        }`}
+      >
+        {previous}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-1 -right-1 top-1/2 h-px -rotate-[8deg] bg-current"
+        />
+      </span>
+      <span className={`text-sm text-bad ${bold ? "font-bold" : ""}`}>{current}</span>
+    </span>
+  );
 }
 
 interface WaterBadgeInfo {
@@ -1341,6 +1389,13 @@ export default function App() {
   // Editable Scanned Data State
   const [localScanned, setLocalScanned] = useState<ScannedMatch[]>([]);
   const [onlineScanned, setOnlineScanned] = useState<ScannedMatch[]>([]);
+  /**
+   * Prices frozen by "Save Baseline", kept OUTSIDE the scanned lists. The lists
+   * are replaced wholesale by the next scan, so a baseline stored inside them
+   * would be thrown away exactly when it is needed.
+   */
+  const [localBaseline, setLocalBaseline] = useState<ScannedMatch[] | null>(null);
+  const [onlineBaseline, setOnlineBaseline] = useState<ScannedMatch[] | null>(null);
 
   const [loadingLocal, setLoadingLocal] = useState(false);
   const [loadingOnline, setLoadingOnline] = useState(false);
@@ -1828,6 +1883,19 @@ export default function App() {
     if (savedOnlineScanned) {
       try {
         setOnlineScanned(normalizeRows(JSON.parse(savedOnlineScanned)));
+      } catch {}
+    }
+    // A baseline saved before a reload still applies to the next scan.
+    const savedLocalBaseline = localStorage.getItem("odds_local_baseline");
+    if (savedLocalBaseline) {
+      try {
+        setLocalBaseline(normalizeRows(JSON.parse(savedLocalBaseline)));
+      } catch {}
+    }
+    const savedOnlineBaseline = localStorage.getItem("odds_online_baseline");
+    if (savedOnlineBaseline) {
+      try {
+        setOnlineBaseline(normalizeRows(JSON.parse(savedOnlineBaseline)));
       } catch {}
     }
     const savedLocalText = localStorage.getItem("odds_local_text");
@@ -2591,8 +2659,9 @@ export default function App() {
       const matches = await executeBatchScan(localImages, localText, "local", (current, total) => {
         if (total > 1) setLocalBatchStatus({ current, total });
       });
-      setLocalScanned(matches);
-      safeSetLocalStorage("odds_local_scanned", JSON.stringify(matches));
+      const compared = applyBaselineToScan(localBaseline, matches);
+      setLocalScanned(compared);
+      safeSetLocalStorage("odds_local_scanned", JSON.stringify(compared));
       if (localText) safeSetLocalStorage("odds_local_text", localText);
       setScanSubTab("local");
       setRefImageIdx(0);
@@ -2621,8 +2690,9 @@ export default function App() {
       const matches = await executeBatchScan(onlineImages, onlineText, "online", (current, total) => {
         if (total > 1) setOnlineBatchStatus({ current, total });
       });
-      setOnlineScanned(matches);
-      safeSetLocalStorage("odds_online_scanned", JSON.stringify(matches));
+      const compared = applyBaselineToScan(onlineBaseline, matches);
+      setOnlineScanned(compared);
+      safeSetLocalStorage("odds_online_scanned", JSON.stringify(compared));
       if (onlineText) safeSetLocalStorage("odds_online_text", onlineText);
       setScanSubTab("online");
       setRefImageIdx(0);
@@ -2671,10 +2741,12 @@ export default function App() {
         ]);
       }
 
-      setLocalScanned(localMatches);
-      setOnlineScanned(onlineMatches);
-      safeSetLocalStorage("odds_local_scanned", JSON.stringify(localMatches));
-      safeSetLocalStorage("odds_online_scanned", JSON.stringify(onlineMatches));
+      const comparedLocal = applyBaselineToScan(localBaseline, localMatches);
+      const comparedOnline = applyBaselineToScan(onlineBaseline, onlineMatches);
+      setLocalScanned(comparedLocal);
+      setOnlineScanned(comparedOnline);
+      safeSetLocalStorage("odds_local_scanned", JSON.stringify(comparedLocal));
+      safeSetLocalStorage("odds_online_scanned", JSON.stringify(comparedOnline));
       if (localText) safeSetLocalStorage("odds_local_text", localText);
       if (onlineText) safeSetLocalStorage("odds_online_text", onlineText);
 
@@ -4181,22 +4253,26 @@ export default function App() {
   const currentChangedCount = changedCount(currentScannedList);
 
   /**
-   * Freezes the current prices as "before 5:30pm" and clears any old baseline,
-   * so the next scan can be compared against it. Call this before re-scanning.
+   * Freezes the current prices as "before 5:30pm" so the next scan can be
+   * compared against them. Call this before re-scanning.
+   *
+   * The baseline is stored separately from the scanned list, because the next
+   * scan replaces that list from top to bottom — anything kept only inside it
+   * would be lost exactly when it is needed. The list itself also keeps the
+   * prices in its `prev*` slots, so a hand edit straight after saving still
+   * shows up as a change.
    */
   const snapshotBaseline = (subTab: "local" | "online") => {
     const list = subTab === "local" ? localScanned : onlineScanned;
-    const stamped = list.map((m) => ({
-      ...m,
-      prevHandicap: m.handicap,
-      prevAwayOdds: m.awayOdds,
-      prevGoalLine: m.goalLine,
-      prevGoalDown: m.goalDown,
-    }));
+    const stamped = snapshotBaselineRows(list as any) as ScannedMatch[];
     if (subTab === "local") {
+      setLocalBaseline(stamped);
+      safeSetLocalStorage("odds_local_baseline", JSON.stringify(stamped));
       setLocalScanned(stamped);
       safeSetLocalStorage("odds_local_scanned", JSON.stringify(stamped));
     } else {
+      setOnlineBaseline(stamped);
+      safeSetLocalStorage("odds_online_baseline", JSON.stringify(stamped));
       setOnlineScanned(stamped);
       safeSetLocalStorage("odds_online_scanned", JSON.stringify(stamped));
     }
@@ -5663,11 +5739,7 @@ export default function App() {
                                     {/* Body 1 — မူလဂိုးလိုင်းကြေး; old price struck through, new one red */}
                                     <td
                                       className={`py-2.5 px-2 border border-slate-700/20 text-center font-mono whitespace-nowrap ${
-                                        bodyChanged
-                                          ? "text-bad"
-                                          : isLight
-                                          ? "text-slate-900"
-                                          : "text-slate-100"
+                                        isLight ? "text-slate-900" : "text-slate-100"
                                       }`}
                                     >
                                       {isEditMode ? (
@@ -5702,10 +5774,11 @@ export default function App() {
                                         // Mirrors the printed sheet: old price struck
                                         // through on the LEFT, new red price on the
                                         // RIGHT, on the same line.
-                                        <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
-                                          <span className="line-through opacity-50 text-xs">{m.prevHandicap}</span>
-                                          <span>{m.handicap}</span>
-                                        </span>
+                                        <PriceChange
+                                          previous={m.prevHandicap || ""}
+                                          current={m.handicap || ""}
+                                          isLight={isLight}
+                                        />
                                       ) : (
                                         <span>{m.handicap || "-"}</span>
                                       )}
@@ -5713,11 +5786,7 @@ export default function App() {
                                     {/* Body 2 — that team's price */}
                                     <td
                                       className={`py-2.5 px-2 border border-slate-700/20 text-center font-mono whitespace-nowrap ${
-                                        priceChanged
-                                          ? "text-bad font-bold"
-                                          : isLight
-                                          ? "text-slate-900"
-                                          : "text-slate-100"
+                                        isLight ? "text-slate-900" : "text-slate-100"
                                       }`}
                                     >
                                       {isEditMode ? (
@@ -5752,10 +5821,11 @@ export default function App() {
                                         // Mirrors the printed sheet: old price struck
                                         // through on the LEFT, new red price on the
                                         // RIGHT, on the same line.
-                                        <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
-                                          <span className="line-through opacity-50 text-xs">{m.prevAwayOdds}</span>
-                                          <span>{m.awayOdds}</span>
-                                        </span>
+                                        <PriceChange
+                                          previous={m.prevAwayOdds || ""}
+                                          current={m.awayOdds || ""}
+                                          isLight={isLight}
+                                        />
                                       ) : (
                                         <span>{m.awayOdds || "-"}</span>
                                       )}
@@ -5763,7 +5833,7 @@ export default function App() {
                                     {/* G ↑ — left-hand progress column, owned by the ↑ side */}
                                     <td
                                       className={`py-2.5 px-2 border border-slate-700/20 text-center font-mono whitespace-nowrap ${
-                                        goalUpChanged ? "text-bad font-bold" : isLight ? "text-slate-900" : "text-slate-100"
+                                        isLight ? "text-slate-900" : "text-slate-100"
                                       }`}
                                     >
                                       {isEditMode ? (
@@ -5800,10 +5870,11 @@ export default function App() {
                                         // Mirrors the printed sheet: old price struck
                                         // through on the LEFT, new red price on the
                                         // RIGHT, on the same line.
-                                        <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
-                                          <span className="line-through opacity-50 text-xs">{m.prevGoalLine}</span>
-                                          <span>{m.goalLine}</span>
-                                        </span>
+                                        <PriceChange
+                                          previous={m.prevGoalLine || ""}
+                                          current={m.goalLine || ""}
+                                          isLight={isLight}
+                                        />
                                       ) : (
                                         <span>{m.goalLine || "-"}</span>
                                       )}
@@ -5811,7 +5882,7 @@ export default function App() {
                                     {/* G ↓ — far-right column: the Goal Under line (ဂိုးအောက်) */}
                                     <td
                                       className={`py-2.5 px-2 border border-slate-700/20 text-center font-mono whitespace-nowrap ${
-                                        goalDownChanged ? "text-bad font-bold" : isLight ? "text-slate-900" : "text-slate-100"
+                                        isLight ? "text-slate-900" : "text-slate-100"
                                       }`}
                                     >
                                       {isEditMode ? (
@@ -5848,10 +5919,11 @@ export default function App() {
                                         // Mirrors the printed sheet: old price struck
                                         // through on the LEFT, new red price on the
                                         // RIGHT, on the same line.
-                                        <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
-                                          <span className="line-through opacity-50 text-xs">{m.prevGoalDown}</span>
-                                          <span>{m.goalDown}</span>
-                                        </span>
+                                        <PriceChange
+                                          previous={m.prevGoalDown || ""}
+                                          current={m.goalDown || ""}
+                                          isLight={isLight}
+                                        />
                                       ) : (
                                         m.goalDown || <span className="opacity-40">-</span>
                                       )}
@@ -6151,9 +6223,13 @@ export default function App() {
                                         />
                                       </div>
                                     ) : bodyChanged ? (
-                                      <div className="mt-1 flex items-baseline justify-center gap-1.5 font-mono text-bad">
-                                        <span className="text-xs line-through opacity-50">{m.prevHandicap}</span>
-                                        <span className="text-sm">{m.handicap}</span>
+                                      <div className="mt-1 flex justify-center">
+                                        <PriceChange
+                                          previous={m.prevHandicap || ""}
+                                          current={m.handicap || ""}
+                                          isLight={isLight}
+                                          bold
+                                        />
                                       </div>
                                     ) : (
                                       <div className={`mt-1 text-center font-mono text-sm ${isLight ? "text-slate-900" : "text-slate-100"}`}>
@@ -6187,9 +6263,13 @@ export default function App() {
                                         />
                                       </div>
                                     ) : priceChanged ? (
-                                      <div className="mt-1 flex items-baseline justify-center gap-1.5 font-mono text-bad font-bold">
-                                        <span className="text-xs line-through opacity-50 font-normal">{m.prevAwayOdds}</span>
-                                        <span className="text-sm">{m.awayOdds}</span>
+                                      <div className="mt-1 flex justify-center">
+                                        <PriceChange
+                                          previous={m.prevAwayOdds || ""}
+                                          current={m.awayOdds || ""}
+                                          isLight={isLight}
+                                          bold
+                                        />
                                       </div>
                                     ) : (
                                       <div className={`mt-1 text-center font-mono text-sm ${isLight ? "text-slate-900" : "text-slate-100"}`}>
@@ -6223,9 +6303,13 @@ export default function App() {
                                         />
                                       </div>
                                     ) : goalUpChanged ? (
-                                      <div className="mt-1 flex items-baseline justify-center gap-1.5 font-mono text-bad font-bold">
-                                        <span className="text-xs line-through opacity-50 font-normal">{m.prevGoalLine}</span>
-                                        <span className="text-sm">{m.goalLine}</span>
+                                      <div className="mt-1 flex justify-center">
+                                        <PriceChange
+                                          previous={m.prevGoalLine || ""}
+                                          current={m.goalLine || ""}
+                                          isLight={isLight}
+                                          bold
+                                        />
                                       </div>
                                     ) : (
                                       <div className={`mt-1 text-center font-mono text-sm ${isLight ? "text-slate-900" : "text-slate-100"}`}>
@@ -6259,9 +6343,13 @@ export default function App() {
                                         />
                                       </div>
                                     ) : goalDownChanged ? (
-                                      <div className="mt-1 flex items-baseline justify-center gap-1.5 font-mono text-bad font-bold">
-                                        <span className="text-xs line-through opacity-50 font-normal">{m.prevGoalDown}</span>
-                                        <span className="text-sm">{m.goalDown}</span>
+                                      <div className="mt-1 flex justify-center">
+                                        <PriceChange
+                                          previous={m.prevGoalDown || ""}
+                                          current={m.goalDown || ""}
+                                          isLight={isLight}
+                                          bold
+                                        />
                                       </div>
                                     ) : (
                                       <div className={`mt-1 text-center font-mono text-sm ${isLight ? "text-slate-900" : "text-slate-100"}`}>

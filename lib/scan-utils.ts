@@ -212,6 +212,83 @@ export function stripStrayWeekday(raw: string): string {
   return stripped || value;
 }
 
+/**
+ * The four cells the sheet can update after ~5:30pm. Each has a matching
+ * `prev*` slot that holds the struck-through (old) price.
+ */
+export const PRICE_FIELDS = ["handicap", "awayOdds", "goalLine", "goalDown"] as const;
+export type PriceField = (typeof PRICE_FIELDS)[number];
+
+export const PREV_PRICE_FIELD: Record<
+  PriceField,
+  "prevHandicap" | "prevAwayOdds" | "prevGoalLine" | "prevGoalDown"
+> = {
+  handicap: "prevHandicap",
+  awayOdds: "prevAwayOdds",
+  goalLine: "prevGoalLine",
+  goalDown: "prevGoalDown",
+};
+
+/**
+ * Identity of a fixture across two different scans of the same sheet. The clock
+ * is deliberately left out: an updated sheet often prints a corrected kick-off
+ * time, and that must not stop the price comparison from matching.
+ */
+export function baselineRowKey(row: Partial<ScannedMatchRow>): string {
+  const league = teamNameKey(row.league ?? "");
+  const home = teamNameKey(row.homeTeam ?? "");
+  const away = teamNameKey(row.awayTeam ?? "");
+  if (!home && !away) return "";
+  return `${league}::${home}::${away}`;
+}
+
+/**
+ * Copies the current prices into the `prev*` slots so the list can be compared
+ * against them later. The result is meant to be stored as the baseline, not
+ * rendered: once the prices are the same on both sides there is nothing to show.
+ */
+export function snapshotBaselineRows(rows: ScannedMatchRow[]): ScannedMatchRow[] {
+  return rows.map((row) => {
+    const stamped: ScannedMatchRow = { ...row };
+    for (const field of PRICE_FIELDS) {
+      stamped[PREV_PRICE_FIELD[field]] = String(row[field] ?? "");
+    }
+    return stamped;
+  });
+}
+
+/**
+ * Re-attaches a saved baseline to freshly scanned rows by matching league +
+ * teams. A price the sheet itself marked (the OCR read a struck-through value)
+ * wins, because that markup is newer than the saved baseline. Only a real
+ * difference is written, so an unchanged row stays clean.
+ */
+export function applyBaselineToScan<T extends Partial<ScannedMatchRow>>(
+  baseline: Partial<ScannedMatchRow>[] | null | undefined,
+  rows: T[]
+): T[] {
+  if (!baseline || baseline.length === 0) return rows;
+  const byKey = new Map<string, Partial<ScannedMatchRow>>();
+  for (const row of baseline) {
+    const key = baselineRowKey(row);
+    if (key && !byKey.has(key)) byKey.set(key, row);
+  }
+  return rows.map((row) => {
+    const base = byKey.get(baselineRowKey(row));
+    if (!base) return row;
+    const next: T = { ...row };
+    for (const field of PRICE_FIELDS) {
+      const prevField = PREV_PRICE_FIELD[field];
+      const sheetMarked = String((row as Partial<ScannedMatchRow>)[prevField] ?? "").trim();
+      if (sheetMarked) continue;
+      const before = String(base[field] ?? "").trim();
+      const after = String(row[field] ?? "").trim();
+      (next as Partial<ScannedMatchRow>)[prevField] = before && before !== after ? before : "";
+    }
+    return next;
+  });
+}
+
 /** Comparison key for a team name: NFC, no zero-width chars, single spaces. */
 export function teamNameKey(raw: string): string {
   return String(raw ?? "")
