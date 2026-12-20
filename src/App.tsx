@@ -70,6 +70,7 @@ import {
   saveTeamNamesViaGoogleSheetsApi,
 } from "./lib/googleSheetsClient";
 import { TeamEditorModal, type TeamEditorDraft } from "./components/TeamEditorModal";
+import { TeamNameField } from "./components/TeamNameField";
 import {
   buildTeamOverrideId,
   findLeagueGroupIndex,
@@ -5491,14 +5492,17 @@ export default function App() {
                                           >
                                             ↑
                                           </button>
-                                          <input
-                                            type="text"
+                                          <TeamNameField
                                             value={m.homeTeam}
+                                            league={m.league ?? ""}
+                                            groups={leagueTeams}
+                                            isLight={isLight}
+                                            language={language}
                                             placeholder="Home team"
-                                            onChange={(e) =>
-                                              handleMatchFieldChange(scanSubTab, globalIndex, "homeTeam", e.target.value)
+                                            inputClassName={inputClass}
+                                            onChange={(next) =>
+                                              handleMatchFieldChange(scanSubTab, globalIndex, "homeTeam", next)
                                             }
-                                            className={inputClass}
                                           />
                                         </div>
                                       ) : (
@@ -5544,14 +5548,17 @@ export default function App() {
                                           >
                                             ↑
                                           </button>
-                                          <input
-                                            type="text"
+                                          <TeamNameField
                                             value={m.awayTeam}
+                                            league={m.league ?? ""}
+                                            groups={leagueTeams}
+                                            isLight={isLight}
+                                            language={language}
                                             placeholder="Away team"
-                                            onChange={(e) =>
-                                              handleMatchFieldChange(scanSubTab, globalIndex, "awayTeam", e.target.value)
+                                            inputClassName={inputClass}
+                                            onChange={(next) =>
+                                              handleMatchFieldChange(scanSubTab, globalIndex, "awayTeam", next)
                                             }
-                                            className={inputClass}
                                           />
                                         </div>
                                       ) : (
@@ -5930,14 +5937,17 @@ export default function App() {
                                         >
                                           ↑
                                         </button>
-                                        <input
-                                          type="text"
+                                        <TeamNameField
                                           value={m.homeTeam}
+                                          league={m.league ?? ""}
+                                          groups={leagueTeams}
+                                          isLight={isLight}
+                                          language={language}
                                           placeholder="Home team"
-                                          onChange={(e) =>
-                                            handleMatchFieldChange(scanSubTab, globalIndex, "homeTeam", e.target.value)
+                                          inputClassName={`${cardInputBase} w-full font-medium`}
+                                          onChange={(next) =>
+                                            handleMatchFieldChange(scanSubTab, globalIndex, "homeTeam", next)
                                           }
-                                          className={`${cardInputBase} w-full font-medium`}
                                         />
                                       </div>
                                       {m.nameCheck === "diff" && m.nameAltHome && (
@@ -5954,14 +5964,17 @@ export default function App() {
                                         >
                                           ↑
                                         </button>
-                                        <input
-                                          type="text"
+                                        <TeamNameField
                                           value={m.awayTeam}
+                                          league={m.league ?? ""}
+                                          groups={leagueTeams}
+                                          isLight={isLight}
+                                          language={language}
                                           placeholder="Away team"
-                                          onChange={(e) =>
-                                            handleMatchFieldChange(scanSubTab, globalIndex, "awayTeam", e.target.value)
+                                          inputClassName={`${cardInputBase} w-full font-medium`}
+                                          onChange={(next) =>
+                                            handleMatchFieldChange(scanSubTab, globalIndex, "awayTeam", next)
                                           }
-                                          className={`${cardInputBase} w-full font-medium`}
                                         />
                                       </div>
                                       {m.nameCheck === "diff" && m.nameAltAway && (
