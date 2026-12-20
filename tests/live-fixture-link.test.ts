@@ -174,6 +174,50 @@ describe("linkScannedFixtures", () => {
     assert.equal(unknown.confident, false);
   });
 
+  it("resolves the league spellings the real sheet prints and the ones it misreads", () => {
+    // Three headers on the printed sheet come out damaged in a repeatable way.
+    // Both the correct spelling and the damage are kept in the registry, so a
+    // sheet read today and a sheet read before the prompt was tightened still
+    // land on the same competition.
+    const index = buildLiveLeagueIndex([
+      {
+        league: "Spain La Liga 2",
+        leagueAliases: ["စပိန် လာလီဂါ - ၂", "စပိန် လာလီဂါ - 2"],
+        teams: [],
+      },
+      {
+        league: "Switzerland Super League",
+        leagueAliases: ["ဆွစ်ဇာလန် စူပါလိဂ်", "ဆွစ်ဇာလန် စူပါလီဂ်"],
+        teams: [],
+      },
+      {
+        league: "Belgium Pro League",
+        leagueAliases: ["ဘယ်လ်ဂျီယမ်လိဂ်", "ဘယ်လ်ဂျီယမ်လစ်ဂ်"],
+        teams: [],
+      },
+    ]);
+    for (const spelling of [
+      "စပိန် လာလီဂါ - ၂",
+      "စပိန် လာလီဂါ - 2",
+      "ဆွစ်ဇာလန် စူပါလိဂ်",
+      "ဆွစ်ဇာလန် စူပါလီဂ်",
+      "ဘယ်လ်ဂျီယမ်လိဂ်",
+      "ဘယ်လ်ဂျီယမ်လစ်ဂ်",
+    ]) {
+      const resolved = resolveRowLeague(spelling, index);
+      assert.ok(resolved.signature, `${spelling} must resolve`);
+      assert.notEqual(resolved.signature, spelling, `${spelling} must not stay unresolved`);
+    }
+
+    // "လိဂ်" (asat ga) and "လီဂ်" (long ii) are the same competition, never two.
+    assert.equal(
+      resolveRowLeague("ဆွစ်ဇာလန် စူပါလိဂ်", index).signature,
+      resolveRowLeague("ဆွစ်ဇာလန် စူပါလီဂ်", index).signature
+    );
+    // A division number stays attached: the first division is not the second.
+    assert.equal(resolveRowLeague("စပိန် လာလီဂါ - ၂", index).signature, "spain la liga 2");
+  });
+
   it("refuses the fixture whose competition the registry contradicts", () => {
     const { hits } = linkScannedFixtures({
       rows: [{ league: "စင်နီ လာလီဂါ", homeTeam: "တိုရီနို", awayTeam: "ကယ်ဂလီယာရီ" }],

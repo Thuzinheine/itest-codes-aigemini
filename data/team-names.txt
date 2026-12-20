@@ -117,13 +117,13 @@ QPR | Queens Park Rangers; ကျူပီအာရ်
 ရေဆင်း ဆန်တန်ဒါ | Racing Santander; Racing; ရေဆင်း
 ဗယ်လက်ကာနို | Rayo Vallecano; Rayo; ရာယိုဗယ်လက်ကာနို
 ဘက်တစ် | Real Betis; Betis; ရီးရဲလ်ဘက်တစ်
-ရီးရဲလ် မက်ဒရစ် | Real Madrid; Real Madrid CF; ရီးရဲလ်
+ရီးရဲလ် မက်ဒရစ် | Real Madrid; Real Madrid CF; ရီးရဲလ်; R မက်ဒရစ်
 ရီးရဲလ် ဆိုစီဒက် | Real Sociedad; Sociedad; ဆိုစီဒက်
 ဆီးဗီးလား | Sevilla; Sevilla FC
 ဗလင်စီယာ | Valencia; Valencia CF
 ဗီလာရီးရဲ | Villarreal; Villarreal CF; ဗီလာရီးရဲလ်
 
-[Spain La Liga 2 | Segunda Division; La Liga 2; La Liga Hypermotion; စပိန် လိဂ် - 2; စပိန် လီဂါ - ၂; စပိန် လီဂါ - 2]
+[Spain La Liga 2 | Segunda Division; La Liga 2; La Liga Hypermotion; စပိန် လာလီဂါ - ၂; စပိန် လာလီဂါ - 2; စပိန် လိဂ် - 2; စပိန် လီဂါ - ၂; စပိန် လီဂါ - 2]
 အယ်လ်ဘာဆီတေး, အယ်မာရီယာ, ဘာဂို့စ်, ကာဒိစ်, ကတ်စ်တယ်လွန်, ဆီယူတာ, ကော်ဒိုဘာ, အီဘာ, အယ်လ်ဒန်စ်, FC အန်ဒိုရာ, ဂျီရိုနာ, ဂရာနာဒါ, လာပါးမား, လီဂါနက်, မာယော့ကာ, အိုဗီဒို, RC ဆယ်တာ, ဆာဘာဒဲ, ဆိုစီဒက် B, စပို့တင်း ဂီဂျွန်, တင်နီရိုက်ဖ်, ဗယ်လာဒိုလစ်
 အယ်လ်ဘာဆီတေး | Albacete; Albacete Balompie; Albacete BP
 အယ်မာရီယာ | Almeria; Almería; UD Almería
@@ -213,7 +213,7 @@ PSG | Paris Saint-Germain; Paris SG
 
 [Netherlands Eredivisie | Dutch Eredivisie; Eredivisie; ဟော်လန်; ဟော်လန် အာစတီဗီဇီ; ဟော်လန် လီဂါ]
 ဒင်ဟိဂ်, အေဂျက်စ်, AZ အယ်ခမာ, ကမ်ဘူး, အိတ်ဆဲလ်စီယာ, ဖီယင်နု, ဖော်ကျူနာ စီတက်, အီးဂဲလ်, ဂရိုနင်ဂန်, ဟီရန်ဗင်း, NEC နိုက်မေဂန်, PEC ဇွိုလီ, PSV, စပါတာ ရိုတာဒမ်, တယ်လ်စတာ, တွန်တီ, ဥတရက်, ဝီလမ်တူး
-ဒင်ဟိဂ် | ADO Den Haag; Den Haag
+ဒင်ဟိဂ် | ADO Den Haag; Den Haag; အဲဒ်ဒီဟတ်
 အေဂျက်စ် | Ajax; AFC Ajax; အေဂျက်
 AZ အယ်ခမာ | AZ Alkmaar; Alkmaar; AZ; အယ်ခမာ
 ကမ်ဘူး | SC Cambuur; Cambuur
@@ -221,9 +221,9 @@ AZ အယ်ခမာ | AZ Alkmaar; Alkmaar; AZ; အယ်ခမာ
 ဖီယင်နု | Feyenoord; Feyenoord Rotterdam
 ဖော်ကျူနာ စီတက် | Fortuna Sittard; Sittard; ဖော်ကျူနာစီတက်
 အီးဂဲလ် | Go Ahead Eagles; Eagles
-ဂရိုနင်ဂန် | FC Groningen; Groningen
+ဂရိုနင်ဂန် | FC Groningen; Groningen; ဂရီနင်ဂျင်
 ဟီရန်ဗင်း | SC Heerenveen; Heerenveen
-NEC နိုက်မေဂန် | NEC Nijmegen; NEC; Nijmegen
+NEC နိုက်မေဂန် | NEC Nijmegen; NEC; Nijmegen; နီမီဂျန်
 PEC ဇွိုလီ | PEC Zwolle; Zwolle
 PSV | PSV Eindhoven; Eindhoven; ပီအက်စ်ဗွီ
 စပါတာ ရိုတာဒမ် | Sparta Rotterdam; Sparta; ရိုတာဒမ်
@@ -251,7 +251,7 @@ PSV | PSV Eindhoven; Eindhoven; ပီအက်စ်ဗွီ
 ရီယိုအေ | Rio Ave FC; Rio Ave; ရိုယ့်အေ
 ဆန်တာကလာရာ | Santa Clara; CD Santa Clara
 စပို့တင်း လစ္စဘွန်း | Sporting CP; Sporting Lisbon; စပို့တင်းလစ္စဘွန်း
-ဗီတိုးရီးယား ဂီမာရေးစ် | Vitoria de Guimaraes; Vitória SC; Vitoria SC; Guimaraes
+ဗီတိုးရီးယား ဂီမာရေးစ် | Vitoria de Guimaraes; Vitória SC; Vitoria SC; Guimaraes; ဂူမာရော့
 
 [Portugal Liga Portugal 2 | Liga Portugal 2; Segunda Liga; ပေါ်တူဂီ 2; ပေါ်တူဂီလိဂ် 2; ပေါ်တူဂီလိဂ် - 2]
 အကယ်ဒမီကာ, AFS, အမာရန်တီ, ဘင်ဖီကာ B, ချာဗက်စ်, ဖာရင်စ်, ဖီရင်စ်, ဖယ်လ်ဂူရပ်စ်, လိုင်ဇွိုင်စ်, လူဆီတေးနီးယား, ပေါ်တီမိုနင်စ်, ပေါ်တို B, ပီနာဖီရယ်, စပို့တင်း CP B, တွန်ဒဲလာ, လီရီယာ, တော်ရီရင်စ်, ဗီဇယ်လာ
@@ -274,7 +274,7 @@ AFS | AVS; AVS Futebol SAD; AFS Vila das Aves
 တော်ရီရင်စ် | Uniao Torreense; Torreense
 ဗီဇယ်လာ | FC Vizela; Vizela
 
-[Belgium Pro League | Belgian Pro League; Jupiler Pro League; ဘယ်ဂျီယံလိဂ်; ဘယ်လ်ဂျီယမ်လီဂါ; ဘယ်လ်ဂျီယံ]
+[Belgium Pro League | Belgian Pro League; Jupiler Pro League; ဘယ်လ်ဂျီယမ်လိဂ်; ဘယ်ဂျီယမ်လိဂ်; ဘယ်လ်ဂျီယမ်လစ်ဂ်; ဘယ်ဂျီယံလိဂ်; ဘယ်လ်ဂျီယမ်လီဂါ; ဘယ်လ်ဂျီယံ]
 အန်ဒါလက်, ဆာကယ် ဘရူဂွက်, ကလပ် ဘရူဂွက်, ဂျန့်, ဂန့်, ကိုတရွက်, RAAL, လွန်မယ်, မီချယ်လင်း, လူဗင်, ရွိုင်ရယ် အန့်ထ်ဝပ်, စိန့်ထရူဒန်, ဘီဗာရင်း, ရှာလီရွိုင်း, စတန်းဒက် လီဒဲ, ယူနီယံ SG, ဝက်စ်တာလို, ဝါရ်ဂျန်
 အန်ဒါလက် | RSC Anderlecht; Anderlecht
 ဆာကယ် ဘရူဂွက် | Cercle Brugge; ဆာကယ်ဘရူဂျက်
@@ -533,3 +533,19 @@ LNZ ချာကာစီ | LNZ Cherkasy
 ရှက်တာ ဒိုနက် | Shakhtar Donetsk; Shakhtar
 ဗီရက်စ် ရစ်ဗ်နီ | Veres Rivne
 ဇော်ယာ လူဟန်စ် | Zorya Luhansk; Zorya
+
+[Switzerland Super League | Swiss Super League; ဆွစ်ဇာလန်; ဆွစ်ဇာလန် စူပါလိဂ်; ဆွစ်ဇာလန် စူပါလီဂ်; ဆွစ်ဇာလန် စူပါလီဂ်]
+ဗားဇူး, လုဂါနို, ဆာဗက်တီ, ယန်ဘွိုင်းင်း, သွန်း, ဆီယူဇန်, ဂရက်စ်ဟော့ပါ, လူဇာန်, လူဆန်း, စိန့်ဂါလန်, ဘာဆယ်, ဇူးရစ်ချ်
+ဗားဇူး | FC Vaduz; Vaduz
+လုဂါနို | FC Lugano; Lugano
+ဆာဗက်တီ | Servette; Servette FC
+ယန်ဘွိုင်းင်း | Young Boys; BSC Young Boys; Young Boys Bern
+သွန်း | FC Thun; Thun
+ဆီယူဇန် | FC Sion; Sion
+ဂရက်စ်ဟော့ပါ | Grasshopper; Grasshopper Club Zurich; GC Zurich
+လူဇာန် | FC Luzern; Luzern
+လူဆန်း | FC Lausanne-Sport; Lausanne
+စိန့်ဂါလန် | St. Gallen; FC St. Gallen
+ဘာဆယ် | FC Basel; Basel
+ဇူးရစ်ချ် | FC Zurich; Zurich
+

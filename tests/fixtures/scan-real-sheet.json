@@ -1,0 +1,1799 @@
+{
+ "note": "Frozen snapshot of the 42-row sheet read on 2026-12-20, with the fixtures the feed served that day. It exists so a change to the linker has to prove it still places these rows on the same matches.",
+ "rows": [
+  {
+   "league": "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+   "homeTeam": "ဘရိုက်တန်",
+   "awayTeam": "အဲဗာတန်"
+  },
+  {
+   "league": "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+   "homeTeam": "နော်တင်ဟမ်",
+   "awayTeam": "အဲဗာတန်"
+  },
+  {
+   "league": "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+   "homeTeam": "ဆန်းဒါးလန်း",
+   "awayTeam": "ပဲလေ့စ်"
+  },
+  {
+   "league": "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+   "homeTeam": "အာဆင်နယ်",
+   "awayTeam": "မန်ယူ"
+  },
+  {
+   "league": "အီတလီ စီးရီးအေ",
+   "homeTeam": "F တီးနား",
+   "awayTeam": "ဘိုလော့နာ"
+  },
+  {
+   "league": "အီတလီ စီးရီးအေ",
+   "homeTeam": "တိုရီနို",
+   "awayTeam": "ကယ်လီယာရီ"
+  },
+  {
+   "league": "အီတလီ စီးရီးအေ",
+   "homeTeam": "ဗီနီဇီယာ",
+   "awayTeam": "မွန်ဇာ"
+  },
+  {
+   "league": "အီတလီ စီးရီးအေ",
+   "homeTeam": "ဂျီနိုအာ",
+   "awayTeam": "ယုဒင်းနစ်"
+  },
+  {
+   "league": "အီတလီ စီးရီးအေ",
+   "homeTeam": "အတ္တလန်တာ",
+   "awayTeam": "နာပိုလီ"
+  },
+  {
+   "league": "စပိန် လာလီဂါ",
+   "homeTeam": "ဗယ်လက်ကာနို",
+   "awayTeam": "မာလာဂါ"
+  },
+  {
+   "league": "စပိန် လာလီဂါ",
+   "homeTeam": "ဆယ်တာဗီဂို",
+   "awayTeam": "Atl တီကို"
+  },
+  {
+   "league": "စပိန် လာလီဂါ",
+   "homeTeam": "အလာဗက်",
+   "awayTeam": "အယ်လ်ချီ"
+  },
+  {
+   "league": "စပိန် လာလီဂါ",
+   "homeTeam": "ဗီလာရ excelencia",
+   "awayTeam": "လီဗာတောက်"
+  },
+  {
+   "league": "စပိန် လာလီဂါ",
+   "homeTeam": "ဗီရိုရီပီ",
+   "awayTeam": "R မက်ဒရစ်"
+  },
+  {
+   "league": "ဂျာမနီ ဘွန်ဒက်လီဂါ",
+   "homeTeam": "ဖရိုင်းဘတ်",
+   "awayTeam": "စတုဂတ်"
+  },
+  {
+   "league": "ဂျာမနီ ဘွန်ဒက်လီဂါ",
+   "homeTeam": "ယူနီယံ ဘာလင်",
+   "awayTeam": "ဟော်ဖန်ဟိမ်း"
+  },
+  {
+   "league": "ဂျာမနီ ဘွန်ဒက်လီဂါ",
+   "homeTeam": "ရှကွေက်",
+   "awayTeam": "မိုချင်"
+  },
+  {
+   "league": "ဂျာမနီ ဘွန်ဒက်လီဂါ - 2",
+   "homeTeam": "ဟိုင်ဒင်ဟိမ်း",
+   "awayTeam": "ဘရက်ချက်ဗီ"
+  },
+  {
+   "league": "ဂျာမနီ ဘွန်ဒက်လီဂါ - 2",
+   "homeTeam": "ဟမ်နိုဗာ",
+   "awayTeam": "ကိုင်ဇာ"
+  },
+  {
+   "league": "ဂျာမနီ ဘွန်ဒက်လီဂါ - 2",
+   "homeTeam": "ဒမ်းစတက်",
+   "awayTeam": "ဂရူသာဖတ်"
+  },
+  {
+   "league": "ဟော်လန် လီဂါ",
+   "homeTeam": "နီမီဂျန်",
+   "awayTeam": "အဲဒ်ဒီဟတ်"
+  },
+  {
+   "league": "ဟော်လန် လီဂါ",
+   "homeTeam": "ဖီယင်နု",
+   "awayTeam": "တွမ်တီး"
+  },
+  {
+   "league": "ဟော်လန် လီဂါ",
+   "homeTeam": "လီဗာဒ့်",
+   "awayTeam": "ဂရီနင်ဂျင်"
+  },
+  {
+   "league": "ဟော်လန် လီဂါ",
+   "homeTeam": "အီးဂဲလ်",
+   "awayTeam": "အေဂျက်"
+  },
+  {
+   "league": "ပေါ်တူဂီလီဂါ",
+   "homeTeam": "နာစီယွန်နယ်",
+   "awayTeam": "မိုရီရန်ဖို"
+  },
+  {
+   "league": "ပေါ်တူဂီလီဂါ",
+   "homeTeam": "အစ်ထာ့ိုလာ",
+   "awayTeam": "မာရီတီမို"
+  },
+  {
+   "league": "ပေါ်တူဂီလီဂါ",
+   "homeTeam": "ဆန်တားကလျာ",
+   "awayTeam": "ဂူမာရော့"
+  },
+  {
+   "league": "ဆွစ်ဇာလန် စူပါလီဂ်",
+   "homeTeam": "ဗားဇူး",
+   "awayTeam": "လုဂါနို"
+  },
+  {
+   "league": "ဆွစ်ဇာလန် စူပါလီဂ်",
+   "homeTeam": "ဆာဗက်တီ",
+   "awayTeam": "ယန်ဘွိုင်းင်း"
+  },
+  {
+   "league": "ဆွစ်ဇာလန် စူပါလီဂ်",
+   "homeTeam": "သွန်း",
+   "awayTeam": "ဆီယူဇန်"
+  },
+  {
+   "league": "စပိန် လီဂ - 2",
+   "homeTeam": "အယ်ဘာစတိတ်",
+   "awayTeam": "မာယော့ကာ"
+  },
+  {
+   "league": "စပိန် လီဂ - 2",
+   "homeTeam": "တိုရီဖိုက်",
+   "awayTeam": "အိုဗီဒို"
+  },
+  {
+   "league": "စပိန် လီဂ - 2",
+   "homeTeam": "FC အန်ဒိုရာ",
+   "awayTeam": "ကားဒီဇက်"
+  },
+  {
+   "league": "စပိန် လီဂ - 2",
+   "homeTeam": "စတူတင်းဂီလွန်",
+   "awayTeam": "လီဂါနက်"
+  },
+  {
+   "league": "စပိန် လီဂ - 2",
+   "homeTeam": "ကာစတီးလွန်း",
+   "awayTeam": "ဂရာနာဒါ"
+  },
+  {
+   "league": "ဘယ်လ်ဂျီယမ်လစ်ဂ်",
+   "homeTeam": "စတန်းဒါ့င်လင်ဗီ",
+   "awayTeam": "အန်ဒါလက်"
+  },
+  {
+   "league": "ဘယ်လ်ဂျီယမ်လစ်ဂ်",
+   "homeTeam": "ထက္ချင်ဇင်",
+   "awayTeam": "ကိုင်တရိုဂျက်"
+  },
+  {
+   "league": "ဘယ်လ်ဂျီယမ်လစ်ဂ်",
+   "homeTeam": "ယုနီယံစိန့်",
+   "awayTeam": "ကလပ် ဘရူဂွက်"
+  },
+  {
+   "league": "ဘယ်လ်ဂျီယမ်လစ်ဂ်",
+   "homeTeam": "ဝက်စ်တာလို",
+   "awayTeam": "KAA ဂျန့်"
+  },
+  {
+   "league": "တူရကီ စူပါလိဂ်",
+   "homeTeam": "ဂျန်ကလာဘာလီဂီ",
+   "awayTeam": "ကိုံရဖ်"
+  },
+  {
+   "league": "တူရကီ စူပါလိဂ်",
+   "homeTeam": "ဆမ်စံစတူပန်း",
+   "awayTeam": "ဂါဇီယန်တက်"
+  },
+  {
+   "league": "တူရကီ စူပါလိဂ်",
+   "homeTeam": "ဘက်ဂျီတပ်",
+   "awayTeam": "ရိုဇီမိုပန်း"
+  }
+ ],
+ "leagues": [
+  {
+   "id": "25545",
+   "country": "England",
+   "name": "Premier League"
+  },
+  {
+   "id": "25695",
+   "country": "Spain",
+   "name": "LaLiga"
+  },
+  {
+   "id": "25705",
+   "country": "Germany",
+   "name": "Bundesliga"
+  },
+  {
+   "id": "25458",
+   "country": "Italy",
+   "name": "Serie A"
+  },
+  {
+   "id": "25526",
+   "country": "Netherlands",
+   "name": "Eredivisie"
+  },
+  {
+   "id": "25764",
+   "country": "Turkiye",
+   "name": "Süper Lig"
+  },
+  {
+   "id": "25720",
+   "country": "Portugal",
+   "name": "Primeira Liga"
+  },
+  {
+   "id": "25581",
+   "country": "Belgium",
+   "name": "Belgian Pro League"
+  },
+  {
+   "id": "25696",
+   "country": "Spain",
+   "name": "LaLiga 2"
+  },
+  {
+   "id": "25709",
+   "country": "Germany",
+   "name": "2. Bundesliga"
+  },
+  {
+   "id": "25566",
+   "country": "Switzerland",
+   "name": "Super League"
+  }
+ ],
+ "fixtures": [
+  {
+   "id": "1813433",
+   "leagueId": "25709",
+   "status": "live",
+   "statusLabel": "86'",
+   "minute": 86,
+   "kickoff": "2026-12-20T12:30:00.000Z",
+   "home": {
+    "name": "Darmstadt",
+    "score": 2
+   },
+   "away": {
+    "name": "Greuther Furth",
+    "score": 0
+   }
+  },
+  {
+   "id": "1813434",
+   "leagueId": "25709",
+   "status": "live",
+   "statusLabel": "80'",
+   "minute": 80,
+   "kickoff": "2026-12-20T12:30:00.000Z",
+   "home": {
+    "name": "FC Heidenheim",
+    "score": 3
+   },
+   "away": {
+    "name": "Eintracht Braunschweig",
+    "score": 1
+   }
+  },
+  {
+   "id": "1813429",
+   "leagueId": "25709",
+   "status": "live",
+   "statusLabel": "71'",
+   "minute": 71,
+   "kickoff": "2026-12-20T12:30:00.000Z",
+   "home": {
+    "name": "Hannover 96",
+    "score": 2
+   },
+   "away": {
+    "name": "Kaiserslautern",
+    "score": 1
+   }
+  },
+  {
+   "id": "1798191",
+   "leagueId": "25581",
+   "status": "live",
+   "statusLabel": "83'",
+   "minute": 83,
+   "kickoff": "2026-12-20T12:30:00.000Z",
+   "home": {
+    "name": "Standard Liege",
+    "score": 0
+   },
+   "away": {
+    "name": "Anderlecht",
+    "score": 2
+   }
+  },
+  {
+   "id": "1811216",
+   "leagueId": "25696",
+   "status": "live",
+   "statusLabel": "54'",
+   "minute": 54,
+   "kickoff": "2026-12-20T13:00:00.000Z",
+   "home": {
+    "name": "Albacete",
+    "score": 0
+   },
+   "away": {
+    "name": "Mallorca",
+    "score": 1
+   }
+  },
+  {
+   "id": "1795680",
+   "leagueId": "25566",
+   "status": "live",
+   "statusLabel": "54'",
+   "minute": 54,
+   "kickoff": "2026-12-20T13:00:00.000Z",
+   "home": {
+    "name": "FC Vaduz",
+    "score": 1
+   },
+   "away": {
+    "name": "Lugano",
+    "score": 0
+   }
+  },
+  {
+   "id": "1810806",
+   "leagueId": "25695",
+   "status": "live",
+   "statusLabel": "55'",
+   "minute": 55,
+   "kickoff": "2026-12-20T13:00:00.000Z",
+   "home": {
+    "name": "Rayo Vallecano",
+    "score": 3
+   },
+   "away": {
+    "name": "Malaga",
+    "score": 1
+   }
+  },
+  {
+   "id": "1821094",
+   "leagueId": "25764",
+   "status": "live",
+   "statusLabel": "56'",
+   "minute": 56,
+   "kickoff": "2026-12-20T13:00:00.000Z",
+   "home": {
+    "name": "Samsunspor",
+    "score": 2
+   },
+   "away": {
+    "name": "Gaziantep FK",
+    "score": 0
+   }
+  },
+  {
+   "id": "1790297",
+   "leagueId": "25526",
+   "status": "live",
+   "statusLabel": "44'",
+   "minute": 44,
+   "kickoff": "2026-12-20T13:30:00.000Z",
+   "home": {
+    "name": "Cambuur",
+    "score": 0
+   },
+   "away": {
+    "name": "FC Groningen",
+    "score": 0
+   }
+  },
+  {
+   "id": "1790302",
+   "leagueId": "25526",
+   "status": "live",
+   "statusLabel": "44'",
+   "minute": 44,
+   "kickoff": "2026-12-20T13:30:00.000Z",
+   "home": {
+    "name": "Feyenoord",
+    "score": 1
+   },
+   "away": {
+    "name": "FC Twente",
+    "score": 0
+   }
+  },
+  {
+   "id": "1793721",
+   "leagueId": "25545",
+   "status": "live",
+   "statusLabel": "15'",
+   "minute": 15,
+   "kickoff": "2026-12-20T14:00:00.000Z",
+   "home": {
+    "name": "Brighton",
+    "score": 0
+   },
+   "away": {
+    "name": "Ipswich Town",
+    "score": 0
+   }
+  },
+  {
+   "id": "1793727",
+   "leagueId": "25545",
+   "status": "live",
+   "statusLabel": "16'",
+   "minute": 16,
+   "kickoff": "2026-12-20T14:00:00.000Z",
+   "home": {
+    "name": "Nottingham Forest",
+    "score": 0
+   },
+   "away": {
+    "name": "Everton",
+    "score": 0
+   }
+  },
+  {
+   "id": "1793729",
+   "leagueId": "25545",
+   "status": "live",
+   "statusLabel": "16'",
+   "minute": 16,
+   "kickoff": "2026-12-20T14:00:00.000Z",
+   "home": {
+    "name": "Sunderland",
+    "score": 0
+   },
+   "away": {
+    "name": "Crystal Palace",
+    "score": 0
+   }
+  },
+  {
+   "id": "1785472",
+   "leagueId": "25458",
+   "status": "live",
+   "statusLabel": "14'",
+   "minute": 14,
+   "kickoff": "2026-12-20T14:00:00.000Z",
+   "home": {
+    "name": "Torino",
+    "score": 0
+   },
+   "away": {
+    "name": "Cagliari",
+    "score": 0
+   }
+  },
+  {
+   "id": "1785467",
+   "leagueId": "25458",
+   "status": "live",
+   "statusLabel": "15'",
+   "minute": 15,
+   "kickoff": "2026-12-20T14:00:00.000Z",
+   "home": {
+    "name": "Venezia",
+    "score": 0
+   },
+   "away": {
+    "name": "Monza",
+    "score": 0
+   }
+  },
+  {
+   "id": "1821085",
+   "leagueId": "25764",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-20T10:30:00.000Z",
+   "home": {
+    "name": "Gençlerbirliği",
+    "score": 2
+   },
+   "away": {
+    "name": "Corum FK",
+    "score": 1
+   }
+  },
+  {
+   "id": "1790303",
+   "leagueId": "25526",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-20T11:15:00.000Z",
+   "home": {
+    "name": "NEC Nijmegen",
+    "score": 3
+   },
+   "away": {
+    "name": "ADO Den Haag",
+    "score": 0
+   }
+  },
+  {
+   "id": "1785466",
+   "leagueId": "25458",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-20T11:30:00.000Z",
+   "home": {
+    "name": "Fiorentina",
+    "score": 1
+   },
+   "away": {
+    "name": "Bologna",
+    "score": 3
+   }
+  },
+  {
+   "id": "1812784",
+   "leagueId": "25705",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T14:30:00.000Z",
+   "home": {
+    "name": "Freiburg",
+    "score": null
+   },
+   "away": {
+    "name": "VfB Stuttgart",
+    "score": null
+   }
+  },
+  {
+   "id": "1798190",
+   "leagueId": "25581",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T15:00:00.000Z",
+   "home": {
+    "name": "St.Truiden",
+    "score": null
+   },
+   "away": {
+    "name": "Kortrijk",
+    "score": null
+   }
+  },
+  {
+   "id": "1810803",
+   "leagueId": "25695",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T15:15:00.000Z",
+   "home": {
+    "name": "Celta Vigo",
+    "score": null
+   },
+   "away": {
+    "name": "Atletico Madrid",
+    "score": null
+   }
+  },
+  {
+   "id": "1811226",
+   "leagueId": "25696",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T15:15:00.000Z",
+   "home": {
+    "name": "Tenerife",
+    "score": null
+   },
+   "away": {
+    "name": "Real Oviedo",
+    "score": null
+   }
+  },
+  {
+   "id": "1816490",
+   "leagueId": "25720",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T15:30:00.000Z",
+   "home": {
+    "name": "Nacional",
+    "score": null
+   },
+   "away": {
+    "name": "Moreirense",
+    "score": null
+   }
+  },
+  {
+   "id": "1795681",
+   "leagueId": "25566",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T15:30:00.000Z",
+   "home": {
+    "name": "Servette",
+    "score": null
+   },
+   "away": {
+    "name": "Young Boys",
+    "score": null
+   }
+  },
+  {
+   "id": "1795679",
+   "leagueId": "25566",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T15:30:00.000Z",
+   "home": {
+    "name": "Thun",
+    "score": null
+   },
+   "away": {
+    "name": "Sion",
+    "score": null
+   }
+  },
+  {
+   "id": "1790296",
+   "leagueId": "25526",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T15:45:00.000Z",
+   "home": {
+    "name": "Go Ahead Eagles",
+    "score": null
+   },
+   "away": {
+    "name": "Ajax",
+    "score": null
+   }
+  },
+  {
+   "id": "1821099",
+   "leagueId": "25764",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T16:00:00.000Z",
+   "home": {
+    "name": "Beşiktaş",
+    "score": null
+   },
+   "away": {
+    "name": "Rizespor",
+    "score": null
+   }
+  },
+  {
+   "id": "1793720",
+   "leagueId": "25545",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T16:30:00.000Z",
+   "home": {
+    "name": "Arsenal",
+    "score": null
+   },
+   "away": {
+    "name": "Manchester United",
+    "score": null
+   }
+  },
+  {
+   "id": "1812787",
+   "leagueId": "25705",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T16:30:00.000Z",
+   "home": {
+    "name": "Union Berlin",
+    "score": null
+   },
+   "away": {
+    "name": "Hoffenheim",
+    "score": null
+   }
+  },
+  {
+   "id": "1785469",
+   "leagueId": "25458",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T17:00:00.000Z",
+   "home": {
+    "name": "Genoa",
+    "score": null
+   },
+   "away": {
+    "name": "Udinese",
+    "score": null
+   }
+  },
+  {
+   "id": "1810798",
+   "leagueId": "25695",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T17:30:00.000Z",
+   "home": {
+    "name": "Deportivo Alaves",
+    "score": null
+   },
+   "away": {
+    "name": "Elche",
+    "score": null
+   }
+  },
+  {
+   "id": "1811218",
+   "leagueId": "25696",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T17:30:00.000Z",
+   "home": {
+    "name": "FC Andorra",
+    "score": null
+   },
+   "away": {
+    "name": "Cadiz",
+    "score": null
+   }
+  },
+  {
+   "id": "1810801",
+   "leagueId": "25695",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T17:30:00.000Z",
+   "home": {
+    "name": "Getafe",
+    "score": null
+   },
+   "away": {
+    "name": "Levante",
+    "score": null
+   }
+  },
+  {
+   "id": "1811225",
+   "leagueId": "25696",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T17:30:00.000Z",
+   "home": {
+    "name": "Sporting Gijon",
+    "score": null
+   },
+   "away": {
+    "name": "Leganes",
+    "score": null
+   }
+  },
+  {
+   "id": "1798188",
+   "leagueId": "25581",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T17:30:00.000Z",
+   "home": {
+    "name": "Union St.Gilloise",
+    "score": null
+   },
+   "away": {
+    "name": "Club Brugge",
+    "score": null
+   }
+  },
+  {
+   "id": "1816491",
+   "leagueId": "25720",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T18:00:00.000Z",
+   "home": {
+    "name": "CF Estrela da Amadora",
+    "score": null
+   },
+   "away": {
+    "name": "Maritimo",
+    "score": null
+   }
+  },
+  {
+   "id": "1798195",
+   "leagueId": "25581",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T18:15:00.000Z",
+   "home": {
+    "name": "Westerlo",
+    "score": null
+   },
+   "away": {
+    "name": "Gent",
+    "score": null
+   }
+  },
+  {
+   "id": "1812788",
+   "leagueId": "25705",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T18:30:00.000Z",
+   "home": {
+    "name": "Schalke 04",
+    "score": null
+   },
+   "away": {
+    "name": "Borussia M'gladbach",
+    "score": null
+   }
+  },
+  {
+   "id": "1790301",
+   "leagueId": "25526",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T19:00:00.000Z",
+   "home": {
+    "name": "PSV Eindhoven",
+    "score": null
+   },
+   "away": {
+    "name": "PEC Zwolle",
+    "score": null
+   }
+  },
+  {
+   "id": "1785461",
+   "leagueId": "25458",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T19:45:00.000Z",
+   "home": {
+    "name": "Atalanta",
+    "score": null
+   },
+   "away": {
+    "name": "Napoli",
+    "score": null
+   }
+  },
+  {
+   "id": "1811222",
+   "leagueId": "25696",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T20:00:00.000Z",
+   "home": {
+    "name": "Castellon",
+    "score": null
+   },
+   "away": {
+    "name": "Granada",
+    "score": null
+   }
+  },
+  {
+   "id": "1810799",
+   "leagueId": "25695",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T20:00:00.000Z",
+   "home": {
+    "name": "Deportivo A Coruna",
+    "score": null
+   },
+   "away": {
+    "name": "Real Madrid",
+    "score": null
+   }
+  },
+  {
+   "id": "1816510",
+   "leagueId": "25720",
+   "status": "scheduled",
+   "statusLabel": "NS",
+   "minute": null,
+   "kickoff": "2026-12-20T20:30:00.000Z",
+   "home": {
+    "name": "Santa Clara",
+    "score": null
+   },
+   "away": {
+    "name": "Vitoria de Guimaraes",
+    "score": null
+   }
+  },
+  {
+   "id": "1821086",
+   "leagueId": "25764",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T10:30:00.000Z",
+   "home": {
+    "name": "Konyaspor",
+    "score": 1
+   },
+   "away": {
+    "name": "Eyupspor",
+    "score": 0
+   }
+  },
+  {
+   "id": "1813435",
+   "leagueId": "25709",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T12:00:00.000Z",
+   "home": {
+    "name": "Karlsruher SC",
+    "score": 3
+   },
+   "away": {
+    "name": "Dynamo Dresden",
+    "score": 4
+   }
+  },
+  {
+   "id": "1813437",
+   "leagueId": "25709",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T12:00:00.000Z",
+   "home": {
+    "name": "St. Pauli",
+    "score": 1
+   },
+   "away": {
+    "name": "Hertha Berlin",
+    "score": 4
+   }
+  },
+  {
+   "id": "1813438",
+   "leagueId": "25709",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T12:00:00.000Z",
+   "home": {
+    "name": "Wolfsburg",
+    "score": 1
+   },
+   "away": {
+    "name": "Arminia Bielefeld",
+    "score": 1
+   }
+  },
+  {
+   "id": "1793725",
+   "leagueId": "25545",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T12:30:00.000Z",
+   "home": {
+    "name": "Brentford",
+    "score": 1
+   },
+   "away": {
+    "name": "Newcastle United",
+    "score": 4
+   }
+  },
+  {
+   "id": "1821095",
+   "leagueId": "25764",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T13:00:00.000Z",
+   "home": {
+    "name": "İstanbul Başakşehir",
+    "score": 1
+   },
+   "away": {
+    "name": "Erzurumspor FK",
+    "score": 1
+   }
+  },
+  {
+   "id": "1811224",
+   "leagueId": "25696",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T13:00:00.000Z",
+   "home": {
+    "name": "Sabadell",
+    "score": 2
+   },
+   "away": {
+    "name": "Las Palmas",
+    "score": 1
+   }
+  },
+  {
+   "id": "1810804",
+   "leagueId": "25695",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T13:00:00.000Z",
+   "home": {
+    "name": "Sevilla",
+    "score": 4
+   },
+   "away": {
+    "name": "Racing Santander",
+    "score": 0
+   }
+  },
+  {
+   "id": "1785471",
+   "leagueId": "25458",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T14:00:00.000Z",
+   "home": {
+    "name": "Sassuolo",
+    "score": 4
+   },
+   "away": {
+    "name": "Parma",
+    "score": 1
+   }
+  },
+  {
+   "id": "1812776",
+   "leagueId": "25705",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T14:30:00.000Z",
+   "home": {
+    "name": "Augsburg",
+    "score": 3
+   },
+   "away": {
+    "name": "Paderborn",
+    "score": 2
+   }
+  },
+  {
+   "id": "1812781",
+   "leagueId": "25705",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T14:30:00.000Z",
+   "home": {
+    "name": "Bayer Leverkusen",
+    "score": 4
+   },
+   "away": {
+    "name": "Eintracht Frankfurt",
+    "score": 1
+   }
+  },
+  {
+   "id": "1812782",
+   "leagueId": "25705",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T14:30:00.000Z",
+   "home": {
+    "name": "Elversberg",
+    "score": 1
+   },
+   "away": {
+    "name": "Hamburger SV",
+    "score": 1
+   }
+  },
+  {
+   "id": "1812792",
+   "leagueId": "25705",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T14:30:00.000Z",
+   "home": {
+    "name": "Mainz 05",
+    "score": 2
+   },
+   "away": {
+    "name": "FC Cologne",
+    "score": 2
+   }
+  },
+  {
+   "id": "1793719",
+   "leagueId": "25545",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T15:00:00.000Z",
+   "home": {
+    "name": "AFC Bournemouth",
+    "score": 1
+   },
+   "away": {
+    "name": "Coventry City",
+    "score": 1
+   }
+  },
+  {
+   "id": "1793724",
+   "leagueId": "25545",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T15:00:00.000Z",
+   "home": {
+    "name": "Leeds United",
+    "score": 3
+   },
+   "away": {
+    "name": "Fulham",
+    "score": 0
+   }
+  },
+  {
+   "id": "1793730",
+   "leagueId": "25545",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T15:00:00.000Z",
+   "home": {
+    "name": "Manchester City",
+    "score": 2
+   },
+   "away": {
+    "name": "Hull City",
+    "score": 1
+   }
+  },
+  {
+   "id": "1798192",
+   "leagueId": "25581",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T15:00:00.000Z",
+   "home": {
+    "name": "SK Beveren",
+    "score": 1
+   },
+   "away": {
+    "name": "KV Mechelen",
+    "score": 1
+   }
+  },
+  {
+   "id": "1811221",
+   "leagueId": "25696",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T15:15:00.000Z",
+   "home": {
+    "name": "AD Ceuta FC",
+    "score": 0
+   },
+   "away": {
+    "name": "Eibar",
+    "score": 2
+   }
+  },
+  {
+   "id": "1810807",
+   "leagueId": "25695",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T15:15:00.000Z",
+   "home": {
+    "name": "Valencia",
+    "score": 0
+   },
+   "away": {
+    "name": "Espanyol",
+    "score": 2
+   }
+  },
+  {
+   "id": "1790300",
+   "leagueId": "25526",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T15:30:00.000Z",
+   "home": {
+    "name": "Excelsior",
+    "score": 1
+   },
+   "away": {
+    "name": "AZ Alkmaar",
+    "score": 3
+   }
+  },
+  {
+   "id": "1821096",
+   "leagueId": "25764",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T16:00:00.000Z",
+   "home": {
+    "name": "Galatasaray",
+    "score": 1
+   },
+   "away": {
+    "name": "Alanyaspor",
+    "score": 1
+   }
+  },
+  {
+   "id": "1785459",
+   "leagueId": "25458",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T17:00:00.000Z",
+   "home": {
+    "name": "AC Milan",
+    "score": 1
+   },
+   "away": {
+    "name": "Como 1907",
+    "score": 1
+   }
+  },
+  {
+   "id": "1795676",
+   "leagueId": "25566",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T17:00:00.000Z",
+   "home": {
+    "name": "Grasshopper",
+    "score": 3
+   },
+   "away": {
+    "name": "Luzern",
+    "score": 2
+   }
+  },
+  {
+   "id": "1795674",
+   "leagueId": "25566",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T17:00:00.000Z",
+   "home": {
+    "name": "Lausanne",
+    "score": 2
+   },
+   "away": {
+    "name": "St. Gallen",
+    "score": 2
+   }
+  },
+  {
+   "id": "1798189",
+   "leagueId": "25581",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T17:15:00.000Z",
+   "home": {
+    "name": "Cercle Brugge",
+    "score": 3
+   },
+   "away": {
+    "name": "Zulte Waregem",
+    "score": 3
+   }
+  },
+  {
+   "id": "1811219",
+   "leagueId": "25696",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T17:30:00.000Z",
+   "home": {
+    "name": "Burgos CF",
+    "score": 3
+   },
+   "away": {
+    "name": "Girona",
+    "score": 1
+   }
+  },
+  {
+   "id": "1793726",
+   "leagueId": "25545",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T17:30:00.000Z",
+   "home": {
+    "name": "Liverpool",
+    "score": 2
+   },
+   "away": {
+    "name": "Tottenham Hotspur",
+    "score": 1
+   }
+  },
+  {
+   "id": "1810802",
+   "leagueId": "25695",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T17:30:00.000Z",
+   "home": {
+    "name": "Osasuna",
+    "score": 1
+   },
+   "away": {
+    "name": "Villarreal",
+    "score": 3
+   }
+  },
+  {
+   "id": "1812796",
+   "leagueId": "25705",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T17:30:00.000Z",
+   "home": {
+    "name": "RB Leipzig",
+    "score": 2
+   },
+   "away": {
+    "name": "Borussia Dortmund",
+    "score": 0
+   }
+  },
+  {
+   "id": "1790295",
+   "leagueId": "25526",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T17:45:00.000Z",
+   "home": {
+    "name": "Fortuna Sittard",
+    "score": 1
+   },
+   "away": {
+    "name": "Sparta Rotterdam",
+    "score": 2
+   }
+  },
+  {
+   "id": "1816482",
+   "leagueId": "25720",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T18:00:00.000Z",
+   "home": {
+    "name": "Alverca",
+    "score": 0
+   },
+   "away": {
+    "name": "Gil Vicente",
+    "score": 1
+   }
+  },
+  {
+   "id": "1813431",
+   "leagueId": "25709",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T19:30:00.000Z",
+   "home": {
+    "name": "VfL Bochum",
+    "score": 2
+   },
+   "away": {
+    "name": "Magdeburg",
+    "score": 3
+   }
+  },
+  {
+   "id": "1785463",
+   "leagueId": "25458",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T19:45:00.000Z",
+   "home": {
+    "name": "AS Roma",
+    "score": 0
+   },
+   "away": {
+    "name": "Juventus",
+    "score": 3
+   }
+  },
+  {
+   "id": "1798193",
+   "leagueId": "25581",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T19:45:00.000Z",
+   "home": {
+    "name": "Lommel",
+    "score": 3
+   },
+   "away": {
+    "name": "Raal La Louviere",
+    "score": 3
+   }
+  },
+  {
+   "id": "1798187",
+   "leagueId": "25581",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T19:45:00.000Z",
+   "home": {
+    "name": "Sporting Charleroi",
+    "score": 2
+   },
+   "away": {
+    "name": "Genk",
+    "score": 3
+   }
+  },
+  {
+   "id": "1811217",
+   "leagueId": "25696",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T20:00:00.000Z",
+   "home": {
+    "name": "Almeria",
+    "score": 1
+   },
+   "away": {
+    "name": "Real Valladolid",
+    "score": 3
+   }
+  },
+  {
+   "id": "1810800",
+   "leagueId": "25695",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T20:00:00.000Z",
+   "home": {
+    "name": "Barcelona",
+    "score": 3
+   },
+   "away": {
+    "name": "Real Sociedad",
+    "score": 0
+   }
+  },
+  {
+   "id": "1790298",
+   "leagueId": "25526",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T20:00:00.000Z",
+   "home": {
+    "name": "FC Utrecht",
+    "score": 0
+   },
+   "away": {
+    "name": "SC Heerenveen",
+    "score": 0
+   }
+  },
+  {
+   "id": "1816485",
+   "leagueId": "25720",
+   "status": "finished",
+   "statusLabel": "FT",
+   "minute": null,
+   "kickoff": "2026-12-19T20:30:00.000Z",
+   "home": {
+    "name": "Arouca",
+    "score": 1
+   },
+   "away": {
+    "name": "Casa Pia AC",
+    "score": 1
+   }
+  },
+  {
+   "id": "1795671",
+   "leagueId": "25566",
+   "status": "other",
+   "statusLabel": "Aband.",
+   "minute": null,
+   "kickoff": "2026-12-19T19:30:00.000Z",
+   "home": {
+    "name": "Basel",
+    "score": null
+   },
+   "away": {
+    "name": "FC Zurich",
+    "score": null
+   }
+  }
+ ],
+ "expectedHits": [
+  {
+   "row": 1,
+   "home": "Nottingham Forest",
+   "away": "Everton"
+  },
+  {
+   "row": 2,
+   "home": "Sunderland",
+   "away": "Crystal Palace"
+  },
+  {
+   "row": 3,
+   "home": "Arsenal",
+   "away": "Manchester United"
+  },
+  {
+   "row": 4,
+   "home": "Fiorentina",
+   "away": "Bologna"
+  },
+  {
+   "row": 5,
+   "home": "Torino",
+   "away": "Cagliari"
+  },
+  {
+   "row": 6,
+   "home": "Venezia",
+   "away": "Monza"
+  },
+  {
+   "row": 7,
+   "home": "Genoa",
+   "away": "Udinese"
+  },
+  {
+   "row": 8,
+   "home": "Atalanta",
+   "away": "Napoli"
+  },
+  {
+   "row": 9,
+   "home": "Rayo Vallecano",
+   "away": "Malaga"
+  },
+  {
+   "row": 10,
+   "home": "Celta Vigo",
+   "away": "Atletico Madrid"
+  },
+  {
+   "row": 11,
+   "home": "Deportivo Alaves",
+   "away": "Elche"
+  },
+  {
+   "row": 13,
+   "home": "Deportivo A Coruna",
+   "away": "Real Madrid"
+  },
+  {
+   "row": 14,
+   "home": "Freiburg",
+   "away": "VfB Stuttgart"
+  },
+  {
+   "row": 15,
+   "home": "Union Berlin",
+   "away": "Hoffenheim"
+  },
+  {
+   "row": 16,
+   "home": "Schalke 04",
+   "away": "Borussia M'gladbach"
+  },
+  {
+   "row": 17,
+   "home": "FC Heidenheim",
+   "away": "Eintracht Braunschweig"
+  },
+  {
+   "row": 18,
+   "home": "Hannover 96",
+   "away": "Kaiserslautern"
+  },
+  {
+   "row": 19,
+   "home": "Darmstadt",
+   "away": "Greuther Furth"
+  },
+  {
+   "row": 20,
+   "home": "NEC Nijmegen",
+   "away": "ADO Den Haag"
+  },
+  {
+   "row": 21,
+   "home": "Feyenoord",
+   "away": "FC Twente"
+  },
+  {
+   "row": 22,
+   "home": "Cambuur",
+   "away": "FC Groningen"
+  },
+  {
+   "row": 23,
+   "home": "Go Ahead Eagles",
+   "away": "Ajax"
+  },
+  {
+   "row": 24,
+   "home": "Nacional",
+   "away": "Moreirense"
+  },
+  {
+   "row": 25,
+   "home": "CF Estrela da Amadora",
+   "away": "Maritimo"
+  },
+  {
+   "row": 26,
+   "home": "Santa Clara",
+   "away": "Vitoria de Guimaraes"
+  },
+  {
+   "row": 27,
+   "home": "FC Vaduz",
+   "away": "Lugano"
+  },
+  {
+   "row": 28,
+   "home": "Servette",
+   "away": "Young Boys"
+  },
+  {
+   "row": 29,
+   "home": "Thun",
+   "away": "Sion"
+  },
+  {
+   "row": 30,
+   "home": "Albacete",
+   "away": "Mallorca"
+  },
+  {
+   "row": 31,
+   "home": "Tenerife",
+   "away": "Real Oviedo"
+  },
+  {
+   "row": 32,
+   "home": "FC Andorra",
+   "away": "Cadiz"
+  },
+  {
+   "row": 33,
+   "home": "Sporting Gijon",
+   "away": "Leganes"
+  },
+  {
+   "row": 34,
+   "home": "Castellon",
+   "away": "Granada"
+  },
+  {
+   "row": 35,
+   "home": "Standard Liege",
+   "away": "Anderlecht"
+  },
+  {
+   "row": 37,
+   "home": "Union St.Gilloise",
+   "away": "Club Brugge"
+  },
+  {
+   "row": 38,
+   "home": "Westerlo",
+   "away": "Gent"
+  },
+  {
+   "row": 39,
+   "home": "Gençlerbirliği",
+   "away": "Corum FK"
+  },
+  {
+   "row": 40,
+   "home": "Samsunspor",
+   "away": "Gaziantep FK"
+  },
+  {
+   "row": 41,
+   "home": "Beşiktaş",
+   "away": "Rizespor"
+  }
+ ]
+}

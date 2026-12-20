@@ -2625,6 +2625,20 @@ CRITICAL ACCURACY RULES:
   the narrowest column of the sheet and is easy to skip.
 - Return ONLY valid JSON with key "scannedMatches".
 
+LEAGUE HEADER READING — read the competition, not a near miss of it:
+- A league header is printed in the TIME column. Copy the printed competition name in full.
+- These four headers are printed on this sheet and are commonly misread. Read them exactly:
+    "စပိန် လာလီဂါ"        (Spain La Liga — note လာလီဂါ, NOT "လီဂ" and NOT "လီဂါ" alone)
+    "စပိန် လာလီဂါ - ၂"    (Spain La Liga 2 — the division is a separate printed number)
+    "ဆွစ်ဇာလန် စူပါလိဂ်"   (Switzerland Super League — လိဂ်, NOT လီဂ်)
+    "ဘယ်လ်ဂျီယမ်လိဂ်"     (Belgium Pro League — လိဂ်, NOT လစ်ဂ်)
+- DO NOT SHORTEN A COMPETITION. Dropping "လာလီ" from "စပိန် လာလီဂါ" produces "စပိန် လီဂ - 2", which is
+  a different competition as far as a reader is concerned. Keep every printed word.
+- DO NOT CHANGE လိဂ် INTO လီဂ်. The Burmese word here ends in ဂ် (asat on ga): "လိဂ်". "လီဂ်"
+  (long ii) is a misreading of the same glyphs and it will not match the sheet's own header.
+- A trailing division number belongs to the league it is printed against, so "စပိန် လာလီဂါ - ၂"
+  is the second division and never the first.
+
 TEAM NAME READING — the four mistakes this sheet actually produces:
 1. DO NOT INVENT A CLUB. If the glyphs are unfamiliar, copy what is printed. Do NOT replace them with
    a famous club that "fits the space". A printed name you cannot place is still the right answer.
@@ -2696,6 +2710,10 @@ HOW THE SITE SHOWS DIRECT ODDS (ဒဲ့ပေါက်ကြေး) & THE UPPE
 
 Field mapping:
 - league: Tournament title on its own grey banded header row (e.g. "Italy Serie A", "Spanish La Liga", "France Ligue 1", "English Premier League"). Applies to every fixture below it until the next league header row appears. Ignore star icons.
+- A league title is copied whole. Never shorten it, never drop a word, and never rename an unfamiliar
+  title to a competition you recognize. On the printed local sheet the same rule protects
+  "စပိန် လာလီဂါ - ၂", "ဆွစ်ဇာလန် စူပါလိဂ်" and "ဘယ်လ်ဂျီယမ်လိဂ်" — including the လိဂ် ending, which
+  must not become "လီဂ်".
 - time: Clock ONLY, extracted from "ပွဲချိန် : DD-MM-YYYY H:MM PM" → return ONLY "6:00 PM", "7:30 PM", "8:30 PM". DROP "ပွဲချိန် :" and DROP the date.
 - homeTeam: Exact LEFT team name (Burmese/English as written, e.g. "လာဇီယို", "အက်သလက်တီကို", "ဆန်းဒါးလန်း", "AFC ဘုန်းမောက်").
 - awayTeam: Exact RIGHT team name (e.g. "ရိုးမား", "ဗလန်စီယာ", "နော်တင်ဟမ်ဖောရက်", "တိုရီနို").
@@ -2766,6 +2784,13 @@ CRITICAL ACCURACY RULE: Read ONLY the exact printed glyphs — do NOT guess or s
 Preserve exact Burmese spelling, English letters (e.g. "PSG", "QPR", "Utd", "RB လစ်ဇီ", "RAAL", "B", "RC"), digits, "=", "+", "-", "am/pm" (e.g. "3:00am"), and the "↑" arrow symbol.
 Read strictly top to bottom, left to right. Use " | " between columns.
 Put each league header on its own line starting with: [LEAGUE] <exact league name>
+LEAGUE NAMES — copy the glyphs, do not repair them into something that looks tidier:
+- A league header is printed in the time column. Copy every word of it.
+- Never drop a word from a competition: "စပိန် လာလီဂါ" is not "စပိန် လီဂ", and "စပိန် လာလီဂါ - ၂"
+  keeps both "လာလီဂါ" and the trailing "၂".
+- "လိဂ်" (ending in asat ga) must not be copied as "လီဂ်" (long ii). They are different words.
+- If you cannot place a league header, copy the unfamiliar glyphs as printed. Do not rename it to a
+  competition you recognize.
 Put each match on ONE line in this exact 7-column order (write (blank) if a cell such as G↑ or G↓ is empty):
 G↑ | Body1 | HomeTeam | Time | AwayTeam | Body2 | G↓
 DO NOT SKIP short two-symbol Body1 odds like "= -", "= =", "1 =", "2 -", "3 =", "4 -" right next to G↑ — never slide G↑ into Body1.

@@ -862,7 +862,8 @@
           "aliases": [
             "Real Madrid",
             "Real Madrid CF",
-            "ရီးရဲလ်"
+            "ရီးရဲလ်",
+            "R မက်ဒရစ်"
           ]
         },
         {
@@ -903,6 +904,8 @@
         "Segunda Division",
         "La Liga 2",
         "La Liga Hypermotion",
+        "စပိန် လာလီဂါ - ၂",
+        "စပိန် လာလီဂါ - 2",
         "စပိန် လိဂ် - 2",
         "စပိန် လီဂါ - ၂",
         "စပိန် လီဂါ - 2"
@@ -1544,7 +1547,8 @@
           "name": "ဒင်ဟိဂ်",
           "aliases": [
             "ADO Den Haag",
-            "Den Haag"
+            "Den Haag",
+            "အဲဒ်ဒီဟတ်"
           ]
         },
         {
@@ -1605,7 +1609,8 @@
           "name": "ဂရိုနင်ဂန်",
           "aliases": [
             "FC Groningen",
-            "Groningen"
+            "Groningen",
+            "ဂရီနင်ဂျင်"
           ]
         },
         {
@@ -1620,7 +1625,8 @@
           "aliases": [
             "NEC Nijmegen",
             "NEC",
-            "Nijmegen"
+            "Nijmegen",
+            "နီမီဂျန်"
           ]
         },
         {
@@ -1821,7 +1827,8 @@
             "Vitoria de Guimaraes",
             "Vitória SC",
             "Vitoria SC",
-            "Guimaraes"
+            "Guimaraes",
+            "ဂူမာရော့"
           ]
         }
       ]
@@ -1972,6 +1979,9 @@
       "leagueAliases": [
         "Belgian Pro League",
         "Jupiler Pro League",
+        "ဘယ်လ်ဂျီယမ်လိဂ်",
+        "ဘယ်ဂျီယမ်လိဂ်",
+        "ဘယ်လ်ဂျီယမ်လစ်ဂ်",
         "ဘယ်ဂျီယံလိဂ်",
         "ဘယ်လ်ဂျီယမ်လီဂါ",
         "ဘယ်လ်ဂျီယံ"
@@ -3614,6 +3624,103 @@
           "aliases": [
             "Zorya Luhansk",
             "Zorya"
+          ]
+        }
+      ]
+    },
+    {
+      "league": "Switzerland Super League",
+      "leagueAliases": [
+        "Swiss Super League",
+        "ဆွစ်ဇာလန်",
+        "ဆွစ်ဇာလန် စူပါလိဂ်",
+        "ဆွစ်ဇာလန် စူပါလီဂ်"
+      ],
+      "teams": [
+        {
+          "name": "ဗားဇူး",
+          "aliases": [
+            "FC Vaduz",
+            "Vaduz"
+          ]
+        },
+        {
+          "name": "လုဂါနို",
+          "aliases": [
+            "FC Lugano",
+            "Lugano"
+          ]
+        },
+        {
+          "name": "ဆာဗက်တီ",
+          "aliases": [
+            "Servette",
+            "Servette FC"
+          ]
+        },
+        {
+          "name": "ယန်ဘွိုင်းင်း",
+          "aliases": [
+            "Young Boys",
+            "BSC Young Boys",
+            "Young Boys Bern"
+          ]
+        },
+        {
+          "name": "သွန်း",
+          "aliases": [
+            "FC Thun",
+            "Thun"
+          ]
+        },
+        {
+          "name": "ဆီယူဇန်",
+          "aliases": [
+            "FC Sion",
+            "Sion"
+          ]
+        },
+        {
+          "name": "ဂရက်စ်ဟော့ပါ",
+          "aliases": [
+            "Grasshopper",
+            "Grasshopper Club Zurich",
+            "GC Zurich"
+          ]
+        },
+        {
+          "name": "လူဇာန်",
+          "aliases": [
+            "FC Luzern",
+            "Luzern"
+          ]
+        },
+        {
+          "name": "လူဆန်း",
+          "aliases": [
+            "FC Lausanne-Sport",
+            "Lausanne"
+          ]
+        },
+        {
+          "name": "စိန့်ဂါလန်",
+          "aliases": [
+            "St. Gallen",
+            "FC St. Gallen"
+          ]
+        },
+        {
+          "name": "ဘာဆယ်",
+          "aliases": [
+            "FC Basel",
+            "Basel"
+          ]
+        },
+        {
+          "name": "ဇူးရစ်ချ်",
+          "aliases": [
+            "FC Zurich",
+            "Zurich"
           ]
         }
       ]
