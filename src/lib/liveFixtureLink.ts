@@ -705,7 +705,7 @@ export function describeLiveFixture(
   if (fixture.status === "finished") {
     return {
       score: score || "-",
-      state: language === "mm" ? "ပြီး" : "FT",
+      state: language === "mm" ? "ပွဲပြီးရလဒ်" : "FT",
       tone: "done",
       clock,
       winner,

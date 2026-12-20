@@ -429,6 +429,16 @@ describe("describeLiveFixture", () => {
     assert.equal(out.winner, "home");
   });
 
+  it("names a finished match in Burmese with the whole phrase, not the bare ပြီ", () => {
+    // "ပြီး" alone is a grammatical particle, not a state. On a results column
+    // it left the reader guessing whether the match was finished, and it read
+    // as a truncated word. The label now says what the row is.
+    const out = describeLiveFixture(fixture({ status: "finished" }), "mm");
+    assert.equal(out.state, "ပွဲပြီးရလဒ်");
+    assert.notEqual(out.state, "ပြီ");
+    assert.notEqual(out.state, "ပြီး");
+  });
+
   it("names the away winner and a draw", () => {
     const away = describeLiveFixture(
       fixture({

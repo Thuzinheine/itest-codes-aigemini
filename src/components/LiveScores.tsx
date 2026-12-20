@@ -204,7 +204,7 @@ export const LiveScores = memo(function LiveScores({
       clearFilters: language === "mm" ? "အားလုံးပြန်ပြမည်" : "Show all fixtures",
       live: language === "mm" ? "ကစားနေဆဲ" : "Live",
       liveShort: language === "mm" ? "Live" : "Live",
-      finished: language === "mm" ? "ပြီးဆုံး" : "Finished",
+      finished: language === "mm" ? "ပွဲပြီးရလဒ်" : "Finished",
       scheduled: language === "mm" ? "မစသေးပါ" : "Upcoming",
       other: language === "mm" ? "အခြား" : "Other",
       updating: language === "mm" ? "ဆွဲယူနေသည်…" : "Updating…",
