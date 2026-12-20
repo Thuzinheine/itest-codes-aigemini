@@ -72,6 +72,7 @@ import {
 import { TeamEditorModal, type TeamEditorDraft } from "./components/TeamEditorModal";
 import { TeamNameField } from "./components/TeamNameField";
 import { buildAliasSaveInput } from "../lib/team-name-suggest";
+import { linkScannedFixtures, describeLiveFixture, type LiveFixtureLike } from "./lib/liveFixtureLink";
 import {
   buildTeamOverrideId,
   findLeagueGroupIndex,
@@ -488,6 +489,195 @@ interface WaterBadgeInfo {
   value: string;
   sub?: string;
   tone: "online" | "local" | "flip" | "even";
+}
+
+/**
+ * The Live column.
+ *
+ * Everything comes from the feed's own status, so a row that has not started
+ * shows its kick-off clock instead of a misleading "0 - 0", and a matched
+ * fixture the feed has not scored yet shows nothing rather than a dash that
+ * reads like a final result.
+ *
+ * The score is printed side by side with the losing side dimmed, so a glance
+ * says who won. No crests here: the sheet is read as a price grid and a row of
+ * badges would compete with the numbers that matter. Play in progress is marked
+ * with a small pulsing capsule, and a fixture in play gets a soft red edge —
+ * red is otherwise reserved for a changed price, so the two never blur.
+ */
+function LiveResult({
+  fixture,
+  language,
+  isLight,
+  variant = "table",
+  emptyReason,
+}: {
+  fixture: LiveFixtureLike | null | undefined;
+  language: "mm" | "en";
+  isLight: boolean;
+  variant?: "table" | "card";
+  emptyReason?: string;
+}) {
+  const info = describeLiveFixture(fixture, language);
+
+  const dot =
+    info.tone === "live" ? (
+      <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-60" />
+        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500" />
+      </span>
+    ) : null;
+
+  const pill = (() => {
+    // A scheduled row already reads its kick-off clock in place of a score, so
+    // an "NS" capsule beside it would only be noise. Only play that is under
+    // way or over earns a badge.
+    if (info.tone !== "live" && info.tone !== "done") return null;
+    if (info.tone === "live") {
+      return (
+        <span className="inline-flex items-center justify-center gap-1 rounded-full border border-red-500/35 bg-red-500/10 px-1.5 py-px text-[9px] font-bold leading-none tracking-wide text-bad">
+          {dot}
+          {info.state}
+        </span>
+      );
+    }
+    // A finished match needs no box: the final score already says the match is
+    // over, so "FT" is only a quiet caption under it.
+    return (
+      <span
+        className={`text-[9px] font-medium leading-none tracking-[0.08em] ${
+          isLight ? "text-slate-400" : "text-slate-500"
+        }`}
+      >
+        {info.state}
+      </span>
+    );
+  })();
+
+  if (!fixture) {
+    return (
+      <span
+        className={`text-xs ${isLight ? "text-slate-300" : "text-slate-600"}`}
+        title={emptyReason || (language === "mm" ? "ဒီပွဲကို Live မှာ မတွေ့ပါ" : "No live fixture for this row")}
+      >
+        —
+      </span>
+    );
+  }
+
+  if (!info.score) {
+    return <span className={`text-xs ${isLight ? "text-slate-400" : "text-slate-600"}`}>—</span>;
+  }
+
+  const scoreClass =
+    info.tone === "live"
+      ? "text-bad font-bold"
+      : info.tone === "done"
+      ? isLight
+        ? "text-slate-900 font-semibold"
+        : "text-slate-100 font-semibold"
+      : isLight
+      ? "text-slate-500"
+      : "text-slate-400";
+
+  // One score per side, so the winner stays dark and the loser fades. A sheet
+  // read at a glance should not need a second look to see who won.
+  const homeScore = fixture.home?.score;
+  const awayScore = fixture.away?.score;
+  const sideInk = (side: "home" | "away") =>
+    info.winner === null || info.winner === "draw" || info.winner === side
+      ? scoreClass
+      : `${isLight ? "text-slate-400" : "text-slate-500"} font-normal`;
+
+  return (
+    <span
+      className={`inline-flex flex-col items-center ${variant === "card" ? "gap-1.5" : "gap-1"}`}
+      title={`${fixture.home?.name ?? ""} ${homeScore ?? "-"} - ${awayScore ?? "-"} ${
+        fixture.away?.name ?? ""
+      }`}
+    >
+      <span
+        className={`inline-flex items-baseline whitespace-nowrap font-mono tabular-nums ${
+          variant === "card" ? "gap-1 text-base" : "gap-0.5 text-[13px]"
+        }`}
+      >
+        {typeof homeScore === "number" ? (
+          <>
+            <span className={sideInk("home")}>{homeScore}</span>
+            <span className={isLight ? "text-slate-400" : "text-slate-500"}>-</span>
+            <span className={sideInk("away")}>{awayScore}</span>
+          </>
+        ) : (
+          <span className={scoreClass}>{info.score}</span>
+        )}
+      </span>
+      {pill}
+    </span>
+  );
+}
+
+/**
+ * A league heading the reader can correct.
+ *
+ * OCR rarely misses a team but does mangle a competition name — "အော်တလံ
+ * စီးရီးအေ" for Italy, "စပိန် လာလီ - 2" for La Liga 2 — and a wrong league used
+ * to cost the whole section its live scores. The heading is therefore an input
+ * in edit mode, committed on blur or Enter so the groups do not reshuffle on
+ * every keystroke, and reverted on Escape.
+ */
+function LeagueNameField({
+  leagueName,
+  isEditMode,
+  isLight,
+  language,
+  onCommit,
+}: {
+  leagueName: string;
+  isEditMode: boolean;
+  isLight: boolean;
+  language: "mm" | "en";
+  onCommit: (next: string) => void;
+}) {
+  const [draft, setDraft] = useState(leagueName);
+  useEffect(() => {
+    setDraft(leagueName);
+  }, [leagueName]);
+
+  if (!isEditMode) return <>{leagueName}</>;
+
+  const commit = () => {
+    const next = draft.trim();
+    if (next && next !== leagueName) onCommit(next);
+    else setDraft(leagueName);
+  };
+
+  return (
+    <span className="inline-flex w-full max-w-md items-center gap-1.5">
+      <input
+        type="text"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            e.currentTarget.blur();
+          }
+          if (e.key === "Escape") {
+            setDraft(leagueName);
+            e.currentTarget.blur();
+          }
+        }}
+        placeholder={language === "mm" ? "လိဂ်နာမည်" : "League name"}
+        aria-label={language === "mm" ? "လိဂ်နာမည် ပြင်ရန်" : "Edit league name"}
+        className={`min-w-0 flex-1 rounded border px-2 py-1 text-center text-sm font-bold focus:outline-none focus:ring-1 ${
+          isLight
+            ? "border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:ring-slate-400"
+            : "border-slate-600 bg-slate-900 text-emerald-300 placeholder:text-slate-500 focus:ring-emerald-400"
+        }`}
+      />
+    </span>
+  );
 }
 
 function resolveWaterBadges(m: MatchComparison, language: "mm" | "en"): WaterBadgeInfo[] {
@@ -1397,6 +1587,18 @@ export default function App() {
   const [localBaseline, setLocalBaseline] = useState<ScannedMatch[] | null>(null);
   const [onlineBaseline, setOnlineBaseline] = useState<ScannedMatch[] | null>(null);
 
+  /**
+   * Today's live fixtures, used to put a score beside each scanned row. One
+   * request per day, refreshed on the same 30s beat the Live Scores page uses
+   * while a fixture is in play; the sheet is read minutes before kick-off, so
+   * a score that never updates would be worse than showing nothing.
+   */
+  const [liveDay, setLiveDay] = useState<{
+    date: string;
+    matches: any[];
+    leagues: any[];
+  } | null>(null);
+
   const [loadingLocal, setLoadingLocal] = useState(false);
   const [loadingOnline, setLoadingOnline] = useState(false);
   const [loadingBoth, setLoadingBoth] = useState(false);
@@ -1918,6 +2120,74 @@ export default function App() {
     window.addEventListener(STORAGE_ERROR_EVENT, onStorageError);
     return () => window.removeEventListener(STORAGE_ERROR_EVENT, onStorageError);
   }, [language]);
+
+  /**
+   * Live scores for the scanned sheet.
+   *
+   * A sheet dated 20-12 carries times from "6:00" through "3:00am", so its
+   * fixtures spill past midnight into the next day. Both days are fetched and
+   * matched together, which is also why the matching never relies on the clock —
+   * a row links to whichever fixture carries its two clubs.
+   *
+   * Refreshed on the Live Scores page's 30s beat, and only while the tab is
+   * visible: a phone in a pocket should not keep polling a score nobody reads.
+   */
+  useEffect(() => {
+    if (activeTab !== "scan") return;
+    let cancelled = false;
+    let timer: number | undefined;
+
+    const localDay = (offset: number) => {
+      const d = new Date();
+      d.setDate(d.getDate() + offset);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+        d.getDate()
+      ).padStart(2, "0")}`;
+    };
+
+    const pull = async () => {
+      const days = [localDay(0), localDay(-1)];
+      try {
+        const payloads = await Promise.all(
+          days.map((day) =>
+            apiFetch(`/api/live-scores?date=${day}`, { cache: "no-store" })
+              .then((r) => r.json())
+              .catch(() => null)
+          )
+        );
+        if (cancelled) return;
+        const matches: any[] = [];
+        const leagues: any[] = [];
+        for (const payload of payloads) {
+          if (!payload?.ok) continue;
+          matches.push(...(payload.matches ?? []));
+          leagues.push(...(payload.leagues ?? []));
+        }
+        if (matches.length === 0) return;
+        setLiveDay({ date: days[0], matches, leagues });
+      } catch {
+        // A failed pull leaves the last scores on screen; it never blanks them.
+      }
+    };
+
+    const tick = () => {
+      if (document.visibilityState !== "visible") return;
+      void pull();
+    };
+
+    void pull();
+    timer = window.setInterval(tick, 30_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void pull();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
+    return () => {
+      cancelled = true;
+      if (timer) window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [activeTab]);
 
   const persistSecrets = (
     geminiKey: string,
@@ -2852,6 +3122,38 @@ export default function App() {
     } else {
       const updated = [...onlineScanned];
       updated[index] = { ...updated[index], [field]: value };
+      setOnlineScanned(updated);
+      scheduleLocalStorageWrite("odds_online_scanned", JSON.stringify(updated));
+    }
+  };
+
+  /**
+   * Renames a league section, carrying every row in it to the new spelling.
+   *
+   * A row must never be left behind under the old heading: the league is what
+   * the live feed is compared against, so a section is renamed as a whole.
+   */
+  const handleLeagueRename = (subTab: "local" | "online", from: string, to: string) => {
+    const next = to.trim();
+    const previous = from.trim();
+    if (!next || next === previous) return;
+    // A row without a league is grouped under a placeholder ("General League"),
+    // so editing that heading must reach the empty rows themselves rather than a
+    // group label that no row actually carries.
+    const isPlaceholder =
+      previous === "အထွေထွေလိဂ်" || previous === "General League";
+    const rename = (list: ScannedMatch[]) =>
+      list.map((row) => {
+        const league = (row.league ?? "").trim();
+        const matches = isPlaceholder ? !league : league === previous;
+        return matches ? { ...row, league: next } : row;
+      });
+    if (subTab === "local") {
+      const updated = rename(localScanned);
+      setLocalScanned(updated);
+      scheduleLocalStorageWrite("odds_local_scanned", JSON.stringify(updated));
+    } else {
+      const updated = rename(onlineScanned);
       setOnlineScanned(updated);
       scheduleLocalStorageWrite("odds_online_scanned", JSON.stringify(updated));
     }
@@ -4230,6 +4532,51 @@ export default function App() {
   const currentReferenceImage = currentReferenceImages[safeRefImageIdx] ?? null;
 
   /**
+   * Scanned row index → the live fixture carrying the same two clubs.
+   *
+   * The link runs through the team-name registry, so a sheet that prints
+   * "ဘရိုက်တန်" finds "Brighton & Hove Albion". Rows whose clubs are not in the
+   * registry stay unlinked rather than guessed, and the Today card lists them
+   * so a short spelling can be taught once and fix every later sheet.
+   */
+  const liveHits = useMemo(() => {
+    if (!liveDay)
+      return {
+        hits: new Map(),
+        unresolved: [] as number[],
+        reasons: new Map<number, "registry" | "no-fixture" | "ambiguous">(),
+      };
+    return linkScannedFixtures({
+      rows: currentScannedList,
+      registry: leagueTeams,
+      fixtures: liveDay.matches,
+      leagues: liveDay.leagues,
+    });
+  }, [liveDay, currentScannedList, leagueTeams]);
+
+  /**
+   * A dash in the Live column is honest but silent. When the reader asks it why,
+   * the answer differs: the club may simply not be taught to the registry yet,
+   * which is fixable by editing the row and saving the spelling once.
+   */
+  const liveEmptyReason = (index: number) => {
+    const reason = liveHits.reasons.get(index);
+    if (reason === "registry")
+      return language === "mm"
+        ? "ဒီအသင်းနာမည်ကို Team Names မှာ မရှိသေးလို့ မချိတ်နိုင်ပါ — နာမည်ကို ပြင်ပြီး သိမ်းပါ"
+        : "This club is not in the team registry yet — save its name once to link it";
+    if (reason === "ambiguous")
+      return language === "mm"
+        ? "တူတဲ့ပွဲ နှစ်ပွဲ တွေ့နေလို့ မည်သည့်ပွဲမှန် မသေချာပါ"
+        : "Two fixtures look equally likely, so no score is shown";
+    if (reason === "no-fixture")
+      return language === "mm"
+        ? "ဒီနေ့ ဤပွဲစဉ်ကို Live ဒေတာမှာ မတွေ့ပါ"
+        : "No live fixture for this pair today";
+    return language === "mm" ? "ဒီပွဲကို Live မှာ မတွေ့ပါ" : "No live fixture for this row";
+  };
+
+  /**
    * The sheet prints an "↑" immediately to the RIGHT of the team name that owns
    * Body 2. We render that arrow inline after the team name, so no extra column
    * is needed — the arrow alone tells you which side carries the price.
@@ -5496,19 +5843,20 @@ export default function App() {
                     {/* Desktop (md and up): the original fixed grid. */}
                     <div className="hidden md:block">
                     <div className="w-full overflow-x-auto">
-                      <table className="w-full min-w-[840px] text-left text-sm border-collapse table-fixed">
+                      <table className="w-full min-w-[940px] text-left text-sm border-collapse table-fixed">
                         {/* One grid for both modes: entering or leaving edit
                             mode must not shift a single column, so the widths
                             never depend on isEditMode. */}
                         <colgroup>
-                          {/* 9 + 19 + 19 + 13 + 13 + 13 + 14 = 100 */}
-                          <col className="w-[9%]" />
-                          <col className="w-[19%]" />
-                          <col className="w-[19%]" />
-                          <col className="w-[13%]" />
-                          <col className="w-[13%]" />
-                          <col className="w-[13%]" />
-                          <col className="w-[14%]" />
+                          {/* 8 + 17 + 17 + 12 + 11.5 + 11.5 + 11 + 12 = 100 */}
+                          <col className="w-[8%]" />
+                          <col className="w-[17%]" />
+                          <col className="w-[17%]" />
+                          <col className="w-[12%]" />
+                          <col className="w-[11.5%]" />
+                          <col className="w-[11.5%]" />
+                          <col className="w-[11%]" />
+                          <col className="w-[12%]" />
                         </colgroup>
                         <thead>
                           <tr
@@ -5525,6 +5873,17 @@ export default function App() {
                             <th className="py-3 px-2 border border-slate-700/30 text-center">Body 2</th>
                             <th className="py-3 px-2 border border-slate-700/30 text-center">G ↑</th>
                             <th className="py-3 px-2 border border-slate-700/30 text-center">G ↓</th>
+                            <th className="py-3 px-2 border border-slate-700/30 text-center">
+                              <span className="inline-flex items-center gap-1">
+                                {liveHits.hits.size > 0 && (
+                                  <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
+                                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-50" />
+                                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500" />
+                                  </span>
+                                )}
+                                {language === "mm" ? "ရလဒ်" : "Live"}
+                              </span>
+                            </th>
                           </tr>
                         </thead>
                         <tbody>
@@ -5539,10 +5898,16 @@ export default function App() {
                                 }`}
                               >
                                 <td
-                                  colSpan={7}
+                                  colSpan={8}
                                   className="py-2.5 px-4 border border-slate-700/30 text-sm tracking-wide select-none"
                                 >
-                                  {leagueName}
+                                  <LeagueNameField
+                                    leagueName={leagueName}
+                                    isEditMode={isEditMode}
+                                    isLight={isLight}
+                                    language={language}
+                                    onCommit={(next) => handleLeagueRename(scanSubTab, leagueName, next)}
+                                  />
                                 </td>
                               </tr>
                               {entries.map(({ match: m, globalIndex }) => {
@@ -5928,6 +6293,34 @@ export default function App() {
                                         m.goalDown || <span className="opacity-40">-</span>
                                       )}
                                     </td>
+                                    {/* Live — the same fixture from today's feed.
+                                        A row whose clubs are not in the registry
+                                        shows a dash, never a guessed score. A
+                                        fixture in play gets a soft red edge so
+                                        the eye finds it without the score
+                                        shouting over a changed price. */}
+                                    <td
+                                      className={`w-[12%] py-1.5 px-1 border border-slate-700/20 text-center align-middle ${
+                                        isLight ? "text-slate-900" : "text-slate-100"
+                                      }`}
+                                    >
+                                      <div
+                                        className={`mx-auto inline-flex max-w-full flex-col items-center rounded-lg px-1.5 py-1 ${
+                                          liveHits.hits.get(globalIndex)?.fixture.status === "live"
+                                            ? isLight
+                                              ? "bg-red-50 ring-1 ring-red-200"
+                                              : "bg-red-500/10 ring-1 ring-red-500/30"
+                                            : ""
+                                        }`}
+                                      >
+                                        <LiveResult
+                                          fixture={liveHits.hits.get(globalIndex)?.fixture}
+                                          language={language}
+                                          isLight={isLight}
+                                          emptyReason={liveEmptyReason(globalIndex)}
+                                        />
+                                      </div>
+                                    </td>
                                     {/* The delete action floats over the last
                                         cell instead of owning a column of its
                                         own, so the grid stays fixed. The cell
@@ -5968,7 +6361,13 @@ export default function App() {
                                 : "bg-slate-800 border-slate-700 text-good"
                             }`}
                           >
-                            {leagueName}
+                            <LeagueNameField
+                              leagueName={leagueName}
+                              isEditMode={isEditMode}
+                              isLight={isLight}
+                              language={language}
+                              onCommit={(next) => handleLeagueRename(scanSubTab, leagueName, next)}
+                            />
                           </div>
                           {entries.map(({ match: m, globalIndex }) => {
                             const cardInputBase = `min-w-0 rounded-lg border bg-transparent px-2.5 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-400 ${
@@ -6358,6 +6757,57 @@ export default function App() {
                                     )}
                                   </div>
                                 </div>
+
+                                {/* Live result for this fixture, if today's feed
+                                    carries it. Kept below the price grid so the
+                                    price cells stay two-up on a phone. A card
+                                    never appears for a row the linker could not
+                                    pair — an empty "no score" box reads like a
+                                    broken cell rather than a missing badge. */}
+                                {liveHits.hits.has(globalIndex) && (
+                                  <div
+                                    className={`mt-2 flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 ${
+                                      liveHits.hits.get(globalIndex)?.fixture.status === "live"
+                                        ? isLight
+                                          ? "border-red-200 bg-red-50"
+                                          : "border-red-500/30 bg-red-500/10"
+                                        : isLight
+                                        ? "border-slate-200 bg-slate-50"
+                                        : "border-slate-700/70 bg-slate-800/50"
+                                    }`}
+                                  >
+                                    <span
+                                      className={`inline-flex items-center gap-1 text-[10px] font-bold tracking-wide ${
+                                        liveHits.hits.get(globalIndex)?.fixture.status === "live"
+                                          ? "text-bad"
+                                          : isLight
+                                          ? "text-slate-500"
+                                          : "text-slate-400"
+                                      }`}
+                                    >
+                                      {liveHits.hits.get(globalIndex)?.fixture.status === "live" && (
+                                        <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
+                                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-60" />
+                                          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500" />
+                                        </span>
+                                      )}
+                                      {liveHits.hits.get(globalIndex)?.fixture.status === "live"
+                                        ? language === "mm"
+                                          ? "လက်ရှိ"
+                                          : "LIVE"
+                                        : language === "mm"
+                                        ? "ရလဒ်"
+                                        : "RESULT"}
+                                    </span>
+                                    <LiveResult
+                                      fixture={liveHits.hits.get(globalIndex)?.fixture}
+                                      language={language}
+                                      isLight={isLight}
+                                      variant="card"
+                                      emptyReason={liveEmptyReason(globalIndex)}
+                                    />
+                                  </div>
+                                )}
                               </div>
                             );
                           })}
@@ -6365,6 +6815,71 @@ export default function App() {
                       ))}
                     </div>
                   </div>
+
+                  {/* A dash in the Live column should never be a dead end. This
+                      list names every row the linker could not place and says
+                      which of the two causes it is, because only one of them is
+                      fixable from here: a club missing from the registry is
+                      taught once and every later sheet benefits, while an
+                      absent fixture simply has no score to show today. */}
+                  {liveDay && liveHits.reasons.size > 0 && (
+                    <div
+                      className={`mt-4 rounded-2xl border p-4 ${
+                        isLight ? "border-slate-200 bg-slate-50" : "border-slate-700/70 bg-slate-900/60"
+                      }`}
+                    >
+                      <div
+                        className={`flex items-center justify-between gap-2 text-sm font-bold ${
+                          isLight ? "text-slate-800" : "text-slate-100"
+                        }`}
+                      >
+                        <span>
+                          {language === "mm"
+                            ? `ရလဒ် မရသေးသော ပွဲ ${liveHits.reasons.size} ပွဲ`
+                            : `${liveHits.reasons.size} rows without a result`}
+                        </span>
+                        <span className={`text-xs font-normal ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                          {language === "mm" ? "အကြောင်းရင်း" : "Reason"}
+                        </span>
+                      </div>
+                      <ul className="mt-2 space-y-1.5">
+                        {currentScannedList.map((row, index) => {
+                          const reason = liveHits.reasons.get(index);
+                          if (!reason) return null;
+                          return (
+                            <li
+                              key={`miss-${index}`}
+                              className={`flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs ${
+                                isLight ? "text-slate-700" : "text-slate-300"
+                              }`}
+                            >
+                              <span className="min-w-0">
+                                <span className="font-semibold">{row.homeTeam || "—"}</span>
+                                <span className="opacity-50"> v </span>
+                                <span className="font-semibold">{row.awayTeam || "—"}</span>
+                                <span className={`ml-2 ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                                  {row.league}
+                                </span>
+                              </span>
+                              <span
+                                className={
+                                  reason === "registry"
+                                    ? isLight
+                                      ? "text-amber-700"
+                                      : "text-amber-400"
+                                    : isLight
+                                    ? "text-slate-500"
+                                    : "text-slate-400"
+                                }
+                              >
+                                {liveEmptyReason(index)}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  )}
 
                   {/* Proceed to Compare Button */}
                   <div className="flex justify-center pt-4">

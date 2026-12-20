@@ -171,7 +171,18 @@ export function mergeTeamRegistry(
       insertIdx = group.teams.findIndex((t) => registryKey(t.name) === origKey);
     }
 
-    const entry: TeamName = { name: teamName, aliases: cleanAliases };
+    // An override that carries no aliases is a rename, not an erasure. Losing the
+    // English spellings here is what once left a club unable to match the live
+    // feed at all, because the registry is the only bridge between a Burmese
+    // sheet name and an English fixture: "RB လစ်ဇီ" with no "RB Leipzig" beside
+    // it can never find its own match. Renaming therefore keeps whatever the
+    // base (or an earlier override) already knew, and only an explicit alias
+    // list replaces it.
+    const previous = insertIdx >= 0 ? group.teams[insertIdx].aliases : [];
+    const entry: TeamName = {
+      name: teamName,
+      aliases: cleanAliases.length > 0 ? cleanAliases : [...previous],
+    };
     if (insertIdx >= 0) {
       group.teams[insertIdx] = entry;
       // Remove any stray duplicate matching targetKey or origKey outside insertIdx.

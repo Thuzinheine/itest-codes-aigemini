@@ -1,0 +1,610 @@
+/**
+ * Links a scanned odds row to its live fixture.
+ *
+ * The scanned sheet prints Burmese short names ("ဘရိုက်တန်", "အာဆင်နယ်") while
+ * the live feed prints English club names ("Brighton & Hove Albion", "Arsenal").
+ * The only bridge between the two is the team-name registry, which already
+ * stores both spellings, so a row is linked through the registry rather than by
+ * guessing from the Burmese text.
+ *
+ * The feed also carries youth, women's and reserve sides under very similar
+ * names — "Brentford U18", "Brighton W", "Hoffenheim II" — and those sit on the
+ * same day as the senior fixture. Without an explicit filter, "Brentford" would
+ * happily link to "Brentford U18 4-1 Crystal Palace U18", so the reserve and
+ * women's sides are rejected before any name comparison runs.
+ */
+import { liveNameKey, liveTeamMatchesKeys } from "./liveTeamFilter";
+
+export interface ScannedFixtureLike {
+  league?: string;
+  homeTeam?: string;
+  awayTeam?: string;
+}
+
+export interface LiveTeamLike {
+  name: string;
+  score: number | null;
+}
+
+export interface LiveFixtureLike {
+  id: string;
+  leagueId: string;
+  status: string;
+  statusLabel: string;
+  minute: number | null;
+  kickoff: string | null;
+  home: LiveTeamLike;
+  away: LiveTeamLike;
+}
+
+export interface LiveLeagueLike {
+  id: string;
+  name: string;
+  country?: string;
+}
+
+export interface ScannedLeagueLike {
+  league: string;
+  leagueAliases?: string[];
+  teams: Array<{ name: string; aliases?: string[] }>;
+}
+
+/**
+ * A live fixture matched to one scanned row. `confidence` says how the pair was
+ * established, so the UI can stay quiet when the link is only probable.
+ */
+export interface LiveFixtureHit<T extends LiveFixtureLike = LiveFixtureLike> {
+  fixture: T;
+  confidence: "exact" | "alias" | "guess";
+}
+
+/**
+ * Names that mean "not the senior side". Checked as whole words so a club whose
+ * real name ends in a single letter is not accidentally dropped.
+ */
+const NON_SENIOR_PATTERNS: RegExp[] = [
+  /\bU-?\d{2}\b/i, // U18, U-21
+  /\bU\d{2}\b/i,
+  /\bwomen\b/i,
+  /\bwomens\b/i,
+  /\bacademy\b/i,
+  /\breserves?\b/i,
+  /\byouth\b/i,
+  /\bprimavera\b/i,
+  /\bjuvenil\b/i,
+  /\bfemenino\b/i,
+  /\bfeminine\b/i,
+  /\bfrauen\b/i,
+  /\bwomen's\b/i,
+  /\sW$/i, // the feed's own shorthand for a women's side
+  /\sII$/i, // reserve side
+  /\sB$/i, // reserve side
+];
+
+/** True when the feed entry is a youth, women's or reserve side. */
+export function isNonSeniorFixture(fixture: LiveFixtureLike): boolean {
+  for (const name of [fixture?.home?.name, fixture?.away?.name]) {
+    const value = String(name ?? "").trim();
+    if (!value) continue;
+    if (NON_SENIOR_PATTERNS.some((pattern) => pattern.test(value))) return true;
+  }
+  return false;
+}
+
+/** Registry spelling → every name the live feed might use for that club. */
+export interface TeamNameIndex {
+  /** Registry canonical name, e.g. "ဘရိုက်တန်". */
+  burmese: string;
+  /** English names the feed may print, e.g. "Brighton & Hove Albion". */
+  english: string[];
+  /** Registry league, e.g. "England Premier League". */
+  league: string;
+  /**
+   * True when two different registry clubs claim the same spelling — usually
+   * short forms such as "ယူနိုက်တက်". Such an entry can still link by name, but
+   * its league may not be used to refuse a fixture, because nobody can say
+   * which of the two clubs the sheet meant.
+   */
+  ambiguous?: boolean;
+}
+
+/**
+ * Builds a lookup from any spelling the registry knows (Burmese or English) to
+ * the club's English names, which is what the live feed answers with.
+ */
+export function buildLiveTeamNameIndex(
+  registry: ScannedLeagueLike[]
+): Map<string, TeamNameIndex> {
+  const index = new Map<string, TeamNameIndex>();
+  for (const group of Array.isArray(registry) ? registry : []) {
+    for (const team of group?.teams ?? []) {
+      const name = String(team?.name ?? "").trim();
+      if (!name) continue;
+      const aliases = Array.isArray(team?.aliases) ? team.aliases.map(String) : [];
+      const english = [name, ...aliases].filter((value) => /[a-z]/i.test(value));
+      if (english.length === 0) continue;
+      const entry: TeamNameIndex = { burmese: name, english, league: String(group?.league ?? "") };
+      for (const spelling of [name, ...aliases]) {
+        const key = liveNameKey(spelling);
+        if (!key) continue;
+        // First writer wins: the registry is ordered best-first, and a later
+        // duplicate spelling must not steal a club from its correct owner. The
+        // loser is recorded as ambiguity rather than dropped, so a shared short
+        // name can never be used as proof of a league.
+        const held = index.get(key);
+        if (held) {
+          held.ambiguous = true;
+          entry.ambiguous = true;
+          continue;
+        }
+        index.set(key, entry);
+      }
+    }
+  }
+  return index;
+}
+
+/**
+ * Competition names spell a division two ways — "First Division" and
+ * "1st Division", "Second" and "2" — so both are folded to the same digit
+ * before anything is compared.
+ */
+const ORDINAL_TOKENS: Record<string, string> = {
+  first: "1",
+  "1st": "1",
+  second: "2",
+  "2nd": "2",
+  third: "3",
+  "3rd": "3",
+  fourth: "4",
+  "4th": "4",
+};
+
+/**
+ * League signature the feed and the registry share. The feed splits a
+ * competition into `country` + `name` ("England" + "Premier League") while the
+ * registry writes one string ("England Premier League"), so both sides are
+ * keyed as country-then-competition.
+ */
+function leagueSignature(text?: string): string {
+  return liveNameKey(String(text ?? "").replace(/\b(and|&)\b/gi, " "))
+    .split(" ")
+    .map((token) => ORDINAL_TOKENS[token] ?? token)
+    .join(" ");
+}
+
+function liveLeagueSignature(league?: LiveLeagueLike): string {
+  if (!league) return "";
+  return leagueSignature(`${league.country ?? ""} ${league.name ?? ""}`);
+}
+
+/** The division numbers a signature carries, e.g. "germany bundesliga 2" → "2". */
+function divisionTokens(signature: string): string {
+  return signature
+    .split(" ")
+    .filter((token) => /^\d+$/.test(token))
+    .sort()
+    .join(",");
+}
+
+/**
+ * Whether two competition signatures name the same competition.
+ *
+ * The registry and the feed are written by different people, so the same league
+ * arrives with a different spacing ("LaLiga 2" / "La Liga 2"), a different word
+ * order ("2. Bundesliga" / "Bundesliga 2") or a different country spelling
+ * ("Turkiye" / "Turkey"). Equality therefore means "recognisably one league",
+ * not "identical string".
+ *
+ * A division number, however, is binding: "La Liga" and "La Liga 2" are two
+ * competitions, and no amount of string similarity may merge them.
+ */
+export function leaguesLikelySame(a?: string, b?: string): boolean {
+  const left = leagueSignature(a);
+  const right = leagueSignature(b);
+  if (!left || !right) return false;
+  if (left === right) return true;
+  if (left.replace(/ /g, "") === right.replace(/ /g, "")) return true;
+  const sorted = (value: string) => value.split(" ").sort().join(" ");
+  if (sorted(left) === sorted(right)) return true;
+  if (divisionTokens(left) !== divisionTokens(right)) return false;
+  if (nameSimilarity(left, right) >= 0.82) return true;
+  // One side sometimes prefixes the country as an adjective as well: the
+  // registry files "Belgium Pro League" while the feed says "Belgian Pro
+  // League". A single extra word may only be forgiven when that word is a
+  // nationality, because any other extra word ("North", "Women", "Play-off")
+  // marks a different competition.
+  return differsByOneDemonym(left, right);
+}
+
+/** Nationality adjectives that merely repeat a competition's country. */
+const DEMONYMS = new Set([
+  "albanian", "algerian", "american", "argentine", "argentinian", "australian",
+  "austrian", "azerbaijani", "belgian", "bosnian", "brazilian", "bulgarian",
+  "chinese", "croatian", "cypriot", "czech", "danish", "dutch", "egyptian",
+  "english", "estonian", "finnish", "french", "german", "greek", "hungarian",
+  "icelandic", "indian", "indonesian", "iranian", "irish", "israeli", "italian",
+  "japanese", "korean", "latvian", "lithuanian", "mexican", "moldovan",
+  "moroccan", "nigerian", "norwegian", "polish", "portuguese", "romanian",
+  "russian", "scottish", "serbian", "slovak", "slovenian", "spanish", "swedish",
+  "swiss", "tunisian", "turkish", "ukrainian", "uruguayan", "welsh",
+]);
+
+function differsByOneDemonym(left: string, right: string): boolean {
+  const a = left.split(" ");
+  const b = right.split(" ");
+  if (Math.abs(a.length - b.length) !== 1) return false;
+  const [short, long] = a.length < b.length ? [a, b] : [b, a];
+  const extra = long.filter((token) => !short.includes(token));
+  return extra.length === 1 && DEMONYMS.has(extra[0]);
+}
+
+/**
+ * How close two competition names are, 0 to 1.
+ *
+ * OCR does not usually lose a league completely: it swaps a syllable and keeps
+ * the shape ("အော်တလံ စီးရီးအေ" for "အီတလီ စီးရီးအေ", "စင်နီ လာလီဂါ" for
+ * "စပိန် လာလီဂါ"). Comparing the two words-as-written catches that, where an
+ * exact string compare throws the fixture away.
+ */
+function nameSimilarity(a: string, b: string): number {
+  const left = liveNameKey(a);
+  const right = liveNameKey(b);
+  if (!left || !right) return 0;
+  if (left === right) return 1;
+  const distance = editDistance(left, right);
+  const longest = Math.max(left.length, right.length);
+  return longest === 0 ? 0 : Math.max(0, 1 - distance / longest);
+}
+
+/** Plain Levenshtein over code units; league names are short, so this is cheap. */
+function editDistance(a: string, b: string): number {
+  const rows = a.length + 1;
+  const cols = b.length + 1;
+  let previous = Array.from({ length: cols }, (_, i) => i);
+  for (let i = 1; i < rows; i++) {
+    const current = [i];
+    for (let j = 1; j < cols; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost);
+    }
+    previous = current;
+  }
+  return previous[cols - 1];
+}
+
+/**
+ * A row's league as the feed would write it.
+ *
+ * An exact registry alias is an exact answer. When OCR only grazed a syllable
+ * ("စင်နီ လာလီဂါ" for "စပိန် လာလီဂါ") the closest known spelling is offered,
+ * but only as a hint: a guessed league ranks two fixtures and never vetoes one,
+ * because "စပိန် လာလီ - 2" is one syllable from the first division as well.
+ */
+export function resolveRowLeague(
+  rowLeague: string | undefined,
+  leagueIndex: Map<string, string>
+): { signature: string; confident: boolean } {
+  const raw = String(rowLeague ?? "").trim();
+  if (!raw) return { signature: "", confident: false };
+
+  const key = liveNameKey(raw);
+  const exact = leagueIndex.get(key);
+  if (exact) return { signature: exact, confident: true };
+
+  // Compare against every spelling the registry stores — including the Burmese
+  // ones — so a grazed syllable still lands on the right competition. Comparing
+  // against the English signatures alone would fail across scripts.
+  //
+  // A trailing division number is decisive: the sheet's "စပိန် လာလီ - 2" is
+  // one syllable from the first division but the "2" makes it La Liga 2, and a
+  // hint that names the wrong division is worse than no hint at all.
+  const wantedDivision = divisionTokens(liveNameKey(raw));
+  let bestSignature = "";
+  let bestScore = 0;
+  for (const [spelling, signature] of leagueIndex) {
+    if (!signature) continue;
+    if (wantedDivision && divisionTokens(spelling) !== wantedDivision) continue;
+    const score = nameSimilarity(key, spelling);
+    if (score > bestScore) {
+      bestScore = score;
+      bestSignature = signature;
+    }
+  }
+  if (bestSignature && bestScore >= 0.7) return { signature: bestSignature, confident: false };
+
+  return { signature: leagueSignature(raw), confident: false };
+}
+
+/**
+ * The sheet names a competition in Burmese ("အီတလီ စီးရီးအေ") while the feed
+ * answers in English ("Italy" + "Serie A"). The registry already holds both, so
+ * every alias — including the English league name — is mapped back to one
+ * English signature before the two sides are compared.
+ */
+export function buildLiveLeagueIndex(registry: ScannedLeagueLike[]): Map<string, string> {
+  const index = new Map<string, string>();
+  for (const group of Array.isArray(registry) ? registry : []) {
+    const canonical = String(group?.league ?? "").trim();
+    if (!canonical) continue;
+    const signature = leagueSignature(canonical);
+    for (const spelling of [canonical, ...(group?.leagueAliases ?? [])]) {
+      const key = liveNameKey(String(spelling ?? ""));
+      if (key && !index.has(key)) index.set(key, signature);
+    }
+  }
+  return index;
+}
+
+/**
+ * Ranks how well one live name matches a club's known spellings.
+ * 3 = the feed prints a registry spelling exactly, 2 = only some words match,
+ * 0 = unrelated.
+ */
+function nameScore(liveName: string | undefined, names: string[]): number {
+  if (!liveName || names.length === 0) return 0;
+  const key = liveNameKey(liveName);
+  if (!key) return 0;
+  if (names.some((name) => liveNameKey(name) === key)) return 3;
+  if (liveTeamMatchesKeys(liveName, names)) return 2;
+  return 0;
+}
+
+export interface LinkOptions<T extends LiveFixtureLike> {
+  rows: ScannedFixtureLike[];
+  registry: ScannedLeagueLike[];
+  /** Fixtures of the day the reader is looking at, already normalised. */
+  fixtures: T[];
+  /** Leagues of those fixtures, so a country can be checked. */
+  leagues?: LiveLeagueLike[];
+}
+
+export interface LinkResult<T extends LiveFixtureLike = LiveFixtureLike> {
+  /** Scanned row index → the live fixture that belongs to it. */
+  hits: Map<number, LiveFixtureHit<T>>;
+  /** Scanned row indices whose clubs are not in the registry at all. */
+  unresolved: number[];
+  /**
+   * Why a row was left without a score, so a dash can explain itself:
+   * `registry` = a club name the registry does not know yet,
+   * `no-fixture` = both clubs known but no senior fixture carried them today,
+   * `ambiguous` = the feed offered more than one equally good pairing.
+   */
+  reasons: Map<number, "registry" | "no-fixture" | "ambiguous">;
+}
+
+/**
+ * Pairs every scanned row with at most one live fixture.
+ *
+ * A pair is only accepted when both clubs match and the league agrees, either
+ * because the row's own spelling already equals the feed's league or because
+ * the registry knows that competition's English name. When two fixtures score
+ * the same the row is left unlinked rather than guessed — a wrong score next to
+ * the right odds is worse than no score at all.
+ */
+export function linkScannedFixtures<T extends LiveFixtureLike>(
+  options: LinkOptions<T>
+): LinkResult<T> {
+  const { rows, registry, fixtures } = options;
+  const leagueById = new Map<string, LiveLeagueLike>();
+  for (const league of options.leagues ?? []) leagueById.set(league.id, league);
+  const leagueIndex = buildLiveLeagueIndex(registry);
+
+  const nameIndex = buildLiveTeamNameIndex(registry);
+  const senior = (Array.isArray(fixtures) ? fixtures : []).filter(
+    (fixture) => !isNonSeniorFixture(fixture)
+  );
+
+  const hits = new Map<number, LiveFixtureHit<T>>();
+  const unresolved: number[] = [];
+  const reasons: Map<number, "registry" | "no-fixture" | "ambiguous"> = new Map();
+
+  rows.forEach((row, index) => {
+    const home = nameIndex.get(liveNameKey(row.homeTeam));
+    const away = nameIndex.get(liveNameKey(row.awayTeam));
+    if (!home || !away) {
+      unresolved.push(index);
+      reasons.set(index, "registry");
+      return;
+    }
+    // The sheet's league, translated to the feed's English signature. A registry
+    // alias is trusted outright. An OCR-grazed spelling is pulled back to the
+    // nearest known competition but is never allowed to veto, because
+    // "အော်တလံ စီးရီးအေ" (Italy) looks nothing like its true name to a string
+    // compare while the two clubs are unambiguous. A guess also earns no bonus:
+    // it must not be the reason a near-tie is decided in favour of one fixture.
+    const resolved = resolveRowLeague(row.league, leagueIndex);
+    const rowLeague = resolved.signature;
+
+    let best: { fixture: T; score: number } | null = null;
+    let runnerUp = 0;
+
+    for (const fixture of senior) {
+      const homeScore = nameScore(fixture.home?.name, home.english);
+      const awayScore = nameScore(fixture.away?.name, away.english);
+      if (!homeScore || !awayScore) continue;
+
+      const leagueKey = liveLeagueSignature(leagueById.get(fixture.leagueId));
+      const leagueAgrees =
+        resolved.confident && !!rowLeague && !!leagueKey && leaguesLikelySame(rowLeague, leagueKey);
+      // The registry knows not only which competition a club plays in, it knows
+      // when two clubs share one. When both sides of the row belong to the same
+      // registry league and the fixture sits in another competition the two
+      // spellings really are different, so the pair is refused. When the registry
+      // files the clubs in different groups — a cup tie pairing a first- and a
+      // second-division side — no comparison is possible and nothing is refused,
+      // because the competition genuinely belongs to neither group. A club whose
+      // short name is shared by two registry entries has no trustworthy league at
+      // all, so it also withholds the veto.
+      //
+      // The comparison is by competition, not by string: "Spain La Liga 2" and
+      // the feed's "Spain LaLiga 2" are one division, while "La Liga" and "La
+      // Liga 2" never merge.
+      const sameRegistryLeague =
+        !!home.league &&
+        !!away.league &&
+        home.league === away.league &&
+        !home.ambiguous &&
+        !away.ambiguous;
+      const registryDisagrees =
+        sameRegistryLeague && !!leagueKey && !leaguesLikelySame(home.league, leagueKey);
+      if (registryDisagrees) continue;
+
+      const score = homeScore * 10 + awayScore * 10 + (leagueAgrees ? 5 : 0);
+      if (!best || score > best.score) {
+        runnerUp = best ? best.score : 0;
+        best = { fixture, score };
+      } else if (score > runnerUp) {
+        runnerUp = score;
+      }
+    }
+
+    if (!best) {
+      reasons.set(index, "no-fixture");
+      return;
+    }
+    if (best.score <= runnerUp) {
+      reasons.set(index, "ambiguous");
+      return;
+    }
+
+    const fixture = best.fixture;
+    const exact =
+      liveNameKey(fixture.home.name) === liveNameKey(home.english[0]) &&
+      liveNameKey(fixture.away.name) === liveNameKey(away.english[0]);
+    hits.set(index, { fixture, confidence: exact ? "exact" : "alias" });
+  });
+
+  /**
+   * Second pass for the rows the exact pass could not place.
+   *
+   * OCR usually mangles one club of a pair, not both, and a club plays at most
+   * once per competition per matchday. So when one side is known exactly and the
+   * competition lists exactly one fixture containing that club, the opponent is
+   * determined by the calendar rather than by a letter-by-letter match: the sheet
+   * says "မန်စီးတီး v ဟူးစ်တီး" and the feed's only Manchester City match that
+   * day is "Manchester City 2-1 Hull City", so the right-hand club can only be
+   * Hull City.
+   *
+   * The rule refuses everything else. Two candidate fixtures, or a competition
+   * the row cannot be pinned to, still end in a dash: a wrongly paired score is
+   * worse than no score, and this pass must never become a plausible-looking
+   * guess.
+   */
+  rows.forEach((row, index) => {
+    if (reasons.get(index) !== "registry") return;
+    const home = nameIndex.get(liveNameKey(row.homeTeam));
+    const away = nameIndex.get(liveNameKey(row.awayTeam));
+    // Both unknown means nothing to anchor on, and both known means the exact
+    // pass already had its chance.
+    if (!!home === !!away) return;
+
+    const known = home ?? away;
+    if (!known) return;
+    const rowLeague = resolveRowLeague(row.league, leagueIndex).signature;
+    const inRowLeague = (fixture: T) =>
+      leaguesLikelySame(rowLeague, liveLeagueSignature(leagueById.get(fixture.leagueId))) ||
+      leaguesLikelySame(known.league, liveLeagueSignature(leagueById.get(fixture.leagueId)));
+
+    const candidates: T[] = [];
+    for (const fixture of senior) {
+      if (!inRowLeague(fixture)) continue;
+      const side = home ? fixture.home?.name : fixture.away?.name;
+      // Exact or partial token credit both count here: the anchor only has to be
+      // recognisable, because the uniqueness of the fixture does the real work.
+      if (nameScore(side, known.english) >= 2) candidates.push(fixture);
+    }
+    if (candidates.length !== 1) return;
+
+    hits.set(index, { fixture: candidates[0], confidence: "guess" });
+    reasons.delete(index);
+    const at = unresolved.indexOf(index);
+    if (at >= 0) unresolved.splice(at, 1);
+  });
+
+  return { hits, unresolved, reasons };
+}
+
+/**
+ * What to print in the Live column: the score once play has started, the
+ * kick-off clock before it, and a short state word otherwise.
+ *
+ * `clock` and `winner` are extras the UI needs but the score line itself does
+ * not: a fixture that has not kicked off reads better as "vs · 7:00 PM" than as
+ * a clock in the score's place, and a finished match can dim the side that lost.
+ */
+export function describeLiveFixture(
+  fixture: LiveFixtureLike | null | undefined,
+  language: "mm" | "en"
+): {
+  score: string;
+  state: string;
+  tone: "live" | "done" | "wait" | "other";
+  clock: string;
+  winner: "home" | "away" | "draw" | null;
+} {
+  if (!fixture) {
+    return { score: "", state: "", tone: "other", clock: "", winner: null };
+  }
+  const home = fixture.home?.score;
+  const away = fixture.away?.score;
+  const hasScore = typeof home === "number" && typeof away === "number";
+  const score = hasScore ? `${home} - ${away}` : "";
+  const clock = kickoffClock(fixture.kickoff);
+
+  const winner: "home" | "away" | "draw" | null =
+    fixture.status === "finished" && hasScore
+      ? home > away
+        ? "home"
+        : away > home
+        ? "away"
+        : "draw"
+      : null;
+
+  if (fixture.status === "live") {
+    return {
+      score: score || "0 - 0",
+      state: fixture.statusLabel || "LIVE",
+      tone: "live",
+      clock,
+      winner: null,
+    };
+  }
+  if (fixture.status === "finished") {
+    return {
+      score: score || "-",
+      state: language === "mm" ? "ပြီး" : "FT",
+      tone: "done",
+      clock,
+      winner,
+    };
+  }
+  if (fixture.status === "scheduled") {
+    return {
+      score: score || clock,
+      state: language === "mm" ? "မစ" : "NS",
+      tone: "wait",
+      clock,
+      winner: null,
+    };
+  }
+  return {
+    score: score || "",
+    state: fixture.statusLabel || "",
+    tone: "other",
+    clock,
+    winner: null,
+  };
+}
+
+/** `2026-12-20T19:00:00Z` → "7:00 PM" in the reader's own clock. */
+function kickoffClock(iso: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const hours = date.getHours();
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  const suffix = hours >= 12 ? "PM" : "AM";
+  const hour12 = hours % 12 || 12;
+  return `${hour12}:${minutes} ${suffix}`;
+}

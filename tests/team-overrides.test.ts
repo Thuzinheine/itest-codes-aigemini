@@ -149,4 +149,53 @@ describe("team-overrides", () => {
       ["ဘိုချမ်", "မစ့်ဖေါ်လီ"]
     );
   });
+
+  it("keeps the English aliases when a rename sends none", () => {
+    const leagues: LeagueTeamNames[] = [
+      {
+        league: "Germany Bundesliga",
+        leagueAliases: ["ဂျာမနီ ဘွန်ဒက်လီဂါ - 1"],
+        teams: [{ name: "RB လစ်ဇီ", aliases: ["RB Leipzig", "Leipzig"] }],
+      },
+    ];
+    const merged = mergeTeamRegistry(leagues, [
+      {
+        id: "ov_r1",
+        ownerId: "u1",
+        action: "upsert",
+        league: "ဂျာမနီ ဘွန်ဒက်လီဂါ - 1",
+        teamName: "RB လစ်ဇီ",
+        originalName: "",
+        aliases: [],
+        updatedAtMs: 100,
+      },
+    ]);
+    // The live feed only answers in English, so a rename that drops the Latin
+    // aliases would make the club permanently unlinkable.
+    assert.deepEqual(merged[0].teams[0].aliases, ["RB Leipzig", "Leipzig"]);
+  });
+
+  it("replaces the aliases when the override supplies its own", () => {
+    const leagues: LeagueTeamNames[] = [
+      {
+        league: "England Premier League",
+        leagueAliases: ["အင်္ဂလန် ပရီးမီးယားလိဂ်"],
+        teams: [{ name: "ဟားလ်စီးတီး", aliases: ["Hull City"] }],
+      },
+    ];
+    const merged = mergeTeamRegistry(leagues, [
+      {
+        id: "ov_h1",
+        ownerId: "u1",
+        action: "upsert",
+        league: "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+        teamName: "ဟူးစီးတီး",
+        originalName: "ဟားလ်စီးတီး",
+        aliases: ["Hull City", "Hull"],
+        updatedAtMs: 100,
+      },
+    ]);
+    assert.equal(merged[0].teams[0].name, "ဟူးစီးတီး");
+    assert.deepEqual(merged[0].teams[0].aliases, ["Hull City", "Hull"]);
+  });
 });

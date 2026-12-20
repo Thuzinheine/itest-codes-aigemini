@@ -1,0 +1,350 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import {
+  buildLiveLeagueIndex,
+  buildLiveTeamNameIndex,
+  describeLiveFixture,
+  isNonSeniorFixture,
+  leaguesLikelySame,
+  linkScannedFixtures,
+  resolveRowLeague,
+  type LiveFixtureLike,
+  type ScannedLeagueLike,
+} from "../src/lib/liveFixtureLink.ts";
+
+const registry: ScannedLeagueLike[] = [
+  {
+    league: "England Premier League",
+    leagueAliases: ["အင်္ဂလန် ပရီးမီးယားလိဂ်"],
+    teams: [
+      { name: "ဘရိုက်တန်", aliases: ["Brighton & Hove Albion", "Brighton"] },
+      { name: "အစ်ပွစ်ချ်", aliases: ["Ipswich Town", "Ipswich"] },
+      { name: "အာဆင်နယ်", aliases: ["Arsenal"] },
+      { name: "မန်ချက်စတာ ယူနိုက်တက်", aliases: ["Manchester United", "Man Utd"] },
+      { name: "ဘရန့်ဖို့ဒ်", aliases: ["Brentford", "Brentford FC"] },
+      { name: "နယူးကာဆယ် ယူနိုက်တက်", aliases: ["Newcastle United"] },
+    ],
+  },
+  {
+    league: "Italy Serie A",
+    leagueAliases: ["အီတလီ စီးရီးအေ"],
+    teams: [
+      { name: "တိုရီနို", aliases: ["Torino"] },
+      { name: "ကယ်ဂလီယာရီ", aliases: ["Cagliari"] },
+    ],
+  },
+];
+
+const leagues = [
+  { id: "epl", name: "Premier League", country: "England" },
+  { id: "seriea", name: "Serie A", country: "Italy" },
+  { id: "epl2", name: "Premier League 2", country: "England" },
+];
+
+const fixture = (over: Partial<LiveFixtureLike> = {}): LiveFixtureLike => ({
+  id: "1",
+  leagueId: "epl",
+  status: "finished",
+  statusLabel: "FT",
+  minute: null,
+  kickoff: "2026-12-20T12:00:00.000Z",
+  home: { name: "Brighton & Hove Albion", score: 1 },
+  away: { name: "Ipswich Town", score: 0 },
+  ...over,
+});
+
+describe("isNonSeniorFixture", () => {
+  it("rejects youth, women's and reserve sides", () => {
+    assert.equal(isNonSeniorFixture(fixture({ home: { name: "Fulham U18", score: 1 } })), true);
+    assert.equal(isNonSeniorFixture(fixture({ home: { name: "Brighton W", score: 1 } })), true);
+    assert.equal(isNonSeniorFixture(fixture({ away: { name: "Hoffenheim II", score: 0 } })), true);
+    assert.equal(isNonSeniorFixture(fixture({ home: { name: "Chelsea Academy", score: 1 } })), true);
+  });
+
+  it("keeps the senior fixture", () => {
+    assert.equal(isNonSeniorFixture(fixture()), false);
+  });
+});
+
+describe("buildLiveTeamNameIndex", () => {
+  it("finds a club by its Burmese name and by its English alias", () => {
+    const index = buildLiveTeamNameIndex(registry);
+    const byBurmese = index.get("ဘရိုက်တန်");
+    const byEnglish = index.get("brighton hove albion");
+    assert.equal(byBurmese?.english.includes("Brighton & Hove Albion"), true);
+    assert.equal(byEnglish?.burmese, "ဘရိုက်တန်");
+  });
+
+  it("ignores a team that has no English spelling to match the feed on", () => {
+    const index = buildLiveTeamNameIndex([
+      { league: "Test", teams: [{ name: "လက်ဖက်", aliases: [] }] },
+    ]);
+    assert.equal(index.size, 0);
+  });
+});
+
+describe("linkScannedFixtures", () => {
+  it("links a Burmese row to its English live fixture", () => {
+    const { hits } = linkScannedFixtures({
+      rows: [{ league: "အင်္ဂလန် ပရီးမီးယားလိဂ်", homeTeam: "ဘရိုက်တန်", awayTeam: "အစ်ပွစ်ချ်" }],
+      registry,
+      fixtures: [fixture()],
+      leagues,
+    });
+    assert.equal(hits.get(0)?.fixture.home.name, "Brighton & Hove Albion");
+    assert.equal(hits.get(0)?.confidence, "exact");
+  });
+
+  it("does not link a senior row to its U18 fixture on the same day", () => {
+    const { hits } = linkScannedFixtures({
+      rows: [{ league: "အင်္ဂလန် ပရီးမီးယားလိဂ်", homeTeam: "ဘရန့်ဖို့ဒ်", awayTeam: "နယူးကာဆယ် ယူနိုက်တက်" }],
+      registry,
+      fixtures: [
+        fixture({ id: "2", leagueId: "epl2", home: { name: "Brentford U18", score: 4 }, away: { name: "Crystal Palace U18", score: 1 } }),
+        fixture({ id: "3", home: { name: "Brentford", score: 1 }, away: { name: "Newcastle United", score: 4 } }),
+      ],
+      leagues,
+    });
+    assert.equal(hits.get(0)?.fixture.id, "3");
+  });
+
+  it("skips a fixture whose competition disagrees with the row's league", () => {
+    const { hits } = linkScannedFixtures({
+      rows: [{ league: "အီတလီ စီးရီးအေ", homeTeam: "တိုရီနို", awayTeam: "ကယ်ဂလီယာရီ" }],
+      registry,
+      fixtures: [
+        fixture({ id: "9", leagueId: "epl", home: { name: "Torino", score: 0 }, away: { name: "Cagliari", score: 0 } }),
+      ],
+      leagues,
+    });
+    assert.equal(hits.size, 0);
+  });
+
+  it("links an OCR-mangled league spelling when only one fixture carries the clubs", () => {
+    const { hits } = linkScannedFixtures({
+      // The sheet misread Italy as "အော်တလံ စီးရီးအေ"; no registry alias says
+      // that, so the league may rank but never veto.
+      rows: [{ league: "အော်တလံ စီးရီးအေ", homeTeam: "တိုရီနို", awayTeam: "ကယ်ဂလီယာရီ" }],
+      registry,
+      fixtures: [
+        fixture({ id: "9", leagueId: "seriea", home: { name: "Torino", score: 2 }, away: { name: "Cagliari", score: 1 } }),
+      ],
+      leagues,
+    });
+    assert.equal(hits.get(0)?.fixture.id, "9");
+  });
+
+  it("recovers a league name OCR grazed on one syllable", () => {
+    const index = buildLiveLeagueIndex(registry);
+    assert.deepEqual(resolveRowLeague("အီတလီ စီးရီးအေ", index), {
+      signature: "italy serie a",
+      confident: true,
+    });
+
+    const grazed = resolveRowLeague("အော်တလံ စီးရီးအေ", index);
+    assert.equal(grazed.signature, "italy serie a");
+    // Guessed, so it may rank two fixtures but must never veto one.
+    assert.equal(grazed.confident, false);
+  });
+
+  it("treats two spellings of one competition as the same league", () => {
+    assert.equal(leaguesLikelySame("Spain La Liga 2", "Spain LaLiga 2"), true);
+    assert.equal(leaguesLikelySame("Germany Bundesliga 2", "Germany 2. Bundesliga"), true);
+    assert.equal(leaguesLikelySame("Turkey Super Lig", "Turkiye Süper Lig"), true);
+    assert.equal(leaguesLikelySame("England Championship", "England Championship"), true);
+  });
+
+  it("forgives a nationality the feed spells out", () => {
+    assert.equal(leaguesLikelySame("Belgium Pro League", "Belgium Belgian Pro League"), true);
+    assert.equal(leaguesLikelySame("Netherlands Eredivisie", "Netherlands Dutch Eredivisie"), true);
+    // A word that is not a nationality marks a different competition.
+    assert.equal(leaguesLikelySame("England Championship", "England Championship North"), false);
+    assert.equal(leaguesLikelySame("Netherlands Eredivisie", "Netherlands Women's Eredivisie"), false);
+  });
+
+  it("never merges two divisions of one competition", () => {
+    assert.equal(leaguesLikelySame("Spain La Liga", "Spain LaLiga 2"), false);
+    assert.equal(leaguesLikelySame("Germany Bundesliga", "Germany 2. Bundesliga"), false);
+    assert.equal(leaguesLikelySame("England Premier League", "England Premier League 2"), false);
+  });
+
+  it("does not invent a league it has no business knowing", () => {
+    const index = buildLiveLeagueIndex(registry);
+    const unknown = resolveRowLeague("ဘရာဇီး ပထမတန်း", index);
+    assert.equal(unknown.confident, false);
+  });
+
+  it("refuses the fixture whose competition the registry contradicts", () => {
+    const { hits } = linkScannedFixtures({
+      rows: [{ league: "စင်နီ လာလီဂါ", homeTeam: "တိုရီနို", awayTeam: "ကယ်ဂလီယာရီ" }],
+      registry,
+      fixtures: [
+        fixture({ id: "a", leagueId: "epl", home: { name: "Torino", score: 0 }, away: { name: "Cagliari", score: 0 } }),
+        fixture({ id: "b", leagueId: "seriea", home: { name: "Torino", score: 3 }, away: { name: "Cagliari", score: 1 } }),
+      ],
+      leagues,
+    });
+    // Both clubs belong to Italy Serie A in the registry, so the Premier League
+    // pairing is a different competition and is refused; the surviving fixture
+    // is then unambiguous.
+    assert.equal(hits.get(0)?.fixture.id, "b");
+  });
+
+  it("reports rows whose clubs are not in the registry", () => {
+    const { hits, unresolved, reasons } = linkScannedFixtures({
+      rows: [{ league: "အင်္ဂလန် ပရီးမီးယားလိဂ်", homeTeam: "အစ်ဝှစ်", awayTeam: "မန်ယူ" }],
+      registry,
+      fixtures: [fixture()],
+      leagues,
+    });
+    assert.equal(hits.size, 0);
+    assert.deepEqual(unresolved, [0]);
+    assert.equal(reasons.get(0), "registry");
+  });
+
+  it("tells a known club with no fixture apart from an unknown club", () => {
+    const { hits, unresolved, reasons } = linkScannedFixtures({
+      rows: [
+        { league: "အင်္ဂလန် ပရီးမီးယားလိဂ်", homeTeam: "အာဆင်နယ်", awayTeam: "မန်ချက်စတာ ယူနိုက်တက်" },
+      ],
+      registry,
+      fixtures: [fixture()],
+      leagues,
+    });
+    assert.equal(hits.size, 0);
+    assert.deepEqual(unresolved, []);
+    // Both clubs are known, so this row is teachable neither by a rename nor by
+    // an alias — the feed simply had no such match.
+    assert.equal(reasons.get(0), "no-fixture");
+  });
+
+  it("explains an equally good pair as ambiguous", () => {
+    const { reasons } = linkScannedFixtures({
+      rows: [{ league: "အင်္ဂလန် ပရီးမီးယားလိဂ်", homeTeam: "ဘရိုက်တန်", awayTeam: "အစ်ပွစ်ချ်" }],
+      registry,
+      fixtures: [fixture({ id: "a" }), fixture({ id: "b" })],
+      leagues,
+    });
+    assert.equal(reasons.get(0), "ambiguous");
+  });
+
+  it("recovers a mangled club when the other club plays only once", () => {
+    const { hits } = linkScannedFixtures({
+      // "ဘာစီလိုနာ" is not spelled in the registry test data; the opponent is.
+      rows: [{ league: "အင်္ဂလန် ပရီးမီးယားလိဂ်", homeTeam: "အာဆင်နယ်", awayTeam: "ဝူဗာဟမ်တန်" }],
+      registry,
+      fixtures: [
+        fixture({ id: "4", home: { name: "Arsenal", score: 2 }, away: { name: "Manchester United", score: 1 } }),
+        fixture({ id: "5", home: { name: "Brighton & Hove Albion", score: 0 }, away: { name: "Ipswich Town", score: 2 } }),
+      ],
+      leagues,
+    });
+    // Arsenal appears in exactly one Premier League fixture, so the opponent is
+    // settled by the calendar rather than by the unreadable spelling.
+    assert.equal(hits.get(0)?.fixture.id, "4");
+    assert.equal(hits.get(0)?.confidence, "guess");
+  });
+
+  it("keeps the dash when the known club appears more than once", () => {
+    const { hits, reasons } = linkScannedFixtures({
+      rows: [{ league: "အင်္ဂလန် ပရီးမီးယားလိဂ်", homeTeam: "အာဆင်နယ်", awayTeam: "ဝူဗာဟမ်တန်" }],
+      registry,
+      fixtures: [
+        fixture({ id: "4", home: { name: "Arsenal", score: 2 }, away: { name: "Manchester United", score: 1 } }),
+        fixture({ id: "5", home: { name: "Arsenal", score: null }, away: { name: "Ipswich Town", score: 2 } }),
+      ],
+      leagues,
+    });
+    // Two possible opponents: the rescue pass must not gamble on either.
+    assert.equal(hits.size, 0);
+    assert.equal(reasons.get(0), "registry");
+  });
+
+  it("links both clubs when only one is an exact registry name", () => {
+    const { hits } = linkScannedFixtures({
+      rows: [{ league: "အင်္ဂလန် ပရီးမီးယားလိဂ်", homeTeam: "အာဆင်နယ်", awayTeam: "မန်ချက်စတာ ယူနိုက်တက်" }],
+      registry,
+      fixtures: [
+        fixture({ id: "4", home: { name: "Arsenal", score: 2 }, away: { name: "Manchester United", score: 1 } }),
+      ],
+      leagues,
+    });
+    assert.equal(hits.get(0)?.fixture.id, "4");
+  });
+
+  it("leaves an ambiguous pair unlinked instead of picking one", () => {
+    const { hits } = linkScannedFixtures({
+      rows: [{ league: "အင်္ဂလန် ပရီးမီးယားလိဂ်", homeTeam: "ဘရိုက်တန်", awayTeam: "အစ်ပွစ်ချ်" }],
+      registry,
+      fixtures: [
+        fixture({ id: "a" }),
+        fixture({ id: "b" }),
+      ],
+      leagues,
+    });
+    assert.equal(hits.size, 0);
+  });
+});
+
+describe("describeLiveFixture", () => {
+  it("prints the score while live and the state label", () => {
+    const out = describeLiveFixture(
+      fixture({ status: "live", statusLabel: "63'", home: { name: "A", score: 2 }, away: { name: "B", score: 1 } }),
+      "mm"
+    );
+    assert.equal(out.score, "2 - 1");
+    assert.equal(out.state, "63'");
+    assert.equal(out.tone, "live");
+    assert.equal(out.winner, null);
+  });
+
+  it("prints the final score once finished", () => {
+    const out = describeLiveFixture(fixture({ status: "finished" }), "en");
+    assert.equal(out.score, "1 - 0");
+    assert.equal(out.state, "FT");
+    assert.equal(out.tone, "done");
+    assert.equal(out.winner, "home");
+  });
+
+  it("names the away winner and a draw", () => {
+    const away = describeLiveFixture(
+      fixture({
+        status: "finished",
+        home: { name: "A", score: 0 },
+        away: { name: "B", score: 2 },
+      }),
+      "en"
+    );
+    assert.equal(away.winner, "away");
+    const draw = describeLiveFixture(
+      fixture({
+        status: "finished",
+        home: { name: "A", score: 1 },
+        away: { name: "B", score: 1 },
+      }),
+      "en"
+    );
+    assert.equal(draw.winner, "draw");
+  });
+
+  it("shows a kick-off clock before play starts", () => {
+    const out = describeLiveFixture(
+      fixture({ status: "scheduled", home: { name: "A", score: null }, away: { name: "B", score: null } }),
+      "en"
+    );
+    assert.equal(out.tone, "wait");
+    assert.equal(out.state, "NS");
+    assert.match(out.score, /^\d{1,2}:\d{2} (AM|PM)$/);
+    assert.equal(out.clock, out.score);
+  });
+
+  it("says nothing when there is no fixture", () => {
+    assert.deepEqual(describeLiveFixture(null, "mm"), {
+      score: "",
+      state: "",
+      tone: "other",
+      clock: "",
+      winner: null,
+    });
+  });
+});
