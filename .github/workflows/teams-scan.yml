@@ -1,5 +1,8 @@
 name: Scan LiveScore team names
 
+# Reads a month of LiveScore fixtures and lists the clubs the registry has no
+# English alias for yet. The report is pushed to the `livescore-report` branch.
+
 on:
   workflow_dispatch:
     inputs:
