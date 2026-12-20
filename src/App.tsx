@@ -5093,8 +5093,8 @@ export default function App() {
                   </h2>
                   <p className={`text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                     {language === "mm"
-                      ? "စာရွက်မှားဖတ်မိပါက အတန်းကို နှစ်ချက် (သို့) ဖုန်းပေါ်တွင် Edit ကိုနှိပ်၍ တိုက်ရိုက်ပြင်ဆင်/ထပ်ထည့်နိုင်သည်"
-                      : "Double-click a row — or tap Edit on a phone — to edit it in place"}
+                      ? "စာရွက်မှားဖတ်မိပါက Edit ကိုနှိပ်၍ အတန်းများကို တိုက်ရိုက်ပြင်ဆင်/ထပ်ထည့်နိုင်သည်"
+                      : "Tap Edit to correct the sheet in place"}
                   </p>
                 </div>
 
@@ -5127,9 +5127,9 @@ export default function App() {
                     <span>{language === "mm" ? "ပွဲထည့်မည်" : "Add Match"}</span>
                   </button>
 
-                  {/* Edit mode is entered by double-clicking a row in the table
-                      (and left the same way); below md an explicit Edit button
-                      toggles the same state because double-tap is unreliable. */}
+                  {/* Edit mode has one control, in the sheet header. Rows used
+                      to toggle it on double-click, which was invisible on PC
+                      and interfered with selecting text. */}
 
                   <button
                     onClick={handleExportScanCsv}
@@ -5343,19 +5343,20 @@ export default function App() {
                       <span className={`hidden md:inline text-xs font-mono ${warnText}`}>
                         {isEditMode
                           ? language === "mm"
-                            ? "ပြင်ဆင်ရန် အတန်းကို နှစ်ချက်နှိပ်ပါ"
-                            : "Seamless Editing Active"
+                            ? "ပြင်ဆင်နေသည်"
+                            : "Editing"
                           : language === "mm"
                           ? "Clean View Mode"
                           : "View Mode"}
                       </span>
-                      {/* Touch devices cannot double-click reliably, so phones get
-                          an explicit edit-mode switch that mirrors row double-click. */}
+                      {/* One explicit switch for every screen. Rows used to be
+                          toggled by double-click, but that hid the control on
+                          PC and fought with text selection. */}
                       <button
                         type="button"
                         onClick={() => setIsEditMode((on) => !on)}
                         aria-pressed={isEditMode}
-                        className={`md:hidden inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3.5 text-xs font-bold transition ${
+                        className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3.5 text-xs font-bold transition md:min-h-0 md:px-3 md:py-1.5 ${
                           isEditMode
                             ? "bg-amber-500 border-amber-400 text-slate-950"
                             : isLight
@@ -5502,24 +5503,7 @@ export default function App() {
                                 return (
                                   <tr
                                     key={globalIndex}
-                                    onDoubleClick={(e) => {
-                                      // A double-click inside a field selects a
-                                      // word — it must not also toggle the mode.
-                                      if ((e.target as HTMLElement).closest("input, textarea, select, button")) {
-                                        return;
-                                      }
-                                      setIsEditMode((on) => !on);
-                                    }}
-                                    title={
-                                      isEditMode
-                                        ? language === "mm"
-                                          ? "ထပ်နှိပ်၍ ပြပုံစံ ပြန်ကြည့်ရန်"
-                                          : "Double-click to view"
-                                        : language === "mm"
-                                        ? "ထပ်နှိပ်၍ ပြင်ရန်"
-                                        : "Double-click to edit"
-                                    }
-                                    className={`border-b border-slate-700/20 select-none ${
+                                    className={`border-b border-slate-700/20 ${
                                       isEditMode
                                         ? isLight
                                           ? "hover:bg-amber-50"
@@ -5969,10 +5953,6 @@ export default function App() {
                             return (
                               <div
                                 key={globalIndex}
-                                onDoubleClick={(e) => {
-                                  if ((e.target as HTMLElement).closest("input, textarea, select, button")) return;
-                                  setIsEditMode((on) => !on);
-                                }}
                                 className={`rounded-xl border p-3.5 space-y-3 ${
                                   isLight ? "bg-white border-slate-200" : "bg-slate-950/40 border-slate-800"
                                 }`}
