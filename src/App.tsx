@@ -5196,8 +5196,6 @@ export default function App() {
         apiProvider={apiProvider}
         keyActive={keyActive}
         maskedKey={maskedKey}
-        googleUser={googleAuthUser}
-        onGoogleSignOut={requestGoogleSignOut}
         mobileSearch={
           <GlobalSearch
             hits={searchHits}

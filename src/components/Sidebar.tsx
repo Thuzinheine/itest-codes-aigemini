@@ -9,7 +9,9 @@
  * Sizes follow the admin-shell standard: 256px expanded, 72px collapsed to an
  * icon rail, 40px items on a 8px grid (44px on touch), 8px inset so the active
  * pill floats clear of the edge. Brand sits on top, destinations in the middle,
- * API-key status + Settings at the foot.
+ * and a read-only API-key status at the foot. The Google profile and sign-out
+ * are not repeated here: they already live in Settings, and the drawer stays a
+ * navigation surface only.
  *
  * It used to live inline in App.tsx as six near-identical <button> blocks, so
  * every spacing tweak had to be repeated six times and one missed copy was
@@ -17,13 +19,12 @@
  * measurement comes from the shell tokens in index.css.
  */
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   ChevronRight,
   History,
   Key,
   LayoutDashboard,
-  LogOut,
   PanelLeftClose,
   PanelLeftOpen,
   Radio,
@@ -80,12 +81,6 @@ export interface SidebarProps {
   apiProvider: "gemini" | "openrouter";
   keyActive: boolean;
   maskedKey: string;
-  googleUser?: {
-    displayName?: string | null;
-    email?: string | null;
-    photoURL?: string | null;
-  } | null;
-  onGoogleSignOut?: () => void;
   /** Mobile-only search field placed at the top of the slide-over drawer. */
   mobileSearch?: ReactNode;
 }
@@ -125,14 +120,8 @@ export function Sidebar({
   apiProvider,
   keyActive,
   maskedKey,
-  googleUser,
-  onGoogleSignOut,
   mobileSearch,
 }: SidebarProps) {
-  const [avatarFailed, setAvatarFailed] = useState(false);
-  const profileName = googleUser?.displayName?.trim() || googleUser?.email?.split("@")[0] || "Google Account";
-  const profileEmail = googleUser?.email?.trim() || "";
-  const profileInitial = (profileName[0] || profileEmail[0] || "G").toUpperCase();
   const items: NavItem[] = [
     { id: "dashboard", icon: LayoutDashboard, labelKey: "dash", chevron: true },
     { id: "scan", icon: ScanText, labelKey: "scan", count: scanCount, tone: "emerald" },
@@ -359,14 +348,18 @@ export function Sidebar({
         })}
       </nav>
 
-      {/* Foot: provider status + Google profile. */}
+      {/* Foot: read-only provider status. The key itself is managed in
+          Settings (already in the list above), so this row does not navigate. */}
       <div
         className={`px-3.5 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t shrink-0 md:pb-2.5 ${
           isLight ? "border-slate-200" : "border-slate-800/60"
         }`}
       >
         <button
-          onClick={() => onSelect("settings")}
+          type="button"
+          disabled
+          aria-disabled="true"
+          title={language === "mm" ? "API Key ကို Settings ထဲမှာ ပြင်ဆင်ရန်" : "Manage the API key in Settings"}
           aria-label={
             keyActive
               ? `${apiProvider === "openrouter" ? "OpenRouter" : "Google Gemini"} · ${maskedKey}`
@@ -374,14 +367,14 @@ export function Sidebar({
               ? "API Key မရှိသေးပါ"
               : "No API key set"
           }
-          className={`group relative w-full h-12 md:h-11 flex items-center rounded-xl text-left transition-colors duration-150 ${
-            isLight ? "hover:bg-slate-100" : "hover:bg-slate-800/70"
+          className={`group relative w-full h-12 md:h-11 flex items-center rounded-xl text-left cursor-not-allowed ${
+            isLight ? "text-slate-500" : "text-slate-400"
           }`}
         >
           <span className="flex h-12 md:h-11 w-11 shrink-0 items-center justify-center">
             <span
               className={`relative flex items-center justify-center w-8 h-8 rounded-lg ${
-                isLight ? "bg-slate-100 group-hover:bg-white" : "bg-slate-800 group-hover:bg-slate-700"
+                isLight ? "bg-slate-100" : "bg-slate-800"
               }`}
             >
               <Key
@@ -424,7 +417,6 @@ export function Sidebar({
                   {keyActive ? maskedKey : language === "mm" ? "Key မရှိသေးပါ" : "No key set"}
                 </span>
               </span>
-              <ChevronRight className="w-4 h-4 opacity-0 group-hover:opacity-60 transition-opacity shrink-0" />
             </span>
           </span>
 
@@ -436,109 +428,6 @@ export function Sidebar({
           )}
         </button>
 
-        {googleUser && (
-          <div
-            className={`mt-2 pt-2 border-t ${
-              isLight ? "border-slate-200/80" : "border-slate-800/80"
-            }`}
-          >
-            <div
-              className={`group relative h-12 md:h-11 flex items-center rounded-xl transition-[background-color,box-shadow] duration-200 ${
-                collapsed
-                  ? isLight
-                    ? "bg-slate-50/90 ring-1 ring-inset ring-slate-200/70 md:bg-transparent md:ring-transparent"
-                    : "bg-slate-950/60 ring-1 ring-inset ring-slate-800/80 md:bg-transparent md:ring-transparent"
-                  : isLight
-                  ? "bg-slate-50/90 ring-1 ring-inset ring-slate-200/70"
-                  : "bg-slate-950/60 ring-1 ring-inset ring-slate-800/80"
-              }`}
-            >
-              <button
-                type="button"
-                onClick={collapsed ? onToggleCollapse : undefined}
-                aria-label={`${profileName}${profileEmail ? ` (${profileEmail})` : ""}`}
-                className={`relative flex h-12 md:h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors duration-150 ${
-                  collapsed
-                    ? isLight
-                      ? "md:cursor-pointer md:hover:bg-slate-100"
-                      : "md:cursor-pointer md:hover:bg-slate-800/80"
-                    : "cursor-default"
-                }`}
-              >
-                <span className="relative h-9 w-9 shrink-0">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full overflow-hidden border border-good/40 bg-good/10 text-xs font-bold text-good">
-                    {googleUser.photoURL && !avatarFailed ? (
-                      <img
-                        src={googleUser.photoURL}
-                        alt={profileName}
-                        referrerPolicy="no-referrer"
-                        onError={() => setAvatarFailed(true)}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <span>{profileInitial}</span>
-                    )}
-                  </span>
-                  <span
-                    className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 bg-good ${
-                      isLight ? "border-white" : "border-slate-900"
-                    }`}
-                  />
-                </span>
-              </button>
-
-              <div className="min-w-0 flex-1 overflow-hidden">
-                <div
-                  className={`flex w-full md:w-[216px] items-center gap-2 pr-2 whitespace-nowrap transition-[opacity,transform] duration-200 ${easeRail} ${
-                    collapsed ? "md:opacity-0 md:-translate-x-1.5 md:pointer-events-none" : "opacity-100 translate-x-0"
-                  }`}
-                >
-                  <div className="min-w-0 flex-1">
-                    <p
-                      className={`text-xs font-bold leading-tight truncate ${
-                        isLight ? "text-slate-900" : "text-slate-100"
-                      }`}
-                    >
-                      {profileName}
-                    </p>
-                    {profileEmail && (
-                      <p
-                        className={`mt-0.5 text-[11px] leading-tight truncate ${
-                          isLight ? "text-slate-500" : "text-slate-400"
-                        }`}
-                      >
-                        {profileEmail}
-                      </p>
-                    )}
-                  </div>
-
-                  {onGoogleSignOut && (
-                    <button
-                      type="button"
-                      onClick={onGoogleSignOut}
-                      title={language === "mm" ? "Google Sign Out လုပ်ရန်" : "Sign out of Google"}
-                      aria-label={language === "mm" ? "Google Sign Out လုပ်ရန်" : "Sign out of Google"}
-                      className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors duration-150 [@media(pointer:fine)]:md:h-8 [@media(pointer:fine)]:md:w-8 ${
-                        isLight
-                          ? "text-slate-500 hover:bg-red-50 hover:text-bad"
-                          : "text-slate-400 hover:bg-red-500/15 hover:text-bad"
-                      }`}
-                    >
-                      <LogOut className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {collapsed && (
-                <span role="tooltip" className={`hidden md:block ${tooltipPosition} ${tooltipLook}`}>
-                  {profileName}
-                  {profileEmail ? ` · ${profileEmail}` : ""}
-                </span>
-              )}
-            </div>
-          </div>
-        )}
       </div>
     </aside>
     </>
