@@ -141,7 +141,7 @@ npm start
 | Variable | မူလတန်ဖိုး | ရှင်းလင်းချက် |
 |---|---|---|
 | `GEMINI_API_KEY` | — | **Gemini အသုံးပြုရင် မဖြစ်မနေ လိုသည်** |
-| `GEMINI_MODELS` | `gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite,gemini-2.5-flash-lite` | Fallback အစဉ်လိုက် (ပထမ အလုပ်လုပ်သော model ကို သုံး) |
+| `GEMINI_MODELS` | `gemini-helium,gemini-4-hydrogen,gemini-3.8-flash,gemini-3.5-flash-lite` | Fallback အစဉ်လိုက် (ပထမ အလုပ်လုပ်သော model ကို သုံး) — ရပ်ဆိုင်းသွားသော model များ အလိုအလျောက် ဖယ်ထားသည် |
 | `SCAN_MODE` | `balanced` | မူလ scan speed (`fast` \| `balanced` \| `accurate`) — UI Settings မှ ပြောင်းနိုင်သည် |
 | `SCAN_TIMEOUT_MS` | `50000` | Scan တစ်ခုလုံး၏ အမြင့်ဆုံး အချိန် (model တွေ အားလုံး ပါ) — Vercel ၏ 60s ထက် မကျော်ရပါ |
 | `NAME_CHECK_TIMEOUT_MS` | `18000` | Local စာရွက်၏ အသင်းနာမည်ကို ဒုတိယအကြိမ် ဖတ်ရန် အချိန် (0 = ပိတ်) |

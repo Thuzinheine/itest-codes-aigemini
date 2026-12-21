@@ -1430,6 +1430,14 @@ const TRANSLATIONS: { [k: string]: { mm: string; en: string } } = {
     mm: "မြန်ဆန်စွာ = ပုံအရွယ်အစား ချုံ့ပြီး ၁ ကြိမ်တည်း အမြန်ဖတ်သည် (အမြန်ဆုံး)။ မျှတစွာ = အသင်းအမည် ၂ ထပ် စစ်ဆေးမှုကို တပြိုင်နက်တည်း လုပ်ဆောင်သည် (အကြံပြုထားသည်)။ တိကျစွာ = အမြင့်ဆုံး ကြည်လင်မှုနှင့် နက်နဲသော တွေးခေါ်မှုဖြင့် ဖတ်သည် (ပုံမှုန်လျှင် သင့်တော်သည်)။",
     en: "Fast = compact image + single pass, quickest. Balanced = parallel 2-pass name check (recommended). Accurate = full resolution + deeper reasoning, best for blurry sheets.",
   },
+  scanModeModels: {
+    mm: "သုံးသည့် model — မြန်ဆန်စွာ: gemini-3.5-flash-lite → gemini-helium · မျှတစွာ: gemini-helium → gemini-4-hydrogen → gemini-3.8-flash · တိကျစွာ: gemini-4-hydrogen → gemini-3.8-flash → gemini-helium",
+    en: "Models used — Fast: gemini-3.5-flash-lite → gemini-helium · Balanced: gemini-helium → gemini-4-hydrogen → gemini-3.8-flash · Accurate: gemini-4-hydrogen → gemini-3.8-flash → gemini-helium",
+  },
+  scanModeModelsOpenRouter: {
+    mm: "OpenRouter ရွေးထားလျှင် ထို model ကို အသုံးပြုသည် — scan speed က ဖတ်ချိန်နှင့် token ပမာဏကိုသာ ပြောင်းသည်။",
+    en: "With OpenRouter selected, your saved model is used — scan speed only changes timing and token budget.",
+  },
   baselineSave: { mm: "မူလကြေး သိမ်းမည်", en: "Save Baseline" },
   baselineSaved: {
     mm: "မူလကြေးအဖြစ် သိမ်းဆည်းပြီးပါပြီ။ ယခု ပြန်စကန်ပါ။",
@@ -9429,6 +9437,9 @@ export default function App() {
                   </div>
                   <p className={`text-xs leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                     {t("scanModeHelp")}
+                  </p>
+                  <p className={`text-xs leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                    {apiProvider === "openrouter" ? t("scanModeModelsOpenRouter") : t("scanModeModels")}
                   </p>
                 </div>
 

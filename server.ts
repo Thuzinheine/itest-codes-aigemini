@@ -35,12 +35,29 @@ import { AuthTokenError, verifyFirebaseIdToken } from "./lib/firebase-verify.ts"
 // Free variants, image support and unusable-model detection live in one place
 // so the scan route and the Settings model list cannot drift apart.
 import {
+  applyModelRemaps,
+  describeModelRemap,
   describeNoImageModelError,
+  describeUnlistedModelError,
   imageCapableConnections,
   isFreeOpenRouterModel,
   loadOpenRouterVisionMap,
   modelAcceptsImages,
+  remapToScannableModel,
+  unlistedOpenRouterModels,
+  type ModelRemap,
 } from "./lib/openrouter-models.ts";
+// Scan-speed presets and the retired-model filter live here so the model each
+// speed uses can be asserted in a test instead of read out of this file.
+import {
+  DEFAULT_GEMINI_MODELS,
+  SCAN_MODE_PRESETS,
+  pruneRetiredGeminiModels,
+  resolveScanMode as resolveScanModeFromEnv,
+  scanModelChain,
+  teamNameModelChain,
+  type ScanMode,
+} from "./lib/gemini-models.ts";
 import {
   LIVE_TEAM_LOGO_BASE,
   LIVESCORES_BASE,
@@ -598,37 +615,23 @@ function toApiError(err: any): { status: number; message: string } {
   return { status: 502, message: `Gemini request failed: ${message}` };
 }
 
-// Valid current Gemini models ordered for reliability and speed. Override with GEMINI_MODELS="a,b".
-const DEFAULT_GEMINI_MODELS = [
-  "gemini-helium",
-  "gemini-4-hydrogen",
-  "gemini-3.5-flash-lite",
-];
-
+// Gemini model chain and scan-speed presets live in lib/gemini-models.ts so the
+// exact same order can be unit-tested without booting Express. Retired ids
+// (the whole 2.5 generation, gemini-4-argon) are filtered there.
 function resolveGeminiModels(): string[] {
   const configured = (process.env.GEMINI_MODELS || "")
     .split(",")
     .map((m) => m.trim())
     .filter(Boolean);
-  return configured.length > 0 ? configured : DEFAULT_GEMINI_MODELS;
+  return pruneRetiredGeminiModels(configured.length > 0 ? configured : DEFAULT_GEMINI_MODELS);
 }
 
-// Team-name generation is a structured JSON lookup, so lead with the fast lite model.
 function getTeamNameModelChain(): string[] {
   const configured = (process.env.TEAM_NAME_MODELS || "")
     .split(",")
     .map((m) => m.trim())
     .filter(Boolean);
-  if (configured.length > 0) return configured;
-  const available = getGeminiModelChain();
-  const preferredOrder = [
-    "gemini-3.5-flash-lite",
-    "gemini-helium",
-    "gemini-4-hydrogen",
-  ];
-  const preferred = preferredOrder.filter((m) => available.includes(m));
-  const rest = available.filter((m) => !preferred.includes(m));
-  return [...preferred, ...rest];
+  return teamNameModelChain(getGeminiModelChain(), configured);
 }
 
 // Models that 404 or stall are tracked at runtime and synced via optional KV store.
@@ -651,45 +654,12 @@ function rememberSlowModel(model: string, elapsedMs: number) {
   }
 }
 
-type ScanMode = "fast" | "balanced" | "accurate";
-
-const SCAN_MODE_PRESETS: Record<
-  ScanMode,
-  { models: string[]; thinkingLevel: string; fastFallback: boolean; hedgeMs: number; runNameCheck: boolean }
-> = {
-  fast: {
-    models: ["gemini-3.5-flash-lite", "gemini-helium", "gemini-4-hydrogen"],
-    thinkingLevel: "minimal",
-    fastFallback: true,
-    hedgeMs: 3500,
-    runNameCheck: false,
-  },
-  balanced: {
-    models: ["gemini-helium", "gemini-4-hydrogen", "gemini-3.5-flash-lite"],
-    thinkingLevel: "low",
-    fastFallback: true,
-    hedgeMs: 5500,
-    runNameCheck: true,
-  },
-  accurate: {
-    models: ["gemini-4-hydrogen", "gemini-helium", "gemini-3.5-flash-lite"],
-    thinkingLevel: "low",
-    fastFallback: true,
-    hedgeMs: 7000,
-    runNameCheck: true,
-  },
-};
-
 // A lite model that drags still triggers the "Fast" fallback of the next model
 // in the chain, so a single slow model can never hold the whole scan.
 const FAILOVER_AFTER_MS = Math.max(4000, Number(process.env.SCAN_MODEL_FAILOVER_MS || 8000));
 
 function resolveScanMode(value?: string): ScanMode {
-  const mode = String(value || "").toLowerCase();
-  if (mode === "fast" || mode === "balanced" || mode === "accurate") return mode;
-  const fromEnv = String(process.env.SCAN_MODE || "").toLowerCase();
-  if (fromEnv === "fast" || fromEnv === "balanced" || fromEnv === "accurate") return fromEnv as ScanMode;
-  return "balanced";
+  return resolveScanModeFromEnv(value, process.env.SCAN_MODE);
 }
 
 // Model quirks: gemini-4-hydrogen/neon/argon/carbon reject "minimal" with HTTP 400;
@@ -704,13 +674,6 @@ function thinkingConfigFor(model: string, level: string) {
   }
   const safeLevel = level === "minimal" && !MINIMAL_CAPABLE.test(model) ? "low" : level;
   return { thinkingLevel: safeLevel as any };
-}
-
-function getScanCandidates(mode: ScanMode): string[] {
-  const available = getGeminiModelChain();
-  const preferred = SCAN_MODE_PRESETS[mode].models.filter((m) => available.includes(m));
-  const rest = available.filter((m) => !preferred.includes(m));
-  return [...preferred, ...rest];
 }
 
 const GEMINI_RETRYABLE_STATUSES = new Set([500, 502, 503, 504]);
@@ -1223,7 +1186,14 @@ async function callOpenRouter(
   connections: OpenRouterConnection[],
   messages: Array<{ role: string; content: any }>,
   reasoningEffort: "low" | "medium" | "high" = "low",
-  options: { timeoutMs?: number; totalBudgetMs?: number; jsonMode?: boolean; maxTokens?: number } = {}
+  options: {
+    timeoutMs?: number;
+    totalBudgetMs?: number;
+    jsonMode?: boolean;
+    maxTokens?: number;
+    /** Called when a saved slug was swapped for a vision sibling, so the UI can say so. */
+    onModelRemap?: (remaps: ModelRemap[]) => void;
+  } = {}
 ): Promise<string> {
   if (!Array.isArray(connections) || connections.length === 0) {
     throw badRequestError("OpenRouter API Key မရှိသေးပါ။ Key ထည့်ပါ။");
@@ -1236,6 +1206,7 @@ async function callOpenRouter(
   const configuredCallTimeout = Number(options.timeoutMs || process.env.OPENROUTER_TIMEOUT_MS || 28000);
   const callTimeoutMs = Number.isFinite(configuredCallTimeout) && configuredCallTimeout > 0 ? configuredCallTimeout : 28000;
   const totalBudgetMs = Number(options.totalBudgetMs || process.env.SCAN_TIMEOUT_MS || 55000);
+  const onModelRemap = options.onModelRemap;
 
   const reasoningOverride = String(process.env.OPENROUTER_REASONING || "").trim().toLowerCase();
   const effortOverride = ["low", "medium", "high"].includes(reasoningOverride)
@@ -1250,7 +1221,7 @@ async function callOpenRouter(
   // Each request starts on the next saved connection (round-robin). A
   // connection whose key recently failed for account reasons is moved behind
   // the healthy ones until its cooldown expires.
-  const ordered = openRouterConnectionPool.orderBy(connections, openRouterConnectionIdentity);
+  let ordered = openRouterConnectionPool.orderBy(connections, openRouterConnectionIdentity);
   const startedAt = Date.now();
   const tried: string[] = [];
   const openRouterHostStatuses: number[] = [];
@@ -1291,7 +1262,22 @@ async function callOpenRouter(
       .find(Boolean);
     if (openRouterOrigin) catalogue = await loadOpenRouterVisionMap(openRouterOrigin);
   }
-  const imageCapable = hasImage ? imageCapableConnections(ordered, catalogue) : ordered;
+  // A slug OpenRouter never published does not fail fast — it hangs until the
+  // timeout, which then reports "the model was slow". Before spending the
+  // budget, swap any missing or text-only slug for a vision sibling that does
+  // answer, so picking a DeepSeek model is never a dead end.
+  const remapped = applyModelRemaps(ordered, catalogue);
+  ordered = remapped.connections;
+  for (const remap of remapped.remaps) console.log(`[openrouter] ${describeModelRemap(remap)}`);
+  if (remapped.remaps.length > 0) onModelRemap?.(remapped.remaps);
+
+  // Mixed list: drop the missing slugs and keep scanning with the real ones.
+  const unlisted = hasImage ? unlistedOpenRouterModels(ordered.map((c) => c.model), catalogue) : [];
+  if (unlisted.length === ordered.length && unlisted.length > 0) {
+    throw badRequestError(describeUnlistedModelError(unlisted, catalogue));
+  }
+  const listed = ordered.filter((c) => !unlisted.includes(String(c.model || "").trim()));
+  const imageCapable = hasImage ? imageCapableConnections(listed, catalogue) : listed;
   if (hasImage && imageCapable.length === 0) {
     throw badRequestError(describeNoImageModelError(ordered.map((c) => c.model)));
   }
@@ -2850,6 +2836,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
       let rawResponseText = "";
       let extractedOcrText = "";
       let usedPipeline: "cloud-vision" | "two-step-fast" | "two-step" | "single-pass" = "single-pass";
+      let modelRemapNotes: string[] = [];
       let parallelNameCheckPromise: Promise<Map<number, { homeTeam: string; awayTeam: string }> | null> | null = null;
 
       const totalScanBudgetMs = Number(
@@ -2915,12 +2902,20 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
           });
         }
 
-        const chosenModel = openRouterConnections[0].model;
+        // Swap a missing or text-only slug for a vision sibling before any
+        // decision is made, so `hasMeteredConnection` (and therefore the
+        // two-step path) reflects the model that will really run.
+        const openRouterCatalogue = image ? await loadOpenRouterVisionMap() : null;
+        const remapResult = applyModelRemaps(openRouterConnections, openRouterCatalogue);
+        const scannableConnections = remapResult.connections;
+        modelRemapNotes = remapResult.remaps.map((remap) => describeModelRemap(remap));        for (const note of modelRemapNotes) console.log(`[scan ${sheetType}/${mode}] ${note}`);
+
+        const chosenModel = scannableConnections[0].model;
         const openRouterCallTimeoutMs = mode === "fast" ? 16_000 : mode === "balanced" ? 25_000 : 30_000;
         const openRouterMaxTokens = mode === "fast" ? 6144 : 8192;
         // Two-step and extra name-check spend additional requests, so keep
         // free-only OpenRouter connections on single-pass to save tight RPM limits.
-        const hasMeteredConnection = openRouterConnections.some(
+        const hasMeteredConnection = scannableConnections.some(
           (connection) => !isFreeOpenRouterModel(connection.model)
         );
 
@@ -2932,7 +2927,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
               { type: "image_url", image_url: { url: image } },
             ];
             const copied = await callOpenRouter(
-              openRouterConnections,
+              scannableConnections,
               [
                 {
                   role: "system",
@@ -2966,7 +2961,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
                 if (remainingForStep2 >= 6000) {
                   const step2StartedAt = Date.now();
                   const parsedJsonText = await callOpenRouter(
-                    openRouterConnections,
+                    scannableConnections,
                     [
                       {
                         role: "system",
@@ -3032,7 +3027,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
 
           if (shouldRunNameCheck && image && hasMeteredConnection && !extractedOcrText) {
             parallelNameCheckPromise = callOpenRouter(
-              openRouterConnections,
+              scannableConnections,
               [
                 {
                   role: "system",
@@ -3072,7 +3067,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
           }
 
           rawResponseText = await callOpenRouter(
-            openRouterConnections,
+            scannableConnections,
             [
               {
                 role: "system",
@@ -3099,10 +3094,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
 
         // Per-sheet preset chain first, then whatever else the key can reach.
         const availableModels = getGeminiModelChain();
-        const geminiModelChain = [
-          ...preset.models.filter((m) => availableModels.includes(m)),
-          ...availableModels.filter((m) => !preset.models.includes(m)),
-        ];
+        const geminiModelChain = scanModelChain(mode, availableModels);
         const fastTextModels = getTeamNameModelChain();
 
         // 2-Step OCR -> Table Parse on Gemini image scans:
@@ -3417,6 +3409,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
       }
       parsed.scanDebug = {
         pipeline: usedPipeline,
+        modelRemap: modelRemapNotes,
         ocrChars: extractedOcrText.length,
         rows: parsed.scannedMatches.length,
         goalDownFilled: goalDownCount,
