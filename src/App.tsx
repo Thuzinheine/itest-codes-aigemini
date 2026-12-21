@@ -1609,8 +1609,6 @@ export default function App() {
   const localMoreInputRef = useRef<HTMLInputElement | null>(null);
   const onlineMoreInputRef = useRef<HTMLInputElement | null>(null);
   const historyImportRef = useRef<HTMLInputElement | null>(null);
-  const [localText, setLocalText] = useState("");
-  const [onlineText, setOnlineText] = useState("");
 
   // Editable Scanned Data State
   const [localScanned, setLocalScanned] = useState<ScannedMatch[]>([]);
@@ -2136,10 +2134,6 @@ export default function App() {
         setOnlineBaseline(normalizeRows(JSON.parse(savedOnlineBaseline)));
       } catch {}
     }
-    const savedLocalText = localStorage.getItem("odds_local_text");
-    if (savedLocalText) setLocalText(savedLocalText);
-    const savedOnlineText = localStorage.getItem("odds_online_text");
-    if (savedOnlineText) setOnlineText(savedOnlineText);
   }, []);
 
   // A failed write used to be swallowed, so the UI could claim "saved" while
@@ -2950,11 +2944,11 @@ export default function App() {
   };
 
   const handleScanLocal = async () => {
-    if (localImages.length === 0 && !localText.trim()) {
+    if (localImages.length === 0) {
       setError(
         language === "mm"
-          ? "ကျေးဇူးပြု၍ Local ကြေးစာရွက် (ပုံ သို့မဟုတ် စာသား) ထည့်သွင်းပါ။"
-          : "Please provide Local odds sheet."
+          ? "ကျေးဇူးပြု၍ Local ကြေးစာရွက် ပုံထည့်သွင်းပါ။"
+          : "Please upload a Local odds sheet image."
       );
       return;
     }
@@ -2962,13 +2956,12 @@ export default function App() {
     setLocalBatchStatus(localImages.length > 1 ? { current: 1, total: localImages.length } : null);
     setError(null);
     try {
-      const matches = await executeBatchScan(localImages, localText, "local", (current, total) => {
+      const matches = await executeBatchScan(localImages, "", "local", (current, total) => {
         if (total > 1) setLocalBatchStatus({ current, total });
       });
       const compared = applyBaselineToScan(localBaseline, matches);
       setLocalScanned(compared);
       safeSetLocalStorage("odds_local_scanned", JSON.stringify(compared));
-      if (localText) safeSetLocalStorage("odds_local_text", localText);
       setScanSubTab("local");
       setRefImageIdx(0);
       setActiveTab("scan");
@@ -2981,11 +2974,11 @@ export default function App() {
   };
 
   const handleScanOnline = async () => {
-    if (onlineImages.length === 0 && !onlineText.trim()) {
+    if (onlineImages.length === 0) {
       setError(
         language === "mm"
-          ? "ကျေးဇူးပြု၍ Online ကြေးစာရွက် (ပုံ သို့မဟုတ် စာသား) ထည့်သွင်းပါ။"
-          : "Please provide Online odds sheet."
+          ? "ကျေးဇူးပြု၍ Online ကြေးစာရွက် ပုံထည့်သွင်းပါ။"
+          : "Please upload an Online odds sheet image."
       );
       return;
     }
@@ -2993,13 +2986,12 @@ export default function App() {
     setOnlineBatchStatus(onlineImages.length > 1 ? { current: 1, total: onlineImages.length } : null);
     setError(null);
     try {
-      const matches = await executeBatchScan(onlineImages, onlineText, "online", (current, total) => {
+      const matches = await executeBatchScan(onlineImages, "", "online", (current, total) => {
         if (total > 1) setOnlineBatchStatus({ current, total });
       });
       const compared = applyBaselineToScan(onlineBaseline, matches);
       setOnlineScanned(compared);
       safeSetLocalStorage("odds_online_scanned", JSON.stringify(compared));
-      if (onlineText) safeSetLocalStorage("odds_online_text", onlineText);
       setScanSubTab("online");
       setRefImageIdx(0);
       setActiveTab("scan");
@@ -3012,7 +3004,7 @@ export default function App() {
   };
 
   const handleScanBoth = async () => {
-    if ((localImages.length === 0 && !localText.trim()) || (onlineImages.length === 0 && !onlineText.trim())) {
+    if (localImages.length === 0 || onlineImages.length === 0) {
       setError(
         language === "mm"
           ? "Scan Both အတွက် Local နှင့် Online စာရွက်နှစ်ခုလုံး ပူးတွဲတင်ပေးရန် လိုအပ်ပါသည်။"
@@ -3030,18 +3022,18 @@ export default function App() {
       if (scanMode === "accurate") {
         // In Accurate mode, scan sequentially so both heavy vision requests
         // do not hit the same API key simultaneously and trigger 429/timeouts.
-        localMatches = await executeBatchScan(localImages, localText, "local", (current, total) => {
+        localMatches = await executeBatchScan(localImages, "", "local", (current, total) => {
           if (total > 1) setLocalBatchStatus({ current, total });
         });
-        onlineMatches = await executeBatchScan(onlineImages, onlineText, "online", (current, total) => {
+        onlineMatches = await executeBatchScan(onlineImages, "", "online", (current, total) => {
           if (total > 1) setOnlineBatchStatus({ current, total });
         });
       } else {
         [localMatches, onlineMatches] = await Promise.all([
-          executeBatchScan(localImages, localText, "local", (current, total) => {
+          executeBatchScan(localImages, "", "local", (current, total) => {
             if (total > 1) setLocalBatchStatus({ current, total });
           }),
-          executeBatchScan(onlineImages, onlineText, "online", (current, total) => {
+          executeBatchScan(onlineImages, "", "online", (current, total) => {
             if (total > 1) setOnlineBatchStatus({ current, total });
           }),
         ]);
@@ -3053,8 +3045,6 @@ export default function App() {
       setOnlineScanned(comparedOnline);
       safeSetLocalStorage("odds_local_scanned", JSON.stringify(comparedLocal));
       safeSetLocalStorage("odds_online_scanned", JSON.stringify(comparedOnline));
-      if (localText) safeSetLocalStorage("odds_local_text", localText);
-      if (onlineText) safeSetLocalStorage("odds_online_text", onlineText);
 
       setScanSubTab("local");
       setRefImageIdx(0);
@@ -4203,8 +4193,6 @@ export default function App() {
         setLocalImages([]);
         setOnlineImages([]);
         setRefImageIdx(0);
-        setLocalText("");
-        setOnlineText("");
         safeRemoveLocalStorage("odds_local_scanned");
         safeRemoveLocalStorage("odds_online_scanned");
         safeRemoveLocalStorage("odds_local_text");
@@ -5298,23 +5286,6 @@ export default function App() {
                     )}
                   </div>
 
-                  <div className="mt-4">
-                    <textarea
-                      value={localText}
-                      onChange={(e) => {
-                        setLocalText(e.target.value);
-                        safeSetLocalStorage("odds_local_text", e.target.value);
-                      }}
-                      placeholder={t("localTextPlaceholder")}
-                      rows={3}
-                      className={`w-full rounded-xl p-3.5 text-sm border transition resize-none ${
-                        isLight
-                          ? "bg-slate-50 border-slate-200 text-slate-900"
-                          : "bg-slate-950 border-slate-800 text-slate-100 focus:border-emerald-500"
-                      }`}
-                    />
-                  </div>
-
                   {/* mt-auto pins the action to the bottom of the card, so the
                       two buttons share one baseline even when one body is
                       taller. Same height, radius and leading as Scan Both. */}
@@ -5322,32 +5293,24 @@ export default function App() {
                     <button
                       onClick={handleScanLocal}
                       disabled={loadingLocal || loadingBoth}
-                      className={`w-full h-11 md:h-10 px-4 rounded-xl font-bold text-sm leading-none transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer shadow-md relative overflow-hidden ${
+                      className={`w-full h-11 md:h-10 rounded-xl font-bold text-sm leading-none transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer relative overflow-hidden ${
                         loadingLocal
-                          ? "bg-emerald-950/80 border-2 border-emerald-500 text-good shadow-emerald-500/20 cursor-wait"
-                          : "bg-fill text-on-fill hover:opacity-90 shadow-emerald-500/30"
+                          ? "scan-btn-orbit scan-btn-orbit-local text-good cursor-wait"
+                          : "px-4 shadow-md bg-fill text-on-fill hover:opacity-90 shadow-emerald-500/30"
                       }`}
                     >
                       {loadingLocal ? (
-                        <>
-                          <div className="flex items-center gap-2">
-                            <Sparkles className={`w-4 h-4 animate-spin ${goodSoftText}`} />
-                            <span>
-                              {language === "mm" ? "Local စကန်ဖတ်နေသည်..." : "Scanning Local..."}
-                              {localBatchStatus ? ` (${localBatchStatus.current}/${localBatchStatus.total})` : ""}
-                            </span>
-                            <span className="font-mono bg-fill/20 px-2 py-0.5 rounded text-xs text-good">
-                              {localProgress}%
-                            </span>
-                            <span className={`font-mono text-xs ${goodSoftText}`}>{scanElapsed}s</span>
-                          </div>
-                          <div className="absolute bottom-0 left-0 right-0 h-1 bg-slate-900 overflow-hidden">
-                            <div
-                              className="h-full bg-gradient-to-r from-emerald-400 to-teal-300 transition-all duration-300"
-                              style={{ width: `${localProgress}%` }}
-                            />
-                          </div>
-                        </>
+                        <span className="scan-btn-inner">
+                          <Sparkles className={`w-4 h-4 shrink-0 animate-spin ${goodSoftText}`} />
+                          <span className="truncate">
+                            {language === "mm" ? "Local စကန်ဖတ်နေသည်..." : "Scanning Local..."}
+                            {localBatchStatus ? ` (${localBatchStatus.current}/${localBatchStatus.total})` : ""}
+                          </span>
+                          <span className={`font-mono shrink-0 px-2 py-0.5 rounded text-xs ${isLight ? "bg-emerald-100 text-good" : "bg-fill/20 text-good"}`}>
+                            {localProgress}%
+                          </span>
+                          <span className={`font-mono shrink-0 text-xs ${goodSoftText}`}>{scanElapsed}s</span>
+                        </span>
                       ) : (
                         <div className="flex items-center gap-2">
                           <ScanText className="w-4 h-4" />
@@ -5485,53 +5448,28 @@ export default function App() {
                     )}
                   </div>
 
-                  <div className="mt-4">
-                    <textarea
-                      value={onlineText}
-                      onChange={(e) => {
-                        setOnlineText(e.target.value);
-                        safeSetLocalStorage("odds_online_text", e.target.value);
-                      }}
-                      placeholder={t("onlineTextPlaceholder")}
-                      rows={3}
-                      className={`w-full rounded-xl p-3.5 text-sm border transition resize-none ${
-                        isLight
-                          ? "bg-slate-50 border-slate-200 text-slate-900"
-                          : "bg-slate-950 border-slate-800 text-slate-100 focus:border-sky-500"
-                      }`}
-                    />
-                  </div>
-
                   <div className="mt-auto pt-5">
                     <button
                       onClick={handleScanOnline}
                       disabled={loadingOnline || loadingBoth}
-                      className={`w-full h-11 md:h-10 px-4 rounded-xl font-bold text-sm leading-none transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer shadow-md relative overflow-hidden ${
+                      className={`w-full h-11 md:h-10 rounded-xl font-bold text-sm leading-none transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer relative overflow-hidden ${
                         loadingOnline
-                          ? "bg-sky-950/80 border-2 border-sky-500 text-info shadow-sky-500/20 cursor-wait"
-                          : "bg-info-fill text-on-info-fill shadow-sky-500/30 hover:opacity-90"
+                          ? "scan-btn-orbit scan-btn-orbit-online text-info cursor-wait"
+                          : "px-4 shadow-md bg-info-fill text-on-info-fill shadow-sky-500/30 hover:opacity-90"
                       }`}
                     >
                       {loadingOnline ? (
-                        <>
-                          <div className="flex items-center gap-2">
-                            <Sparkles className="w-4 h-4 animate-spin text-info" />
-                            <span>
-                              {language === "mm" ? "Online စကန်ဖတ်နေသည်..." : "Scanning Online..."}
-                              {onlineBatchStatus ? ` (${onlineBatchStatus.current}/${onlineBatchStatus.total})` : ""}
-                            </span>
-                            <span className="font-mono bg-sky-500/20 px-2 py-0.5 rounded text-xs text-info">
-                              {onlineProgress}%
-                            </span>
-                            <span className="font-mono text-xs text-info/80">{scanElapsed}s</span>
-                          </div>
-                          <div className="absolute bottom-0 left-0 right-0 h-1 bg-slate-900 overflow-hidden">
-                            <div
-                              className="h-full bg-gradient-to-r from-sky-400 to-blue-300 transition-all duration-300"
-                              style={{ width: `${onlineProgress}%` }}
-                            />
-                          </div>
-                        </>
+                        <span className="scan-btn-inner">
+                          <Sparkles className="w-4 h-4 shrink-0 animate-spin text-info" />
+                          <span className="truncate">
+                            {language === "mm" ? "Online စကန်ဖတ်နေသည်..." : "Scanning Online..."}
+                            {onlineBatchStatus ? ` (${onlineBatchStatus.current}/${onlineBatchStatus.total})` : ""}
+                          </span>
+                          <span className={`font-mono shrink-0 px-2 py-0.5 rounded text-xs ${isLight ? "bg-blue-100 text-info" : "bg-sky-500/20 text-info"}`}>
+                            {onlineProgress}%
+                          </span>
+                          <span className="font-mono shrink-0 text-xs text-info/80">{scanElapsed}s</span>
+                        </span>
                       ) : (
                         <div className="flex items-center gap-2">
                           <ScanText className="w-4 h-4" />
@@ -5550,31 +5488,23 @@ export default function App() {
                 <button
                   onClick={handleScanBoth}
                   disabled={loadingBoth || loadingLocal || loadingOnline}
-                  className={`w-full h-11 md:h-10 px-4 rounded-xl font-bold text-sm leading-none transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer shadow-md relative overflow-hidden ${
+                  className={`w-full h-11 md:h-10 rounded-xl font-bold text-sm leading-none transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer relative overflow-hidden ${
                     loadingBoth
-                      ? "bg-gradient-to-r from-emerald-500/20 to-teal-500/20 border-2 border-emerald-500/40 text-good cursor-wait shadow-emerald-500/10"
-                      : "bg-fill text-on-fill hover:opacity-90 shadow-emerald-500/20"
+                      ? "scan-btn-orbit scan-btn-orbit-both text-good cursor-wait"
+                      : "px-4 shadow-md bg-fill text-on-fill hover:opacity-90 shadow-emerald-500/20"
                   }`}
                 >
                   {loadingBoth ? (
-                    <>
-                      <div className="flex items-center gap-2.5">
-                        <Sparkles className={`w-4 h-4 animate-spin ${goodSoftText}`} />
-                        <span>
-                          {language === "mm" ? "စာရွက်နှစ်ခုလုံး စကန်ဖတ်နေသည်..." : "Scanning Both Sheets..."}
-                        </span>
-                        <span className="font-mono bg-fill/20 px-2 py-0.5 rounded text-xs text-good">
-                          {bothProgress}%
-                        </span>
-                        <span className={`font-mono text-xs ${goodSoftText}`}>{scanElapsed}s</span>
-                      </div>
-                      <div className="absolute bottom-0 left-0 right-0 h-1 bg-slate-900/20 overflow-hidden">
-                        <div
-                          className="h-full bg-gradient-to-r from-emerald-400 to-teal-300 transition-all duration-300"
-                          style={{ width: `${bothProgress}%` }}
-                        />
-                      </div>
-                    </>
+                    <span className="scan-btn-inner">
+                      <Sparkles className={`w-4 h-4 shrink-0 animate-spin ${goodSoftText}`} />
+                      <span className="truncate">
+                        {language === "mm" ? "စာရွက်နှစ်ခုလုံး စကန်ဖတ်နေသည်..." : "Scanning Both Sheets..."}
+                      </span>
+                      <span className={`font-mono shrink-0 px-2 py-0.5 rounded text-xs ${isLight ? "bg-emerald-100 text-good" : "bg-fill/20 text-good"}`}>
+                        {bothProgress}%
+                      </span>
+                      <span className={`font-mono shrink-0 text-xs ${goodSoftText}`}>{scanElapsed}s</span>
+                    </span>
                   ) : (
                     <>
                       <ScanText className="w-4 h-4" />
@@ -6010,7 +5940,7 @@ export default function App() {
                           type="button"
                           onClick={() => setIsEditMode((on) => !on)}
                           aria-pressed={isEditMode}
-                          className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3.5 text-xs font-bold transition md:min-h-0 md:px-3 md:py-1.5 ${
+                          className={`hidden xl:inline-flex min-h-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
                             isEditMode
                               ? "bg-amber-500 border-amber-400 text-slate-950"
                               : isLight
@@ -6033,38 +5963,47 @@ export default function App() {
                     {/* Price-change toolbar: freeze today's prices, re-scan, then
                         the changed rows are struck through and shown in red. */}
                     <div
-                      className={`flex flex-wrap items-center gap-2 mb-3 p-2 rounded-xl border ${
+                      className={`flex flex-wrap items-center justify-between gap-2 mb-3 px-2.5 py-2 rounded-xl border ${
                         isLight ? "bg-slate-50 border-slate-200" : "bg-slate-950/60 border-slate-800"
                       }`}
                     >
-                      <button
-                        onClick={() => snapshotBaseline(scanSubTab)}
-                        className="inline-flex min-h-11 md:min-h-0 items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-warn text-xs font-semibold hover:bg-amber-500/25 transition-colors"
-                        title={t("baselineHelp")}
-                      >
-                        <History className="w-3.5 h-3.5" />
-                        {t("baselineSave")}
-                      </button>
-                      <span
-                        className={`text-xs px-2.5 py-1.5 rounded-lg font-mono ${
-                          currentChangedCount > 0
-                            ? "bg-red-500/15 text-bad border border-red-500/40"
-                            : isLight
-                            ? "text-slate-500"
-                            : "text-slate-500"
-                        }`}
-                      >
-                        {currentChangedCount > 0
-                          ? `${currentChangedCount} ${t("changedRows")}`
-                          : t("noChange")}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => snapshotBaseline(scanSubTab)}
+                          className="inline-flex h-10 md:h-8 shrink-0 items-center gap-1.5 px-3 rounded-lg bg-amber-500/15 border border-amber-500/40 text-warn text-xs font-semibold hover:bg-amber-500/25 transition-colors"
+                          title={t("baselineHelp")}
+                        >
+                          <History className="w-3.5 h-3.5 shrink-0" />
+                          <span>{t("baselineSave")}</span>
+                        </button>
+                        <span
+                          className={`inline-flex items-center gap-1.5 text-xs font-mono leading-none ${
+                            currentChangedCount > 0
+                              ? "text-bad font-semibold"
+                              : isLight
+                              ? "text-slate-500"
+                              : "text-slate-400"
+                          }`}
+                        >
+                          {currentChangedCount > 0 && (
+                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" aria-hidden="true" />
+                          )}
+                          <span>
+                            {currentChangedCount > 0
+                              ? `${currentChangedCount} ${t("changedRows")}`
+                              : t("noChange")}
+                          </span>
+                        </span>
+                      </div>
                       {currentChangedCount > 0 && (
                         <button
+                          type="button"
                           onClick={() => clearChanges(scanSubTab)}
-                          className={`inline-flex min-h-11 md:min-h-0 items-center text-xs px-2.5 py-1.5 rounded-lg border transition-colors ${
+                          className={`inline-flex h-10 md:h-8 shrink-0 items-center px-3 rounded-lg border text-xs font-medium transition-colors ${
                             isLight
-                              ? "border-slate-300 text-slate-600 hover:bg-slate-100"
-                              : "border-slate-700 text-slate-400 hover:bg-slate-800"
+                              ? "bg-white border-slate-300 text-slate-600 hover:bg-slate-100"
+                              : "bg-slate-900/60 border-slate-700 text-slate-300 hover:bg-slate-800"
                           }`}
                         >
                           {t("clearChanges")}
@@ -7298,28 +7237,37 @@ export default function App() {
                       );
                     })()}
 
-                    {/* Thumb-zone floating Edit / Done toggle on phones & tablets */}
+                    {/* Thumb-zone circular icon-only Edit / Done button on phones & tablets */}
                     {!mobileMenuOpen && !searchOpen && (
                       <button
                         type="button"
                         onClick={() => setIsEditMode((on) => !on)}
                         aria-pressed={isEditMode}
-                        className={`xl:hidden fixed bottom-5 right-5 z-30 inline-flex h-12 items-center gap-2 rounded-full px-4 text-sm font-bold shadow-lg transition active:scale-95 ${
+                        aria-label={
                           isEditMode
-                            ? "bg-amber-500 text-slate-950 shadow-amber-500/25"
-                            : "bg-fill text-on-fill shadow-black/25"
-                        }`}
-                      >
-                        {isEditMode ? <Check className="w-4 h-4" /> : <Pencil className="w-4 h-4" />}
-                        <span>
-                          {isEditMode
+                            ? language === "mm"
+                              ? "ပြင်ဆင်မှု ပြီးပါပြီ"
+                              : "Done editing"
+                            : language === "mm"
+                            ? "ပြင်ဆင်ရန်"
+                            : "Edit"
+                        }
+                        title={
+                          isEditMode
                             ? language === "mm"
                               ? "ပြီးပြီ"
                               : "Done"
                             : language === "mm"
                             ? "ပြင်မည်"
-                            : "Edit"}
-                        </span>
+                            : "Edit"
+                        }
+                        className={`xl:hidden fixed bottom-5 right-5 z-30 inline-flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition active:scale-95 ${
+                          isEditMode
+                            ? "bg-amber-500 text-slate-950 shadow-amber-500/25"
+                            : "bg-fill text-on-fill shadow-black/25"
+                        }`}
+                      >
+                        {isEditMode ? <Check className="w-5 h-5" /> : <Pencil className="w-5 h-5" />}
                       </button>
                     )}
                   </div>

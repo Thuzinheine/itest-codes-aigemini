@@ -418,6 +418,117 @@ strong {
  * redraw rather than motion.
  * ------------------------------------------------------------------ */
 
+/* Orbiting luminous border for active Scan buttons — replaces the flat
+ * bottom progress bar with a modern beam traveling around the entire button. */
+@keyframes scan-orbit-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.scan-btn-orbit {
+  position: relative;
+  overflow: hidden;
+  padding: 2px;
+  border: 0 !important;
+  background: var(--scan-orbit-track);
+  box-shadow: 0 0 18px var(--scan-orbit-glow);
+}
+
+.scan-btn-orbit::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 145%;
+  aspect-ratio: 1 / 1;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 190deg,
+    var(--scan-orbit-soft) 250deg,
+    var(--scan-orbit-bright) 325deg,
+    var(--scan-orbit-peak) 348deg,
+    transparent 360deg
+  );
+  animation: scan-orbit-spin 1.85s linear infinite;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.scan-btn-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 10px;
+  background: var(--scan-orbit-inner);
+  padding: 0 0.875rem;
+}
+
+/* Dark theme orbiting beams */
+.scan-btn-orbit-local {
+  --scan-orbit-track: rgba(16, 185, 129, 0.2);
+  --scan-orbit-soft: rgba(16, 185, 129, 0.35);
+  --scan-orbit-bright: #34d399;
+  --scan-orbit-peak: #ecfdf5;
+  --scan-orbit-glow: rgba(16, 185, 129, 0.28);
+  --scan-orbit-inner: #061816;
+}
+
+.scan-btn-orbit-online {
+  --scan-orbit-track: rgba(56, 189, 248, 0.2);
+  --scan-orbit-soft: rgba(56, 189, 248, 0.35);
+  --scan-orbit-bright: #38bdf8;
+  --scan-orbit-peak: #e0f2fe;
+  --scan-orbit-glow: rgba(56, 189, 248, 0.28);
+  --scan-orbit-inner: #071626;
+}
+
+.scan-btn-orbit-both {
+  --scan-orbit-track: rgba(45, 212, 191, 0.22);
+  --scan-orbit-soft: rgba(16, 185, 129, 0.4);
+  --scan-orbit-bright: #2dd4bf;
+  --scan-orbit-peak: #f0fdfa;
+  --scan-orbit-glow: rgba(45, 212, 191, 0.3);
+  --scan-orbit-inner: #071a1c;
+}
+
+/* Light theme orbiting beams (vivid against warm paper background) */
+:root[data-theme="light"] .scan-btn-orbit-local {
+  --scan-orbit-track: rgba(30, 41, 59, 0.14);
+  --scan-orbit-soft: rgba(15, 118, 110, 0.35);
+  --scan-orbit-bright: #0f766e;
+  --scan-orbit-peak: #1e293b;
+  --scan-orbit-glow: rgba(15, 118, 110, 0.16);
+  --scan-orbit-inner: #f4f7f6;
+}
+
+:root[data-theme="light"] .scan-btn-orbit-online {
+  --scan-orbit-track: rgba(30, 64, 175, 0.14);
+  --scan-orbit-soft: rgba(29, 78, 216, 0.35);
+  --scan-orbit-bright: #2563eb;
+  --scan-orbit-peak: #1e3a8a;
+  --scan-orbit-glow: rgba(37, 99, 235, 0.18);
+  --scan-orbit-inner: #f2f6fd;
+}
+
+:root[data-theme="light"] .scan-btn-orbit-both {
+  --scan-orbit-track: rgba(30, 41, 59, 0.14);
+  --scan-orbit-soft: rgba(15, 118, 110, 0.35);
+  --scan-orbit-bright: #0d9488;
+  --scan-orbit-peak: #1e293b;
+  --scan-orbit-glow: rgba(13, 148, 136, 0.18);
+  --scan-orbit-inner: #f2f7f6;
+}
+
 /* Respect the OS "reduce motion" setting: drop the fade as well. */
 @media (prefers-reduced-motion: reduce) {
   .transition {
@@ -429,6 +540,11 @@ strong {
   .confirm-dialog-backdrop,
   .confirm-dialog-panel {
     animation: none !important;
+  }
+  .scan-btn-orbit::before {
+    animation: none !important;
+    background: var(--scan-orbit-bright);
+    opacity: 0.45;
   }
 }
 
