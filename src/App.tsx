@@ -459,28 +459,36 @@ function PriceChange({
   current,
   isLight,
   bold = false,
+  stacked = false,
   className = "",
 }: {
   previous: string;
   current: string;
   isLight: boolean;
   bold?: boolean;
+  stacked?: boolean;
   className?: string;
 }) {
   return (
-    <span className={`inline-flex items-baseline gap-1.5 whitespace-nowrap ${className}`}>
+    <span
+      className={`inline-flex whitespace-nowrap ${
+        stacked ? "flex-col items-center justify-center gap-0 leading-tight" : "items-baseline gap-1.5"
+      } ${className}`}
+    >
       <span
-        className={`relative inline-block text-xs opacity-70 ${
+        className={`relative inline-block opacity-70 ${stacked ? "text-[10px]" : "text-xs"} ${
           isLight ? "text-slate-600" : "text-slate-400"
         }`}
       >
         {previous}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -left-1 -right-1 top-1/2 h-px -rotate-[8deg] bg-current"
+          className="pointer-events-none absolute -left-0.5 -right-0.5 top-1/2 h-px -rotate-[8deg] bg-current"
         />
       </span>
-      <span className={`text-sm text-bad ${bold ? "font-bold" : ""}`}>{current}</span>
+      <span className={`${stacked ? "text-[13px]" : "text-sm"} text-bad ${bold ? "font-bold" : ""}`}>
+        {current}
+      </span>
     </span>
   );
 }
@@ -511,12 +519,14 @@ function LiveResult({
   language,
   isLight,
   variant = "table",
+  showStatusPill = true,
   emptyReason,
 }: {
   fixture: LiveFixtureLike | null | undefined;
   language: "mm" | "en";
   isLight: boolean;
   variant?: "table" | "card";
+  showStatusPill?: boolean;
   emptyReason?: string;
 }) {
   const info = describeLiveFixture(fixture, language);
@@ -612,7 +622,7 @@ function LiveResult({
           <span className={scoreClass}>{info.score}</span>
         )}
       </span>
-      {pill}
+      {showStatusPill && pill}
     </span>
   );
 }
@@ -1506,6 +1516,9 @@ export default function App() {
    * price opens itself, and the rest stay one line per cell.
    */
   const [prevFieldsOpen, setPrevFieldsOpen] = useState<Set<number>>(new Set());
+  const [missingTeamsExpanded, setMissingTeamsExpanded] = useState(false);
+  const [scanToolsOpen, setScanToolsOpen] = useState(false);
+  const [collapsedLeagues, setCollapsedLeagues] = useState<Set<string>>(() => new Set());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   /** The scrolling column. The header hides on downward scroll inside it. */
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -5576,134 +5589,280 @@ export default function App() {
           {/* TAB 2: SCAN RESULT & SEAMLESS EDIT MODE */}
           {activeTab === "scan" && (
             <div className="space-y-6 animate-fadeIn">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h2 className={`font-bold text-lg md:text-base ${isLight ? "text-slate-900" : "text-white"}`}>
-                    {language === "mm" ? "စကန်ဖတ်ထားသော ဇယား (Scan Result Table)" : "Scan Result Table"}
-                  </h2>
-                  <p className={`text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                    {language === "mm"
-                      ? "စာရွက်မှားဖတ်မိပါက Edit ကိုနှိပ်၍ အတန်းများကို တိုက်ရိုက်ပြင်ဆင်/ထပ်ထည့်နိုင်သည်"
-                      : "Tap Edit to correct the sheet in place"}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  {currentReferenceImage && (
+              <div className="space-y-3">
+                {/* Phone / Tablet compact header (below xl) */}
+                <div className="xl:hidden space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className={`font-bold text-base truncate ${isLight ? "text-slate-900" : "text-white"}`}>
+                      {language === "mm" ? "စကန်ဖတ်ထားသော ဇယား" : "Scan Results"}
+                    </h2>
                     <button
-                      onClick={() => setShowReferenceImage(!showReferenceImage)}
-                      className={`min-h-11 md:min-h-0 px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition ${
-                        showReferenceImage
-                          ? "bg-info-fill text-on-info-fill"
+                      type="button"
+                      onClick={() => setScanToolsOpen((open) => !open)}
+                      aria-expanded={scanToolsOpen}
+                      className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition ${
+                        scanToolsOpen
+                          ? isLight
+                            ? "bg-slate-900 border-slate-900 text-white"
+                            : "bg-slate-700 border-slate-600 text-white"
                           : isLight
-                          ? "bg-slate-200 text-slate-700 hover:bg-slate-300"
-                          : "bg-slate-800 text-slate-200 hover:bg-slate-700"
+                          ? "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                          : "bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800"
                       }`}
                     >
-                      <ZoomIn className="w-4 h-4" />
-                      <span>{language === "mm" ? "မူရင်းပုံကြည့်ရန်" : "Reference Image"}</span>
+                      <span>{language === "mm" ? "လုပ်ဆောင်ချက်" : "Tools"}</span>
+                      <ChevronDown className={`w-3.5 h-3.5 transition-transform ${scanToolsOpen ? "rotate-180" : ""}`} />
                     </button>
-                  )}
+                  </div>
 
-                  <button
-                    onClick={() => handleAddMatchRow(scanSubTab)}
-                    className={`min-h-11 md:min-h-0 px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition ${
-                      isLight
-                        ? "bg-emerald-100 text-good hover:bg-emerald-200"
-                        : "bg-fill/15 text-good hover:bg-fill/25 border border-emerald-500/30"
-                    }`}
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>{language === "mm" ? "ပွဲထည့်မည်" : "Add Match"}</span>
-                  </button>
-
-                  {/* Edit mode has one control, in the sheet header. Rows used
-                      to toggle it on double-click, which was invisible on PC
-                      and interfered with selecting text. */}
-
-                  <button
-                    onClick={handleExportScanCsv}
-                    disabled={currentScannedList.length === 0}
-                    className={`min-h-11 md:min-h-0 px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed ${
-                      isLight
-                        ? "bg-slate-200 text-slate-800 hover:bg-slate-300"
-                        : "bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700"
-                    }`}
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>{language === "mm" ? "CSV ထုတ်ရန်" : "Export CSV"}</span>
-                  </button>
-
-                  <button
-                    onClick={clearScannedData}
-                    title={language === "mm" ? "စကန်ဒေတာများ ဖျက်မည်" : "Clear Scanned Data"}
-                    className={`min-h-11 md:min-h-0 px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition ${
-                      isLight
-                        ? "bg-red-100 text-bad hover:bg-red-200"
-                        : "bg-red-950/60 text-bad hover:bg-red-900/60 border border-red-500/30"
-                    }`}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    <span>{language === "mm" ? "ဖျက်မည်" : "Clear"}</span>
-                  </button>
-
+                  {/* Balanced 50/50 Local / Online segmented toggle */}
                   <div
-                    className={`p-1.5 rounded-2xl border flex flex-wrap items-center gap-1.5 ${
-                      isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-800"
+                    className={`grid grid-cols-2 gap-1 p-1 rounded-xl border ${
+                      isLight ? "bg-slate-100 border-slate-200" : "bg-slate-900 border-slate-800"
                     }`}
                   >
                     <button
+                      type="button"
                       onClick={() => {
                         setScanSubTab("local");
                         setRefImageIdx(0);
                       }}
-                      className={`inline-flex min-h-11 md:min-h-0 items-center justify-center px-4 py-2 rounded-xl text-xs font-bold transition ${
+                      className={`inline-flex min-h-11 items-center justify-center rounded-lg px-2 text-xs font-bold transition ${
                         scanSubTab === "local"
                           ? "bg-fill text-on-fill shadow-sm"
                           : isLight
-                          ? "text-slate-700 hover:bg-slate-100"
-                          : "text-slate-300 hover:bg-slate-800"
+                          ? "text-slate-600 hover:text-slate-900"
+                          : "text-slate-300 hover:text-white"
                       }`}
                     >
-                      Local Baseline ({localScanned.length})
+                      Local ({localScanned.length})
                     </button>
                     <button
+                      type="button"
                       onClick={() => {
                         setScanSubTab("online");
                         setRefImageIdx(0);
                       }}
-                      className={`inline-flex min-h-11 md:min-h-0 items-center justify-center px-4 py-2 rounded-xl text-xs font-bold transition ${
+                      className={`inline-flex min-h-11 items-center justify-center rounded-lg px-2 text-xs font-bold transition ${
                         scanSubTab === "online"
                           ? "bg-info-fill text-on-info-fill shadow-sm"
                           : isLight
-                          ? "text-slate-700 hover:bg-slate-100"
-                          : "text-slate-300 hover:bg-slate-800"
+                          ? "text-slate-600 hover:text-slate-900"
+                          : "text-slate-300 hover:text-white"
                       }`}
                     >
-                      Online Website ({onlineScanned.length})
+                      Online ({onlineScanned.length})
                     </button>
+                  </div>
+
+                  {/* Collapsible secondary toolbar so match cards sit above the fold */}
+                  {scanToolsOpen && (
+                    <div
+                      className={`grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl border p-2.5 ${
+                        isLight ? "bg-white border-slate-200" : "bg-slate-900/90 border-slate-800"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleAddMatchRow(scanSubTab)}
+                        className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
+                          isLight
+                            ? "bg-slate-100 text-slate-800 hover:bg-slate-200"
+                            : "bg-fill/15 text-good border border-emerald-500/30 hover:bg-fill/25"
+                        }`}
+                      >
+                        <Plus className="w-4 h-4 shrink-0" />
+                        <span>{language === "mm" ? "ပွဲထည့်" : "Add Match"}</span>
+                      </button>
+
+                      {currentReferenceImage && (
+                        <button
+                          type="button"
+                          onClick={() => setShowReferenceImage(!showReferenceImage)}
+                          className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
+                            showReferenceImage
+                              ? "bg-info-fill text-on-info-fill"
+                              : isLight
+                              ? "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                              : "bg-slate-800 text-slate-200 hover:bg-slate-700"
+                          }`}
+                        >
+                          <ZoomIn className="w-4 h-4 shrink-0" />
+                          <span>{language === "mm" ? "မူရင်းပုံ" : "Image"}</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={handleExportScanCsv}
+                        disabled={currentScannedList.length === 0}
+                        className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed ${
+                          isLight
+                            ? "bg-slate-100 text-slate-800 hover:bg-slate-200"
+                            : "bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700"
+                        }`}
+                      >
+                        <Download className="w-4 h-4 shrink-0" />
+                        <span>{language === "mm" ? "CSV ထုတ်" : "CSV"}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={clearScannedData}
+                        className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
+                          isLight
+                            ? "bg-red-50 text-bad hover:bg-red-100 border border-red-200"
+                            : "bg-red-950/60 text-bad hover:bg-red-900/60 border border-red-500/30"
+                        }`}
+                      >
+                        <Trash2 className="w-4 h-4 shrink-0" />
+                        <span>{language === "mm" ? "ဖျက်မည်" : "Clear"}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Desktop header (xl and up) */}
+                <div className="hidden xl:flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className={`font-bold text-base ${isLight ? "text-slate-900" : "text-white"}`}>
+                      {language === "mm" ? "စကန်ဖတ်ထားသော ဇယား (Scan Result Table)" : "Scan Result Table"}
+                    </h2>
+                    <p className={`text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                      {language === "mm"
+                        ? "စာရွက်မှားဖတ်မိပါက Edit ကိုနှိပ်၍ အတန်းများကို တိုက်ရိုက်ပြင်ဆင်/ထပ်ထည့်နိုင်သည်"
+                        : "Tap Edit to correct the sheet in place"}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {currentReferenceImage && (
+                      <button
+                        onClick={() => setShowReferenceImage(!showReferenceImage)}
+                        className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition ${
+                          showReferenceImage
+                            ? "bg-info-fill text-on-info-fill"
+                            : isLight
+                            ? "bg-slate-200 text-slate-700 hover:bg-slate-300"
+                            : "bg-slate-800 text-slate-200 hover:bg-slate-700"
+                        }`}
+                      >
+                        <ZoomIn className="w-4 h-4" />
+                        <span>{language === "mm" ? "မူရင်းပုံကြည့်ရန်" : "Reference Image"}</span>
+                      </button>
+                    )}
+
+                    <button
+                      onClick={() => handleAddMatchRow(scanSubTab)}
+                      className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition ${
+                        isLight
+                          ? "bg-emerald-100 text-good hover:bg-emerald-200"
+                          : "bg-fill/15 text-good hover:bg-fill/25 border border-emerald-500/30"
+                      }`}
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>{language === "mm" ? "ပွဲထည့်မည်" : "Add Match"}</span>
+                    </button>
+
+                    <button
+                      onClick={handleExportScanCsv}
+                      disabled={currentScannedList.length === 0}
+                      className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed ${
+                        isLight
+                          ? "bg-slate-200 text-slate-800 hover:bg-slate-300"
+                          : "bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700"
+                      }`}
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>{language === "mm" ? "CSV ထုတ်ရန်" : "Export CSV"}</span>
+                    </button>
+
+                    <button
+                      onClick={clearScannedData}
+                      title={language === "mm" ? "စကန်ဒေတာများ ဖျက်မည်" : "Clear Scanned Data"}
+                      className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition ${
+                        isLight
+                          ? "bg-red-100 text-bad hover:bg-red-200"
+                          : "bg-red-950/60 text-bad hover:bg-red-900/60 border border-red-500/30"
+                      }`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span>{language === "mm" ? "ဖျက်မည်" : "Clear"}</span>
+                    </button>
+
+                    <div
+                      className={`p-1.5 rounded-2xl border flex flex-wrap items-center gap-1.5 ${
+                        isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-800"
+                      }`}
+                    >
+                      <button
+                        onClick={() => {
+                          setScanSubTab("local");
+                          setRefImageIdx(0);
+                        }}
+                        className={`inline-flex items-center justify-center px-4 py-2 rounded-xl text-xs font-bold transition ${
+                          scanSubTab === "local"
+                            ? "bg-fill text-on-fill shadow-sm"
+                            : isLight
+                            ? "text-slate-700 hover:bg-slate-100"
+                            : "text-slate-300 hover:bg-slate-800"
+                        }`}
+                      >
+                        Local Baseline ({localScanned.length})
+                      </button>
+                      <button
+                        onClick={() => {
+                          setScanSubTab("online");
+                          setRefImageIdx(0);
+                        }}
+                        className={`inline-flex items-center justify-center px-4 py-2 rounded-xl text-xs font-bold transition ${
+                          scanSubTab === "online"
+                            ? "bg-info-fill text-on-info-fill shadow-sm"
+                            : isLight
+                            ? "text-slate-700 hover:bg-slate-100"
+                            : "text-slate-300 hover:bg-slate-800"
+                        }`}
+                      >
+                        Online Website ({onlineScanned.length})
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
 
               {missingTeams.length > 0 && (
                 <div
-                  className={`border rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 ${
+                  className={`border rounded-xl px-3.5 py-2.5 ${
                     isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-800"
                   }`}
                 >
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    {/* One accent, on the heading and the add glyph. The chips
-                        stay neutral so the list reads as a list rather than a
-                        wall of colour, and the palette swaps with the theme
-                        instead of being picked per shade. */}
-                    <p className={`text-xs font-bold flex items-center gap-1.5 ${warnText}`}>
+                  <button
+                    type="button"
+                    onClick={() => setMissingTeamsExpanded((open) => !open)}
+                    aria-expanded={missingTeamsExpanded}
+                    className="flex min-h-9 w-full items-center justify-between gap-2 text-left"
+                  >
+                    <span className={`min-w-0 flex items-center gap-1.5 text-xs font-bold ${warnText}`}>
                       <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                      {language === "mm"
-                        ? `စာရင်းထဲ မပါသေးသော အသင်း ${missingTeams.length} ခု — တစ်ချက်နှိပ်ပြီး ထည့်နိုင်သည်`
-                        : `${missingTeams.length} unlisted team(s) — click to add`}
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
+                      <span className="truncate">
+                        {language === "mm"
+                          ? `စာရင်းထဲ မပါသေးသော အသင်း ${missingTeams.length} ခု`
+                          : `${missingTeams.length} unlisted team(s)`}
+                      </span>
+                    </span>
+                    <span className={`inline-flex shrink-0 items-center gap-1 text-xs font-semibold ${warnText}`}>
+                      {missingTeamsExpanded
+                        ? language === "mm"
+                          ? "ခေါက်သိမ်း"
+                          : "Hide"
+                        : language === "mm"
+                        ? "ထည့်ရန် ကြည့်"
+                        : "Show"}
+                      <ChevronDown className={`w-3.5 h-3.5 transition-transform ${missingTeamsExpanded ? "rotate-180" : ""}`} />
+                    </span>
+                  </button>
+                  {missingTeamsExpanded && (
+                    <div className="mt-2.5 flex flex-wrap gap-1.5 pt-2.5 border-t border-slate-500/15">
                       {missingTeams.slice(0, 12).map((team) => {
                         const addKey = `${teamKey(team.league)}::${teamKey(team.name)}`;
                         const busy = quickAddingKey === addKey;
@@ -5714,7 +5873,7 @@ export default function App() {
                             disabled={busy}
                             onClick={() => void handleQuickAddMissingTeam(team.league, team.name)}
                             title={team.league}
-                            className={`inline-flex min-h-8 items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg border transition disabled:opacity-50 ${
+                            className={`inline-flex min-h-9 items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg border transition disabled:opacity-50 ${
                               isLight
                                 ? "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 hover:border-slate-300"
                                 : "bg-slate-950/60 border-slate-700 text-slate-200 hover:bg-slate-800"
@@ -5738,7 +5897,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setActiveTab("teamNames")}
-                          className={`inline-flex min-h-8 items-center text-xs font-semibold underline px-2 py-1 ${warnText}`}
+                          className={`inline-flex min-h-9 items-center text-xs font-semibold underline px-2 py-1 ${warnText}`}
                         >
                           {language === "mm"
                             ? `+${missingTeams.length - 12} အားလုံးကြည့်`
@@ -5746,7 +5905,7 @@ export default function App() {
                         </button>
                       )}
                     </div>
-                  </div>
+                  )}
                 </div>
               )}
 
@@ -5811,10 +5970,10 @@ export default function App() {
                   </p>
                 </div>
               ) : (
-                <div className="space-y-6">
+                <div className="space-y-4 xl:space-y-6">
                   <div
-                    className={`border rounded-2xl p-4 sm:p-6 shadow-md overflow-hidden ${
-                      isLight ? "bg-white border-slate-200" : "bg-slate-900/90 border-slate-800"
+                    className={`xl:border xl:rounded-2xl xl:p-6 xl:shadow-md xl:overflow-hidden ${
+                      isLight ? "xl:bg-white xl:border-slate-200" : "xl:bg-slate-900/90 xl:border-slate-800"
                     }`}
                   >
                     <div
@@ -5913,8 +6072,8 @@ export default function App() {
                       )}
                     </div>
 
-                    {/* Desktop (md and up): the original fixed grid. */}
-                    <div className="hidden md:block">
+                    {/* Desktop (xl and up): the fixed 8-column grid (avoids cramped sideways scrolling on tablets). */}
+                    <div className="hidden xl:block">
                     <div className="w-full overflow-x-auto">
                       <table className="w-full min-w-[940px] text-left text-sm border-collapse table-fixed">
                         {/* One grid for both modes: entering or leaving edit
@@ -5974,13 +6133,23 @@ export default function App() {
                                   colSpan={8}
                                   className="py-2.5 px-4 border border-slate-700/30 text-sm tracking-wide select-none"
                                 >
-                                  <LeagueNameField
-                                    leagueName={leagueName}
-                                    isEditMode={isEditMode}
-                                    isLight={isLight}
-                                    language={language}
-                                    onCommit={(next) => handleLeagueRename(scanSubTab, leagueName, next)}
-                                  />
+                                  <div className="flex items-center justify-center gap-2">
+                                    <LeagueBadge
+                                      league={findMatchingLeague(leagueName, leagueTeams)?.league || leagueName}
+                                      size={18}
+                                      isLight={isLight}
+                                    />
+                                    <LeagueNameField
+                                      leagueName={leagueName}
+                                      isEditMode={isEditMode}
+                                      isLight={isLight}
+                                      language={language}
+                                      onCommit={(next) => handleLeagueRename(scanSubTab, leagueName, next)}
+                                    />
+                                    <span className={`text-xs font-mono font-normal ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                                      ({entries.length})
+                                    </span>
+                                  </div>
                                 </td>
                               </tr>
                               {entries.map(({ match: m, globalIndex }) => {
@@ -6374,6 +6543,8 @@ export default function App() {
                                         shouting over a changed price. */}
                                     <td
                                       className={`w-[12%] py-1.5 px-1 border border-slate-700/20 text-center align-middle ${
+                                        isEditMode ? "pr-9" : ""
+                                      } ${
                                         isLight ? "text-slate-900" : "text-slate-100"
                                       }`}
                                     >
@@ -6421,562 +6592,736 @@ export default function App() {
                     </div>
                     </div>
 
-                    {/* Mobile (below md): the same sheet as stacked cards so
-                        nothing scrolls sideways. League grouping, edit mode,
-                        warnings and price-change markers mirror the table. */}
-                    <div className="md:hidden space-y-5">
-                      {Object.entries(groupByDefaultLeague(currentScannedList)).map(([leagueName, entries]) => (
-                        <div key={leagueName} className="space-y-2.5">
-                          <div
-                            className={`rounded-lg border px-3 py-2 text-center text-sm font-bold tracking-wide select-none ${
-                              isLight
-                                ? "bg-slate-200 border-slate-300 text-slate-900"
-                                : "bg-slate-800 border-slate-700 text-good"
-                            }`}
-                          >
-                            <LeagueNameField
-                              leagueName={leagueName}
-                              isEditMode={isEditMode}
-                              isLight={isLight}
-                              language={language}
-                              onCommit={(next) => handleLeagueRename(scanSubTab, leagueName, next)}
-                            />
-                          </div>
-                          {entries.map(({ match: m, globalIndex }) => {
-                            const cardInputBase = `min-w-0 rounded-lg border bg-transparent px-2.5 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-400 ${
-                              isLight
-                                ? "border-slate-300 text-slate-900 placeholder:text-slate-400"
-                                : "border-slate-700 text-slate-100 placeholder:text-slate-500"
-                            }`;
-                            const bodyChanged = hasChange(m.handicap, m.prevHandicap);
-                            const priceChanged = hasChange(m.awayOdds, m.prevAwayOdds);
-                            const goalUpChanged = hasChange(m.goalLine, m.prevGoalLine);
-                            const goalDownChanged = hasChange(m.goalDown, m.prevGoalDown);
-                            // Same checks as the desktop grid above, so a cell
-                            // never warns in one layout and stays silent in the other.
-                            const rowWarnings: string[] = [];
-                            if (scanSubTab === "local") {
-                              if (!m.handicap) rowWarnings.push(language === "mm" ? "Body 1 ဗလာ" : "Body 1 blank");
-                              if (!m.awayOdds) rowWarnings.push(language === "mm" ? "Body 2 ဗလာ" : "Body 2 blank");
-                              if (!m.homeHasArrow && !m.awayHasArrow)
-                                rowWarnings.push(language === "mm" ? "↑ မပါ" : "no ↑");
-                              if (!m.goalLine && !m.goalDown)
-                                rowWarnings.push(language === "mm" ? "G ↑/↓ ဗလာ" : "G ↑/↓ blank");
-                              if (m.nameCheck === "diff")
-                                rowWarnings.push(
-                                  language === "mm"
-                                    ? `အသင်းနာမည် နှစ်ကြိမ်ဖတ်တာ မတူ (${m.nameAltHome || "-"} / ${m.nameAltAway || "-"})`
-                                    : `team name read twice, differs (${m.nameAltHome || "-"} / ${m.nameAltAway || "-"})`
-                                );
-                            }
-                            const arrowButtonClass = (on: boolean) =>
-                              `inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-sm font-bold border ${
-                                on
-                                  ? "bg-sky-500/25 border-sky-400 text-info"
-                                  : "border-dashed border-slate-600 text-slate-600 hover:text-slate-400"
-                              }`;
-                            const warningBadge = rowWarnings.length > 0 && (
+                    {/* Phone & Tablet (below xl): Collapsible unified card per
+                        league containing its header and matches divided by
+                        crisp hairlines. In View Mode, Time + status sit on the
+                        left rail and Live/Result scores align right alongside
+                        the Home & Away team names. */}
+                    {(() => {
+                      const leagueGroups = Object.entries(groupByDefaultLeague(currentScannedList));
+                      const allCollapsed =
+                        leagueGroups.length > 0 &&
+                        leagueGroups.every(([name]) => collapsedLeagues.has(name));
+                      const toggleLeague = (name: string) => {
+                        setCollapsedLeagues((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(name)) next.delete(name);
+                          else next.add(name);
+                          return next;
+                        });
+                      };
+                      const toggleAllLeagues = () => {
+                        if (allCollapsed) {
+                          setCollapsedLeagues(new Set());
+                        } else {
+                          setCollapsedLeagues(new Set(leagueGroups.map(([name]) => name)));
+                        }
+                      };
+
+                      return (
+                        <div className="xl:hidden space-y-2.5 pb-20">
+                          {leagueGroups.length >= 2 && (
+                            <div className="flex items-center justify-between gap-2 px-1">
                               <span
-                                title={rowWarnings.join(" · ")}
-                                className="inline-flex shrink-0 items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] leading-tight font-sans font-semibold text-warn"
-                              >
-                                ⚠ {rowWarnings.length}
-                              </span>
-                            );
-                            const priceBoxClass = `rounded-lg border px-2.5 py-1.5 ${
-                              isLight ? "bg-slate-50 border-slate-200" : "bg-slate-900/60 border-slate-800"
-                            }`;
-                            const priceLabelClass = `shrink-0 text-[11px] font-semibold ${
-                              isLight ? "text-slate-500" : "text-slate-400"
-                            }`;
-                            /**
-                             * A phone card is read one fixture at a time, so the
-                             * label and its value share a line: label on the
-                             * left, value right-aligned. Three stacked lines per
-                             * cell (label, price, baseline) made a single row
-                             * taller than the phone screen.
-                             */
-                            const priceRowClass = "flex items-center justify-between gap-2";
-                            const priceValueClass = `min-w-0 shrink truncate text-right font-mono text-sm ${
-                              isLight ? "text-slate-900" : "text-slate-100"
-                            }`;
-                            const priceEditInputClass = `${cardInputBase} min-w-0 flex-1 text-right font-mono`;
-                            /**
-                             * The baseline (the price the sheet showed before the
-                             * last re-scan) only earns a line on cards that
-                             * actually carry one, or when the reader opened that
-                             * card's baseline fields. Blank baselines used to
-                             * double the height of every cell on every card.
-                             */
-                            const hasBaseline = Boolean(
-                              m.prevHandicap || m.prevAwayOdds || m.prevGoalLine || m.prevGoalDown
-                            ) || bodyChanged || priceChanged || goalUpChanged || goalDownChanged;
-                            const baselineOpen = isEditMode && (prevFieldsOpen.has(globalIndex) || hasBaseline);
-                            return (
-                              <div
-                                key={globalIndex}
-                                className={`rounded-xl border p-3.5 space-y-3 ${
-                                  isLight ? "bg-white border-slate-200" : "bg-slate-950/40 border-slate-800"
+                                className={`text-[11px] font-medium tabular-nums ${
+                                  isLight ? "text-slate-500" : "text-slate-400"
                                 }`}
                               >
-                                {/* Time + warning badge + delete (edit mode only) */}
-                                <div className="flex items-center justify-between gap-2">
-                                  <div className="flex min-w-0 flex-1 items-center gap-2">
-                                    {isEditMode ? (
-                                      <input
-                                        type="text"
-                                        value={m.time}
-                                        onChange={(e) =>
-                                          handleMatchFieldChange(scanSubTab, globalIndex, "time", e.target.value)
-                                        }
-                                        className={`${cardInputBase} w-24 shrink-0 text-center font-mono`}
-                                      />
-                                    ) : (
-                                      <span className={`text-sm font-mono ${isLight ? "text-slate-600" : "text-slate-400"}`}>
-                                        {localTimeOnly(m.time)}
-                                      </span>
-                                    )}
-                                    {warningBadge}
-                                  </div>
-                                  {isEditMode && (
+                                {language === "mm"
+                                  ? `${leagueGroups.length} လိဂ် · ${currentScannedList.length} ပွဲ`
+                                  : `${leagueGroups.length} leagues · ${currentScannedList.length} matches`}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={toggleAllLeagues}
+                                className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition ${
+                                  isLight
+                                    ? "text-slate-600 hover:bg-slate-200/70"
+                                    : "text-slate-300 hover:bg-slate-800/80"
+                                }`}
+                              >
+                                <ChevronDown
+                                  className={`w-3.5 h-3.5 transition-transform ${
+                                    allCollapsed ? "-rotate-90" : ""
+                                  }`}
+                                />
+                                <span>
+                                  {allCollapsed
+                                    ? language === "mm"
+                                      ? "အားလုံးဖွင့်"
+                                      : "Expand all"
+                                    : language === "mm"
+                                    ? "အားလုံးခေါက်"
+                                    : "Collapse all"}
+                                </span>
+                              </button>
+                            </div>
+                          )}
+
+                          {leagueGroups.map(([leagueName, entries]) => {
+                            const badgeLeague = findMatchingLeague(leagueName, leagueTeams)?.league || leagueName;
+                            const isCollapsed = collapsedLeagues.has(leagueName);
+                            const liveCount = entries.reduce(
+                              (acc, { globalIndex }) =>
+                                acc + (liveHits.hits.get(globalIndex)?.fixture.status === "live" ? 1 : 0),
+                              0
+                            );
+                            const lastIdx = entries.length - 1;
+                            const hasOddCount = entries.length % 2 === 1;
+                            const dividerColor = isLight ? "border-slate-200/90" : "border-slate-800";
+
+                            return (
+                              <div
+                                key={leagueName}
+                                className={`rounded-xl border overflow-hidden ${
+                                  isLight
+                                    ? "bg-white border-slate-200 shadow-xs"
+                                    : "bg-slate-900/80 border-slate-800"
+                                }`}
+                              >
+                                {/* Collapsible league header inside the same box */}
+                                <div
+                                  className={`flex items-center justify-between gap-2 select-none ${
+                                    !isCollapsed ? "border-b" : ""
+                                  } ${
+                                    isLight
+                                      ? "bg-slate-100/90 border-slate-200 text-slate-900"
+                                      : "bg-slate-800/90 border-slate-700/80 text-good"
+                                  }`}
+                                >
+                                  {isEditMode ? (
+                                    <>
+                                      <div className="flex min-w-0 flex-1 items-center gap-2 pl-3 py-2">
+                                        <LeagueBadge league={badgeLeague} size={20} isLight={isLight} />
+                                        <div className="min-w-0 flex-1 text-[13px] font-bold tracking-wide">
+                                          <LeagueNameField
+                                            leagueName={leagueName}
+                                            isEditMode={isEditMode}
+                                            isLight={isLight}
+                                            language={language}
+                                            onCommit={(next) => handleLeagueRename(scanSubTab, leagueName, next)}
+                                          />
+                                        </div>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleLeague(leagueName)}
+                                        aria-expanded={!isCollapsed}
+                                        aria-label={isCollapsed ? "Expand league" : "Collapse league"}
+                                        className="inline-flex h-10 shrink-0 items-center gap-1.5 px-3 text-slate-400 hover:text-slate-200"
+                                      >
+                                        <span
+                                          className={`text-[11px] font-mono tabular-nums ${
+                                            isLight ? "text-slate-500" : "text-slate-400"
+                                          }`}
+                                        >
+                                          ({entries.length})
+                                        </span>
+                                        <ChevronDown
+                                          className={`w-4 h-4 transition-transform ${
+                                            isCollapsed ? "-rotate-90" : ""
+                                          }`}
+                                        />
+                                      </button>
+                                    </>
+                                  ) : (
                                     <button
                                       type="button"
-                                      onClick={() => handleDeleteMatchRow(scanSubTab, globalIndex)}
-                                      title="Delete row"
-                                      aria-label="Delete row"
-                                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-bad hover:bg-red-500/15"
+                                      onClick={() => toggleLeague(leagueName)}
+                                      aria-expanded={!isCollapsed}
+                                      className="flex min-h-[42px] w-full items-center justify-between gap-2 px-3 py-2 text-left transition active:opacity-80"
                                     >
-                                      <Trash2 className="w-4 h-4" />
+                                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                                        <LeagueBadge league={badgeLeague} size={20} isLight={isLight} />
+                                        <span className="min-w-0 flex-1 break-words text-[13px] font-bold tracking-wide">
+                                          {leagueName}
+                                        </span>
+                                      </div>
+                                      <div className="flex shrink-0 items-center gap-2">
+                                        {isCollapsed && liveCount > 0 && (
+                                          <span className="inline-flex items-center gap-1 rounded-full bg-red-500/15 px-1.5 py-0.5 text-[10px] font-bold text-bad leading-none">
+                                            <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
+                                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-60" />
+                                              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500" />
+                                            </span>
+                                            {liveCount}
+                                          </span>
+                                        )}
+                                        <span
+                                          className={`text-[11px] font-mono tabular-nums ${
+                                            isLight ? "text-slate-500" : "text-slate-400"
+                                          }`}
+                                        >
+                                          ({entries.length})
+                                        </span>
+                                        <ChevronDown
+                                          className={`w-4 h-4 transition-transform ${
+                                            isLight ? "text-slate-400" : "text-slate-400"
+                                          } ${isCollapsed ? "-rotate-90" : ""}`}
+                                        />
+                                      </div>
                                     </button>
                                   )}
                                 </div>
 
-                                {rowWarnings.length > 0 && (
-                                  <p className="text-xs md:text-[11px] leading-snug text-warn">{rowWarnings.join(" · ")}</p>
-                                )}
-
-                                {/* Home / Away teams */}
-                                <div className="space-y-2">
-                                  {isEditMode ? (
-                                    <>
-                                      <div className="flex items-center gap-2">
-                                        <button
-                                          type="button"
-                                          onClick={() => handlePickArrow(globalIndex, false)}
-                                          title="နှိပ်ရင် ↑ ဤအသင်း (ပေါ်အသင်း) ဘက်သို့ ရောက်မည်"
-                                          className={arrowButtonClass(isSet(m.homeHasArrow))}
-                                        >
-                                          ↑
-                                        </button>
-                                        <TeamNameField
-                                          value={m.homeTeam}
-                                          league={m.league ?? ""}
-                                          groups={leagueTeams}
-                                          isLight={isLight}
-                                          language={language}
-                                          placeholder="Home team"
-                                          inputClassName={`${cardInputBase} w-full font-medium`}
-                                          onSaveAlias={(scanned, target) =>
-                                            void handleSaveAlias(scanned, target)
-                                          }
-                                          savingAlias={aliasSavingKey !== null}
-                                          onChange={(next) =>
-                                            handleMatchFieldChange(scanSubTab, globalIndex, "homeTeam", next)
-                                          }
-                                        />
-                                      </div>
-                                      {m.nameCheck === "diff" && m.nameAltHome && (
-                                        <p className="pl-[52px] text-[11px] leading-tight text-warn/90">
-                                          2nd: {m.nameAltHome}
-                                        </p>
-                                      )}
-                                      <div className="flex items-center gap-2">
-                                        <button
-                                          type="button"
-                                          onClick={() => handlePickArrow(globalIndex, true)}
-                                          title="နှိပ်ရင် ↑ ဤအသင်း (ပေါ်အသင်း) ဘက်သို့ ရောက်မည်"
-                                          className={arrowButtonClass(isSet(m.awayHasArrow))}
-                                        >
-                                          ↑
-                                        </button>
-                                        <TeamNameField
-                                          value={m.awayTeam}
-                                          league={m.league ?? ""}
-                                          groups={leagueTeams}
-                                          isLight={isLight}
-                                          language={language}
-                                          placeholder="Away team"
-                                          inputClassName={`${cardInputBase} w-full font-medium`}
-                                          onSaveAlias={(scanned, target) =>
-                                            void handleSaveAlias(scanned, target)
-                                          }
-                                          savingAlias={aliasSavingKey !== null}
-                                          onChange={(next) =>
-                                            handleMatchFieldChange(scanSubTab, globalIndex, "awayTeam", next)
-                                          }
-                                        />
-                                      </div>
-                                      {m.nameCheck === "diff" && m.nameAltAway && (
-                                        <p className="pl-[52px] text-[11px] leading-tight text-warn/90">
-                                          2nd: {m.nameAltAway}
-                                        </p>
-                                      )}
-                                    </>
-                                  ) : (
-                                    <div className="space-y-1.5">
-                                      <div className="flex items-center gap-2">
-                                        <span
-                                          title={isSet(m.homeHasArrow) ? "ကြေးရှိသော အပေါ်အသင်း" : undefined}
-                                          className={`w-4 shrink-0 text-center text-sm font-bold leading-none ${
-                                            isSet(m.homeHasArrow) ? "text-info" : "opacity-0"
-                                          }`}
-                                        >
-                                          ↑
-                                        </span>
-                                        <span
-                                          className={`min-w-0 flex-1 break-words text-sm font-medium ${
-                                            isLight ? "text-slate-900" : "text-slate-100"
-                                          }`}
-                                        >
-                                          {m.homeTeam || "-"}
-                                        </span>
-                                      </div>
-                                      {m.nameCheck === "diff" && m.nameAltHome && (
-                                        <span
-                                          className="block pl-6 text-[11px] leading-tight text-warn/90"
-                                          title={
+                                {/* Matches packed directly inside the league card */}
+                                {!isCollapsed && (
+                                  <div className="grid grid-cols-1 md:grid-cols-2">
+                                    {entries.map(({ match: m, globalIndex }, entryIdx) => {
+                                      const cardInputBase = `min-w-0 w-full rounded-lg border px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-400 ${
+                                        isLight
+                                          ? "bg-white border-slate-300 text-slate-900 placeholder:text-slate-400"
+                                          : "bg-slate-950/60 border-slate-700 text-slate-100 placeholder:text-slate-500"
+                                      }`;
+                                      const bodyChanged = hasChange(m.handicap, m.prevHandicap);
+                                      const priceChanged = hasChange(m.awayOdds, m.prevAwayOdds);
+                                      const goalUpChanged = hasChange(m.goalLine, m.prevGoalLine);
+                                      const goalDownChanged = hasChange(m.goalDown, m.prevGoalDown);
+                                      const rowWarnings: string[] = [];
+                                      if (scanSubTab === "local") {
+                                        if (!m.handicap) rowWarnings.push(language === "mm" ? "B1 ဗလာ" : "B1 blank");
+                                        if (!m.awayOdds) rowWarnings.push(language === "mm" ? "B2 ဗလာ" : "B2 blank");
+                                        if (!m.homeHasArrow && !m.awayHasArrow)
+                                          rowWarnings.push(language === "mm" ? "↑ မပါ" : "no ↑");
+                                        if (!m.goalLine && !m.goalDown)
+                                          rowWarnings.push(language === "mm" ? "G ဗလာ" : "G blank");
+                                        if (m.nameCheck === "diff")
+                                          rowWarnings.push(
                                             language === "mm"
-                                              ? "ဒုတိယအကြိမ်ဖတ်တာ — ဒီစာလုံးနဲ့ မတူပါ"
-                                              : "Second read disagreed — it saw this instead"
+                                              ? `အသင်းနာမည် မတူ (${m.nameAltHome || "-"} / ${m.nameAltAway || "-"})`
+                                              : `name mismatch (${m.nameAltHome || "-"} / ${m.nameAltAway || "-"})`
+                                          );
+                                      }
+                                      const arrowButtonClass = (on: boolean) =>
+                                        `inline-flex h-11 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-bold border transition-colors ${
+                                          on
+                                            ? "bg-sky-500/20 border-sky-400 text-info"
+                                            : isLight
+                                            ? "border-dashed border-slate-300 text-slate-400 hover:text-slate-700"
+                                            : "border-dashed border-slate-600 text-slate-500 hover:text-slate-300"
+                                        }`;
+                                      const editPriceCellClass = `min-w-0 px-2.5 py-2 ${
+                                        isLight ? "bg-slate-50/70" : "bg-slate-950/35"
+                                      }`;
+                                      const editPriceLabelClass = `shrink-0 text-[10px] font-semibold uppercase tracking-wide ${
+                                        isLight ? "text-slate-500" : "text-slate-400"
+                                      }`;
+                                      const hasBaseline =
+                                        Boolean(m.prevHandicap || m.prevAwayOdds || m.prevGoalLine || m.prevGoalDown) ||
+                                        bodyChanged ||
+                                        priceChanged ||
+                                        goalUpChanged ||
+                                        goalDownChanged;
+                                      const baselineOpen = isEditMode && (prevFieldsOpen.has(globalIndex) || hasBaseline);
+                                      const liveHit = liveHits.hits.get(globalIndex);
+                                      const isLiveNow = liveHit?.fixture.status === "live";
+                                      const liveInfo = liveHit ? describeLiveFixture(liveHit.fixture, language) : null;
+                                      const homeScore = liveHit?.fixture.home?.score;
+                                      const awayScore = liveHit?.fixture.away?.score;
+                                      const hasNumericScore =
+                                        typeof homeScore === "number" && typeof awayScore === "number";
+                                      const scoreInk = (side: "home" | "away") => {
+                                        if (isLiveNow) return "text-bad font-bold";
+                                        if (liveInfo?.tone === "done") {
+                                          if (
+                                            liveInfo.winner === null ||
+                                            liveInfo.winner === "draw" ||
+                                            liveInfo.winner === side
+                                          ) {
+                                            return isLight
+                                              ? "text-slate-900 font-bold"
+                                              : "text-slate-100 font-bold";
                                           }
+                                          return isLight
+                                            ? "text-slate-400 font-normal"
+                                            : "text-slate-500 font-normal";
+                                        }
+                                        return isLight ? "text-slate-600" : "text-slate-300";
+                                      };
+                                      const isLastOnPhone = entryIdx === lastIdx;
+                                      const isInLastTabletRow = hasOddCount
+                                        ? entryIdx === lastIdx
+                                        : entryIdx >= entries.length - 2;
+                                      const isLeftColTablet = entryIdx % 2 === 0;
+
+                                      const oddsItems = [
+                                        {
+                                          label: "B1",
+                                          val: m.handicap,
+                                          prev: m.prevHandicap,
+                                          changed: bodyChanged,
+                                          field: "handicap" as const,
+                                          prevField: "prevHandicap" as const,
+                                        },
+                                        {
+                                          label: "B2",
+                                          val: m.awayOdds,
+                                          prev: m.prevAwayOdds,
+                                          changed: priceChanged,
+                                          field: "awayOdds" as const,
+                                          prevField: "prevAwayOdds" as const,
+                                        },
+                                        {
+                                          label: "G ↑",
+                                          val: m.goalLine,
+                                          prev: m.prevGoalLine,
+                                          changed: goalUpChanged,
+                                          field: "goalLine" as const,
+                                          prevField: "prevGoalLine" as const,
+                                        },
+                                        {
+                                          label: "G ↓",
+                                          val: m.goalDown,
+                                          prev: m.prevGoalDown,
+                                          changed: goalDownChanged,
+                                          field: "goalDown" as const,
+                                          prevField: "prevGoalDown" as const,
+                                        },
+                                      ];
+
+                                      // Compact inline Live/Result chip for Edit Mode top bar
+                                      const editLiveBadge = (() => {
+                                        if (!liveHit || !liveInfo) {
+                                          return (
+                                            <span
+                                              className={`text-[11px] font-mono ${
+                                                isLight ? "text-slate-400" : "text-slate-500"
+                                              }`}
+                                              title={liveEmptyReason(globalIndex)}
+                                            >
+                                              {language === "mm" ? "Live —" : "Live —"}
+                                            </span>
+                                          );
+                                        }
+                                        return (
+                                          <span
+                                            className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] leading-none ${
+                                              isLiveNow
+                                                ? "bg-red-500/15 text-bad font-bold"
+                                                : isLight
+                                                ? "bg-slate-100 text-slate-700"
+                                                : "bg-slate-800/80 text-slate-200"
+                                            }`}
+                                          >
+                                            {isLiveNow && (
+                                              <span className="h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden="true" />
+                                            )}
+                                            <span className="font-semibold">{liveInfo.state || "RES"}</span>
+                                            {hasNumericScore && (
+                                              <span className="font-mono tabular-nums font-bold">
+                                                {homeScore}-{awayScore}
+                                              </span>
+                                            )}
+                                          </span>
+                                        );
+                                      })();
+
+                                      return (
+                                        <div
+                                          key={globalIndex}
+                                          className={`px-3 py-2.5 flex flex-col gap-2 ${
+                                            !isLastOnPhone ? `border-b ${dividerColor}` : ""
+                                          } ${isInLastTabletRow ? "md:border-b-0" : `md:border-b ${dividerColor}`} ${
+                                            isLeftColTablet ? `md:border-r ${dividerColor}` : ""
+                                          } ${isEditMode ? "py-3" : ""}`}
                                         >
-                                          2nd: {m.nameAltHome}
-                                        </span>
-                                      )}
-                                      <div className="flex items-center gap-2">
-                                        <span
-                                          title={isSet(m.awayHasArrow) ? "ကြေးရှိသော အပေါ်အသင်း" : undefined}
-                                          className={`w-4 shrink-0 text-center text-sm font-bold leading-none ${
-                                            isSet(m.awayHasArrow) ? "text-info" : "opacity-0"
-                                          }`}
-                                        >
-                                          ↑
-                                        </span>
-                                        <span
-                                          className={`min-w-0 flex-1 break-words text-sm font-medium ${
-                                            isLight ? "text-slate-900" : "text-slate-100"
-                                          }`}
-                                        >
-                                          {m.awayTeam || "-"}
-                                        </span>
-                                      </div>
-                                      {m.nameCheck === "diff" && m.nameAltAway && (
-                                        <span
-                                          className="block pl-6 text-[11px] leading-tight text-warn/90"
-                                          title={
-                                            language === "mm"
-                                              ? "ဒုတိယအကြိမ်ဖတ်တာ — ဒီစာလုံးနဲ့ မတူပါ"
-                                              : "Second read disagreed — it saw this instead"
-                                          }
-                                        >
-                                          2nd: {m.nameAltAway}
-                                        </span>
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
+                                          {isEditMode ? (
+                                            <>
+                                              {/* Edit Mode top row: Time input + Live readout + Delete */}
+                                              <div className="flex items-center justify-between gap-2">
+                                                <input
+                                                  type="text"
+                                                  value={m.time}
+                                                  autoComplete="off"
+                                                  onChange={(e) =>
+                                                    handleMatchFieldChange(scanSubTab, globalIndex, "time", e.target.value)
+                                                  }
+                                                  aria-label={language === "mm" ? "ပွဲချိန်" : "Kick-off time"}
+                                                  className={`${cardInputBase} !w-24 shrink-0 text-center font-mono`}
+                                                />
+                                                <div className="flex items-center gap-1.5">
+                                                  {editLiveBadge}
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => handleDeleteMatchRow(scanSubTab, globalIndex)}
+                                                    title="Delete row"
+                                                    aria-label="Delete row"
+                                                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-bad hover:bg-red-500/15 transition-colors -mr-1.5"
+                                                  >
+                                                    <Trash2 className="w-4 h-4" />
+                                                  </button>
+                                                </div>
+                                              </div>
 
-                                {/* Prices: Body 1, Body 2, G ↑, G ↓. Every cell is
-                                    label + value on one line; the baseline price
-                                    only unfolds when this card has one or the
-                                    reader opened it. */}
-                                <div className="grid grid-cols-2 gap-2">
-                                  {/* Body 1 */}
-                                  <div className={priceBoxClass}>
-                                    {isEditMode ? (
-                                      <>
-                                        <div className={priceRowClass}>
-                                          <span className={priceLabelClass}>Body 1</span>
-                                          <input
-                                            type="text"
-                                            value={m.handicap}
-                                            onChange={(e) =>
-                                              handleMatchFieldChange(scanSubTab, globalIndex, "handicap", e.target.value)
-                                            }
-                                            className={priceEditInputClass}
-                                          />
+                                              {rowWarnings.length > 0 && (
+                                                <p className="text-[11px] leading-tight text-warn flex items-start gap-1">
+                                                  <span aria-hidden="true" className="shrink-0">⚠</span>
+                                                  <span className="break-words">{rowWarnings.join(" · ")}</span>
+                                                </p>
+                                              )}
+
+                                              <div className="space-y-1.5">
+                                                <div className="flex items-center gap-1.5">
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => handlePickArrow(globalIndex, false)}
+                                                    title="နှိပ်ရင် ↑ ဤအသင်း (ပေါ်အသင်း) ဘက်သို့ ရောက်မည်"
+                                                    className={arrowButtonClass(isSet(m.homeHasArrow))}
+                                                  >
+                                                    ↑
+                                                  </button>
+                                                  <TeamNameField
+                                                    value={m.homeTeam}
+                                                    league={m.league ?? ""}
+                                                    groups={leagueTeams}
+                                                    isLight={isLight}
+                                                    language={language}
+                                                    placeholder="Home team"
+                                                    inputClassName={`${cardInputBase} font-medium`}
+                                                    onSaveAlias={(scanned, target) =>
+                                                      void handleSaveAlias(scanned, target)
+                                                    }
+                                                    savingAlias={aliasSavingKey !== null}
+                                                    onChange={(next) =>
+                                                      handleMatchFieldChange(scanSubTab, globalIndex, "homeTeam", next)
+                                                    }
+                                                  />
+                                                </div>
+                                                {m.nameCheck === "diff" && m.nameAltHome && (
+                                                  <p className="pl-11 text-[11px] leading-tight text-warn/90">
+                                                    2nd: {m.nameAltHome}
+                                                  </p>
+                                                )}
+                                                <div className="flex items-center gap-1.5">
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => handlePickArrow(globalIndex, true)}
+                                                    title="နှိပ်ရင် ↑ ဤအသင်း (ပေါ်အသင်း) ဘက်သို့ ရောက်မည်"
+                                                    className={arrowButtonClass(isSet(m.awayHasArrow))}
+                                                  >
+                                                    ↑
+                                                  </button>
+                                                  <TeamNameField
+                                                    value={m.awayTeam}
+                                                    league={m.league ?? ""}
+                                                    groups={leagueTeams}
+                                                    isLight={isLight}
+                                                    language={language}
+                                                    placeholder="Away team"
+                                                    inputClassName={`${cardInputBase} font-medium`}
+                                                    onSaveAlias={(scanned, target) =>
+                                                      void handleSaveAlias(scanned, target)
+                                                    }
+                                                    savingAlias={aliasSavingKey !== null}
+                                                    onChange={(next) =>
+                                                      handleMatchFieldChange(scanSubTab, globalIndex, "awayTeam", next)
+                                                    }
+                                                  />
+                                                </div>
+                                                {m.nameCheck === "diff" && m.nameAltAway && (
+                                                  <p className="pl-11 text-[11px] leading-tight text-warn/90">
+                                                    2nd: {m.nameAltAway}
+                                                  </p>
+                                                )}
+                                              </div>
+
+                                              <div
+                                                className={`grid grid-cols-2 gap-px overflow-hidden rounded-lg ${
+                                                  isLight ? "bg-slate-200/80" : "bg-slate-800"
+                                                }`}
+                                              >
+                                                {oddsItems.map(({ label, val, prev, field, prevField }) => (
+                                                  <div key={field} className={editPriceCellClass}>
+                                                    <div className="space-y-1.5">
+                                                      <label className="block space-y-0.5">
+                                                        <span className={editPriceLabelClass}>{label}</span>
+                                                        <input
+                                                          type="text"
+                                                          autoComplete="off"
+                                                          spellCheck={false}
+                                                          value={val || ""}
+                                                          onChange={(e) =>
+                                                            handleMatchFieldChange(
+                                                              scanSubTab,
+                                                              globalIndex,
+                                                              field,
+                                                              e.target.value
+                                                            )
+                                                          }
+                                                          className={`${cardInputBase} font-mono`}
+                                                        />
+                                                      </label>
+                                                      {baselineOpen && (
+                                                        <label className="block space-y-0.5">
+                                                          <span className="text-[10px] opacity-70">
+                                                            {language === "mm" ? "အရင်" : "Prev"}
+                                                          </span>
+                                                          <input
+                                                            type="text"
+                                                            autoComplete="off"
+                                                            spellCheck={false}
+                                                            value={prev || ""}
+                                                            placeholder="—"
+                                                            title="5:30pm မတိုင်မီ မူလကြေး (ခြစ်ပြရန်)"
+                                                            onChange={(e) =>
+                                                              handleMatchFieldChange(
+                                                                scanSubTab,
+                                                                globalIndex,
+                                                                prevField,
+                                                                e.target.value
+                                                              )
+                                                            }
+                                                            className={`${cardInputBase} font-mono line-through opacity-80`}
+                                                          />
+                                                        </label>
+                                                      )}
+                                                    </div>
+                                                  </div>
+                                                ))}
+                                              </div>
+
+                                              {!hasBaseline && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    setPrevFieldsOpen((prev) => {
+                                                      const next = new Set(prev);
+                                                      if (next.has(globalIndex)) next.delete(globalIndex);
+                                                      else next.add(globalIndex);
+                                                      return next;
+                                                    })
+                                                  }
+                                                  className={`inline-flex min-h-9 w-full items-center justify-center rounded-lg border border-dashed text-xs font-medium transition-colors ${
+                                                    isLight
+                                                      ? "border-slate-300 text-slate-600 hover:bg-slate-50"
+                                                      : "border-slate-700 text-slate-400 hover:bg-slate-800/60"
+                                                  }`}
+                                                >
+                                                  {prevFieldsOpen.has(globalIndex)
+                                                    ? language === "mm"
+                                                      ? "အရင်ကြေး ပိတ်မည်"
+                                                      : "Hide previous price"
+                                                    : language === "mm"
+                                                      ? "အရင်ကြေး ထည့်ရန်"
+                                                      : "Add previous price"}
+                                                </button>
+                                              )}
+                                            </>
+                                          ) : (
+                                            <>
+                                              {/* View Mode: Left Time+Status rail | Center Teams | Right Live/Result Scores (same rows!) */}
+                                              <div className="flex items-center gap-2.5">
+                                                <div
+                                                  className={`w-[54px] shrink-0 flex flex-col items-start justify-center gap-0.5 pr-2 border-r ${
+                                                    isLight ? "border-slate-200/80" : "border-slate-800"
+                                                  }`}
+                                                >
+                                                  <span
+                                                    className={`text-[11px] font-mono tabular-nums leading-tight ${
+                                                      isLight ? "text-slate-500" : "text-slate-400"
+                                                    }`}
+                                                  >
+                                                    {localTimeOnly(m.time) || "—"}
+                                                  </span>
+                                                  {isLiveNow ? (
+                                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold leading-none text-bad">
+                                                      <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
+                                                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-60" />
+                                                        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500" />
+                                                      </span>
+                                                      <span className="truncate">{liveInfo?.state || "LIVE"}</span>
+                                                    </span>
+                                                  ) : liveInfo?.tone === "done" ? (
+                                                    <span
+                                                      className={`text-[10px] font-semibold leading-none ${
+                                                        isLight ? "text-slate-500" : "text-slate-400"
+                                                      }`}
+                                                    >
+                                                      {liveInfo.state}
+                                                    </span>
+                                                  ) : liveInfo?.tone === "wait" ? (
+                                                    <span
+                                                      className={`text-[10px] font-medium leading-none ${
+                                                        isLight ? "text-slate-400" : "text-slate-500"
+                                                      }`}
+                                                    >
+                                                      {liveInfo.state}
+                                                    </span>
+                                                  ) : null}
+                                                </div>
+
+                                                <div
+                                                  className="min-w-0 flex-1 flex items-center gap-2"
+                                                  title={
+                                                    liveHit
+                                                      ? `${liveHit.fixture.home?.name ?? ""} ${homeScore ?? "-"} - ${
+                                                          awayScore ?? "-"
+                                                        } ${liveHit.fixture.away?.name ?? ""}`
+                                                      : liveEmptyReason(globalIndex)
+                                                  }
+                                                >
+                                                  <div className="min-w-0 flex-1 space-y-1">
+                                                    <div className="flex items-baseline gap-1">
+                                                      <span
+                                                        title={isSet(m.homeHasArrow) ? "ကြေးရှိသော အပေါ်အသင်း" : undefined}
+                                                        className={`w-3 shrink-0 text-center text-xs font-bold leading-none ${
+                                                          isSet(m.homeHasArrow) ? "text-info" : "opacity-0"
+                                                        }`}
+                                                      >
+                                                        ↑
+                                                      </span>
+                                                      <span
+                                                        className={`min-w-0 flex-1 break-words text-[14px] leading-snug ${
+                                                          isSet(m.homeHasArrow) ? "font-bold" : "font-medium"
+                                                        } ${isLight ? "text-slate-900" : "text-slate-100"}`}
+                                                      >
+                                                        {m.homeTeam || "-"}
+                                                      </span>
+                                                    </div>
+                                                    <div className="flex items-baseline gap-1">
+                                                      <span
+                                                        title={isSet(m.awayHasArrow) ? "ကြေးရှိသော အပေါ်အသင်း" : undefined}
+                                                        className={`w-3 shrink-0 text-center text-xs font-bold leading-none ${
+                                                          isSet(m.awayHasArrow) ? "text-info" : "opacity-0"
+                                                        }`}
+                                                      >
+                                                        ↑
+                                                      </span>
+                                                      <span
+                                                        className={`min-w-0 flex-1 break-words text-[14px] leading-snug ${
+                                                          isSet(m.awayHasArrow) ? "font-bold" : "font-medium"
+                                                        } ${isLight ? "text-slate-900" : "text-slate-100"}`}
+                                                      >
+                                                        {m.awayTeam || "-"}
+                                                      </span>
+                                                    </div>
+                                                  </div>
+
+                                                  {/* Live / Result score column aligned straight across Home & Away */}
+                                                  {hasNumericScore ? (
+                                                    <div
+                                                      className={`shrink-0 min-w-[26px] flex flex-col items-end justify-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[14px] tabular-nums leading-snug ${
+                                                        isLiveNow
+                                                          ? isLight
+                                                            ? "bg-red-50 ring-1 ring-red-200/70"
+                                                            : "bg-red-500/10 ring-1 ring-red-500/30"
+                                                          : ""
+                                                      }`}
+                                                    >
+                                                      <span className={scoreInk("home")}>{homeScore}</span>
+                                                      <span className={scoreInk("away")}>{awayScore}</span>
+                                                    </div>
+                                                  ) : (
+                                                    <span
+                                                      className={`shrink-0 min-w-[22px] text-center font-mono text-xs ${
+                                                        isLight ? "text-slate-300" : "text-slate-600"
+                                                      }`}
+                                                    >
+                                                      —
+                                                    </span>
+                                                  )}
+                                                </div>
+                                              </div>
+
+                                              {/* Second-read mismatch notes (kept under teams so scores stay locked to team rows) */}
+                                              {m.nameCheck === "diff" && (m.nameAltHome || m.nameAltAway) && (
+                                                <p className="pl-[64px] text-[10px] leading-tight text-warn/90">
+                                                  2nd: {m.nameAltHome || "-"} / {m.nameAltAway || "-"}
+                                                </p>
+                                              )}
+
+                                              {/* Concise warning line */}
+                                              {rowWarnings.length > 0 && (
+                                                <p className="text-[11px] leading-tight text-warn flex items-start gap-1">
+                                                  <span aria-hidden="true" className="shrink-0">⚠</span>
+                                                  <span className="break-words">{rowWarnings.join(" · ")}</span>
+                                                </p>
+                                              )}
+
+                                              {/* Single compact 4-col odds strip */}
+                                              <div
+                                                className={`mt-auto grid grid-cols-4 gap-px overflow-hidden rounded-lg ${
+                                                  isLight ? "bg-slate-200/80" : "bg-slate-800"
+                                                }`}
+                                              >
+                                                {oddsItems.map(({ label, val, prev, changed, field }) => (
+                                                  <div
+                                                    key={field}
+                                                    className={`flex flex-col items-center justify-center px-1 py-1.5 text-center ${
+                                                      isLight ? "bg-slate-50/90" : "bg-slate-950/45"
+                                                    }`}
+                                                  >
+                                                    <span
+                                                      className={`text-[10px] font-semibold leading-none tracking-wide ${
+                                                        isLight ? "text-slate-400" : "text-slate-500"
+                                                      }`}
+                                                    >
+                                                      {label}
+                                                    </span>
+                                                    <div className="mt-1 min-h-[18px] flex items-center justify-center">
+                                                      {changed ? (
+                                                        <PriceChange
+                                                          previous={prev || ""}
+                                                          current={val || ""}
+                                                          isLight={isLight}
+                                                          bold
+                                                          stacked
+                                                        />
+                                                      ) : (
+                                                        <span
+                                                          className={`font-mono text-[13px] tabular-nums leading-none ${
+                                                            val
+                                                              ? isLight
+                                                                ? "text-slate-900 font-medium"
+                                                                : "text-slate-100 font-medium"
+                                                              : "opacity-35"
+                                                          }`}
+                                                        >
+                                                          {val || "-"}
+                                                        </span>
+                                                      )}
+                                                    </div>
+                                                  </div>
+                                                ))}
+                                              </div>
+                                            </>
+                                          )}
                                         </div>
-                                        {baselineOpen && (
-                                          <div className={`${priceRowClass} mt-1`}>
-                                            <span className="shrink-0 text-[10px] opacity-70">အရင်</span>
-                                            <input
-                                              type="text"
-                                              value={m.prevHandicap || ""}
-                                              placeholder="—"
-                                              title="5:30pm မတိုင်မီ မူလကြေး (ခြစ်ပြရန်)"
-                                              onChange={(e) =>
-                                                handleMatchFieldChange(scanSubTab, globalIndex, "prevHandicap", e.target.value)
-                                              }
-                                              className={`${cardInputBase} min-w-0 flex-1 text-right font-mono text-[11px] line-through opacity-80`}
-                                            />
-                                          </div>
-                                        )}
-                                      </>
-                                    ) : bodyChanged ? (
-                                      <div className={`${priceRowClass}`}>
-                                        <span className={priceLabelClass}>Body 1</span>
-                                        <PriceChange
-                                          previous={m.prevHandicap || ""}
-                                          current={m.handicap || ""}
-                                          isLight={isLight}
-                                          bold
-                                        />
-                                      </div>
-                                    ) : (
-                                      <div className={priceRowClass}>
-                                        <span className={priceLabelClass}>Body 1</span>
-                                        <span className={priceValueClass}>{m.handicap || "-"}</span>
-                                      </div>
-                                    )}
-                                  </div>
-
-                                  {/* Body 2 */}
-                                  <div className={priceBoxClass}>
-                                    {isEditMode ? (
-                                      <>
-                                        <div className={priceRowClass}>
-                                          <span className={priceLabelClass}>Body 2</span>
-                                          <input
-                                            type="text"
-                                            value={m.awayOdds}
-                                            onChange={(e) =>
-                                              handleMatchFieldChange(scanSubTab, globalIndex, "awayOdds", e.target.value)
-                                            }
-                                            className={priceEditInputClass}
-                                          />
-                                        </div>
-                                        {baselineOpen && (
-                                          <div className={`${priceRowClass} mt-1`}>
-                                            <span className="shrink-0 text-[10px] opacity-70">အရင်</span>
-                                            <input
-                                              type="text"
-                                              value={m.prevAwayOdds || ""}
-                                              placeholder="—"
-                                              title="5:30pm မတိုင်မီ မူလကြေး (ခြစ်ပြရန်)"
-                                              onChange={(e) =>
-                                                handleMatchFieldChange(scanSubTab, globalIndex, "prevAwayOdds", e.target.value)
-                                              }
-                                              className={`${cardInputBase} min-w-0 flex-1 text-right font-mono text-[11px] line-through opacity-80`}
-                                            />
-                                          </div>
-                                        )}
-                                      </>
-                                    ) : priceChanged ? (
-                                      <div className={priceRowClass}>
-                                        <span className={priceLabelClass}>Body 2</span>
-                                        <PriceChange
-                                          previous={m.prevAwayOdds || ""}
-                                          current={m.awayOdds || ""}
-                                          isLight={isLight}
-                                          bold
-                                        />
-                                      </div>
-                                    ) : (
-                                      <div className={priceRowClass}>
-                                        <span className={priceLabelClass}>Body 2</span>
-                                        <span className={priceValueClass}>{m.awayOdds || "-"}</span>
-                                      </div>
-                                    )}
-                                  </div>
-
-                                  {/* G ↑ */}
-                                  <div className={priceBoxClass}>
-                                    {isEditMode ? (
-                                      <>
-                                        <div className={priceRowClass}>
-                                          <span className={priceLabelClass}>G ↑</span>
-                                          <input
-                                            type="text"
-                                            value={m.goalLine || ""}
-                                            onChange={(e) =>
-                                              handleMatchFieldChange(scanSubTab, globalIndex, "goalLine", e.target.value)
-                                            }
-                                            className={priceEditInputClass}
-                                          />
-                                        </div>
-                                        {baselineOpen && (
-                                          <div className={`${priceRowClass} mt-1`}>
-                                            <span className="shrink-0 text-[10px] opacity-70">အရင်</span>
-                                            <input
-                                              type="text"
-                                              value={m.prevGoalLine || ""}
-                                              placeholder="—"
-                                              title="5:30pm မတိုင်မီ မူလကြေး (ခြစ်ပြရန်)"
-                                              onChange={(e) =>
-                                                handleMatchFieldChange(scanSubTab, globalIndex, "prevGoalLine", e.target.value)
-                                              }
-                                              className={`${cardInputBase} min-w-0 flex-1 text-right font-mono text-[11px] line-through opacity-80`}
-                                            />
-                                          </div>
-                                        )}
-                                      </>
-                                    ) : goalUpChanged ? (
-                                      <div className={priceRowClass}>
-                                        <span className={priceLabelClass}>G ↑</span>
-                                        <PriceChange
-                                          previous={m.prevGoalLine || ""}
-                                          current={m.goalLine || ""}
-                                          isLight={isLight}
-                                          bold
-                                        />
-                                      </div>
-                                    ) : (
-                                      <div className={priceRowClass}>
-                                        <span className={priceLabelClass}>G ↑</span>
-                                        <span className={priceValueClass}>{m.goalLine || "-"}</span>
-                                      </div>
-                                    )}
-                                  </div>
-
-                                  {/* G ↓ */}
-                                  <div className={priceBoxClass}>
-                                    {isEditMode ? (
-                                      <>
-                                        <div className={priceRowClass}>
-                                          <span className={priceLabelClass}>G ↓</span>
-                                          <input
-                                            type="text"
-                                            value={m.goalDown || ""}
-                                            onChange={(e) =>
-                                              handleMatchFieldChange(scanSubTab, globalIndex, "goalDown", e.target.value)
-                                            }
-                                            className={priceEditInputClass}
-                                          />
-                                        </div>
-                                        {baselineOpen && (
-                                          <div className={`${priceRowClass} mt-1`}>
-                                            <span className="shrink-0 text-[10px] opacity-70">အရင်</span>
-                                            <input
-                                              type="text"
-                                              value={m.prevGoalDown || ""}
-                                              placeholder="—"
-                                              title="5:30pm မတိုင်မီ မူလကြေး (ခြစ်ပြရန်)"
-                                              onChange={(e) =>
-                                                handleMatchFieldChange(scanSubTab, globalIndex, "prevGoalDown", e.target.value)
-                                              }
-                                              className={`${cardInputBase} min-w-0 flex-1 text-right font-mono text-[11px] line-through opacity-80`}
-                                            />
-                                          </div>
-                                        )}
-                                      </>
-                                    ) : goalDownChanged ? (
-                                      <div className={priceRowClass}>
-                                        <span className={priceLabelClass}>G ↓</span>
-                                        <PriceChange
-                                          previous={m.prevGoalDown || ""}
-                                          current={m.goalDown || ""}
-                                          isLight={isLight}
-                                          bold
-                                        />
-                                      </div>
-                                    ) : (
-                                      <div className={priceRowClass}>
-                                        <span className={priceLabelClass}>G ↓</span>
-                                        <span className={priceValueClass}>
-                                          {m.goalDown || <span className="opacity-40">-</span>}
-                                        </span>
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-
-                                {/* Baseline toggle: the fields are hidden by
-                                    default so a blank baseline never costs four
-                                    extra lines, but typing a struck price still
-                                    has to be possible without scanning. */}
-                                {isEditMode && !hasBaseline && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setPrevFieldsOpen((prev) => {
-                                        const next = new Set(prev);
-                                        if (next.has(globalIndex)) next.delete(globalIndex);
-                                        else next.add(globalIndex);
-                                        return next;
-                                      })
-                                    }
-                                    className={`inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed text-[11px] font-semibold transition-colors ${
-                                      isLight
-                                        ? "border-slate-300 text-slate-500 hover:bg-slate-100"
-                                        : "border-slate-700 text-slate-400 hover:bg-slate-800"
-                                    }`}
-                                  >
-                                    {prevFieldsOpen.has(globalIndex)
-                                      ? language === "mm"
-                                        ? "အရင်ကြေး ပိတ်မည်"
-                                        : "Hide previous price"
-                                      : language === "mm"
-                                        ? "အရင်ကြေး ထည့်ရန်"
-                                        : "Add previous price"}
-                                  </button>
-                                )}
-
-                                {/* Live result for this fixture, if today's feed
-                                    carries it. Kept below the price grid so the
-                                    price cells stay two-up on a phone. A card
-                                    never appears for a row the linker could not
-                                    pair — an empty "no score" box reads like a
-                                    broken cell rather than a missing badge. */}
-                                {liveHits.hits.has(globalIndex) && (
-                                  <div
-                                    className={`mt-2 flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 ${
-                                      liveHits.hits.get(globalIndex)?.fixture.status === "live"
-                                        ? isLight
-                                          ? "border-red-200 bg-red-50"
-                                          : "border-red-500/30 bg-red-500/10"
-                                        : isLight
-                                        ? "border-slate-200 bg-slate-50"
-                                        : "border-slate-700/70 bg-slate-800/50"
-                                    }`}
-                                  >
-                                    <span
-                                      className={`inline-flex items-center gap-1 text-[10px] font-bold tracking-wide ${
-                                        liveHits.hits.get(globalIndex)?.fixture.status === "live"
-                                          ? "text-bad"
-                                          : isLight
-                                          ? "text-slate-500"
-                                          : "text-slate-400"
-                                      }`}
-                                    >
-                                      {liveHits.hits.get(globalIndex)?.fixture.status === "live" && (
-                                        <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
-                                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-60" />
-                                          <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500" />
-                                        </span>
-                                      )}
-                                      {liveHits.hits.get(globalIndex)?.fixture.status === "live"
-                                        ? language === "mm"
-                                          ? "လက်ရှိ"
-                                          : "LIVE"
-                                        : language === "mm"
-                                        ? "ရလဒ်"
-                                        : "RESULT"}
-                                    </span>
-                                    <LiveResult
-                                      fixture={liveHits.hits.get(globalIndex)?.fixture}
-                                      language={language}
-                                      isLight={isLight}
-                                      variant="card"
-                                      emptyReason={liveEmptyReason(globalIndex)}
-                                    />
+                                      );
+                                    })}
                                   </div>
                                 )}
                               </div>
                             );
                           })}
                         </div>
-                      ))}
-                    </div>
+                      );
+                    })()}
+
+                    {/* Thumb-zone floating Edit / Done toggle on phones & tablets */}
+                    {!mobileMenuOpen && !searchOpen && (
+                      <button
+                        type="button"
+                        onClick={() => setIsEditMode((on) => !on)}
+                        aria-pressed={isEditMode}
+                        className={`xl:hidden fixed bottom-5 right-5 z-30 inline-flex h-12 items-center gap-2 rounded-full px-4 text-sm font-bold shadow-lg transition active:scale-95 ${
+                          isEditMode
+                            ? "bg-amber-500 text-slate-950 shadow-amber-500/25"
+                            : "bg-fill text-on-fill shadow-black/25"
+                        }`}
+                      >
+                        {isEditMode ? <Check className="w-4 h-4" /> : <Pencil className="w-4 h-4" />}
+                        <span>
+                          {isEditMode
+                            ? language === "mm"
+                              ? "ပြီးပြီ"
+                              : "Done"
+                            : language === "mm"
+                            ? "ပြင်မည်"
+                            : "Edit"}
+                        </span>
+                      </button>
+                    )}
                   </div>
 
                   {/* A dash in the Live column should never be a dead end. This

@@ -118,16 +118,19 @@ export function TeamNameField({
 
   useEffect(() => {
     if (!open) return;
-    const close = (event: MouseEvent) => {
-      const target = event.target as Node;
+    const close = (event: Event) => {
+      const target = event.target as Node | null;
+      if (!target) return;
       if (inputRef.current?.contains(target) || listRef.current?.contains(target)) return;
       setOpen(false);
     };
     document.addEventListener("mousedown", close);
+    document.addEventListener("touchstart", close, { passive: true });
     window.addEventListener("scroll", positionPanel, true);
     window.addEventListener("resize", positionPanel);
     return () => {
       document.removeEventListener("mousedown", close);
+      document.removeEventListener("touchstart", close);
       window.removeEventListener("scroll", positionPanel, true);
       window.removeEventListener("resize", positionPanel);
     };
@@ -219,9 +222,9 @@ export function TeamNameField({
               inputRef.current?.focus();
             }
           }}
-          className="flex h-11 w-6 shrink-0 items-center justify-center md:h-8 md:w-5"
+          className="-mr-2 flex h-11 w-10 shrink-0 items-center justify-center xl:mr-0 xl:h-8 xl:w-5"
         >
-          <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${dotColor}`} />
+          <span aria-hidden className={`h-2 w-2 rounded-full xl:h-1.5 xl:w-1.5 ${dotColor}`} />
         </button>
       </div>
 
