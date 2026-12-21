@@ -22,7 +22,6 @@ import {
   ChevronRight,
   ChevronLeft,
   ChevronDown,
-  Trophy,
   X,
   History,
   CheckCheck,
@@ -46,6 +45,7 @@ import { LiveScores } from "./components/LiveScores";
 import { GlobalSearch, type SearchHit } from "./components/GlobalSearch";
 import { GoogleSignInButton } from "./components/GoogleSignInButton";
 import { BrandLogo } from "./components/BrandLogo";
+import { LeagueBadge } from "./components/LeagueBadge";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { useHideOnScroll } from "./hooks/useHideOnScroll";
 import {
@@ -8412,7 +8412,7 @@ export default function App() {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className={`flex items-center gap-2 text-sm font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
-                          <Trophy className={`w-4 h-4 ${warnText}`} />
+                          <LeagueBadge league={group.league} size={22} isLight={isLight} />
                           {group.league}
                         </span>
                         <button
@@ -8498,7 +8498,11 @@ export default function App() {
                         }`}
                       >
                         <span className={`flex items-center gap-3 ${teamViewMode === "grid" ? "flex-col gap-1.5" : "min-w-0"}`}>
-                          <Trophy className={`w-4 h-4 shrink-0 ${warnText}`} />
+                          <LeagueBadge
+                            league={group.league}
+                            size={teamViewMode === "grid" ? 32 : 22}
+                            isLight={isLight}
+                          />
                           <span className={teamViewMode === "grid" ? "break-words" : "truncate"}>{group.league}</span>
                         </span>
                         <span className="flex items-center gap-2 shrink-0">
@@ -8542,7 +8546,7 @@ export default function App() {
                         {language === "mm" ? "League များ" : "Leagues"}
                       </button>
                       <span className={`flex items-center gap-2 text-sm font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
-                        <Trophy className={`w-4 h-4 ${warnText}`} />
+                        <LeagueBadge league={activeTeamLeague} size={22} isLight={isLight} />
                         {activeTeamLeague}
                       </span>
                       <span className={`text-xs ${isLight ? "text-slate-400" : "text-slate-500"}`}>

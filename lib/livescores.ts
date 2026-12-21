@@ -31,6 +31,15 @@
  */
 export const LIVE_TEAM_LOGO_BASE = "https://storage.lsmedia1.com/images/team/medium";
 
+/**
+ * Competition badge CDN, the sister directory of the crest one above. Same
+ * host, same keyless access, same CSP entry — only the folder differs.
+ *
+ * The feed only ever names the file (`premier-league-2024.png`); the folder
+ * the app has to add is this one, which is why it lives next to the base.
+ */
+export const LIVE_LEAGUE_LOGO_BASE = "https://storage.lsmedia1.com/images/competition/medium";
+
 /** Upstream base. No key, no auth: it is the public CDN the site itself calls. */
 export const LIVESCORES_BASE = "https://prod-cdn-public-api.livescore.com/v1/api/app/date/soccer";
 
@@ -42,6 +51,13 @@ export interface LiveLeague {
   country: string;
   /** Upstream ordering, so the same competition stays in the same place. */
   order: number;
+  /**
+   * Competition badge file, e.g. `premier-league-2024.png`, taken verbatim
+   * from the feed's `badgeUrl`. A file name rather than a full URL:
+   * `LIVE_LEAGUE_LOGO_BASE` is prefixed by whoever renders it. Null when the
+   * feed omits one, which happens for the smaller domestic competitions.
+   */
+  badgeUrl: string | null;
 }
 
 export interface LiveMatch {
@@ -112,6 +128,8 @@ interface UpstreamStage {
   CompN?: string;
   CompST?: string;
   Scu?: number;
+  /** Competition badge file name, e.g. `premier-league-2024.png`. */
+  badgeUrl?: string;
   Events?: UpstreamEvent[];
 }
 
@@ -233,6 +251,22 @@ export function normalizeLogoPath(value: string | undefined): string | null {
   return trimmed.split("/").length <= 3 ? trimmed : null;
 }
 
+/**
+ * Accept only a badge file name from the feed's own CDN.
+ *
+ * Same reasoning as `normalizeLogoPath`, but competitions are stored flat:
+ * the feed sends `premier-league-2024.png`, sometimes `.jpg`. Directories,
+ * schemes and traversals are rejected because the value is spliced into an
+ * `<img src>` after a fixed host prefix.
+ */
+export function normalizeBadgeName(value: string | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim().replace(/^\/+/, "");
+  if (!/^[a-z0-9][a-z0-9 ._'-]*\.(png|jpe?g)$/i.test(trimmed)) return null;
+  if (trimmed.includes("..") || trimmed.includes("/") || trimmed.includes("\\")) return null;
+  return trimmed;
+}
+
 /** Goals as a number. A missing value stays null so "—" is distinguishable. */
 function toScore(value: string | number | undefined, status: MatchStatus): number | null {
   if (value === undefined || value === null || value === "") return null;
@@ -267,6 +301,7 @@ export function normalizeLiveScores(raw: unknown, date: string): LiveScoresPaylo
         name: (stage.Snm || stage.CompN || "Competition").trim(),
         country: (stage.Cnm || stage.CompST || "").trim(),
         order: leagues.length,
+        badgeUrl: normalizeBadgeName(stage.badgeUrl),
       });
     }
 

@@ -7,6 +7,7 @@ import {
   normalizeColor,
   normalizeLiveScores,
   normalizeLogoPath,
+  normalizeBadgeName,
   parseMinute,
   parseUpstreamStamp,
   toUpstreamDate,
@@ -131,6 +132,25 @@ describe("normalizeLogoPath", () => {
   });
 });
 
+describe("normalizeBadgeName", () => {
+  it("keeps a flat competition badge file", () => {
+    assert.equal(normalizeBadgeName("premier-league-2024.png"), "premier-league-2024.png");
+    assert.equal(normalizeBadgeName("/premier-league-2024.png"), "premier-league-2024.png");
+    assert.equal(normalizeBadgeName("2023-persian-gulf-league.jpg"), "2023-persian-gulf-league.jpg");
+  });
+
+  it("rejects directories, traversal and schemes", () => {
+    // The name is spliced into an `<img src>` after a fixed host prefix, so a
+    // slash anywhere would let the feed point the page at another host.
+    assert.equal(normalizeBadgeName("enet/9823.png"), null);
+    assert.equal(normalizeBadgeName("../secret.png"), null);
+    assert.equal(normalizeBadgeName("https://evil.example/x.png"), null);
+    assert.equal(normalizeBadgeName("badge.exe"), null);
+    assert.equal(normalizeBadgeName(""), null);
+    assert.equal(normalizeBadgeName(undefined), null);
+  });
+});
+
 const SAMPLE = {
   Ts: 1797606052,
   Stages: [
@@ -138,6 +158,7 @@ const SAMPLE = {
       Sid: "25705",
       Snm: "Bundesliga",
       Cnm: "Germany",
+      badgeUrl: "2023-bundesliga.png",
       Events: [
         {
           Eid: "1812789",
