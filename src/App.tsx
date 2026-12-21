@@ -52,6 +52,7 @@ import { BrandLogo } from "./components/BrandLogo";
 import { LeagueBadge } from "./components/LeagueBadge";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { MobileSplashScreen } from "./components/MobileSplashScreen";
+import { HomeGreeting } from "./components/HomeGreeting";
 import {
   apiFetch,
   setApiAuthFailureHandler,
@@ -5343,7 +5344,16 @@ export default function App() {
           {/* TAB 1: DASHBOARD */}
           {activeTab === "dashboard" && (
             <div className="space-y-6 animate-fadeIn">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6 items-stretch">
+              <HomeGreeting
+                language={language}
+                isLight={isLight}
+                identity={
+                  googleAuthUser?.displayName?.trim() ||
+                  googleAuthUser?.email?.trim() ||
+                  "Guest"
+                }
+              />
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
                 {/* Local Upload */}
                 <div
                   onPaste={(e) => handleImagePaste(e, "local")}
@@ -6395,15 +6405,18 @@ export default function App() {
 
               {currentScannedList.length === 0 ? (
                 <div
-                  className={`text-center py-12 sm:py-20 rounded-2xl border ${
+                  className={`text-center px-5 sm:px-8 py-12 sm:py-20 rounded-2xl border ${
                     isLight ? "bg-white border-slate-200" : "bg-slate-900/40 border-slate-800"
                   }`}
                 >
-                  <ScanText className="w-12 h-12 text-slate-500 mx-auto mb-3" />
-                  <p className={`text-base font-medium ${isLight ? "text-slate-700" : "text-slate-300"}`}>
+                  <ScanText className="w-10 h-10 sm:w-12 sm:h-12 text-slate-500 mx-auto mb-3" />
+                  <p className={`text-sm sm:text-base font-semibold break-words ${isLight ? "text-slate-800" : "text-slate-200"}`}>
+                    {language === "mm" ? "ဒေတာ မရှိသေးပါ။" : "No matches yet."}
+                  </p>
+                  <p className={`mt-1.5 mx-auto max-w-[18rem] sm:max-w-sm text-[13px] sm:text-sm leading-relaxed text-balance break-words ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                     {language === "mm"
-                      ? "ဒေတာ မရှိသေးပါ။ Dashboard တွင် Scan ဖတ်ပါ (သို့) 'ပွဲထည့်မည်' ဖြင့် ကိုယ်တိုင်ထည့်ပါ။"
-                      : "No matches yet. Scan from Dashboard or click 'Add Match'."}
+                      ? "Dashboard တွင် Scan ဖတ်ပါ (သို့) 'ပွဲထည့်မည်' ဖြင့် ကိုယ်တိုင်ထည့်ပါ။"
+                      : "Scan from Dashboard or click 'Add Match'."}
                   </p>
                 </div>
               ) : (
