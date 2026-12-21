@@ -32,6 +32,15 @@ import {
 } from "./lib/runtime-store.ts";
 import { ApiKeyPool, keyFingerprint, parseApiKeyList } from "./lib/api-keys.ts";
 import { AuthTokenError, verifyFirebaseIdToken } from "./lib/firebase-verify.ts";
+// Free variants, image support and unusable-model detection live in one place
+// so the scan route and the Settings model list cannot drift apart.
+import {
+  describeNoImageModelError,
+  imageCapableConnections,
+  isFreeOpenRouterModel,
+  loadOpenRouterVisionMap,
+  modelAcceptsImages,
+} from "./lib/openrouter-models.ts";
 import {
   LIVE_TEAM_LOGO_BASE,
   LIVESCORES_BASE,
@@ -167,7 +176,7 @@ type ApiProvider = "gemini" | "openrouter";
 
 // Kept current so new setups never start on a retired model ID. Only sent to
 // OpenRouter (or an OpenAI-compatible endpoint), never to the Gemini API.
-const DEFAULT_OPENROUTER_MODEL = "google/gemini-2.5-flash";
+const DEFAULT_OPENROUTER_MODEL = "google/gemini-3.8-flash";
 
 /**
  * A deployed function is reachable by anyone who knows the URL, so falling
@@ -1005,32 +1014,6 @@ function describeOpenRouterError(data: any, status: number): string {
   return combined.length > 900 ? `${combined.slice(0, 900)}…` : combined;
 }
 
-/** Free variants (and the auto router) share a thin quota; treat them alike. */
-function isFreeOpenRouterModel(modelId: string): boolean {
-  const id = String(modelId || "").trim().toLowerCase();
-  return /(?::|-)free(?:$|[:/])/.test(id) || id === "openrouter/free" || id === "openrouter/auto";
-}
-
-/**
- * Whether a model can be sent an image at all. Free text-only models reject
- * a scan request outright; knowing this up front lets the chain skip them
- * instead of spending the timeout on a guaranteed failure. Unknown ids are
- * assumed capable — the request itself is the real test.
- */
-function modelAcceptsImages(modelId: string): boolean {
-  const id = String(modelId || "").trim().toLowerCase();
-  if (id === "openrouter/free" || id === "openrouter/auto") return true;
-  if (
-    /vision|vl\b|gemma-[34]|\bgemini\b|\bgpt-[45]|\bo[34]-|\bclaude-(3|4|sonnet|opus|haiku)|pixtral|llava|qwen2\.5-vl|qwen3-vl|qwen-vl|-vl-|llama-4|grok-2-vision|grok-4|mistral-small-3|internvl|glm-4(\.[56])?v|kimi-vl|step-1o|minicpm|nanonets|moondream|deepseek[-/]?(?:deepseek[-/]?)?(?:v4|flash|vl)/.test(
-      id
-    )
-  ) {
-    return true;
-  }
-  return !/deepseek[-/]?(?:deepseek[-/]?)?(?:r1|v[123]|chat|coder|prover)|llama-3\.(1|2|3)-(?!.*vision)|qwen[23]-(7b|14b|32b|72b|235b)|mistral-7b|mixtral|phi-|gemma-2|hermes|dolphin|nous/i.test(
-    id
-  );
-}
 function extractOpenRouterContent(data: any): string {
   const content = data?.choices?.[0]?.message?.content;
   if (typeof content === "string") return content;
@@ -1170,15 +1153,35 @@ async function callOpenRouterModel(opts: {
   }
 
   let content = extractOpenRouterContent(data);
-  if (!content && !initialDisableReasoning && !omittedReasoning) {
-    // Reasoning ate the whole token budget and left finish_reason "length" with
-    // no text. One retry without reasoning is far cheaper than failing.
-    try {
-      data = await attempt(true, usedJsonFormat, false);
-      content = extractOpenRouterContent(data);
-    } catch (retryErr: any) {
-      const mandatory = retryErr?.status === 400 && /reasoning is mandatory/i.test(String(retryErr?.message || ""));
-      if (!mandatory) throw retryErr;
+  if (!content) {
+    // Two ways a provider returns an empty message: reasoning burned the whole
+    // token budget (finish_reason "length"), or the provider quietly ignored
+    // `response_format` and produced nothing. One cheap retry with the other
+    // settings recovers both, instead of failing the scan on the first try.
+    const retryAttempts: Array<[boolean, boolean, boolean]> = [];
+    if (!initialDisableReasoning && !omittedReasoning) {
+      retryAttempts.push([true, usedJsonFormat, false]);
+    }
+    if (usedJsonFormat) {
+      retryAttempts.push([true, false, true]);
+    }
+    for (const [disableReasoning, useJson, omitReasoning] of retryAttempts) {
+      try {
+        const retryData = await attempt(disableReasoning, useJson, omitReasoning);
+        const retryContent = extractOpenRouterContent(retryData);
+        if (retryContent) {
+          data = retryData;
+          content = retryContent;
+          usedJsonFormat = useJson;
+          omittedReasoning = omitReasoning;
+          break;
+        }
+        data = retryData;
+      } catch (retryErr: any) {
+        const mandatory =
+          retryErr?.status === 400 && /reasoning is mandatory/i.test(String(retryErr?.message || ""));
+        if (!mandatory) throw retryErr;
+      }
     }
   }
 
@@ -1199,15 +1202,18 @@ async function callOpenRouterModel(opts: {
   return content;
 }
 
-const OPENROUTER_VISION_PAID_FALLBACKS = ["google/gemini-2.5-flash", "openai/gpt-4o-mini"];
+// Live-catalogue vision models first: the ids below are the ones that actually
+// exist on OpenRouter today. Retired slugs are filtered out by
+// modelAcceptsImages, so this list cannot reintroduce a dead model.
+const OPENROUTER_VISION_PAID_FALLBACKS = ["google/gemini-3.8-flash", "google/gemini-helium", "openai/gpt-4o-mini"];
 const OPENROUTER_VISION_FREE_FALLBACKS = [
-  "google/gemma-3-27b-it:free",
-  "qwen/qwen2.5-vl-72b-instruct:free",
-  "meta-llama/llama-3.2-11b-vision-instruct:free",
+  "google/gemma-4-31b-it:free",
+  "google/gemma-4-26b-a4b-it:free",
+  "nvidia/nemotron-3.5-super-vl:free",
   "openrouter/free",
 ];
 const OPENROUTER_TEXT_FREE_FALLBACKS = [
-  "google/gemma-3-27b-it:free",
+  "google/gemma-4-31b-it:free",
   "meta-llama/llama-3.3-70b-instruct:free",
   "qwen/qwen-2.5-72b-instruct:free",
   "openrouter/free",
@@ -1266,17 +1272,30 @@ async function callOpenRouter(
     }
   };
 
-  // One connection is one key + endpoint + model bundle. Never silently drop any
-  // OpenRouter model slug the user chose — for multi-connection image scans,
-  // try vision-likely models first and still keep the rest behind them so any
-  // newly released or custom OpenRouter model can be used.
-  const orderedForRequest =
-    hasImage && ordered.length > 1
-      ? [
-          ...ordered.filter((c) => modelAcceptsImages(c.model)),
-          ...ordered.filter((c) => !modelAcceptsImages(c.model)),
-        ]
-      : ordered;
+  // One connection is one key + endpoint + model bundle. For an image scan a
+  // text-only model is a guaranteed failure — OpenRouter answers
+  // "No endpoints found that support image input" and the whole scan is lost —
+  // so the image path only ever offers models the catalogue confirms read
+  // pictures. Drop the catalogue entirely for a text-only request, so a text
+  // model the user chose is still usable there.
+  let catalogue: Awaited<ReturnType<typeof loadOpenRouterVisionMap>> = null;
+  if (hasImage) {
+    const openRouterOrigin = ordered
+      .map((c) => {
+        try {
+          return isOpenRouterHost(c.endpoint) ? new URL(c.endpoint).origin : "";
+        } catch {
+          return "";
+        }
+      })
+      .find(Boolean);
+    if (openRouterOrigin) catalogue = await loadOpenRouterVisionMap(openRouterOrigin);
+  }
+  const imageCapable = hasImage ? imageCapableConnections(ordered, catalogue) : ordered;
+  if (hasImage && imageCapable.length === 0) {
+    throw badRequestError(describeNoImageModelError(ordered.map((c) => c.model)));
+  }
+  const orderedForRequest = imageCapable;
   // Share the budget across multiple saved connections so one slow endpoint
   // cannot starve the remaining working connection.
   const perConnectionTimeoutMs =
@@ -2978,7 +2997,17 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
             }
           } catch (twoStepErr: any) {
             const st = Number(twoStepErr?.status ?? twoStepErr?.code);
-            if (twoStepErr?.fatal || twoStepErr?.network || st === 401 || st === 403 || st === 429) {
+            // 400 means the request itself is unusable (no vision model, bad
+            // endpoint). Retrying it as single-pass only replaces a clear
+            // reason with a confusing one, so it goes straight to the user.
+            if (
+              twoStepErr?.fatal ||
+              twoStepErr?.network ||
+              st === 400 ||
+              st === 401 ||
+              st === 403 ||
+              st === 429
+            ) {
               throw twoStepErr;
             }
             console.warn(
