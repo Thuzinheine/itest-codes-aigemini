@@ -23,15 +23,28 @@ import {
 export interface LeagueBadgeProps {
   /** Full registry label, e.g. "Italy Serie A". */
   league: string;
+  /**
+   * Badge file name taken straight from a live feed payload
+   * (`LiveLeague.badgeUrl`). The feed is authoritative for the competition it
+   * is showing, so when it names a file that file wins over the local table —
+   * the table is a fallback for leagues with no fixture today.
+   */
+  file?: string | null;
   /** Pixel box; the artwork is centred in it. */
   size?: number;
   isLight: boolean;
   className?: string;
 }
 
-export function LeagueBadge({ league, size = 24, isLight, className = "" }: LeagueBadgeProps) {
+export function LeagueBadge({
+  league,
+  file: feedFile,
+  size = 24,
+  isLight,
+  className = "",
+}: LeagueBadgeProps) {
   const [broken, setBroken] = useState(false);
-  const file = resolveLeagueBadgeFile(league);
+  const file = feedFile || resolveLeagueBadgeFile(league);
   const showArt = Boolean(file) && !broken;
 
   return (

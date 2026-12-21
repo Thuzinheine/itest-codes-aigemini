@@ -32,6 +32,7 @@ import {
   type MatchStatus,
 } from "../../lib/livescores";
 import { LiveTeamFilterChips } from "./LiveTeamFilterChips";
+import { LeagueBadge } from "./LeagueBadge";
 import {
   countLiveMatchesForFilter,
   liveMatchMatchesFilter,
@@ -680,7 +681,13 @@ export const LiveScores = memo(function LiveScores({
     return (
       <li key={match.id}>
         {/* Mobile stacked layout (< sm) */}
-        <div className="flex items-center gap-3 px-3 py-2.5 sm:hidden">
+        {/* The score is the last thing before the card edge, and a plain `px-3`
+            left it looking like it was bleeding out of the card — reported
+            twice from a real phone. The right gutter is now clearly wider than
+            the left one: the time column already carries its own inner `pr`,
+            so matching the outer paddings made the number read tighter than
+            the clock even when the pixels measured equal. */}
+        <div className="flex items-center gap-3 py-2.5 pl-3 pr-6 sm:hidden">
           <div
             className={`flex w-[3.75rem] shrink-0 flex-col items-center justify-center border-r pr-2.5 text-center leading-tight ${statusDivider}`}
           >
@@ -700,7 +707,7 @@ export const LiveScores = memo(function LiveScores({
                 {match.home.name}
               </span>
               {hasScore && (
-                <span className={`w-5 shrink-0 text-right text-sm font-bold leading-none tabular-nums ${mobileScoreClass}`}>
+                <span className={`w-6 shrink-0 text-right text-sm font-bold leading-none tabular-nums ${mobileScoreClass}`}>
                   {match.home.score}
                 </span>
               )}
@@ -712,7 +719,7 @@ export const LiveScores = memo(function LiveScores({
                 {match.away.name}
               </span>
               {hasScore && (
-                <span className={`w-5 shrink-0 text-right text-sm font-bold leading-none tabular-nums ${mobileScoreClass}`}>
+                <span className={`w-6 shrink-0 text-right text-sm font-bold leading-none tabular-nums ${mobileScoreClass}`}>
                   {match.away.score}
                 </span>
               )}
@@ -720,9 +727,11 @@ export const LiveScores = memo(function LiveScores({
           </div>
         </div>
 
-        {/* Tablet & desktop horizontal 3-column layout (>= sm) */}
+        {/* Tablet & desktop horizontal 3-column layout (>= sm). Same extra
+            right gutter as the phone rows: the away crest is the last thing in
+            the row, so it is what the eye reads as "touching the edge". */}
         <div
-          className={`hidden grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 px-3 py-2.5 transition-colors duration-150 sm:grid md:gap-2 md:px-4 ${
+          className={`hidden grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 py-2.5 pl-3 pr-5 transition-colors duration-150 sm:grid md:gap-2 md:pl-4 md:pr-6 ${
             isLight ? "hover:bg-slate-50/90" : "hover:bg-slate-800/35"
           }`}
         >
@@ -1070,9 +1079,16 @@ export const LiveScores = memo(function LiveScores({
                   leagueId === league.id ? chipActive : chipIdle
                 }`}
               >
-              {league.hasLive && <span className="h-1.5 w-1.5 rounded-full bg-good" />}
-              <span className="max-w-[11rem] truncate">{league.name}</span>
-              <span className="tabular-nums opacity-70">{league.count}</span>
+                {league.hasLive && <span className="h-1.5 w-1.5 rounded-full bg-good" />}
+                <LeagueBadge
+                  league={league.name}
+                  file={league.badgeUrl}
+                  size={16}
+                  isLight={isLight}
+                  className="rounded-sm"
+                />
+                <span className="max-w-[11rem] truncate">{league.name}</span>
+                <span className="tabular-nums opacity-70">{league.count}</span>
             </button>
           ))}
           </div>
@@ -1245,6 +1261,13 @@ export const LiveScores = memo(function LiveScores({
                   isLight ? "bg-slate-50 hover:bg-slate-100" : "bg-slate-950/40 hover:bg-slate-900/60"
                 }`}
               >
+                <LeagueBadge
+                  league={league.name}
+                  file={league.badgeUrl}
+                  size={18}
+                  isLight={isLight}
+                  className="mr-0.5 rounded-sm"
+                />
                 <span className={`min-w-0 flex-1 truncate text-[15px] font-bold ${strong}`}>
                   {league.name}
                 </span>
