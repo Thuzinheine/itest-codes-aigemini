@@ -529,8 +529,46 @@ strong {
   --scan-orbit-inner: #f2f7f6;
 }
 
+/* Smooth atomic theme switching: View Transitions cross-fades the entire
+ * frame together on modern browsers; .theme-switching keeps older browsers
+ * synchronized instead of mixing 0ms snaps with 220ms fades. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 280ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 2;
+}
+
+:root.theme-vt-instant,
+:root.theme-vt-instant *,
+:root.theme-vt-instant *::before,
+:root.theme-vt-instant *::after {
+  transition: none !important;
+}
+
+:root.theme-switching,
+:root.theme-switching *,
+:root.theme-switching *::before,
+:root.theme-switching *::after {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, box-shadow !important;
+  transition-duration: 260ms !important;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+  transition-delay: 0ms !important;
+}
+
 /* Respect the OS "reduce motion" setting: drop the fade as well. */
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 1ms !important;
+  }
   .transition {
     transition-duration: 1ms;
   }

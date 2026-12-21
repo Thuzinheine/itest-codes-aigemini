@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
+import { flushSync } from "react-dom";
 import {
   RefreshCw,
   FileText,
@@ -2269,7 +2270,47 @@ export default function App() {
       setOpenRouterConnections(newSettings.openRouterConnections);
     }
     if (newSettings.language !== undefined) setLanguage(newSettings.language);
-    if (newSettings.theme !== undefined) setTheme(newSettings.theme);
+    if (newSettings.theme !== undefined && newSettings.theme !== theme) {
+      const nextTheme = newSettings.theme;
+      const syncRootTheme = () => {
+        const light = nextTheme === "light";
+        const shell = light ? "#fbfbf9" : "#0b1320";
+        document.documentElement.style.setProperty("--app-bg", shell);
+        document.documentElement.style.colorScheme = light ? "light" : "dark";
+        document.documentElement.dataset.theme = nextTheme;
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", shell);
+      };
+      const prefersReduced =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      const startVT = (
+        document as Document & {
+          startViewTransition?: (cb: () => void) => { finished: Promise<void> };
+        }
+      ).startViewTransition;
+
+      if (!prefersReduced && typeof startVT === "function") {
+        const vt = startVT.call(document, () => {
+          document.documentElement.classList.add("theme-vt-instant");
+          syncRootTheme();
+          flushSync(() => setTheme(nextTheme));
+        });
+        vt.finished.finally(() => {
+          document.documentElement.classList.remove("theme-vt-instant");
+        });
+      } else if (!prefersReduced) {
+        document.documentElement.classList.add("theme-switching");
+        syncRootTheme();
+        setTheme(nextTheme);
+        window.setTimeout(() => {
+          document.documentElement.classList.remove("theme-switching");
+        }, 300);
+      } else {
+        syncRootTheme();
+        setTheme(nextTheme);
+      }
+    }
     if (newSettings.scanMode !== undefined) setScanMode(newSettings.scanMode);
     if (newSettings.rememberApiKey !== undefined) setRememberApiKey(newSettings.rememberApiKey);
 
@@ -9436,61 +9477,87 @@ export default function App() {
           )}
 
           {activeTab === "settings" && (
-            <div className="space-y-6 animate-fadeIn max-w-4xl mx-auto">
-              <div>
-                <h2 className={`font-bold text-lg md:text-base ${isLight ? "text-slate-900" : "text-white"}`}>
+            <div className="space-y-5 animate-fadeIn max-w-5xl mx-auto">
+              {/* On md+ the sticky top header already shows "Settings" and its subtitle. */}
+              <div className="md:hidden">
+                <h2 className={`font-bold text-xl tracking-tight ${isLight ? "text-slate-900" : "text-white"}`}>
                   {t("settings")}
                 </h2>
-                <p className={`text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                <p className={`text-xs mt-0.5 ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                   {language === "mm"
-                    ? "API Key၊ ဘာသာစကားနှင့် Theme ပြင်ဆင်ရန်"
-                    : "Configure API keys, language, and theme"}
+                    ? "API Key၊ ဘာသာစကား၊ Theme နှင့် အကောင့်"
+                    : "API keys, language, theme, and account"}
                 </p>
               </div>
 
-              <div
-                className={`border rounded-2xl p-4 sm:p-6 space-y-4 sm:space-y-6 shadow-md ${
-                  isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"
-                }`}
-              >
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className={`text-base md:text-sm font-bold flex items-center gap-2 ${goodText}`}>
-                      <Key className="w-4 h-4" />
-                      AI API Provider & Key
-                    </h3>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                {/* LEFT COLUMN: AI API Provider & Keys */}
+                <div
+                  className={`lg:col-span-7 border rounded-2xl p-4 sm:p-6 space-y-5 shadow-xs ${
+                    isLight ? "bg-white border-slate-200" : "bg-slate-900/70 border-slate-800"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                          isLight ? "bg-emerald-50 text-good-ink" : "bg-emerald-500/12 text-good"
+                        }`}
+                      >
+                        <Key className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className={`text-sm font-bold truncate ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+                          AI API Provider & Key
+                        </h3>
+                        <p className={`text-xs truncate ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                          {draftApiProvider === "openrouter"
+                            ? `${openRouterConnections.length} connection${openRouterConnections.length === 1 ? "" : "s"}`
+                            : language === "mm"
+                            ? "Google Gemini API"
+                            : "Google Gemini API"}
+                        </p>
+                      </div>
+                    </div>
                     {hasUnsavedApiChanges && (
-                      <span className={`text-xs px-2.5 py-0.5 rounded-full font-medium border ${warnChip}`}>
-                        {language === "mm" ? "မသိမ်းရသေးပါ" : "Unsaved changes"}
+                      <span className={`shrink-0 text-[11px] px-2.5 py-1 rounded-full font-semibold border ${warnChip}`}>
+                        {language === "mm" ? "မသိမ်းရသေးပါ" : "Unsaved"}
                       </span>
                     )}
                   </div>
 
+                  {/* Provider segmented control */}
                   <div>
                     <label
-                      className={`block text-sm font-medium mb-2 ${
-                        isLight ? "text-slate-700" : "text-slate-300"
+                      className={`block text-xs font-semibold mb-2 ${
+                        isLight ? "text-slate-600" : "text-slate-400"
                       }`}
                     >
                       {t("apiProviderLabel")}
                     </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
+                    <div
+                      className={`grid grid-cols-2 gap-1 rounded-xl p-1 border ${
+                        isLight ? "bg-slate-100 border-slate-200" : "bg-slate-950/70 border-slate-800"
+                      }`}
+                    >
                       <button
                         type="button"
                         onClick={() => {
                           setDraftApiProvider("gemini");
                           setTestResult(null);
                         }}
-                        className={`p-3.5 rounded-xl border text-sm font-semibold flex items-center justify-center gap-2.5 transition ${
+                        className={`h-10 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition ${
                           draftApiProvider === "gemini"
-                            ? isLight ? "bg-emerald-50 border-emerald-400 text-good" : "bg-fill/15 border-emerald-500 text-good"
+                            ? isLight
+                              ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
+                              : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
                             : isLight
-                            ? "bg-slate-100 border-slate-200 text-slate-700"
-                            : "bg-slate-800 border-slate-700 text-slate-300"
+                            ? "text-slate-600 hover:text-slate-900"
+                            : "text-slate-400 hover:text-slate-200"
                         }`}
                       >
-                        <Sparkles className="w-4 h-4" />
-                        Google Gemini
+                        <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">Gemini</span>
                       </button>
                       <button
                         type="button"
@@ -9498,31 +9565,31 @@ export default function App() {
                           setDraftApiProvider("openrouter");
                           setTestResult(null);
                         }}
-                        className={`p-3.5 rounded-xl border text-sm font-semibold flex items-center justify-center gap-2.5 transition ${
+                        className={`h-10 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition ${
                           draftApiProvider === "openrouter"
-                            ? isLight ? "bg-emerald-50 border-emerald-400 text-good" : "bg-fill/15 border-emerald-500 text-good"
+                            ? isLight
+                              ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
+                              : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
                             : isLight
-                            ? "bg-slate-100 border-slate-200 text-slate-700"
-                            : "bg-slate-800 border-slate-700 text-slate-300"
+                            ? "text-slate-600 hover:text-slate-900"
+                            : "text-slate-400 hover:text-slate-200"
                         }`}
                       >
-                        <Globe className="w-4 h-4" />
-                        OpenRouter / Custom
+                        <Globe className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">OpenRouter</span>
                       </button>
                     </div>
                   </div>
 
                   {draftApiProvider === "gemini" ? (
-                    <div>
-                      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                        <label
-                          className={`block text-sm font-medium ${
-                            isLight ? "text-slate-700" : "text-slate-300"
-                          }`}
-                        >
-                          {t("customApiKeyLabel")} (Gemini / Custom Key)
-                        </label>
-                      </div>
+                    <div className="space-y-1.5">
+                      <label
+                        className={`block text-xs font-semibold ${
+                          isLight ? "text-slate-700" : "text-slate-300"
+                        }`}
+                      >
+                        {t("customApiKeyLabel")} (Gemini / Custom Key)
+                      </label>
                       <div className="relative">
                         <input
                           type={showApiKey ? "text" : "password"}
@@ -9531,57 +9598,56 @@ export default function App() {
                             setDraftGeminiApiKey(e.target.value);
                             setTestResult(null);
                           }}
-                          placeholder="AIza... (blank = server .env, if enabled)"
-                          className={`w-full rounded-xl p-3.5 pr-20 text-sm border transition ${
+                          placeholder="AIza... (blank = server .env)"
+                          className={`w-full h-11 rounded-xl pl-3.5 pr-24 text-sm border font-mono outline-none transition ${
                             isLight
-                              ? "bg-slate-50 border-slate-200 text-slate-900"
-                              : "bg-slate-950 border-slate-800 text-slate-100 focus:border-emerald-500"
+                              ? "bg-slate-50 border-slate-200 text-slate-900 focus:border-emerald-500 focus:bg-white"
+                              : "bg-slate-950/70 border-slate-800 text-slate-100 focus:border-emerald-500/70"
                           }`}
                         />
                         <button
                           type="button"
                           onClick={() => setShowApiKey(!showApiKey)}
-                          className={`absolute right-2 top-1/2 inline-flex min-h-11 min-w-11 justify-center -translate-y-1/2 items-center rounded-lg px-2.5 py-1 text-xs font-medium md:right-2.5 md:min-h-0 md:min-w-0 ${
+                          className={`absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-8 min-w-[3.75rem] items-center justify-center rounded-lg px-2.5 text-xs font-semibold transition ${
                             isLight
-                              ? "bg-slate-200 text-slate-700 hover:bg-slate-300"
-                              : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                              ? "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
+                              : "bg-slate-800 text-slate-200 hover:bg-slate-700"
                           }`}
                         >
                           {showApiKey ? (language === "mm" ? "ဖျောက်" : "Hide") : language === "mm" ? "ပြ" : "Show"}
                         </button>
                       </div>
-                      <p className={`mt-1.5 text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                      <p className={`text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                         {language === "mm"
-                          ? "ကွက်လပ်ထားလျှင် ဆာဗာ .env ထဲက Key ကို သုံးမည် (ဖွင့်ထားလျှင်)။"
-                          : "Blank uses the server .env key when enabled."}
+                          ? "ကွက်လပ်ထားပါက ဆာဗာ .env ထဲက Key ကို သုံးမည် (ဖွင့်ထားလျှင်)။"
+                          : "Leave blank to use the server .env key when enabled."}
                       </p>
                     </div>
                   ) : (
-                    <div className="space-y-4">
-                      <div>
-                        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-3.5">
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
                           <label
-                            className={`block text-sm font-medium ${
+                            className={`text-xs font-semibold ${
                               isLight ? "text-slate-700" : "text-slate-300"
                             }`}
                           >
                             {language === "mm"
-                              ? "Custom API Key များ (OpenRouter / Custom)"
-                              : "Custom API Keys (OpenRouter / Custom)"}
+                              ? "OpenRouter / Custom Connections"
+                              : "OpenRouter / Custom Connections"}
                           </label>
                           <span
-                            className={`text-[11px] font-mono px-2 py-0.5 rounded-full border ${
+                            className={`text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full border ${
                               openRouterConnections.length > 0
                                 ? isLight
-                                  ? "bg-emerald-50 text-good-ink border-emerald-300"
-                                  : "bg-fill/15 text-good border-emerald-500/30"
+                                  ? "bg-emerald-50 text-good-ink border-emerald-200"
+                                  : "bg-emerald-500/12 text-good border-emerald-500/30"
                                 : isLight
                                 ? "bg-slate-100 text-slate-500 border-slate-200"
                                 : "bg-slate-900 text-slate-400 border-slate-700"
                             }`}
                           >
-                            {openRouterConnections.length}{" "}
-                            {openRouterConnections.length === 1 ? "connection" : "connections"}
+                            {openRouterConnections.length} / {MAX_OPENROUTER_CONNECTIONS}
                           </span>
                         </div>
 
@@ -9589,13 +9655,13 @@ export default function App() {
                           <div
                             className={`rounded-xl border border-dashed p-3.5 text-xs leading-relaxed ${
                               isLight
-                                ? "border-slate-300 bg-slate-50 text-slate-500"
-                                : "border-slate-700 bg-slate-950/40 text-slate-400"
+                                ? "border-slate-300 bg-slate-50/70 text-slate-500"
+                                : "border-slate-700/80 bg-slate-950/40 text-slate-400"
                             }`}
                           >
                             {language === "mm"
-                              ? 'API Key မရှိသေးပါ။ "Connection ထည့်ရန်" ကို နှိပ်ပြီး Custom API Key နှင့် URL ထည့်၍ Model စာရင်းဖတ်ကာ model ရွေးပြီး သိမ်းပါ။ ထပ်ထည့်ချင်သလောက် တစ်ခုချင်းစီ ထပ်ထည့်နိုင်သည်။'
-                              : 'No connections yet. Click "Add connection", enter the Custom API Key + URL, load the model list, pick a model and save it. Repeat for each key you want to add.'}
+                              ? "Connection မရှိသေးပါ။ အောက်က ခလုတ်ကိုနှိပ်ပြီး Key + URL + Model ထည့်ပါ။"
+                              : "No connections yet. Add a Key, URL, and Model below."}
                           </div>
                         )}
 
@@ -9607,18 +9673,18 @@ export default function App() {
                                 className={`rounded-xl border p-3 transition ${
                                   connectionForm?.id === connection.id
                                     ? isLight
-                                      ? "border-emerald-400 bg-emerald-50/60"
-                                      : "border-emerald-500/60 bg-fill/5"
+                                      ? "border-emerald-400 bg-emerald-50/50"
+                                      : "border-emerald-500/50 bg-emerald-500/10"
                                     : isLight
-                                    ? "border-slate-200 bg-slate-50"
+                                    ? "border-slate-200 bg-slate-50/70"
                                     : "border-slate-800 bg-slate-950/40"
                                 }`}
                               >
-                                <div className="flex items-start justify-between gap-2">
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-center gap-2">
+                                <div className="flex items-start justify-between gap-2.5">
+                                  <div className="min-w-0 flex-1 space-y-0.5">
+                                    <div className="flex items-center gap-2 min-w-0">
                                       <span
-                                        className={`text-[11px] font-mono px-1.5 py-0.5 rounded border ${
+                                        className={`shrink-0 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border ${
                                           isLight
                                             ? "bg-white border-slate-200 text-slate-600"
                                             : "bg-slate-900 border-slate-700 text-slate-300"
@@ -9628,7 +9694,7 @@ export default function App() {
                                       </span>
                                       <span
                                         className={`truncate text-xs font-mono font-semibold ${
-                                          isLight ? "text-slate-800" : "text-slate-100"
+                                          isLight ? "text-slate-900" : "text-slate-100"
                                         }`}
                                         title={connection.model}
                                       >
@@ -9636,7 +9702,7 @@ export default function App() {
                                       </span>
                                     </div>
                                     <div
-                                      className={`mt-1 truncate text-[11px] font-mono ${
+                                      className={`truncate text-[11px] font-mono ${
                                         isLight ? "text-slate-500" : "text-slate-400"
                                       }`}
                                     >
@@ -9644,7 +9710,7 @@ export default function App() {
                                     </div>
                                     <div
                                       className={`truncate text-[11px] font-mono ${
-                                        isLight ? "text-slate-500" : "text-slate-400"
+                                        isLight ? "text-slate-400" : "text-slate-500"
                                       }`}
                                       title={connection.endpoint}
                                     >
@@ -9657,10 +9723,10 @@ export default function App() {
                                       onClick={() => openEditConnectionForm(connection)}
                                       title={language === "mm" ? "ပြင်ဆင်ရန်" : "Edit connection"}
                                       aria-label={language === "mm" ? "ပြင်ဆင်ရန်" : "Edit connection"}
-                                      className={`inline-flex h-10 w-10 items-center justify-center rounded-lg p-1.5 transition md:h-auto md:w-auto ${
+                                      className={`inline-flex h-9 w-9 md:h-8 md:w-8 items-center justify-center rounded-lg border transition ${
                                         isLight
-                                          ? "text-slate-600 hover:bg-slate-200"
-                                          : "text-slate-300 hover:bg-slate-800"
+                                          ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+                                          : "border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
                                       }`}
                                     >
                                       <Pencil className="w-3.5 h-3.5" />
@@ -9670,10 +9736,10 @@ export default function App() {
                                       onClick={() => handleRemoveConnection(connection.id)}
                                       title={language === "mm" ? "ဖျက်ရန်" : "Remove connection"}
                                       aria-label={language === "mm" ? "ဖျက်ရန်" : "Remove connection"}
-                                      className={`inline-flex h-10 w-10 items-center justify-center rounded-lg p-1.5 transition md:h-auto md:w-auto ${
+                                      className={`inline-flex h-9 w-9 md:h-8 md:w-8 items-center justify-center rounded-lg border transition ${
                                         isLight
-                                          ? "text-bad hover:bg-red-50"
-                                          : "text-bad hover:bg-red-500/10"
+                                          ? "border-slate-200 bg-white text-bad hover:bg-red-50"
+                                          : "border-slate-800 bg-slate-900 text-bad hover:bg-red-500/10"
                                       }`}
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
@@ -9689,10 +9755,10 @@ export default function App() {
                           <button
                             type="button"
                             onClick={openNewConnectionForm}
-                            className={`mt-2.5 h-btn px-btn-x rounded-btn text-sm font-semibold flex items-center gap-2 transition ${
+                            className={`h-10 px-3.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 border transition ${
                               isLight
-                                ? "bg-emerald-50 text-good border border-emerald-300 hover:bg-emerald-100"
-                                : "bg-fill/10 text-good border border-emerald-500/40 hover:bg-fill/20"
+                                ? "bg-emerald-50 text-good-ink border-emerald-300/70 hover:bg-emerald-100"
+                                : "bg-emerald-500/10 text-good border-emerald-500/35 hover:bg-emerald-500/20"
                             }`}
                           >
                             <Plus className="w-4 h-4" />
@@ -9701,42 +9767,31 @@ export default function App() {
                                 ? "Connection ထည့်ရန်"
                                 : "Add connection"
                               : language === "mm"
-                              ? "နောက်တစ်ခု ထပ်ထည့်ရန်"
-                              : "Add another connection"}
+                              ? "နောက်တစ်ခု ထပ်ထည့်"
+                              : "Add another"}
                           </button>
                         )}
 
-                        <div
-                          className={`mt-2 space-y-1 text-xs leading-relaxed ${
-                            isLight ? "text-slate-500" : "text-slate-400"
-                          }`}
-                        >
-                          <p>
-                            {language === "mm"
-                              ? "တစ်ခုချင်းစီ Custom API Key + URL ထည့်ပြီး Model စာရင်းဖတ်ကာ model ရွေး၍ သိမ်းပါ။"
-                              : "Add each connection one at a time: Custom API Key + URL, load the model list, pick a model and save."}
-                          </p>
-                          <p>
-                            {language === "mm"
-                              ? "Request တစ်ခုစီ Connection အလှည့်ကျ စတင်မည်။ Key တစ်ခု quota ကုန် / rate-limit / invalid ဖြစ်ရင် နောက်တစ်ခုကို အလိုအလျောက် ကူးသုံးမည်။"
-                              : "Each request starts on the next connection. If one key is out of credit, rate limited or invalid, the next connection is used automatically."}
-                          </p>
-                        </div>
+                        <p className={`text-[11px] leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                          {language === "mm"
+                            ? "Key များကို အလှည့်ကျသုံးပြီး တစ်ခုကုန်/ပျက်ပါက နောက်တစ်ခုသို့ အလိုအလျောက် ကူးပြောင်းပေးမည်။"
+                            : "Requests rotate across keys and automatically fail over if one is exhausted or invalid."}
+                        </p>
                       </div>
 
                       {connectionForm && (
                         <div
                           className={`space-y-3 rounded-xl border p-3.5 ${
                             isLight
-                              ? "border-emerald-300 bg-emerald-50/40"
-                              : "border-emerald-500/40 bg-fill/5"
+                              ? "border-emerald-300/80 bg-emerald-50/35"
+                              : "border-emerald-500/35 bg-emerald-500/5"
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <span
-                                className={`block text-sm font-semibold ${
-                                  isLight ? "text-slate-800" : "text-slate-100"
+                                className={`block text-xs sm:text-sm font-bold ${
+                                  isLight ? "text-slate-900" : "text-slate-100"
                                 }`}
                               >
                                 {connectionForm.id
@@ -9747,23 +9802,17 @@ export default function App() {
                                   ? `Connection #${openRouterConnections.length + 1} အသစ်`
                                   : `New connection #${openRouterConnections.length + 1}`}
                               </span>
-                              <span
-                                className={`block text-[11px] ${
-                                  isLight ? "text-slate-500" : "text-slate-400"
-                                }`}
-                              >
-                                {language === "mm"
-                                  ? "Custom API Key → URL → Model စာရင်းဖတ် → Model ရွေး → သိမ်းမည်"
-                                  : "Custom API Key → URL → load models → pick a model → Save"}
+                              <span className={`block text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                                Key → URL → Model → {language === "mm" ? "စာရင်းထဲထည့်" : "Add to list"}
                               </span>
                             </div>
                             <button
                               type="button"
                               onClick={closeConnectionForm}
-                              aria-label={language === "mm" ? "မသိမ်းတော့ပါ" : "Close"}
-                              className={`inline-flex h-11 w-11 items-center justify-center rounded-lg p-1 md:h-auto md:w-auto ${
+                              aria-label={language === "mm" ? "ပိတ်ရန်" : "Close"}
+                              className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition ${
                                 isLight
-                                  ? "text-slate-500 hover:bg-slate-200"
+                                  ? "text-slate-500 hover:bg-slate-200/70"
                                   : "text-slate-400 hover:bg-slate-800"
                               }`}
                             >
@@ -9772,11 +9821,7 @@ export default function App() {
                           </div>
 
                           <div>
-                            <label
-                              className={`block text-xs font-semibold mb-1 ${
-                                isLight ? "text-slate-700" : "text-slate-300"
-                              }`}
-                            >
+                            <label className={`block text-xs font-semibold mb-1 ${isLight ? "text-slate-700" : "text-slate-300"}`}>
                               Custom API Key
                             </label>
                             <div className="relative">
@@ -9787,39 +9832,29 @@ export default function App() {
                                 placeholder="sk-or-v1-..."
                                 spellCheck={false}
                                 autoComplete="off"
-                                className={`w-full rounded-xl p-3 pr-16 text-sm border font-mono transition ${
+                                className={`w-full h-11 rounded-xl pl-3 pr-24 text-sm border font-mono outline-none transition ${
                                   isLight
-                                    ? "bg-white border-slate-200 text-slate-900"
-                                    : "bg-slate-950 border-slate-800 text-slate-100 focus:border-emerald-500"
+                                    ? "bg-white border-slate-200 text-slate-900 focus:border-emerald-500"
+                                    : "bg-slate-950 border-slate-800 text-slate-100 focus:border-emerald-500/70"
                                 }`}
                               />
                               <button
                                 type="button"
                                 onClick={() => setShowApiKey(!showApiKey)}
-                                className={`absolute right-2 top-1/2 inline-flex min-h-11 min-w-11 justify-center -translate-y-1/2 items-center rounded-lg px-2.5 py-1 text-xs font-medium md:min-h-0 md:min-w-0 ${
+                                className={`absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-8 min-w-[3.75rem] items-center justify-center rounded-lg px-2.5 text-xs font-semibold transition ${
                                   isLight
-                                    ? "bg-slate-200 text-slate-700 hover:bg-slate-300"
-                                    : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                                    ? "bg-slate-100 border border-slate-200 text-slate-700 hover:bg-slate-200"
+                                    : "bg-slate-800 text-slate-200 hover:bg-slate-700"
                                 }`}
                               >
-                                {showApiKey
-                                  ? language === "mm"
-                                    ? "ဖျောက်"
-                                    : "Hide"
-                                  : language === "mm"
-                                  ? "ပြ"
-                                  : "Show"}
+                                {showApiKey ? (language === "mm" ? "ဖျောက်" : "Hide") : language === "mm" ? "ပြ" : "Show"}
                               </button>
                             </div>
                           </div>
 
                           <div>
-                            <label
-                              className={`block text-xs font-semibold mb-1 ${
-                                isLight ? "text-slate-700" : "text-slate-300"
-                              }`}
-                            >
-                              OpenRouter / Custom Endpoint URL
+                            <label className={`block text-xs font-semibold mb-1 ${isLight ? "text-slate-700" : "text-slate-300"}`}>
+                              Endpoint URL
                             </label>
                             <input
                               type="url"
@@ -9827,29 +9862,16 @@ export default function App() {
                               onChange={(e) => updateConnectionForm({ endpoint: e.target.value })}
                               placeholder={DEFAULT_OPENROUTER_ENDPOINT}
                               spellCheck={false}
-                              className={`w-full rounded-xl p-3 text-sm border font-mono transition ${
+                              className={`w-full h-11 rounded-xl px-3 text-sm border font-mono outline-none transition ${
                                 isLight
-                                  ? "bg-white border-slate-200 text-slate-900"
-                                  : "bg-slate-950 border-slate-800 text-slate-100 focus:border-emerald-500"
+                                  ? "bg-white border-slate-200 text-slate-900 focus:border-emerald-500"
+                                  : "bg-slate-950 border-slate-800 text-slate-100 focus:border-emerald-500/70"
                               }`}
                             />
-                            <p
-                              className={`mt-1 text-[11px] ${
-                                isLight ? "text-slate-500" : "text-slate-400"
-                              }`}
-                            >
-                              {language === "mm"
-                                ? "Default: https://openrouter.ai/api/v1/chat/completions (တခြား OpenAI-compatible URL လည်း ထည့်နိုင်သည်)"
-                                : "Default: https://openrouter.ai/api/v1/chat/completions (supports OpenAI-compatible endpoints)"}
-                            </p>
                           </div>
 
                           <div>
-                            <label
-                              className={`block text-xs font-semibold mb-1 ${
-                                isLight ? "text-slate-700" : "text-slate-300"
-                              }`}
-                            >
+                            <label className={`block text-xs font-semibold mb-1 ${isLight ? "text-slate-700" : "text-slate-300"}`}>
                               Model ID
                             </label>
                             <input
@@ -9858,10 +9880,10 @@ export default function App() {
                               onChange={(e) => updateConnectionForm({ model: e.target.value })}
                               placeholder={DEFAULT_OPENROUTER_MODEL}
                               spellCheck={false}
-                              className={`w-full rounded-xl p-3 text-sm border font-mono transition ${
+                              className={`w-full h-11 rounded-xl px-3 text-sm border font-mono outline-none transition ${
                                 isLight
-                                  ? "bg-white border-slate-200 text-slate-900"
-                                  : "bg-slate-950 border-slate-800 text-slate-100 focus:border-emerald-500"
+                                  ? "bg-white border-slate-200 text-slate-900 focus:border-emerald-500"
+                                  : "bg-slate-950 border-slate-800 text-slate-100 focus:border-emerald-500/70"
                               }`}
                             />
                             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -9869,10 +9891,10 @@ export default function App() {
                                 type="button"
                                 onClick={handleLoadOpenRouterModels}
                                 disabled={modelsLoading || !connectionForm.apiKey.trim()}
-                                className={`h-btn px-btn-x rounded-btn text-sm font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed ${
+                                className={`h-9 px-3 rounded-lg text-xs font-semibold border transition disabled:opacity-50 disabled:cursor-not-allowed ${
                                   isLight
-                                    ? "bg-slate-200 text-slate-700 hover:bg-slate-300"
-                                    : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                                    ? "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
+                                    : "bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700"
                                 }`}
                               >
                                 {modelsLoading
@@ -9880,31 +9902,27 @@ export default function App() {
                                     ? "ဖတ်နေသည်..."
                                     : "Loading..."
                                   : language === "mm"
-                                  ? "Model စာရင်း ဖတ်မည်"
-                                  : "Load available models"}
+                                  ? "Model စာရင်းဖတ်"
+                                  : "Load models"}
                               </button>
                               {openRouterModels.length > 0 && !modelPickerOpen && (
                                 <button
                                   type="button"
                                   onClick={() => setModelPickerOpen(true)}
-                                  className={`h-btn px-btn-x rounded-btn text-sm font-semibold transition ${
+                                  className={`h-9 px-3 rounded-lg text-xs font-semibold border transition ${
                                     isLight
-                                      ? "bg-slate-200 text-slate-700 hover:bg-slate-300"
-                                      : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                                      ? "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
+                                      : "bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700"
                                   }`}
                                 >
-                                  {language === "mm" ? "Model စာရင်း ပြန်ဖွင့်" : "Show models"}
+                                  {language === "mm" ? "စာရင်းပြန်ဖွင့်" : "Show models"}
                                 </button>
                               )}
                             </div>
-                            <p
-                              className={`mt-1.5 text-[11px] leading-relaxed ${
-                                isLight ? "text-slate-500" : "text-slate-400"
-                              }`}
-                            >
+                            <p className={`mt-1.5 text-[11px] leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                               {language === "mm"
-                                ? "ဥပမာ: google/gemini-3.8-flash, openai/gpt-4o-mini, anthropic/claude-sonnet-4.6 — ပုံ Scan အတွက် (image) အမှတ်အသားပါသော model ရွေးပါ"
-                                : "e.g. google/gemini-3.8-flash, openai/gpt-4o-mini, anthropic/claude-sonnet-4.6 — pick an (image) model for image scans"}
+                                ? "ပုံ Scan အတွက် (image) အမှတ်အသားပါသော model ကို ရွေးပါ။"
+                                : "Pick an (image) model for image scanning."}
                             </p>
                             {openRouterModels.length > 0 && modelPickerOpen && (
                               <div
@@ -9919,7 +9937,7 @@ export default function App() {
                                     isLight ? "border-slate-200" : "border-slate-800"
                                   }`}
                                 >
-                                  <div className="relative flex-1 min-w-[180px]">
+                                  <div className="relative flex-1 min-w-[160px]">
                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                                     <input
                                       type="text"
@@ -9963,7 +9981,7 @@ export default function App() {
                                     <button
                                       type="button"
                                       onClick={() => setModelVisionOnly(false)}
-                                      className={`inline-flex min-h-11 md:min-h-0 items-center px-2.5 py-1 rounded-md transition ${
+                                      className={`inline-flex min-h-9 md:min-h-0 items-center px-2.5 py-1 rounded-md transition ${
                                         !modelVisionOnly
                                           ? "bg-fill text-on-fill"
                                           : isLight
@@ -9976,7 +9994,7 @@ export default function App() {
                                     <button
                                       type="button"
                                       onClick={() => setModelVisionOnly(true)}
-                                      className={`inline-flex min-h-11 md:min-h-0 items-center px-2.5 py-1 rounded-md transition ${
+                                      className={`inline-flex min-h-9 md:min-h-0 items-center px-2.5 py-1 rounded-md transition ${
                                         modelVisionOnly
                                           ? "bg-info-fill text-on-info-fill"
                                           : isLight
@@ -9988,7 +10006,7 @@ export default function App() {
                                     </button>
                                   </div>
                                 </div>
-                                <div className="model-picker-list max-h-60 overflow-y-auto p-1">
+                                <div className="model-picker-list max-h-56 overflow-y-auto p-1">
                                   {filteredOpenRouterModels.length === 0 ? (
                                     <p className="px-3 py-2 text-sm text-slate-400">
                                       {language === "mm" ? "ရှာတွေ့သော Model မရှိပါ" : "No models found"}
@@ -10012,7 +10030,7 @@ export default function App() {
                                               setModelPickerOpen(false);
                                             }
                                           }}
-                                          className={`flex min-h-11 md:min-h-0 w-full items-center justify-between gap-2 text-left px-3 py-2 rounded-lg text-sm font-mono transition ${
+                                          className={`flex min-h-10 md:min-h-0 w-full items-center justify-between gap-2 text-left px-3 py-2 rounded-lg text-xs sm:text-sm font-mono transition ${
                                             selected
                                               ? isLight
                                                 ? "bg-emerald-100 text-emerald-800"
@@ -10024,7 +10042,7 @@ export default function App() {
                                         >
                                           <span className="truncate">{m.id}</span>
                                           {m.vision && (
-                                            <span className="shrink-0 text-xs font-sans px-1.5 py-0.5 rounded bg-sky-500/15 text-info">
+                                            <span className="shrink-0 text-[11px] font-sans px-1.5 py-0.5 rounded bg-sky-500/15 text-info">
                                               image
                                             </span>
                                           )}
@@ -10034,7 +10052,7 @@ export default function App() {
                                   )}
                                 </div>
                                 <div
-                                  className={`px-3 py-1.5 border-t text-xs text-slate-400 font-mono ${
+                                  className={`px-3 py-1.5 border-t text-[11px] text-slate-400 font-mono tabular-nums ${
                                     isLight ? "border-slate-200" : "border-slate-800"
                                   }`}
                                 >
@@ -10044,25 +10062,31 @@ export default function App() {
                             )}
                           </div>
 
-                          <div className="flex items-center justify-end gap-2 pt-1">
+                          <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2 pt-1">
                             <button
                               type="button"
                               onClick={closeConnectionForm}
-                              className={`h-btn px-btn-x rounded-btn text-sm font-semibold transition ${
+                              className={`h-10 px-4 rounded-xl text-xs font-semibold border transition ${
                                 isLight
-                                  ? "bg-slate-200 text-slate-700 hover:bg-slate-300"
-                                  : "bg-slate-800 text-slate-200 hover:bg-slate-700"
+                                  ? "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
+                                  : "bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800"
                               }`}
                             >
-                              {language === "mm" ? "မသိမ်းတော့ပါ" : "Cancel"}
+                              {language === "mm" ? "ပယ်ဖျက်" : "Cancel"}
                             </button>
                             <button
                               type="button"
                               onClick={handleSaveConnection}
                               disabled={!connectionForm.apiKey.trim() || !connectionForm.model.trim()}
-                              className="h-btn px-btn-x rounded-btn text-sm font-bold bg-fill text-on-fill hover:opacity-90 shadow-md shadow-emerald-500/20 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                              className={`h-10 px-4 rounded-xl text-xs font-bold border transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                                isLight
+                                  ? "bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700"
+                                  : "bg-emerald-500/20 border-emerald-500/50 text-good hover:bg-emerald-500/30"
+                              }`}
                             >
-                              {language === "mm" ? "သိမ်းမည်" : "Save connection"}
+                              {connectionForm.id
+                                ? language === "mm" ? "ပြင်ဆင်မှုထည့်" : "Update item"
+                                : language === "mm" ? "စာရင်းထဲထည့်" : "Add to list"}
                             </button>
                           </div>
                         </div>
@@ -10072,24 +10096,24 @@ export default function App() {
 
                   <label
                     className={`flex items-start gap-2.5 cursor-pointer select-none rounded-xl border p-3 ${
-                      isLight ? "border-slate-200 bg-slate-50" : "border-slate-800 bg-slate-950/40"
+                      isLight ? "border-slate-200 bg-slate-50/70" : "border-slate-800 bg-slate-950/40"
                     }`}
                   >
                     <input
                       type="checkbox"
                       checked={draftRememberApiKey}
                       onChange={(e) => setDraftRememberApiKey(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 accent-emerald-500"
+                      className="mt-0.5 h-4 w-4 accent-emerald-500 shrink-0"
                     />
-                    <span>
+                    <span className="min-w-0">
                       <span
                         className={`block text-xs font-semibold ${
                           isLight ? "text-slate-800" : "text-slate-100"
                         }`}
                       >
                         {language === "mm"
-                          ? "ဤစက်ပစ္စည်းတွင် API Key ကို မှတ်ထားမည်"
-                          : "Remember the API key on this device"}
+                          ? "ဤစက်တွင် API Key မှတ်ထားမည်"
+                          : "Remember API key on this device"}
                       </span>
                       <span
                         className={`block mt-0.5 text-[11px] leading-relaxed ${
@@ -10097,15 +10121,15 @@ export default function App() {
                         }`}
                       >
                         {language === "mm"
-                          ? "မရွေးထားလျှင် Key ကို ဤ Tab ပိတ်သည်အထိသာ သိမ်းထားမည်။ ရွေးထားလျှင် localStorage ထဲ ရေးသိမ်းမည်။"
-                          : "Off = the key lives only until this tab closes (sessionStorage). On = it is written to localStorage."}
+                          ? "မရွေးပါက Tab ပိတ်သည်အထိသာ သိမ်းထားမည်။"
+                          : "Off = stored for this browser tab only."}
                       </span>
                     </span>
                   </label>
 
                   {testResult && (
                     <div
-                      className={`text-xs px-3 py-2 rounded-xl border font-medium ${
+                      className={`text-xs px-3 py-2.5 rounded-xl border font-medium ${
                         testResult.ok
                           ? goodChip
                           : "bg-red-500/15 text-bad border-red-500/30"
@@ -10135,20 +10159,33 @@ export default function App() {
                   )}
 
                   {settingsSavedMsg && (
-                    <div className={`text-xs px-3 py-2 rounded-xl border font-medium ${goodChip}`}>
+                    <div className={`text-xs px-3 py-2.5 rounded-xl border font-medium ${goodChip}`}>
                       {settingsSavedMsg}
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 pt-2">
+                  {hasUnsavedApiChanges && (
+                    <div
+                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${warnChip}`}
+                    >
+                      <span>
+                        {language === "mm"
+                          ? "ပြောင်းလဲမှုများကို အတည်ပြုရန် OK (သိမ်းမည်) ကို နှိပ်ပါ။"
+                          : "Click OK (Save) to apply your API changes."}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Responsive Action Bar: full-width Test + 2-col Cancel/Save on phone, 1 row on desktop */}
+                  <div className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-3 border-t ${isLight ? "border-slate-100" : "border-slate-800/80"}`}>
                     <button
                       type="button"
                       onClick={handleTestConnection}
                       disabled={testLoading}
-                      className={`h-btn px-btn-x rounded-btn text-sm font-semibold flex items-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed ${
+                      className={`w-full sm:w-auto h-10 px-4 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 border transition disabled:opacity-50 disabled:cursor-not-allowed ${
                         isLight
-                          ? "bg-emerald-50 text-good border border-emerald-300 hover:bg-emerald-100"
-                          : isLight ? "bg-emerald-50 text-good border border-emerald-300 hover:bg-emerald-100" : "bg-fill/10 text-good border border-emerald-500/40 hover:bg-fill/20"
+                          ? "bg-emerald-50 text-good-ink border-emerald-300/80 hover:bg-emerald-100"
+                          : "bg-emerald-500/10 text-good border-emerald-500/35 hover:bg-emerald-500/20"
                       }`}
                     >
                       <RefreshCw className={`w-4 h-4 ${testLoading ? "animate-spin" : ""}`} />
@@ -10160,23 +10197,23 @@ export default function App() {
                         ? "ချိတ်ဆက်မှု စမ်းသပ်ရန်"
                         : "Test Connection"}
                     </button>
-                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <div className="grid grid-cols-2 sm:flex items-center gap-2.5 w-full sm:w-auto">
                       <button
                         type="button"
                         onClick={handleCancelApiSettings}
                         disabled={!hasUnsavedApiChanges}
-                        className={`h-btn px-btn-x rounded-btn text-sm font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed ${
+                        className={`h-10 px-4 rounded-xl text-xs sm:text-sm font-semibold border transition disabled:opacity-40 disabled:cursor-not-allowed ${
                           isLight
-                            ? "bg-slate-200 text-slate-700 hover:bg-slate-300"
-                            : "bg-slate-800 text-slate-200 hover:bg-slate-700"
+                            ? "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
+                            : "bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700"
                         }`}
                       >
-                        {language === "mm" ? "Cancel (ပယ်ဖျက်)" : "Cancel"}
+                        {language === "mm" ? "Cancel" : "Cancel"}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleSaveApiSettings()}
-                        className="h-btn px-btn-x-lg rounded-btn text-sm font-bold bg-fill text-on-fill hover:opacity-90 shadow-md shadow-emerald-500/20 transition cursor-pointer"
+                        className="h-10 px-5 rounded-xl text-xs sm:text-sm font-bold bg-fill text-on-fill hover:opacity-95 shadow-sm shadow-emerald-500/20 transition cursor-pointer"
                       >
                         {language === "mm" ? "OK (သိမ်းမည်)" : "OK (Save)"}
                       </button>
@@ -10184,113 +10221,241 @@ export default function App() {
                   </div>
                 </div>
 
-                <hr className={isLight ? "border-slate-200" : "border-slate-800"} />
-
-                <div className="space-y-3">
-                  <h3 className={`text-base md:text-sm font-bold flex items-center gap-2 ${goodText}`}>
-                    <Globe className="w-4 h-4" />
-                    {t("languageLabel")}
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
-                    <button
-                      onClick={() => saveSettings({ language: "mm" })}
-                      className={`p-3.5 rounded-xl border text-sm font-semibold transition ${
-                        language === "mm"
-                          ? isLight ? "bg-emerald-50 border-emerald-400 text-good" : "bg-fill/15 border-emerald-500 text-good"
-                          : isLight
-                          ? "bg-slate-100 border-slate-200 text-slate-700"
-                          : "bg-slate-800 border-slate-700 text-slate-300"
-                      }`}
-                    >
-                      မြန်မာ (Myanmar)
-                    </button>
-                    <button
-                      onClick={() => saveSettings({ language: "en" })}
-                      className={`p-3.5 rounded-xl border text-sm font-semibold transition ${
-                        language === "en"
-                          ? isLight ? "bg-emerald-50 border-emerald-400 text-good" : "bg-fill/15 border-emerald-500 text-good"
-                          : isLight
-                          ? "bg-slate-100 border-slate-200 text-slate-700"
-                          : "bg-slate-800 border-slate-700 text-slate-300"
-                      }`}
-                    >
-                      English
-                    </button>
-                  </div>
-                </div>
-
-                <hr className={isLight ? "border-slate-200" : "border-slate-800"} />
-
-                <div className="space-y-3">
-                  <h3 className={`text-base md:text-sm font-bold flex items-center gap-2 ${goodText}`}>
-                    <Zap className="w-4 h-4" />
-                    {t("scanModeLabel")}
-                  </h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    {(
-                      [
-                        { key: "fast", label: t("scanModeFast") },
-                        { key: "balanced", label: t("scanModeBalanced") },
-                        { key: "accurate", label: t("scanModeAccurate") },
-                      ] as const
-                    ).map((option) => (
-                      <button
-                        key={option.key}
-                        onClick={() => saveSettings({ scanMode: option.key })}
-                        className={`p-3 rounded-xl border text-sm font-semibold transition ${
-                          scanMode === option.key
-                            ? isLight ? "bg-emerald-50 border-emerald-400 text-good" : "bg-fill/15 border-emerald-500 text-good"
-                            : isLight
-                            ? "bg-slate-100 border-slate-200 text-slate-700"
-                            : "bg-slate-800 border-slate-700 text-slate-300"
+                {/* RIGHT COLUMN: Preferences & Account */}
+                <div className="lg:col-span-5 space-y-5">
+                  {/* Preferences Card */}
+                  <div
+                    className={`border rounded-2xl p-4 sm:p-6 space-y-5 shadow-xs ${
+                      isLight ? "bg-white border-slate-200" : "bg-slate-900/70 border-slate-800"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                          isLight ? "bg-slate-100 text-slate-700" : "bg-slate-800 text-slate-300"
                         }`}
                       >
-                        {option.label}
-                      </button>
-                    ))}
+                        <Globe className="w-4 h-4" />
+                      </span>
+                      <div>
+                        <h3 className={`text-sm font-bold ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+                          {language === "mm" ? "အသုံးပြုမှု ပုံစံ" : "Preferences"}
+                        </h3>
+                        <p className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                          {language === "mm" ? "ချက်ချင်း သက်ရောက်ပါသည်" : "Applies immediately"}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Language: consistent 2-col segmented control */}
+                    <div className="space-y-2">
+                      <label className={`block text-xs font-semibold ${isLight ? "text-slate-600" : "text-slate-400"}`}>
+                        {t("languageLabel")}
+                      </label>
+                      <div
+                        className={`grid grid-cols-2 gap-1 rounded-xl p-1 border ${
+                          isLight ? "bg-slate-100 border-slate-200" : "bg-slate-950/70 border-slate-800"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => saveSettings({ language: "mm" })}
+                          className={`h-10 rounded-lg text-xs sm:text-sm font-semibold transition ${
+                            language === "mm"
+                              ? isLight
+                                ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
+                                : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
+                              : isLight
+                              ? "text-slate-600 hover:text-slate-900"
+                              : "text-slate-400 hover:text-slate-200"
+                          }`}
+                        >
+                          မြန်မာ
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => saveSettings({ language: "en" })}
+                          className={`h-10 rounded-lg text-xs sm:text-sm font-semibold transition ${
+                            language === "en"
+                              ? isLight
+                                ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
+                                : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
+                              : isLight
+                              ? "text-slate-600 hover:text-slate-900"
+                              : "text-slate-400 hover:text-slate-200"
+                          }`}
+                        >
+                          English
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Theme: consistent 2-col segmented control */}
+                    <div className="space-y-2">
+                      <label className={`block text-xs font-semibold ${isLight ? "text-slate-600" : "text-slate-400"}`}>
+                        {t("themeLabel")}
+                      </label>
+                      <div
+                        className={`grid grid-cols-2 gap-1 rounded-xl p-1 border ${
+                          isLight ? "bg-slate-100 border-slate-200" : "bg-slate-950/70 border-slate-800"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => saveSettings({ theme: "dark" })}
+                          className={`h-10 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition ${
+                            theme === "dark"
+                              ? isLight
+                                ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
+                                : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
+                              : isLight
+                              ? "text-slate-600 hover:text-slate-900"
+                              : "text-slate-400 hover:text-slate-200"
+                          }`}
+                        >
+                          <Moon className="w-3.5 h-3.5 shrink-0" />
+                          <span>Dark</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => saveSettings({ theme: "light" })}
+                          className={`h-10 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition ${
+                            theme === "light"
+                              ? isLight
+                                ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
+                                : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
+                              : isLight
+                              ? "text-slate-600 hover:text-slate-900"
+                              : "text-slate-400 hover:text-slate-200"
+                          }`}
+                        >
+                          <Sun className="w-3.5 h-3.5 shrink-0" />
+                          <span>Light</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Scan Mode: compact 3-col segmented control */}
+                    <div className="space-y-2">
+                      <label className={`flex items-center gap-1.5 text-xs font-semibold ${isLight ? "text-slate-600" : "text-slate-400"}`}>
+                        <Zap className="w-3.5 h-3.5 text-good" />
+                        {t("scanModeLabel")}
+                      </label>
+                      <div
+                        className={`grid grid-cols-3 gap-1 rounded-xl p-1 border ${
+                          isLight ? "bg-slate-100 border-slate-200" : "bg-slate-950/70 border-slate-800"
+                        }`}
+                      >
+                        {(
+                          [
+                            { key: "fast", label: t("scanModeFast") },
+                            { key: "balanced", label: t("scanModeBalanced") },
+                            { key: "accurate", label: t("scanModeAccurate") },
+                          ] as const
+                        ).map((option) => (
+                          <button
+                            key={option.key}
+                            type="button"
+                            onClick={() => saveSettings({ scanMode: option.key })}
+                            className={`h-10 px-1.5 rounded-lg text-xs font-semibold truncate transition ${
+                              scanMode === option.key
+                                ? isLight
+                                  ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
+                                  : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
+                                : isLight
+                                ? "text-slate-600 hover:text-slate-900"
+                                : "text-slate-400 hover:text-slate-200"
+                            }`}
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                      <p className={`text-[11px] leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                        {t("scanModeHelp")}
+                      </p>
+                      <p className={`text-[11px] leading-relaxed ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                        {apiProvider === "openrouter" ? t("scanModeModelsOpenRouter") : t("scanModeModels")}
+                      </p>
+                    </div>
                   </div>
-                  <p className={`text-xs leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                    {t("scanModeHelp")}
-                  </p>
-                  <p className={`text-xs leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                    {apiProvider === "openrouter" ? t("scanModeModelsOpenRouter") : t("scanModeModels")}
-                  </p>
-                </div>
 
-                <hr className={isLight ? "border-slate-200" : "border-slate-800"} />
-
-                <div className="space-y-3">
-                  <h3 className={`text-base md:text-sm font-bold flex items-center gap-2 ${goodText}`}>
-                    {theme === "dark" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-                    {t("themeLabel")}
-                  </h3>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      onClick={() => saveSettings({ theme: "dark" })}
-                      className={`p-3.5 rounded-xl border text-sm font-semibold flex items-center justify-center gap-2.5 transition ${
-                        theme === "dark"
-                          ? isLight ? "bg-emerald-50 border-emerald-400 text-good" : "bg-fill/15 border-emerald-500 text-good"
-                          : isLight
-                          ? "bg-slate-100 border-slate-200 text-slate-700"
-                          : "bg-slate-800 border-slate-700 text-slate-300"
-                      }`}
-                    >
-                      <Moon className="w-4 h-4" />
-                      Dark Mode
-                    </button>
-                    <button
-                      onClick={() => saveSettings({ theme: "light" })}
-                      className={`p-3.5 rounded-xl border text-sm font-semibold flex items-center justify-center gap-2 transition ${
-                        theme === "light"
-                          ? isLight ? "bg-emerald-50 border-emerald-400 text-good" : "bg-fill/15 border-emerald-500 text-good"
-                          : isLight
-                          ? "bg-slate-100 border-slate-200 text-slate-700"
-                          : "bg-slate-800 border-slate-700 text-slate-300"
-                      }`}
-                    >
-                      <Sun className="w-4 h-4" />
-                      Light Mode
-                    </button>
+                  {/* Google Account Card */}
+                  <div
+                    className={`border rounded-2xl p-4 sm:p-5 shadow-xs space-y-3 ${
+                      isLight ? "bg-white border-slate-200" : "bg-slate-900/70 border-slate-800"
+                    }`}
+                  >
+                    <h3 className={`text-sm font-bold ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+                      {language === "mm" ? "အကောင့် အခြေအနေ" : "Account"}
+                    </h3>
+                    {googleAuthUser ? (
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="relative h-10 w-10 shrink-0">
+                            <span className="flex h-10 w-10 items-center justify-center rounded-full overflow-hidden border border-good/40 bg-good/10 text-sm font-bold text-good">
+                              {googleAuthUser.photoURL ? (
+                                <img
+                                  src={googleAuthUser.photoURL}
+                                  alt={googleAuthUser.displayName || "Google"}
+                                  referrerPolicy="no-referrer"
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <span>
+                                  {(googleAuthUser.displayName?.[0] || googleAuthUser.email?.[0] || "G").toUpperCase()}
+                                </span>
+                              )}
+                            </span>
+                            <span
+                              className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 bg-good ${
+                                isLight ? "border-white" : "border-slate-900"
+                              }`}
+                            />
+                          </span>
+                          <div className="min-w-0">
+                            <p className={`text-xs sm:text-sm font-bold truncate ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+                              {googleAuthUser.displayName || googleAuthUser.email?.split("@")[0] || "Google Account"}
+                            </p>
+                            {googleAuthUser.email && (
+                              <p className={`text-[11px] truncate ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                                {googleAuthUser.email}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={requestGoogleSignOut}
+                          className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition ${
+                            isLight
+                              ? "border-slate-200 bg-white text-bad hover:bg-red-50"
+                              : "border-slate-700 bg-slate-900 text-bad hover:bg-red-500/10"
+                          }`}
+                        >
+                          <LogOut className="w-3.5 h-3.5" />
+                          <span>{language === "mm" ? "ထွက်မည်" : "Sign out"}</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <p className={`text-xs leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                          {language === "mm"
+                            ? "လက်ရှိ Guest အနေဖြင့် သုံးနေပါသည်။ Google Sheet သိမ်းရန် Sign in လုပ်ပါ။"
+                            : "Using guest mode. Sign in with Google to save sheets and sync team names."}
+                        </p>
+                        <GoogleSignInButton
+                          onClick={() => void handleGoogleSheetsSignIn()}
+                          disabled={googleAuthLoading}
+                          label={
+                            googleAuthLoading
+                              ? language === "mm" ? "ဝင်ရောက်နေသည်…" : "Signing in…"
+                              : language === "mm" ? "Google ဖြင့် ဝင်ရောက်ရန်" : "Sign in with Google"
+                          }
+                          className="w-full h-11 text-xs sm:text-sm font-semibold"
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
