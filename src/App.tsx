@@ -38,7 +38,10 @@ import {
   Download,
   Upload,
   LogOut,
-  FileSpreadsheet
+  FileSpreadsheet,
+  ClipboardPaste,
+  LayoutDashboard,
+  Radio
 } from "lucide-react";
 import { Sidebar, type AppTab } from "./components/Sidebar";
 import { LiveScores } from "./components/LiveScores";
@@ -47,7 +50,6 @@ import { GoogleSignInButton } from "./components/GoogleSignInButton";
 import { BrandLogo } from "./components/BrandLogo";
 import { LeagueBadge } from "./components/LeagueBadge";
 import { ConfirmDialog } from "./components/ConfirmDialog";
-import { useHideOnScroll } from "./hooks/useHideOnScroll";
 import {
   apiFetch,
   setApiAuthFailureHandler,
@@ -1519,11 +1521,12 @@ export default function App() {
   const [missingTeamsExpanded, setMissingTeamsExpanded] = useState(false);
   const [scanToolsOpen, setScanToolsOpen] = useState(false);
   const [collapsedLeagues, setCollapsedLeagues] = useState<Set<string>>(() => new Set());
+  const [dragTarget, setDragTarget] = useState<"local" | "online" | null>(null);
+  const [zoomedUpload, setZoomedUpload] = useState<{ src: string; label: string } | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   /** The scrolling column. The header hides on downward scroll inside it. */
   const scrollRef = useRef<HTMLDivElement>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [historyQuery, setHistoryQuery] = useState("");
 
   /** Desktop rail toggle; mobile keeps the full drawer. */
@@ -2725,6 +2728,57 @@ export default function App() {
     if (pastedFiles.length > 0) {
       e.preventDefault();
       void applyScanImages(pastedFiles, type);
+    }
+  };
+
+  const handleImageDrop = (e: React.DragEvent, type: "local" | "online") => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragTarget(null);
+    const files = Array.from(e.dataTransfer?.files || []).filter((file) =>
+      file.type.startsWith("image/")
+    );
+    if (files.length === 0) return;
+    void applyScanImages(files, type);
+  };
+
+  const handleClipboardPasteClick = async (type: "local" | "online") => {
+    try {
+      if (!navigator.clipboard || typeof navigator.clipboard.read !== "function") {
+        setToastMsg(
+          language === "mm"
+            ? "Ctrl+V (သို့) ပုံဖိုင်ရွေးချယ်တင်ပေးပါ။"
+            : "Use Ctrl+V or select an image file."
+        );
+        window.setTimeout(() => setToastMsg(null), 2600);
+        return;
+      }
+      const items = await navigator.clipboard.read();
+      const files: File[] = [];
+      for (const item of items) {
+        const imageType = item.types.find((mime) => mime.startsWith("image/"));
+        if (!imageType) continue;
+        const blob = await item.getType(imageType);
+        const ext = imageType.split("/")[1]?.replace(/[^a-z0-9]/gi, "") || "png";
+        files.push(new File([blob], `clipboard-${Date.now()}.${ext}`, { type: imageType }));
+      }
+      if (files.length === 0) {
+        setToastMsg(
+          language === "mm"
+            ? "Clipboard ထဲမှာ ပုံမရှိသေးပါ။"
+            : "No image found in clipboard."
+        );
+        window.setTimeout(() => setToastMsg(null), 2400);
+        return;
+      }
+      void applyScanImages(files, type);
+    } catch {
+      setToastMsg(
+        language === "mm"
+          ? "Clipboard ခွင့်ပြုချက်မရပါ။ Ctrl+V ကိုသုံးပါ။"
+          : "Clipboard blocked. Try Ctrl+V instead."
+      );
+      window.setTimeout(() => setToastMsg(null), 2800);
     }
   };
 
@@ -4539,7 +4593,6 @@ export default function App() {
   const handleSearchSelect = (hit: SearchHit) => {
     setActiveTab(hit.tab);
     setMobileMenuOpen(false);
-    setSearchOpen(false);
     if (hit.kind === "team" && hit.query) setTeamSearch(hit.query);
     if (hit.kind === "scan" && hit.scanSource) setScanSubTab(hit.scanSource);
     if (hit.kind === "history" && hit.query) setHistoryQuery(hit.query);
@@ -4737,6 +4790,44 @@ export default function App() {
         : "Live Scores"
       : t("settings");
 
+  const compareDiffCount = result?.matches?.filter((m) => m.hasDiscrepancy).length || 0;
+  const totalTeamCount = leagueTeams.reduce((sum, g) => sum + g.teams.length, 0);
+  const todayLabel = useMemo(() => {
+    try {
+      return new Intl.DateTimeFormat("en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      }).format(new Date());
+    } catch {
+      return "";
+    }
+  }, []);
+
+  const pageSubtitle =
+    activeTab === "dashboard"
+      ? [
+          todayLabel,
+          localScanned.length > 0 || onlineScanned.length > 0
+            ? `Local ${localScanned.length} · Online ${onlineScanned.length}`
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : activeTab === "scan"
+      ? `Local ${localScanned.length} · Online ${onlineScanned.length}`
+      : activeTab === "compare" && (result?.matches?.length || 0) > 0
+      ? language === "mm"
+        ? `စုစုပေါင်း ${result?.matches?.length || 0} ပွဲ · ကွာဟချက် ${compareDiffCount}`
+        : `${result?.matches?.length || 0} matched · ${compareDiffCount} diff`
+      : activeTab === "teamNames"
+      ? `${leagueTeams.length}L · ${totalTeamCount}T`
+      : activeTab === "history" && history.length > 0
+      ? language === "mm"
+        ? `သိမ်းထားသော ဇယား ${history.length} ခု`
+        : `${history.length} saved sheets`
+      : "";
+
   /** Shared look for the square 40px icon buttons in the top bar. The display
    *  utility is set per button: mixing `hidden` with a base `inline-flex` here
    *  would let the base class win and leak the desktop toggle onto mobile. */
@@ -4745,10 +4836,6 @@ export default function App() {
       ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
       : "border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
   }`;
-
-  /** Facebook-style bar: hide on scroll down, return on scroll up. Disabled
-   *  while an overlay is open so a scroll can never hide the thing in use. */
-  const headerHidden = useHideOnScroll(scrollRef, !mobileMenuOpen && !searchOpen);
 
   /** The phone drawer is a full-height overlay, so close it on Escape and stop
    *  the page behind it from scrolling while it is open. */
@@ -4760,6 +4847,15 @@ export default function App() {
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    if (!zoomedUpload) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setZoomedUpload(null);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [zoomedUpload]);
 
   if (isCheckingAuth) {
     return (
@@ -4972,10 +5068,10 @@ export default function App() {
 
   return (
     <div
-      className={`h-screen overflow-hidden flex flex-col md:flex-row font-sans text-base transition-colors duration-200 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] md:pt-0 md:pb-0 ${
+      className={`h-screen overflow-hidden flex flex-col md:flex-row font-sans text-base transition-colors duration-200 pt-[env(safe-area-inset-top)] md:pt-0 ${
         isLight
-          ? "bg-slate-50 text-slate-900"
-          : "bg-slate-950 text-slate-100 selection:bg-fill selection:text-slate-950"
+          ? "bg-slate-50/90 text-slate-900"
+          : "bg-[#070b14] text-slate-100 selection:bg-fill selection:text-slate-950"
       }`}
     >
       {/* LEFT SIDEBAR MENU — pinned: it never scrolls with the page. */}
@@ -5001,101 +5097,90 @@ export default function App() {
         maskedKey={maskedKey}
         googleUser={googleAuthUser}
         onGoogleSignOut={requestGoogleSignOut}
+        mobileSearch={
+          <GlobalSearch
+            hits={searchHits}
+            language={language}
+            isLight={isLight}
+            onSelect={handleSearchSelect}
+            className="w-full"
+          />
+        }
       />
 
       {/* Main Content Area — the only column that scrolls. */}
       <div ref={scrollRef} className="flex-1 flex flex-col min-w-0 overflow-y-auto overflow-x-hidden">
-        {/* Top bar — same h-header height and same px-shell gutter as the
-            page below it. Left: page title. Right: site-wide search.
-            Phones hide it on downward scroll and bring it back on any upward
-            swipe, so content gets the full small screen while reading. */}
+        {/* Top bar — desktop/tablet only. Phones use the floating bottom capsule
+            dock + search inside the Menu drawer for maximum vertical room. */}
         <header
-          className={`h-header px-shell md:px-shell-lg flex items-center justify-between gap-3 sticky top-0 z-20 shrink-0 backdrop-blur border-b transition-transform duration-200 ease-out md:translate-y-0 ${
-            headerHidden ? "-translate-y-full" : "translate-y-0"
-          } ${
-            isLight ? "bg-white/90 border-slate-200" : "bg-slate-900/90 border-slate-800"
+          className={`hidden md:flex h-header px-shell-lg items-center justify-between gap-3 sticky top-0 z-20 shrink-0 backdrop-blur-md border-b ${
+            isLight ? "bg-white/80 border-slate-200/80" : "bg-slate-950/75 border-slate-800/80"
           }`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            {/* Phone: opens the slide-over drawer. The drawer carries the brand
-                and nav, so the top bar only needs this one 44px control. */}
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label={language === "mm" ? "ဘေးဘက်ဘား ဖွင့်ရန်" : "Open menu"}
-              aria-controls="app-drawer"
-              aria-expanded={mobileMenuOpen}
-              className={`-ml-2 inline-flex md:hidden ${headerIconButton}`}
-            >
-              <Menu className="h-5 w-5" strokeWidth={2.2} />
-            </button>
-            <span
-              className={`text-sm font-bold uppercase tracking-wide truncate ${
-                isLight ? "text-slate-700" : "text-slate-300"
-              }`}
-            >
-              {pageTitle}
-            </span>
+            <div className="flex flex-col justify-center min-w-0 leading-tight">
+              <span
+                className={`text-base font-bold tracking-tight truncate ${
+                  isLight ? "text-slate-900" : "text-slate-100"
+                }`}
+              >
+                {pageTitle}
+              </span>
+              {pageSubtitle && (
+                <span
+                  className={`text-xs truncate mt-0.5 ${
+                    isLight ? "text-slate-500" : "text-slate-400"
+                  }`}
+                >
+                  {pageSubtitle}
+                </span>
+              )}
+            </div>
           </div>
 
-          {/* The phone header keeps only search: the Google account already has
-              a card in the drawer footer, so an avatar here duplicated it and
-              crowded the 64px bar. Sign-out lives in that drawer card. */}
           <div className="flex flex-1 items-center justify-end gap-2 min-w-0">
             <GlobalSearch
               hits={searchHits}
               language={language}
               isLight={isLight}
               onSelect={handleSearchSelect}
-              className="hidden w-64 md:block xl:w-80"
+              showShortcutHint
+              className="w-64 xl:w-80"
             />
             <button
               type="button"
-              onClick={() => setSearchOpen(true)}
-              aria-label={language === "mm" ? "ရှာရန်" : "Search"}
-              className={`inline-flex md:hidden ${headerIconButton}`}
+              onClick={() => saveSettings({ theme: isLight ? "dark" : "light" })}
+              aria-label={
+                isLight
+                  ? language === "mm" ? "အမှောင်သို့ ပြောင်းရန်" : "Switch to dark theme"
+                  : language === "mm" ? "အလင်းသို့ ပြောင်းရန်" : "Switch to light theme"
+              }
+              title={isLight ? "Dark mode" : "Light mode"}
+              className={`inline-flex ${headerIconButton}`}
             >
-              <Search className="h-5 w-5" strokeWidth={2.2} />
+              {isLight ? <Moon className="h-4 w-4" strokeWidth={2} /> : <Sun className="h-4 w-4" strokeWidth={2} />}
+            </button>
+            <button
+              type="button"
+              onClick={() => saveSettings({ language: language === "mm" ? "en" : "mm" })}
+              aria-label={language === "mm" ? "Switch to English" : "မြန်မာဘာသာသို့ ပြောင်းရန်"}
+              title={language === "mm" ? "English" : "မြန်မာ"}
+              className={`inline-flex text-xs font-bold ${headerIconButton}`}
+            >
+              {language === "mm" ? "EN" : "MM"}
             </button>
           </div>
-
-          {/* Below md there is no room for a 256px field, so the icon opens a
-              search bar that covers the header until it is dismissed. */}
-          {searchOpen && (
-            <div
-              className={`absolute inset-0 z-30 flex items-center gap-2 px-shell md:hidden ${
-                isLight ? "bg-white" : "bg-slate-900"
-              }`}
-            >
-              <GlobalSearch
-                autoFocus
-                hits={searchHits}
-                language={language}
-                isLight={isLight}
-                onSelect={handleSearchSelect}
-                className="flex-1"
-              />
-              <button
-                type="button"
-                onClick={() => setSearchOpen(false)}
-                aria-label={language === "mm" ? "ရှာကွက် ပိတ်မည်" : "Close search"}
-                className={`inline-flex ${headerIconButton}`}
-              >
-                <X className="h-5 w-5" strokeWidth={2.2} />
-              </button>
-            </div>
-          )}
         </header>
 
         {/* Content Body: the scan tab spans the full width on desktop so the
             odds table fits; below md the sheet renders as stacked cards. */}
         <main
-          className={`flex-1 min-w-0 p-shell md:p-shell-lg w-full mx-auto space-y-8 ${
+          className={`flex-1 min-w-0 px-shell pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:p-shell-lg w-full mx-auto space-y-8 ${
             activeTab === "scan" ? "max-w-none" : "max-w-7xl"
           }`}
         >
           {toastMsg && (
-            <div className={`fixed bottom-6 right-6 z-50 rounded-xl px-4 py-3 text-sm font-medium shadow-lg border animate-fadeIn ${isLight ? "bg-white text-good border-emerald-300" : "bg-fill/15 border-emerald-500/40 text-good"}`}>
+            <div className={`fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] right-4 md:bottom-6 md:right-6 z-50 rounded-xl px-4 py-3 text-sm font-medium shadow-lg border animate-fadeIn backdrop-blur-md ${isLight ? "bg-white/95 text-good border-emerald-300" : "bg-slate-900/95 border-emerald-500/40 text-good"}`}>
               ✓ {toastMsg}
             </div>
           )}
@@ -5157,45 +5242,67 @@ export default function App() {
 
           {/* TAB 1: DASHBOARD */}
           {activeTab === "dashboard" && (
-            <div className="space-y-8 animate-fadeIn">
+            <div className="space-y-6 animate-fadeIn">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6 items-stretch">
                 {/* Local Upload */}
                 <div
                   onPaste={(e) => handleImagePaste(e, "local")}
-                  className={`border rounded-3xl p-4 sm:p-7 shadow-xl relative overflow-hidden transition-all duration-300 hover:shadow-2xl hover:border-emerald-500/60 flex flex-col ${
-                    isLight
-                      ? "bg-white border-emerald-500/30"
-                      : "bg-gradient-to-b from-slate-900/90 to-slate-950/90 border-emerald-500/40"
+                  className={`border rounded-2xl p-4 sm:p-6 shadow-xs relative overflow-hidden transition-all duration-200 flex flex-col ${
+                    dragTarget === "local"
+                      ? isLight
+                        ? "bg-emerald-50/40 border-emerald-500/60"
+                        : "bg-slate-900/90 border-emerald-500/60"
+                      : localImages.length > 0
+                      ? isLight
+                        ? "bg-white border-emerald-500/35"
+                        : "bg-slate-900/80 border-emerald-500/35"
+                      : isLight
+                      ? "bg-white border-slate-200 hover:border-slate-300"
+                      : "bg-slate-900/70 border-slate-800 hover:border-slate-700"
                   }`}
                 >
-                  {/* The badge is pinned to the corner again. `pr-40` keeps the
-                      title clear of it instead of letting it sit on top of
-                      the text, and `self-start` stops the header row from
-                      stretching when the badge is the taller of the two. */}
-                  <div className="flex items-start gap-3.5 mb-5 pr-24">
-                    <div className={`shrink-0 p-3 rounded-xl ${isLight ? "bg-emerald-50 text-good" : "bg-fill/10 text-good"}`}>
-                      <FileText className="w-6 h-6" />
+                  <div className="flex items-start gap-3 mb-4">
+                    <div className={`shrink-0 p-2.5 rounded-xl ${isLight ? "bg-emerald-50 text-good" : "bg-fill/10 text-good"}`}>
+                      <FileText className="w-5 h-5" />
                     </div>
-                    <div className="min-w-0">
-                      <h3 className={`font-bold text-lg md:text-base ${isLight ? "text-slate-900" : "text-slate-100"}`}>
-                        {t("localTitle")}
-                      </h3>
-                      <p className={`text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <h3 className={`font-bold text-base leading-snug ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+                          {t("localTitle")}
+                        </h3>
+                        <span className={`text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap ${isLight ? "text-good-ink/80" : "text-good/90"}`}>
+                          {t("localBadge")}
+                        </span>
+                      </div>
+                      <p className={`text-xs sm:text-sm mt-0.5 ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                         {t("localSub")}
                       </p>
                     </div>
                   </div>
-                  <div
-                    className={`absolute top-0 right-0 bg-gradient-to-l from-emerald-500/20 to-teal-500/10 ${isLight ? "text-good-ink" : "text-good"} text-xs font-bold leading-none px-4 py-2 rounded-bl-2xl uppercase border-l border-b border-emerald-500/30 backdrop-blur-sm whitespace-nowrap`}
-                  >
-                    {t("localBadge")}
-                  </div>
 
                   <div
-                    className={`border-2 border-dashed rounded-xl p-4 sm:p-6 text-center transition cursor-pointer relative ${
-                      isLight
-                        ? "border-slate-300 hover:border-emerald-500 bg-slate-50"
-                        : "border-slate-700 hover:border-emerald-500/50 bg-slate-950/40"
+                    onDragEnter={(e) => {
+                      e.preventDefault();
+                      setDragTarget("local");
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (dragTarget !== "local") setDragTarget("local");
+                    }}
+                    onDragLeave={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                        setDragTarget((prev) => (prev === "local" ? null : prev));
+                      }
+                    }}
+                    onDrop={(e) => handleImageDrop(e, "local")}
+                    className={`border border-dashed rounded-xl p-4 sm:p-6 text-center transition-all duration-200 cursor-pointer relative ${
+                      dragTarget === "local"
+                        ? isLight
+                          ? "border-emerald-500 bg-emerald-50/70 ring-2 ring-emerald-500/15"
+                          : "border-emerald-400 bg-emerald-500/10 ring-2 ring-emerald-500/20"
+                        : isLight
+                        ? "border-slate-300 hover:border-emerald-500/70 bg-slate-50/70 hover:bg-emerald-50/30"
+                        : "border-slate-700/90 hover:border-emerald-500/50 bg-slate-950/35 hover:bg-slate-950/55"
                     }`}
                   >
                     <input
@@ -5209,17 +5316,57 @@ export default function App() {
                     {localImages.length > 0 ? (
                       <div className="space-y-3 relative z-10 pointer-events-none">
                         {localImages.length === 1 ? (
-                          <img
-                            src={localImages[0]}
-                            alt="Local"
-                            className="max-h-40 mx-auto rounded object-contain border border-slate-700"
-                          />
+                          <div
+                            className={`relative mx-auto max-w-xs overflow-hidden rounded-xl border p-1.5 pointer-events-auto group ${
+                              isLight ? "border-slate-200 bg-white shadow-xs" : "border-slate-700/80 bg-slate-950/75"
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setZoomedUpload({ src: localImages[0], label: `${t("localTitle")} #1` });
+                              }}
+                              className="block w-full overflow-hidden rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                              title={language === "mm" ? "ပုံချဲ့ကြည့်ရန်" : "Preview image"}
+                            >
+                              <img
+                                src={localImages[0]}
+                                alt="Local"
+                                className="max-h-44 w-full rounded-lg object-contain mx-auto transition-transform duration-200 group-hover:scale-[1.02]"
+                              />
+                            </button>
+                            <span className="pointer-events-none absolute top-3 left-3 rounded-md bg-slate-950/75 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-good backdrop-blur-sm">
+                              #1
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setZoomedUpload({ src: localImages[0], label: `${t("localTitle")} #1` });
+                              }}
+                              aria-label={language === "mm" ? "ပုံချဲ့ကြည့်ရန်" : "Zoom image"}
+                              className="absolute top-3 right-3 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-950/75 text-white backdrop-blur-sm transition hover:bg-slate-900"
+                            >
+                              <ZoomIn className="w-4 h-4" />
+                            </button>
+                          </div>
                         ) : (
                           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pointer-events-auto">
                             {localImages.map((src, idx) => (
-                              <div key={idx} className="relative group rounded-lg overflow-hidden border border-slate-700 bg-slate-950">
-                                <img src={src} alt={`Local ${idx + 1}`} className="h-24 w-full object-cover" />
-                                <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-slate-950/80 text-[10px] font-mono text-good">
+                              <div key={idx} className={`relative group rounded-xl overflow-hidden border ${isLight ? "border-slate-200 bg-white" : "border-slate-700/80 bg-slate-950"}`}>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setZoomedUpload({ src, label: `${t("localTitle")} #${idx + 1}` });
+                                  }}
+                                  className="block w-full"
+                                  title={language === "mm" ? "ပုံချဲ့ကြည့်ရန်" : "Preview image"}
+                                >
+                                  <img src={src} alt={`Local ${idx + 1}`} className="h-24 w-full object-cover transition-transform duration-200 group-hover:scale-105" />
+                                </button>
+                                <span className="pointer-events-none absolute top-1 left-1 px-1.5 py-0.5 rounded bg-slate-950/80 text-[10px] font-mono text-good">
                                   #{idx + 1}
                                 </span>
                                 <button
@@ -5228,7 +5375,7 @@ export default function App() {
                                     e.stopPropagation();
                                     setLocalImages((prev) => prev.filter((_, i) => i !== idx));
                                   }}
-                                  className="absolute top-1 right-1 inline-flex h-9 w-9 items-center justify-center rounded bg-red-600/90 text-white hover:bg-red-500 md:h-auto md:w-auto md:p-1"
+                                  className="absolute top-1 right-1 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-red-600/90 text-white hover:bg-red-500 md:h-auto md:w-auto md:p-1"
                                   title={language === "mm" ? "ဖယ်ရှားရန်" : "Remove"}
                                 >
                                   <X className="w-3 h-3" />
@@ -5259,6 +5406,23 @@ export default function App() {
                               + {language === "mm" ? "ပုံထပ်ထည့်" : "Add more"}
                             </button>
                           )}
+                          {localImages.length < MAX_BATCH_IMAGES && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleClipboardPasteClick("local");
+                              }}
+                              className={`inline-flex min-h-11 min-w-11 md:min-h-0 md:min-w-0 items-center justify-center gap-1 px-3 py-1.5 md:px-2.5 md:py-1 rounded-lg text-xs font-semibold border transition ${
+                                isLight
+                                  ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                                  : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
+                              }`}
+                            >
+                              <ClipboardPaste className="w-3.5 h-3.5" />
+                              <span>Paste</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={(e) => {
@@ -5274,29 +5438,67 @@ export default function App() {
                         </div>
                       </div>
                     ) : (
-                      <div className="space-y-2 py-4">
-                        <ImageIcon className="w-8 h-8 mx-auto text-slate-400" />
-                        <p className={`text-sm font-medium ${isLight ? "text-slate-700" : "text-slate-300"}`}>
-                          {t("localUploadPrompt")}
+                      <div className="space-y-2.5 py-6 sm:py-8">
+                        <div
+                          className={`mx-auto flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
+                            dragTarget === "local"
+                              ? isLight
+                                ? "bg-emerald-100 text-good-ink"
+                                : "bg-emerald-500/20 text-good"
+                              : isLight
+                              ? "bg-white border border-slate-200 text-slate-500"
+                              : "bg-slate-900 border border-slate-800 text-slate-400"
+                          }`}
+                        >
+                          <ImageIcon className="w-5 h-5" />
+                        </div>
+                        <p className={`text-sm font-medium ${isLight ? "text-slate-700" : "text-slate-200"}`}>
+                          {dragTarget === "local"
+                            ? language === "mm" ? "ဒီနေရာမှာ လွှတ်ချပါ" : "Drop images here"
+                            : t("localUploadPrompt")}
                         </p>
                         <p className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                          {language === "mm" ? "ပုံ ၂–၅ ပုံအထိ တစ်ပြိုင်နက် ရွေးချယ်တင်နိုင်သည်" : "Select up to 5 images at once"}
+                          {language === "mm"
+                            ? "၂–၅ ပုံ · Drag & Drop · Ctrl+V"
+                            : "2–5 images · Drag & Drop · Ctrl+V"}
                         </p>
+                        <div className="pt-1 flex items-center justify-center relative z-10 pointer-events-auto">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleClipboardPasteClick("local");
+                            }}
+                            className={`inline-flex h-9 md:h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition ${
+                              isLight
+                                ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                                : "border-slate-700/80 bg-slate-900/90 text-slate-200 hover:bg-slate-800"
+                            }`}
+                          >
+                            <ClipboardPaste className="w-3.5 h-3.5" />
+                            <span>{language === "mm" ? "ပုံ Paste လုပ်မည်" : "Paste image"}</span>
+                          </button>
+                        </div>
                       </div>
                     )}
                   </div>
 
-                  {/* mt-auto pins the action to the bottom of the card, so the
-                      two buttons share one baseline even when one body is
-                      taller. Same height, radius and leading as Scan Both. */}
+                  {/* Secondary tinted button inside the card so Scan Both stays
+                      the single obvious primary action below. */}
                   <div className="mt-auto pt-5">
                     <button
                       onClick={handleScanLocal}
                       disabled={loadingLocal || loadingBoth}
-                      className={`w-full h-11 md:h-10 rounded-xl font-bold text-sm leading-none transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer relative overflow-hidden ${
+                      className={`w-full h-11 md:h-10 rounded-xl font-semibold text-sm leading-none transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer relative overflow-hidden ${
                         loadingLocal
                           ? "scan-btn-orbit scan-btn-orbit-local text-good cursor-wait"
-                          : "px-4 shadow-md bg-fill text-on-fill hover:opacity-90 shadow-emerald-500/30"
+                          : localImages.length > 0
+                          ? isLight
+                            ? "px-4 border border-emerald-600/40 bg-emerald-50 text-good-ink hover:bg-emerald-100"
+                            : "px-4 border border-emerald-500/40 bg-emerald-500/10 text-good hover:bg-emerald-500/20"
+                          : isLight
+                          ? "px-4 border border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                          : "px-4 border border-slate-700/80 bg-slate-900/60 text-slate-400 hover:bg-slate-800/80 hover:text-slate-200"
                       }`}
                     >
                       {loadingLocal ? (
@@ -5313,8 +5515,11 @@ export default function App() {
                         </span>
                       ) : (
                         <div className="flex items-center gap-2">
-                          <ScanText className="w-4 h-4" />
-                          <span>{t("scanLocalBtn")}</span>
+                          <ScanText className="w-4 h-4 shrink-0" />
+                          <span>
+                            {t("scanLocalBtn")}
+                            {localImages.length > 0 ? ` (${localImages.length})` : ""}
+                          </span>
                         </div>
                       )}
                     </button>
@@ -5324,40 +5529,62 @@ export default function App() {
                 {/* Online Upload */}
                 <div
                   onPaste={(e) => handleImagePaste(e, "online")}
-                  className={`border rounded-3xl p-4 sm:p-7 shadow-xl relative overflow-hidden transition-all duration-300 hover:shadow-2xl hover:border-sky-500/60 flex flex-col ${
-                    isLight
-                      ? "bg-white border-sky-500/30"
-                      : "bg-gradient-to-b from-slate-900/90 to-slate-950/90 border-sky-500/40"
+                  className={`border rounded-2xl p-4 sm:p-6 shadow-xs relative overflow-hidden transition-all duration-200 flex flex-col ${
+                    dragTarget === "online"
+                      ? isLight
+                        ? "bg-sky-50/40 border-sky-500/60"
+                        : "bg-slate-900/90 border-sky-500/60"
+                      : onlineImages.length > 0
+                      ? isLight
+                        ? "bg-white border-sky-500/35"
+                        : "bg-slate-900/80 border-sky-500/35"
+                      : isLight
+                      ? "bg-white border-slate-200 hover:border-slate-300"
+                      : "bg-slate-900/70 border-slate-800 hover:border-slate-700"
                   }`}
                 >
-                  <div className="flex items-start gap-3.5 mb-5 pr-24">
-                    <div className={`shrink-0 p-3 rounded-xl ${isLight ? "bg-slate-100 text-info-ink" : "bg-sky-500/10 text-info"}`}>
-                      <ExternalLink className="w-6 h-6" />
+                  <div className="flex items-start gap-3 mb-4">
+                    <div className={`shrink-0 p-2.5 rounded-xl ${isLight ? "bg-slate-100 text-info-ink" : "bg-sky-500/10 text-info"}`}>
+                      <ExternalLink className="w-5 h-5" />
                     </div>
-                    <div className="min-w-0">
-                      <h3 className={`font-bold text-lg md:text-base ${isLight ? "text-slate-900" : "text-slate-100"}`}>
-                        {t("onlineTitle")}
-                      </h3>
-                      <p className={`text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <h3 className={`font-bold text-base leading-snug ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+                          {t("onlineTitle")}
+                        </h3>
+                        <span className={`text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap ${isLight ? "text-info-ink/80" : "text-info/90"}`}>
+                          {t("onlineBadge")}
+                        </span>
+                      </div>
+                      <p className={`text-xs sm:text-sm mt-0.5 ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                         {t("onlineSub")}
                       </p>
                     </div>
                   </div>
-                  <div
-                    className={`absolute top-0 right-0 bg-gradient-to-l text-xs font-bold leading-none px-4 py-2 rounded-bl-2xl uppercase border-l border-b border-sky-500/30 backdrop-blur-sm whitespace-nowrap ${
-                      isLight
-                        ? "from-slate-200/70 to-slate-100/40 text-info-ink"
-                        : "from-sky-500/30 to-blue-500/10 text-info"
-                    }`}
-                  >
-                    {t("onlineBadge")}
-                  </div>
 
                   <div
-                    className={`border-2 border-dashed rounded-xl p-4 sm:p-6 text-center transition cursor-pointer relative ${
-                      isLight
-                        ? "border-slate-300 hover:border-sky-500 bg-slate-50"
-                        : "border-slate-700 hover:border-sky-500/50 bg-slate-950/40"
+                    onDragEnter={(e) => {
+                      e.preventDefault();
+                      setDragTarget("online");
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (dragTarget !== "online") setDragTarget("online");
+                    }}
+                    onDragLeave={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                        setDragTarget((prev) => (prev === "online" ? null : prev));
+                      }
+                    }}
+                    onDrop={(e) => handleImageDrop(e, "online")}
+                    className={`border border-dashed rounded-xl p-4 sm:p-6 text-center transition-all duration-200 cursor-pointer relative ${
+                      dragTarget === "online"
+                        ? isLight
+                          ? "border-sky-500 bg-sky-50/70 ring-2 ring-sky-500/15"
+                          : "border-sky-400 bg-sky-500/10 ring-2 ring-sky-500/20"
+                        : isLight
+                        ? "border-slate-300 hover:border-sky-500/70 bg-slate-50/70 hover:bg-sky-50/30"
+                        : "border-slate-700/90 hover:border-sky-500/50 bg-slate-950/35 hover:bg-slate-950/55"
                     }`}
                   >
                     <input
@@ -5371,17 +5598,57 @@ export default function App() {
                     {onlineImages.length > 0 ? (
                       <div className="space-y-3 relative z-10 pointer-events-none">
                         {onlineImages.length === 1 ? (
-                          <img
-                            src={onlineImages[0]}
-                            alt="Online"
-                            className="max-h-40 mx-auto rounded object-contain border border-slate-700"
-                          />
+                          <div
+                            className={`relative mx-auto max-w-xs overflow-hidden rounded-xl border p-1.5 pointer-events-auto group ${
+                              isLight ? "border-slate-200 bg-white shadow-xs" : "border-slate-700/80 bg-slate-950/75"
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setZoomedUpload({ src: onlineImages[0], label: `${t("onlineTitle")} #1` });
+                              }}
+                              className="block w-full overflow-hidden rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                              title={language === "mm" ? "ပုံချဲ့ကြည့်ရန်" : "Preview image"}
+                            >
+                              <img
+                                src={onlineImages[0]}
+                                alt="Online"
+                                className="max-h-44 w-full rounded-lg object-contain mx-auto transition-transform duration-200 group-hover:scale-[1.02]"
+                              />
+                            </button>
+                            <span className="pointer-events-none absolute top-3 left-3 rounded-md bg-slate-950/75 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-info backdrop-blur-sm">
+                              #1
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setZoomedUpload({ src: onlineImages[0], label: `${t("onlineTitle")} #1` });
+                              }}
+                              aria-label={language === "mm" ? "ပုံချဲ့ကြည့်ရန်" : "Zoom image"}
+                              className="absolute top-3 right-3 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-950/75 text-white backdrop-blur-sm transition hover:bg-slate-900"
+                            >
+                              <ZoomIn className="w-4 h-4" />
+                            </button>
+                          </div>
                         ) : (
                           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pointer-events-auto">
                             {onlineImages.map((src, idx) => (
-                              <div key={idx} className="relative group rounded-lg overflow-hidden border border-slate-700 bg-slate-950">
-                                <img src={src} alt={`Online ${idx + 1}`} className="h-24 w-full object-cover" />
-                                <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-slate-950/80 text-[10px] font-mono text-info">
+                              <div key={idx} className={`relative group rounded-xl overflow-hidden border ${isLight ? "border-slate-200 bg-white" : "border-slate-700/80 bg-slate-950"}`}>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setZoomedUpload({ src, label: `${t("onlineTitle")} #${idx + 1}` });
+                                  }}
+                                  className="block w-full"
+                                  title={language === "mm" ? "ပုံချဲ့ကြည့်ရန်" : "Preview image"}
+                                >
+                                  <img src={src} alt={`Online ${idx + 1}`} className="h-24 w-full object-cover transition-transform duration-200 group-hover:scale-105" />
+                                </button>
+                                <span className="pointer-events-none absolute top-1 left-1 px-1.5 py-0.5 rounded bg-slate-950/80 text-[10px] font-mono text-info">
                                   #{idx + 1}
                                 </span>
                                 <button
@@ -5390,7 +5657,7 @@ export default function App() {
                                     e.stopPropagation();
                                     setOnlineImages((prev) => prev.filter((_, i) => i !== idx));
                                   }}
-                                  className="absolute top-1 right-1 inline-flex h-9 w-9 items-center justify-center rounded bg-red-600/90 text-white hover:bg-red-500 md:h-auto md:w-auto md:p-1"
+                                  className="absolute top-1 right-1 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-red-600/90 text-white hover:bg-red-500 md:h-auto md:w-auto md:p-1"
                                   title={language === "mm" ? "ဖယ်ရှားရန်" : "Remove"}
                                 >
                                   <X className="w-3 h-3" />
@@ -5421,6 +5688,23 @@ export default function App() {
                               + {language === "mm" ? "ပုံထပ်ထည့်" : "Add more"}
                             </button>
                           )}
+                          {onlineImages.length < MAX_BATCH_IMAGES && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleClipboardPasteClick("online");
+                              }}
+                              className={`inline-flex min-h-11 min-w-11 md:min-h-0 md:min-w-0 items-center justify-center gap-1 px-3 py-1.5 md:px-2.5 md:py-1 rounded-lg text-xs font-semibold border transition ${
+                                isLight
+                                  ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                                  : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
+                              }`}
+                            >
+                              <ClipboardPaste className="w-3.5 h-3.5" />
+                              <span>Paste</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={(e) => {
@@ -5436,14 +5720,47 @@ export default function App() {
                         </div>
                       </div>
                     ) : (
-                      <div className="space-y-2 py-4">
-                        <ImageIcon className="w-8 h-8 mx-auto text-slate-400" />
-                        <p className={`text-sm font-medium ${isLight ? "text-slate-700" : "text-slate-300"}`}>
-                          {t("onlineUploadPrompt")}
+                      <div className="space-y-2.5 py-6 sm:py-8">
+                        <div
+                          className={`mx-auto flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
+                            dragTarget === "online"
+                              ? isLight
+                                ? "bg-sky-100 text-info-ink"
+                                : "bg-sky-500/20 text-info"
+                              : isLight
+                              ? "bg-white border border-slate-200 text-slate-500"
+                              : "bg-slate-900 border border-slate-800 text-slate-400"
+                          }`}
+                        >
+                          <ImageIcon className="w-5 h-5" />
+                        </div>
+                        <p className={`text-sm font-medium ${isLight ? "text-slate-700" : "text-slate-200"}`}>
+                          {dragTarget === "online"
+                            ? language === "mm" ? "ဒီနေရာမှာ လွှတ်ချပါ" : "Drop images here"
+                            : t("onlineUploadPrompt")}
                         </p>
                         <p className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                          {language === "mm" ? "ပုံ ၂–၅ ပုံအထိ တစ်ပြိုင်နက် ရွေးချယ်တင်နိုင်သည်" : "Select up to 5 images at once"}
+                          {language === "mm"
+                            ? "၂–၅ ပုံ · Drag & Drop · Ctrl+V"
+                            : "2–5 images · Drag & Drop · Ctrl+V"}
                         </p>
+                        <div className="pt-1 flex items-center justify-center relative z-10 pointer-events-auto">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleClipboardPasteClick("online");
+                            }}
+                            className={`inline-flex h-9 md:h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition ${
+                              isLight
+                                ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                                : "border-slate-700/80 bg-slate-900/90 text-slate-200 hover:bg-slate-800"
+                            }`}
+                          >
+                            <ClipboardPaste className="w-3.5 h-3.5" />
+                            <span>{language === "mm" ? "ပုံ Paste လုပ်မည်" : "Paste image"}</span>
+                          </button>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -5452,10 +5769,16 @@ export default function App() {
                     <button
                       onClick={handleScanOnline}
                       disabled={loadingOnline || loadingBoth}
-                      className={`w-full h-11 md:h-10 rounded-xl font-bold text-sm leading-none transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer relative overflow-hidden ${
+                      className={`w-full h-11 md:h-10 rounded-xl font-semibold text-sm leading-none transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer relative overflow-hidden ${
                         loadingOnline
                           ? "scan-btn-orbit scan-btn-orbit-online text-info cursor-wait"
-                          : "px-4 shadow-md bg-info-fill text-on-info-fill shadow-sky-500/30 hover:opacity-90"
+                          : onlineImages.length > 0
+                          ? isLight
+                            ? "px-4 border border-blue-600/35 bg-blue-50 text-info-ink hover:bg-blue-100"
+                            : "px-4 border border-sky-500/40 bg-sky-500/10 text-info hover:bg-sky-500/20"
+                          : isLight
+                          ? "px-4 border border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                          : "px-4 border border-slate-700/80 bg-slate-900/60 text-slate-400 hover:bg-slate-800/80 hover:text-slate-200"
                       }`}
                     >
                       {loadingOnline ? (
@@ -5472,8 +5795,11 @@ export default function App() {
                         </span>
                       ) : (
                         <div className="flex items-center gap-2">
-                          <ScanText className="w-4 h-4" />
-                          <span>{t("scanOnlineBtn")}</span>
+                          <ScanText className="w-4 h-4 shrink-0" />
+                          <span>
+                            {t("scanOnlineBtn")}
+                            {onlineImages.length > 0 ? ` (${onlineImages.length})` : ""}
+                          </span>
                         </div>
                       )}
                     </button>
@@ -5481,38 +5807,119 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Full width, same height, radius and leading as the two sheet
-                  buttons (h-10 / rounded-xl / leading-none), so all three
-                  read as one control group and line up with the cards. */}
-              <div>
-                <button
-                  onClick={handleScanBoth}
-                  disabled={loadingBoth || loadingLocal || loadingOnline}
-                  className={`w-full h-11 md:h-10 rounded-xl font-bold text-sm leading-none transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer relative overflow-hidden ${
-                    loadingBoth
-                      ? "scan-btn-orbit scan-btn-orbit-both text-good cursor-wait"
-                      : "px-4 shadow-md bg-fill text-on-fill hover:opacity-90 shadow-emerald-500/20"
+              {/* Centered primary action button for scanning both sheets */}
+              <div className="flex flex-col items-center gap-2 pt-1">
+                {(() => {
+                  const bothReady = localImages.length > 0 && onlineImages.length > 0;
+                  return (
+                    <>
+                      <button
+                        onClick={handleScanBoth}
+                        disabled={loadingBoth || loadingLocal || loadingOnline}
+                        className={`w-full sm:max-w-md h-12 md:h-11 rounded-xl font-bold text-sm leading-none transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer relative overflow-hidden ${
+                          loadingBoth
+                            ? "scan-btn-orbit scan-btn-orbit-both text-good cursor-wait"
+                            : bothReady
+                            ? "px-6 shadow-lg bg-fill text-on-fill hover:opacity-95 shadow-emerald-500/25"
+                            : isLight
+                            ? "px-6 border border-slate-300 bg-white text-slate-500 hover:bg-slate-50"
+                            : "px-6 border border-slate-700 bg-slate-900/70 text-slate-400 hover:bg-slate-800/80"
+                        }`}
+                      >
+                        {loadingBoth ? (
+                          <span className="scan-btn-inner">
+                            <Sparkles className={`w-4 h-4 shrink-0 animate-spin ${goodSoftText}`} />
+                            <span className="truncate">
+                              {language === "mm" ? "စာရွက်နှစ်ခုလုံး စကန်ဖတ်နေသည်..." : "Scanning Both Sheets..."}
+                            </span>
+                            <span className={`font-mono shrink-0 px-2 py-0.5 rounded text-xs ${isLight ? "bg-emerald-100 text-good" : "bg-fill/20 text-good"}`}>
+                              {bothProgress}%
+                            </span>
+                            <span className={`font-mono shrink-0 text-xs ${goodSoftText}`}>{scanElapsed}s</span>
+                          </span>
+                        ) : (
+                          <>
+                            <ScanText className="w-4 h-4 shrink-0" />
+                            <span>{t("scanBothBtn")}</span>
+                          </>
+                        )}
+                      </button>
+                      {!loadingBoth && !bothReady && (localImages.length > 0 || onlineImages.length > 0) && (
+                        <p className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                          Local {localImages.length > 0 ? "✓" : "—"} · Online {onlineImages.length > 0 ? "✓" : "—"}
+                        </p>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
+
+              {/* Compact Quick Summary Strip — only shown when previous scan or compare data exists */}
+              {(localScanned.length > 0 || onlineScanned.length > 0 || (result?.matches?.length || 0) > 0) && (
+                <div
+                  className={`max-w-2xl mx-auto w-full rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                    isLight
+                      ? "bg-white border-slate-200 text-slate-600"
+                      : "bg-slate-900/60 border-slate-800 text-slate-300"
                   }`}
                 >
-                  {loadingBoth ? (
-                    <span className="scan-btn-inner">
-                      <Sparkles className={`w-4 h-4 shrink-0 animate-spin ${goodSoftText}`} />
-                      <span className="truncate">
-                        {language === "mm" ? "စာရွက်နှစ်ခုလုံး စကန်ဖတ်နေသည်..." : "Scanning Both Sheets..."}
-                      </span>
-                      <span className={`font-mono shrink-0 px-2 py-0.5 rounded text-xs ${isLight ? "bg-emerald-100 text-good" : "bg-fill/20 text-good"}`}>
-                        {bothProgress}%
-                      </span>
-                      <span className={`font-mono shrink-0 text-xs ${goodSoftText}`}>{scanElapsed}s</span>
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-medium tabular-nums">
+                    <span>
+                      Local{" "}
+                      <strong className={isLight ? "text-slate-900" : "text-slate-100"}>
+                        {localScanned.length}
+                      </strong>
                     </span>
-                  ) : (
-                    <>
-                      <ScanText className="w-4 h-4" />
-                      <span>{t("scanBothBtn")}</span>
-                    </>
-                  )}
-                </button>
-              </div>
+                    <span className={isLight ? "text-slate-300" : "text-slate-600"}>·</span>
+                    <span>
+                      Online{" "}
+                      <strong className={isLight ? "text-slate-900" : "text-slate-100"}>
+                        {onlineScanned.length}
+                      </strong>
+                    </span>
+                    {(result?.matches?.length || 0) > 0 && (
+                      <>
+                        <span className={isLight ? "text-slate-300" : "text-slate-600"}>·</span>
+                        <span className={compareDiffCount > 0 ? "text-warn font-semibold" : ""}>
+                          {language === "mm"
+                            ? `ကွာဟချက် ${compareDiffCount}`
+                            : `${compareDiffCount} diff`}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {(localScanned.length > 0 || onlineScanned.length > 0) && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("scan")}
+                        className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 font-semibold transition ${
+                          isLight
+                            ? "text-slate-700 hover:bg-slate-100"
+                            : "text-slate-200 hover:bg-slate-800"
+                        }`}
+                      >
+                        <span>{language === "mm" ? "Scan Result" : "Scan Result"}</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {(result?.matches?.length || 0) > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("compare")}
+                        className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 font-semibold transition ${
+                          isLight
+                            ? "text-good-ink hover:bg-emerald-50"
+                            : "text-good hover:bg-emerald-500/10"
+                        }`}
+                      >
+                        <span>{language === "mm" ? "Compare" : "Compare"}</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -7238,7 +7645,7 @@ export default function App() {
                     })()}
 
                     {/* Thumb-zone circular icon-only Edit / Done button on phones & tablets */}
-                    {!mobileMenuOpen && !searchOpen && (
+                    {!mobileMenuOpen && (
                       <button
                         type="button"
                         onClick={() => setIsEditMode((on) => !on)}
@@ -7261,7 +7668,7 @@ export default function App() {
                             ? "ပြင်မည်"
                             : "Edit"
                         }
-                        className={`xl:hidden fixed bottom-5 right-5 z-30 inline-flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition active:scale-95 ${
+                        className={`xl:hidden fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] md:bottom-5 right-4 md:right-5 z-30 inline-flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition active:scale-95 ${
                           isEditMode
                             ? "bg-amber-500 text-slate-950 shadow-amber-500/25"
                             : "bg-fill text-on-fill shadow-black/25"
@@ -8000,12 +8407,23 @@ export default function App() {
                     type="button"
                     onClick={() => { setTeamGenerationError(null); void generateTeamSuggestions(); }}
                     disabled={teamGenerationLoading || !teamListLeague.trim()}
-                    className="flex min-h-11 md:min-h-0 items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-fill text-on-fill hover:opacity-90 transition disabled:opacity-50 disabled:cursor-wait"
+                    className={`flex h-11 md:h-10 items-center justify-center gap-2 rounded-xl text-sm font-bold leading-none transition relative overflow-hidden ${
+                      teamGenerationLoading
+                        ? "scan-btn-orbit scan-btn-orbit-local text-good cursor-wait"
+                        : "px-4 bg-fill text-on-fill hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+                    }`}
                   >
-                    <Sparkles className={`w-4 h-4 ${teamGenerationLoading ? "animate-pulse" : ""}`} />
-                    {teamGenerationLoading
-                      ? language === "mm" ? "စာရင်းပြုစုနေသည်…" : "Generating…"
-                      : language === "mm" ? "အမည်များ ထုတ်ရန်" : "Generate names"}
+                    {teamGenerationLoading ? (
+                      <span className="scan-btn-inner">
+                        <Sparkles className="w-4 h-4 shrink-0 animate-pulse" />
+                        <span>{language === "mm" ? "စာရင်းပြုစုနေသည်…" : "Generating…"}</span>
+                      </span>
+                    ) : (
+                      <>
+                        <Sparkles className="w-4 h-4 shrink-0" />
+                        <span>{language === "mm" ? "အမည်များ ထုတ်ရန်" : "Generate names"}</span>
+                      </>
+                    )}
                   </button>
                 </div>
 
@@ -9880,6 +10298,118 @@ export default function App() {
           )}
         </main>
       </div>
+      {/* Mobile iPhone-style floating glass capsule Tab Bar */}
+      <nav
+        aria-label={language === "mm" ? "အောက်ခြေ မီနူး" : "Bottom navigation"}
+        className="md:hidden fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 mx-auto max-w-md pointer-events-none"
+      >
+        <div
+          className={`pointer-events-auto grid grid-cols-5 items-center gap-0.5 rounded-full border p-1.5 backdrop-blur-2xl backdrop-saturate-150 transition-colors ${
+            isLight
+              ? "bg-white/75 border-white/85 shadow-[0_10px_32px_-8px_rgba(15,23,42,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] ring-1 ring-slate-900/[0.06]"
+              : "bg-slate-900/72 border-white/12 shadow-[0_12px_36px_-8px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.12)]"
+          }`}
+        >
+          {[
+            { id: "dashboard" as const, icon: LayoutDashboard, label: "Home", badge: 0, badgeTone: "" },
+            { id: "scan" as const, icon: ScanText, label: "Scan", badge: localScanned.length + onlineScanned.length, badgeTone: "bg-fill text-on-fill" },
+            { id: "compare" as const, icon: Scale, label: "Compare", badge: compareDiffCount, badgeTone: "bg-amber-500 text-slate-950" },
+            { id: "liveScores" as const, icon: Radio, label: "Live", badge: 0, badgeTone: "" },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(item.id);
+                  setMobileMenuOpen(false);
+                }}
+                aria-current={active ? "page" : undefined}
+                className={`relative flex h-[52px] flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition-all duration-200 active:scale-95 ${
+                  active
+                    ? isLight
+                      ? "bg-slate-900/[0.07] text-good-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]"
+                      : "bg-white/[0.12] text-good shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                    : isLight
+                    ? "text-slate-600 hover:bg-slate-900/[0.03]"
+                    : "text-slate-300/80 hover:bg-white/[0.05]"
+                }`}
+              >
+                <span className="relative flex items-center justify-center">
+                  <Icon className="h-[20px] w-[20px]" strokeWidth={active ? 2.35 : 1.85} />
+                  {item.badge > 0 && (
+                    <span
+                      className={`absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-mono font-bold leading-4 text-center tabular-nums shadow-xs ${item.badgeTone}`}
+                    >
+                      {item.badge > 99 ? "99+" : item.badge}
+                    </span>
+                  )}
+                </span>
+                <span className="truncate max-w-full leading-tight tracking-tight">{item.label}</span>
+              </button>
+            );
+          })}
+          {(() => {
+            const menuActive =
+              mobileMenuOpen || activeTab === "history" || activeTab === "teamNames" || activeTab === "settings";
+            return (
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label={language === "mm" ? "ဘေးဘက်ဘား ဖွင့်ရန်" : "Open menu"}
+                className={`relative flex h-[52px] flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition-all duration-200 active:scale-95 ${
+                  menuActive
+                    ? isLight
+                      ? "bg-slate-900/[0.07] text-good-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]"
+                      : "bg-white/[0.12] text-good shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                    : isLight
+                    ? "text-slate-600 hover:bg-slate-900/[0.03]"
+                    : "text-slate-300/80 hover:bg-white/[0.05]"
+                }`}
+              >
+                <Menu className="h-[20px] w-[20px]" strokeWidth={menuActive ? 2.35 : 1.85} />
+                <span className="truncate max-w-full leading-tight tracking-tight">Menu</span>
+              </button>
+            );
+          })()}
+        </div>
+      </nav>
+
+      {/* Upload Preview Lightbox */}
+      {zoomedUpload && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={zoomedUpload.label}
+          onClick={() => setZoomedUpload(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm animate-fadeIn"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-4xl max-h-[90vh] w-full flex flex-col items-center gap-3"
+          >
+            <div className="w-full flex items-center justify-between text-slate-200 px-1">
+              <span className="text-sm font-semibold truncate">{zoomedUpload.label}</span>
+              <button
+                type="button"
+                onClick={() => setZoomedUpload(null)}
+                aria-label={language === "mm" ? "ပိတ်ရန်" : "Close preview"}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-slate-800/90 text-slate-100 hover:bg-slate-700 transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <img
+              src={zoomedUpload.src}
+              alt={zoomedUpload.label}
+              className="max-h-[80vh] w-auto max-w-full rounded-xl border border-slate-700 object-contain shadow-2xl bg-slate-950"
+            />
+          </div>
+        </div>
+      )}
+
       <TeamEditorModal
         open={teamEditorOpen}
         draft={teamEditorDraft}

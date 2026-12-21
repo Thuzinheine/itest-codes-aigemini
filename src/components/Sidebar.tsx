@@ -17,7 +17,7 @@
  * measurement comes from the shell tokens in index.css.
  */
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ChevronRight,
   History,
@@ -86,14 +86,20 @@ export interface SidebarProps {
     photoURL?: string | null;
   } | null;
   onGoogleSignOut?: () => void;
+  /** Mobile-only search field placed at the top of the slide-over drawer. */
+  mobileSearch?: ReactNode;
 }
 
-const ACTIVE_ITEM =
-  "bg-fill text-on-fill font-bold shadow-md shadow-emerald-500/20";
+/** Active item uses a lighter tinted surface + left accent bar for a cleaner modern look. */
+function activeItem(isLight: boolean): string {
+  return isLight
+    ? "bg-emerald-50/90 text-good-ink font-bold ring-1 ring-inset ring-emerald-600/20"
+    : "bg-emerald-500/12 text-good font-bold ring-1 ring-inset ring-emerald-500/25";
+}
 
 /** Item background + label colour when the item is not the current page. */
 function idleItem(isLight: boolean): string {
-  return isLight ? "hover:bg-slate-100 text-slate-700" : "hover:bg-slate-800/80 text-slate-200";
+  return isLight ? "hover:bg-slate-100 text-slate-700" : "hover:bg-slate-800/70 text-slate-200";
 }
 
 const BADGE_TONE: Record<BadgeTone, { light: string; dark: string }> = {
@@ -121,6 +127,7 @@ export function Sidebar({
   maskedKey,
   googleUser,
   onGoogleSignOut,
+  mobileSearch,
 }: SidebarProps) {
   const [avatarFailed, setAvatarFailed] = useState(false);
   const profileName = googleUser?.displayName?.trim() || googleUser?.email?.split("@")[0] || "Google Account";
@@ -273,6 +280,16 @@ export function Sidebar({
         </button>
       </div>
 
+      {mobileSearch && (
+        <div
+          className={`px-3.5 pt-3 pb-1 shrink-0 md:hidden ${
+            isLight ? "bg-white" : "bg-slate-900"
+          }`}
+        >
+          {mobileSearch}
+        </div>
+      )}
+
       <nav
         aria-label="Main"
         className={`px-3.5 py-3 flex flex-col gap-nav-gap flex-1 min-h-0 ${
@@ -289,11 +306,17 @@ export function Sidebar({
               onClick={() => onSelect(item.id)}
               aria-current={active ? "page" : undefined}
               aria-label={collapsed ? labelOf(item) : undefined}
-              className={`${itemBase} ${active ? ACTIVE_ITEM : idleItem(isLight)}`}
+              className={`${itemBase} ${active ? activeItem(isLight) : idleItem(isLight)}`}
             >
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-good"
+                />
+              )}
               {/* Fixed 44x44 icon anchor: never shifts a pixel during collapse/expand */}
               <span className="flex h-12 md:h-11 w-11 shrink-0 items-center justify-center">
-                <Icon className="w-5 h-5" strokeWidth={2.4} />
+                <Icon className="w-5 h-5" strokeWidth={active ? 2.4 : 2.1} />
               </span>
 
               <span className="min-w-0 flex-1 overflow-hidden">
@@ -305,11 +328,17 @@ export function Sidebar({
                   <span className="truncate">{labelOf(item)}</span>
                   <span className="flex items-center justify-end shrink-0">
                     {item.chevron ? (
-                      <ChevronRight className="w-4 h-4 opacity-60" strokeWidth={2.6} />
+                      <ChevronRight className="w-4 h-4 opacity-60" strokeWidth={2.4} />
                     ) : (
                       <span
-                        className={`px-2 py-0.5 rounded-full text-xs font-mono ${
-                          active ? "bg-on-fill text-fill" : isLight ? tone.light : tone.dark
+                        className={`px-2 py-0.5 rounded-full text-xs font-mono tabular-nums ${
+                          active
+                            ? isLight
+                              ? "bg-emerald-200/70 text-good-ink"
+                              : "bg-emerald-500/25 text-good"
+                            : isLight
+                            ? tone.light
+                            : tone.dark
                         }`}
                       >
                         {item.count ?? 0}

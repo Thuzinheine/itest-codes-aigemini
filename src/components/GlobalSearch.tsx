@@ -45,6 +45,8 @@ interface GlobalSearchProps {
   onSelect: (hit: SearchHit) => void;
   className?: string;
   autoFocus?: boolean;
+  /** Show a Ctrl+K / Cmd+K keycap hint and bind the global shortcut (desktop bar only). */
+  showShortcutHint?: boolean;
 }
 
 const KIND_ICON = {
@@ -68,12 +70,17 @@ export function GlobalSearch({
   onSelect,
   className = "",
   autoFocus = false,
+  showShortcutHint = false,
 }: GlobalSearchProps) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const isMac = useMemo(
+    () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent),
+    []
+  );
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -89,6 +96,20 @@ export function GlobalSearch({
   useEffect(() => {
     if (autoFocus) inputRef.current?.focus();
   }, [autoFocus]);
+
+  useEffect(() => {
+    if (!showShortcutHint) return;
+    const onGlobalKeyDown = (event: globalThis.KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        inputRef.current?.focus();
+        inputRef.current?.select();
+        setOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onGlobalKeyDown);
+    return () => window.removeEventListener("keydown", onGlobalKeyDown);
+  }, [showShortcutHint]);
 
   useEffect(() => {
     if (!open) return;
@@ -157,8 +178,22 @@ export function GlobalSearch({
         onFocus={() => setOpen(true)}
         onKeyDown={handleKeyDown}
         placeholder={language === "mm" ? "တစ်ခုခု ရှာရန်…" : "Search…"}
-        className={`h-11 md:h-btn w-full rounded-btn border pl-9 pr-11 md:pr-9 text-sm outline-none transition ${fieldLook}`}
+        className={`h-11 md:h-btn w-full rounded-btn border pl-9 ${
+          showShortcutHint && !query ? "pr-16" : "pr-11 md:pr-9"
+        } text-sm outline-none transition ${fieldLook}`}
       />
+      {showShortcutHint && !query && (
+        <kbd
+          aria-hidden="true"
+          className={`pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold md:inline-flex ${
+            isLight
+              ? "border-slate-200 bg-slate-50 text-slate-500"
+              : "border-slate-700/80 bg-slate-800/80 text-slate-400"
+          }`}
+        >
+          {isMac ? "⌘K" : "Ctrl K"}
+        </kbd>
+      )}
       {query && (
         <button
           type="button"
