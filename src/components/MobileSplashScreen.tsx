@@ -31,7 +31,7 @@ export function MobileSplashScreen({
       role="status"
       aria-live="polite"
       aria-label={language === "mm" ? "စတင်ဖွင့်နေသည်" : "Loading application"}
-      className={`xl:hidden fixed inset-0 z-[100] flex flex-col items-center justify-center px-6 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] select-none transition-all duration-[360ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`splash-screen xl:hidden fixed inset-0 z-[100] flex flex-col items-center justify-center px-6 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] select-none transition-all duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
         exiting ? "opacity-0 scale-[1.03] pointer-events-none" : "opacity-100 scale-100"
       } ${
         isLight
@@ -43,7 +43,7 @@ export function MobileSplashScreen({
       <div
         aria-hidden="true"
         className={`pointer-events-none absolute h-64 w-64 rounded-full blur-3xl ${
-          isLight ? "bg-teal-500/10" : "bg-emerald-500/12"
+          isLight ? "bg-fill/5" : "bg-emerald-500/12"
         }`}
       />
 
@@ -74,7 +74,7 @@ export function MobileSplashScreen({
       {/* Quiet bottom status caption */}
       <p
         className={`absolute bottom-[max(2rem,env(safe-area-inset-bottom))] text-xs font-medium tracking-wide animate-pulse ${
-          isLight ? "text-slate-400" : "text-slate-500"
+          isLight ? "text-slate-600" : "text-slate-500"
         }`}
       >
         {language === "mm" ? "စတင်ဖွင့်နေသည်…" : "Starting…"}

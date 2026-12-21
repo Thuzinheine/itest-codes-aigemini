@@ -501,14 +501,14 @@ strong {
   --scan-orbit-inner: #071a1c;
 }
 
-/* Light theme orbiting beams (vivid against warm paper background) */
+/* Light theme orbiting beams: graphite, no green in light mode. */
 :root[data-theme="light"] .scan-btn-orbit-local {
-  --scan-orbit-track: rgba(30, 41, 59, 0.14);
-  --scan-orbit-soft: rgba(15, 118, 110, 0.35);
-  --scan-orbit-bright: #0f766e;
-  --scan-orbit-peak: #1e293b;
-  --scan-orbit-glow: rgba(15, 118, 110, 0.16);
-  --scan-orbit-inner: #f4f7f6;
+  --scan-orbit-track: color-mix(in oklab, var(--tone-fill) 14%, transparent);
+  --scan-orbit-soft: color-mix(in oklab, var(--tone-fill) 30%, transparent);
+  --scan-orbit-bright: var(--tone-fill);
+  --scan-orbit-peak: color-mix(in oklab, var(--tone-fill) 55%, white);
+  --scan-orbit-glow: color-mix(in oklab, var(--tone-fill) 16%, transparent);
+  --scan-orbit-inner: color-mix(in oklab, var(--tone-fill) 4%, white);
 }
 
 :root[data-theme="light"] .scan-btn-orbit-online {
@@ -521,12 +521,12 @@ strong {
 }
 
 :root[data-theme="light"] .scan-btn-orbit-both {
-  --scan-orbit-track: rgba(30, 41, 59, 0.14);
-  --scan-orbit-soft: rgba(15, 118, 110, 0.35);
-  --scan-orbit-bright: #0d9488;
-  --scan-orbit-peak: #1e293b;
-  --scan-orbit-glow: rgba(13, 148, 136, 0.18);
-  --scan-orbit-inner: #f2f7f6;
+  --scan-orbit-track: color-mix(in oklab, var(--tone-fill) 14%, transparent);
+  --scan-orbit-soft: color-mix(in oklab, var(--tone-fill) 30%, transparent);
+  --scan-orbit-bright: var(--tone-fill);
+  --scan-orbit-peak: color-mix(in oklab, var(--tone-fill) 55%, white);
+  --scan-orbit-glow: color-mix(in oklab, var(--tone-fill) 16%, transparent);
+  --scan-orbit-inner: color-mix(in oklab, var(--tone-fill) 4%, white);
 }
 
 /* Smooth atomic theme switching: View Transitions cross-fades the entire
@@ -607,8 +607,8 @@ strong {
 }
 
 :root[data-theme="light"] .splash-logo-orbit {
-  background: rgba(15, 118, 110, 0.14);
-  box-shadow: 0 0 28px rgba(13, 148, 136, 0.16), 0 16px 32px -18px rgba(15, 23, 42, 0.3);
+  background: color-mix(in oklab, var(--tone-fill) 9%, transparent);
+  box-shadow: 0 0 28px color-mix(in oklab, var(--tone-fill) 12%, transparent), 0 16px 32px -18px color-mix(in oklab, var(--tone-fill) 30%, transparent);
 }
 
 :root[data-theme="light"] .splash-logo-orbit::before {
@@ -616,9 +616,9 @@ strong {
     from 0deg,
     transparent 0deg,
     transparent 185deg,
-    rgba(15, 118, 110, 0.34) 250deg,
-    #0d9488 325deg,
-    #1e293b 350deg,
+    color-mix(in oklab, var(--tone-fill) 28%, transparent) 250deg,
+    var(--tone-fill) 325deg,
+    color-mix(in oklab, var(--tone-fill) 55%, white) 350deg,
     transparent 360deg
   );
 }
@@ -642,6 +642,9 @@ strong {
   .confirm-dialog-backdrop,
   .confirm-dialog-panel {
     animation: none !important;
+  }
+  .splash-screen {
+    transition-duration: 1ms !important;
   }
   .scan-btn-orbit::before,
   .splash-logo-orbit::before {

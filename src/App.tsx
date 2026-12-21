@@ -480,9 +480,9 @@ function PriceChange({
       } ${className}`}
     >
       <span
-        className={`relative inline-block opacity-70 ${stacked ? "text-[10px]" : "text-xs"} ${
-          isLight ? "text-slate-600" : "text-slate-400"
-        }`}
+        className={`relative inline-block ${
+          isLight ? "text-slate-900" : "text-slate-400 opacity-70"
+        } ${stacked ? "text-[10px]" : "text-xs"}`}
       >
         {previous}
         <span
@@ -1528,6 +1528,9 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [splashMinElapsed, setSplashMinElapsed] = useState(false);
   const [splashUnmounted, setSplashUnmounted] = useState(false);
+  const [isXlViewport, setIsXlViewport] = useState(
+    () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(min-width: 1280px)").matches)
+  );
   /** The scrolling column. The header hides on downward scroll inside it. */
   const scrollRef = useRef<HTMLDivElement>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -4902,10 +4905,19 @@ export default function App() {
   }, [zoomedUpload]);
 
   useEffect(() => {
+    const media = window.matchMedia?.("(min-width: 1280px)");
+    if (!media) return;
+    const sync = () => setIsXlViewport(media.matches);
+    sync();
+    media.addEventListener?.("change", sync);
+    return () => media.removeEventListener?.("change", sync);
+  }, []);
+
+  useEffect(() => {
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const timer = window.setTimeout(() => setSplashMinElapsed(true), prefersReduced ? 180 : 1100);
+    const timer = window.setTimeout(() => setSplashMinElapsed(true), prefersReduced ? 120 : 700);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -4913,9 +4925,16 @@ export default function App() {
 
   useEffect(() => {
     if (!splashExiting) return;
-    const timer = window.setTimeout(() => setSplashUnmounted(true), 380);
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const timer = window.setTimeout(() => setSplashUnmounted(true), prefersReduced ? 20 : 300);
     return () => window.clearTimeout(timer);
   }, [splashExiting]);
+
+  /** Keep the app underneath out of the tab order only while the splash is
+   *  actually covering it — on xl the splash is `display: none`. */
+  const splashBlocksApp = !splashUnmounted && !isXlViewport;
 
   const splashOverlay = !splashUnmounted ? (
     <MobileSplashScreen
@@ -4932,6 +4951,7 @@ export default function App() {
       <>
         {splashOverlay}
         <div
+          inert={splashBlocksApp}
           className={`min-h-dvh flex items-center justify-center p-6 ${
             isLight ? "bg-slate-50 text-slate-900" : "bg-slate-950 text-slate-100"
           }`}
@@ -4960,6 +4980,7 @@ export default function App() {
       <>
         {splashOverlay}
         <div
+        inert={splashBlocksApp}
         className={`relative min-h-dvh flex flex-col overflow-x-hidden transition-colors duration-200 ${
           isLight ? "bg-slate-50 text-slate-900" : "bg-slate-950 text-slate-100"
         }`}
@@ -5146,6 +5167,7 @@ export default function App() {
     <>
       {splashOverlay}
       <div
+      inert={splashBlocksApp}
       className={`h-screen overflow-hidden flex flex-col md:flex-row font-sans text-base transition-colors duration-200 pt-[env(safe-area-inset-top)] md:pt-0 ${
         isLight
           ? "bg-slate-50/90 text-slate-900"

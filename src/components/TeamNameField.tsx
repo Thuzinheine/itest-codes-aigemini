@@ -222,7 +222,7 @@ export function TeamNameField({
               inputRef.current?.focus();
             }
           }}
-          className="-mr-2 flex h-11 w-10 shrink-0 items-center justify-center xl:mr-0 xl:h-8 xl:w-5"
+          className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center xl:mr-0 xl:h-8 xl:w-5"
         >
           <span aria-hidden className={`h-2 w-2 rounded-full xl:h-1.5 xl:w-1.5 ${dotColor}`} />
         </button>

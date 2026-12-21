@@ -93,7 +93,7 @@ export interface SidebarProps {
 /** Active item uses a lighter tinted surface + left accent bar for a cleaner modern look. */
 function activeItem(isLight: boolean): string {
   return isLight
-    ? "bg-emerald-50/90 text-good-ink font-bold ring-1 ring-inset ring-emerald-600/20"
+    ? "bg-fill/5 text-good-ink font-bold ring-1 ring-inset ring-fill/15"
     : "bg-emerald-500/12 text-good font-bold ring-1 ring-inset ring-emerald-500/25";
 }
 
@@ -334,7 +334,7 @@ export function Sidebar({
                         className={`px-2 py-0.5 rounded-full text-xs font-mono tabular-nums ${
                           active
                             ? isLight
-                              ? "bg-emerald-200/70 text-good-ink"
+                              ? "bg-fill/10 text-good-ink"
                               : "bg-emerald-500/25 text-good"
                             : isLight
                             ? tone.light
