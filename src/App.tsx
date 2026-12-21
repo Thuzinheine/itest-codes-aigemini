@@ -1497,6 +1497,15 @@ export default function App() {
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
   const [scanSubTab, setScanSubTab] = useState<"local" | "online">("local");
   const [isEditMode, setIsEditMode] = useState(false);
+  /**
+   * Phone/tablet cards showing their "previous price" fields.
+   *
+   * The baseline row ("အရင်") used to sit under every price cell on every card,
+   * which doubled each cell's height for a value that is blank on almost every
+   * row. It is now opt-in per card: a card that actually has a struck-through
+   * price opens itself, and the rest stay one line per cell.
+   */
+  const [prevFieldsOpen, setPrevFieldsOpen] = useState<Set<number>>(new Set());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   /** The scrolling column. The header hides on downward scroll inside it. */
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -6439,11 +6448,6 @@ export default function App() {
                                 ? "border-slate-300 text-slate-900 placeholder:text-slate-400"
                                 : "border-slate-700 text-slate-100 placeholder:text-slate-500"
                             }`;
-                            const cardPrevInputClass = `w-full min-w-0 rounded-lg border bg-transparent px-2.5 py-2 text-center font-mono text-[11px] line-through opacity-70 focus:outline-none focus:ring-1 focus:ring-red-400 ${
-                              isLight
-                                ? "border-slate-200 text-slate-500 placeholder:text-slate-400"
-                                : "border-slate-800 text-slate-400 placeholder:text-slate-600"
-                            }`;
                             const bodyChanged = hasChange(m.handicap, m.prevHandicap);
                             const priceChanged = hasChange(m.awayOdds, m.prevAwayOdds);
                             const goalUpChanged = hasChange(m.goalLine, m.prevGoalLine);
@@ -6479,12 +6483,35 @@ export default function App() {
                                 ⚠ {rowWarnings.length}
                               </span>
                             );
-                            const priceBoxClass = `rounded-lg border p-2.5 ${
+                            const priceBoxClass = `rounded-lg border px-2.5 py-1.5 ${
                               isLight ? "bg-slate-50 border-slate-200" : "bg-slate-900/60 border-slate-800"
                             }`;
-                            const priceLabelClass = `text-[11px] font-semibold ${
+                            const priceLabelClass = `shrink-0 text-[11px] font-semibold ${
                               isLight ? "text-slate-500" : "text-slate-400"
                             }`;
+                            /**
+                             * A phone card is read one fixture at a time, so the
+                             * label and its value share a line: label on the
+                             * left, value right-aligned. Three stacked lines per
+                             * cell (label, price, baseline) made a single row
+                             * taller than the phone screen.
+                             */
+                            const priceRowClass = "flex items-center justify-between gap-2";
+                            const priceValueClass = `min-w-0 shrink truncate text-right font-mono text-sm ${
+                              isLight ? "text-slate-900" : "text-slate-100"
+                            }`;
+                            const priceEditInputClass = `${cardInputBase} min-w-0 flex-1 text-right font-mono`;
+                            /**
+                             * The baseline (the price the sheet showed before the
+                             * last re-scan) only earns a line on cards that
+                             * actually carry one, or when the reader opened that
+                             * card's baseline fields. Blank baselines used to
+                             * double the height of every cell on every card.
+                             */
+                            const hasBaseline = Boolean(
+                              m.prevHandicap || m.prevAwayOdds || m.prevGoalLine || m.prevGoalDown
+                            ) || bodyChanged || priceChanged || goalUpChanged || goalDownChanged;
+                            const baselineOpen = isEditMode && (prevFieldsOpen.has(globalIndex) || hasBaseline);
                             return (
                               <div
                                 key={globalIndex}
@@ -6659,34 +6686,45 @@ export default function App() {
                                   )}
                                 </div>
 
-                                {/* Prices: Body 1, Body 2, G ↑, G ↓ */}
+                                {/* Prices: Body 1, Body 2, G ↑, G ↓. Every cell is
+                                    label + value on one line; the baseline price
+                                    only unfolds when this card has one or the
+                                    reader opened it. */}
                                 <div className="grid grid-cols-2 gap-2">
                                   {/* Body 1 */}
                                   <div className={priceBoxClass}>
-                                    <div className={priceLabelClass}>Body 1</div>
                                     {isEditMode ? (
-                                      <div className="mt-1.5 space-y-1.5">
-                                        <input
-                                          type="text"
-                                          value={m.handicap}
-                                          onChange={(e) =>
-                                            handleMatchFieldChange(scanSubTab, globalIndex, "handicap", e.target.value)
-                                          }
-                                          className={`${cardInputBase} w-full text-center font-mono`}
-                                        />
-                                        <input
-                                          type="text"
-                                          value={m.prevHandicap || ""}
-                                          placeholder="အရင်"
-                                          title="5:30pm မတိုင်မီ မူလကြေး (ခြစ်ပြရန်)"
-                                          onChange={(e) =>
-                                            handleMatchFieldChange(scanSubTab, globalIndex, "prevHandicap", e.target.value)
-                                          }
-                                          className={cardPrevInputClass}
-                                        />
-                                      </div>
+                                      <>
+                                        <div className={priceRowClass}>
+                                          <span className={priceLabelClass}>Body 1</span>
+                                          <input
+                                            type="text"
+                                            value={m.handicap}
+                                            onChange={(e) =>
+                                              handleMatchFieldChange(scanSubTab, globalIndex, "handicap", e.target.value)
+                                            }
+                                            className={priceEditInputClass}
+                                          />
+                                        </div>
+                                        {baselineOpen && (
+                                          <div className={`${priceRowClass} mt-1`}>
+                                            <span className="shrink-0 text-[10px] opacity-70">အရင်</span>
+                                            <input
+                                              type="text"
+                                              value={m.prevHandicap || ""}
+                                              placeholder="—"
+                                              title="5:30pm မတိုင်မီ မူလကြေး (ခြစ်ပြရန်)"
+                                              onChange={(e) =>
+                                                handleMatchFieldChange(scanSubTab, globalIndex, "prevHandicap", e.target.value)
+                                              }
+                                              className={`${cardInputBase} min-w-0 flex-1 text-right font-mono text-[11px] line-through opacity-80`}
+                                            />
+                                          </div>
+                                        )}
+                                      </>
                                     ) : bodyChanged ? (
-                                      <div className="mt-1 flex justify-center">
+                                      <div className={`${priceRowClass}`}>
+                                        <span className={priceLabelClass}>Body 1</span>
                                         <PriceChange
                                           previous={m.prevHandicap || ""}
                                           current={m.handicap || ""}
@@ -6695,38 +6733,47 @@ export default function App() {
                                         />
                                       </div>
                                     ) : (
-                                      <div className={`mt-1 text-center font-mono text-sm ${isLight ? "text-slate-900" : "text-slate-100"}`}>
-                                        {m.handicap || "-"}
+                                      <div className={priceRowClass}>
+                                        <span className={priceLabelClass}>Body 1</span>
+                                        <span className={priceValueClass}>{m.handicap || "-"}</span>
                                       </div>
                                     )}
                                   </div>
 
                                   {/* Body 2 */}
                                   <div className={priceBoxClass}>
-                                    <div className={priceLabelClass}>Body 2</div>
                                     {isEditMode ? (
-                                      <div className="mt-1.5 space-y-1.5">
-                                        <input
-                                          type="text"
-                                          value={m.awayOdds}
-                                          onChange={(e) =>
-                                            handleMatchFieldChange(scanSubTab, globalIndex, "awayOdds", e.target.value)
-                                          }
-                                          className={`${cardInputBase} w-full text-center font-mono`}
-                                        />
-                                        <input
-                                          type="text"
-                                          value={m.prevAwayOdds || ""}
-                                          placeholder="အရင်"
-                                          title="5:30pm မတိုင်မီ မူလကြေး (ခြစ်ပြရန်)"
-                                          onChange={(e) =>
-                                            handleMatchFieldChange(scanSubTab, globalIndex, "prevAwayOdds", e.target.value)
-                                          }
-                                          className={cardPrevInputClass}
-                                        />
-                                      </div>
+                                      <>
+                                        <div className={priceRowClass}>
+                                          <span className={priceLabelClass}>Body 2</span>
+                                          <input
+                                            type="text"
+                                            value={m.awayOdds}
+                                            onChange={(e) =>
+                                              handleMatchFieldChange(scanSubTab, globalIndex, "awayOdds", e.target.value)
+                                            }
+                                            className={priceEditInputClass}
+                                          />
+                                        </div>
+                                        {baselineOpen && (
+                                          <div className={`${priceRowClass} mt-1`}>
+                                            <span className="shrink-0 text-[10px] opacity-70">အရင်</span>
+                                            <input
+                                              type="text"
+                                              value={m.prevAwayOdds || ""}
+                                              placeholder="—"
+                                              title="5:30pm မတိုင်မီ မူလကြေး (ခြစ်ပြရန်)"
+                                              onChange={(e) =>
+                                                handleMatchFieldChange(scanSubTab, globalIndex, "prevAwayOdds", e.target.value)
+                                              }
+                                              className={`${cardInputBase} min-w-0 flex-1 text-right font-mono text-[11px] line-through opacity-80`}
+                                            />
+                                          </div>
+                                        )}
+                                      </>
                                     ) : priceChanged ? (
-                                      <div className="mt-1 flex justify-center">
+                                      <div className={priceRowClass}>
+                                        <span className={priceLabelClass}>Body 2</span>
                                         <PriceChange
                                           previous={m.prevAwayOdds || ""}
                                           current={m.awayOdds || ""}
@@ -6735,38 +6782,47 @@ export default function App() {
                                         />
                                       </div>
                                     ) : (
-                                      <div className={`mt-1 text-center font-mono text-sm ${isLight ? "text-slate-900" : "text-slate-100"}`}>
-                                        {m.awayOdds || "-"}
+                                      <div className={priceRowClass}>
+                                        <span className={priceLabelClass}>Body 2</span>
+                                        <span className={priceValueClass}>{m.awayOdds || "-"}</span>
                                       </div>
                                     )}
                                   </div>
 
                                   {/* G ↑ */}
                                   <div className={priceBoxClass}>
-                                    <div className={priceLabelClass}>G ↑</div>
                                     {isEditMode ? (
-                                      <div className="mt-1.5 space-y-1.5">
-                                        <input
-                                          type="text"
-                                          value={m.goalLine || ""}
-                                          onChange={(e) =>
-                                            handleMatchFieldChange(scanSubTab, globalIndex, "goalLine", e.target.value)
-                                          }
-                                          className={`${cardInputBase} w-full text-center font-mono`}
-                                        />
-                                        <input
-                                          type="text"
-                                          value={m.prevGoalLine || ""}
-                                          placeholder="အရင်"
-                                          title="5:30pm မတိုင်မီ မူလကြေး (ခြစ်ပြရန်)"
-                                          onChange={(e) =>
-                                            handleMatchFieldChange(scanSubTab, globalIndex, "prevGoalLine", e.target.value)
-                                          }
-                                          className={cardPrevInputClass}
-                                        />
-                                      </div>
+                                      <>
+                                        <div className={priceRowClass}>
+                                          <span className={priceLabelClass}>G ↑</span>
+                                          <input
+                                            type="text"
+                                            value={m.goalLine || ""}
+                                            onChange={(e) =>
+                                              handleMatchFieldChange(scanSubTab, globalIndex, "goalLine", e.target.value)
+                                            }
+                                            className={priceEditInputClass}
+                                          />
+                                        </div>
+                                        {baselineOpen && (
+                                          <div className={`${priceRowClass} mt-1`}>
+                                            <span className="shrink-0 text-[10px] opacity-70">အရင်</span>
+                                            <input
+                                              type="text"
+                                              value={m.prevGoalLine || ""}
+                                              placeholder="—"
+                                              title="5:30pm မတိုင်မီ မူလကြေး (ခြစ်ပြရန်)"
+                                              onChange={(e) =>
+                                                handleMatchFieldChange(scanSubTab, globalIndex, "prevGoalLine", e.target.value)
+                                              }
+                                              className={`${cardInputBase} min-w-0 flex-1 text-right font-mono text-[11px] line-through opacity-80`}
+                                            />
+                                          </div>
+                                        )}
+                                      </>
                                     ) : goalUpChanged ? (
-                                      <div className="mt-1 flex justify-center">
+                                      <div className={priceRowClass}>
+                                        <span className={priceLabelClass}>G ↑</span>
                                         <PriceChange
                                           previous={m.prevGoalLine || ""}
                                           current={m.goalLine || ""}
@@ -6775,38 +6831,47 @@ export default function App() {
                                         />
                                       </div>
                                     ) : (
-                                      <div className={`mt-1 text-center font-mono text-sm ${isLight ? "text-slate-900" : "text-slate-100"}`}>
-                                        {m.goalLine || "-"}
+                                      <div className={priceRowClass}>
+                                        <span className={priceLabelClass}>G ↑</span>
+                                        <span className={priceValueClass}>{m.goalLine || "-"}</span>
                                       </div>
                                     )}
                                   </div>
 
                                   {/* G ↓ */}
                                   <div className={priceBoxClass}>
-                                    <div className={priceLabelClass}>G ↓</div>
                                     {isEditMode ? (
-                                      <div className="mt-1.5 space-y-1.5">
-                                        <input
-                                          type="text"
-                                          value={m.goalDown || ""}
-                                          onChange={(e) =>
-                                            handleMatchFieldChange(scanSubTab, globalIndex, "goalDown", e.target.value)
-                                          }
-                                          className={`${cardInputBase} w-full text-center font-mono`}
-                                        />
-                                        <input
-                                          type="text"
-                                          value={m.prevGoalDown || ""}
-                                          placeholder="အရင်"
-                                          title="5:30pm မတိုင်မီ မူလကြေး (ခြစ်ပြရန်)"
-                                          onChange={(e) =>
-                                            handleMatchFieldChange(scanSubTab, globalIndex, "prevGoalDown", e.target.value)
-                                          }
-                                          className={cardPrevInputClass}
-                                        />
-                                      </div>
+                                      <>
+                                        <div className={priceRowClass}>
+                                          <span className={priceLabelClass}>G ↓</span>
+                                          <input
+                                            type="text"
+                                            value={m.goalDown || ""}
+                                            onChange={(e) =>
+                                              handleMatchFieldChange(scanSubTab, globalIndex, "goalDown", e.target.value)
+                                            }
+                                            className={priceEditInputClass}
+                                          />
+                                        </div>
+                                        {baselineOpen && (
+                                          <div className={`${priceRowClass} mt-1`}>
+                                            <span className="shrink-0 text-[10px] opacity-70">အရင်</span>
+                                            <input
+                                              type="text"
+                                              value={m.prevGoalDown || ""}
+                                              placeholder="—"
+                                              title="5:30pm မတိုင်မီ မူလကြေး (ခြစ်ပြရန်)"
+                                              onChange={(e) =>
+                                                handleMatchFieldChange(scanSubTab, globalIndex, "prevGoalDown", e.target.value)
+                                              }
+                                              className={`${cardInputBase} min-w-0 flex-1 text-right font-mono text-[11px] line-through opacity-80`}
+                                            />
+                                          </div>
+                                        )}
+                                      </>
                                     ) : goalDownChanged ? (
-                                      <div className="mt-1 flex justify-center">
+                                      <div className={priceRowClass}>
+                                        <span className={priceLabelClass}>G ↓</span>
                                         <PriceChange
                                           previous={m.prevGoalDown || ""}
                                           current={m.goalDown || ""}
@@ -6815,12 +6880,46 @@ export default function App() {
                                         />
                                       </div>
                                     ) : (
-                                      <div className={`mt-1 text-center font-mono text-sm ${isLight ? "text-slate-900" : "text-slate-100"}`}>
-                                        {m.goalDown || <span className="opacity-40">-</span>}
+                                      <div className={priceRowClass}>
+                                        <span className={priceLabelClass}>G ↓</span>
+                                        <span className={priceValueClass}>
+                                          {m.goalDown || <span className="opacity-40">-</span>}
+                                        </span>
                                       </div>
                                     )}
                                   </div>
                                 </div>
+
+                                {/* Baseline toggle: the fields are hidden by
+                                    default so a blank baseline never costs four
+                                    extra lines, but typing a struck price still
+                                    has to be possible without scanning. */}
+                                {isEditMode && !hasBaseline && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setPrevFieldsOpen((prev) => {
+                                        const next = new Set(prev);
+                                        if (next.has(globalIndex)) next.delete(globalIndex);
+                                        else next.add(globalIndex);
+                                        return next;
+                                      })
+                                    }
+                                    className={`inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed text-[11px] font-semibold transition-colors ${
+                                      isLight
+                                        ? "border-slate-300 text-slate-500 hover:bg-slate-100"
+                                        : "border-slate-700 text-slate-400 hover:bg-slate-800"
+                                    }`}
+                                  >
+                                    {prevFieldsOpen.has(globalIndex)
+                                      ? language === "mm"
+                                        ? "အရင်ကြေး ပိတ်မည်"
+                                        : "Hide previous price"
+                                      : language === "mm"
+                                        ? "အရင်ကြေး ထည့်ရန်"
+                                        : "Add previous price"}
+                                  </button>
+                                )}
 
                                 {/* Live result for this fixture, if today's feed
                                     carries it. Kept below the price grid so the
