@@ -19,7 +19,6 @@
  * measurement comes from the shell tokens in index.css.
  */
 
-import type { ReactNode } from "react";
 import {
   ChevronRight,
   History,
@@ -81,8 +80,6 @@ export interface SidebarProps {
   apiProvider: "gemini" | "openrouter";
   keyActive: boolean;
   maskedKey: string;
-  /** Mobile-only search field placed at the top of the slide-over drawer. */
-  mobileSearch?: ReactNode;
 }
 
 /** Active item uses a lighter tinted surface + left accent bar for a cleaner modern look. */
@@ -120,7 +117,6 @@ export function Sidebar({
   apiProvider,
   keyActive,
   maskedKey,
-  mobileSearch,
 }: SidebarProps) {
   const items: NavItem[] = [
     { id: "dashboard", icon: LayoutDashboard, labelKey: "dash", chevron: true },
@@ -268,16 +264,6 @@ export function Sidebar({
           </span>
         </button>
       </div>
-
-      {mobileSearch && (
-        <div
-          className={`px-3.5 pt-3 pb-1 shrink-0 md:hidden ${
-            isLight ? "bg-white" : "bg-slate-900"
-          }`}
-        >
-          {mobileSearch}
-        </div>
-      )}
 
       <nav
         aria-label="Main"

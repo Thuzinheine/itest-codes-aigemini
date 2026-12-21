@@ -47,6 +47,7 @@ import {
 import { Sidebar, type AppTab } from "./components/Sidebar";
 import { LiveScores } from "./components/LiveScores";
 import { GlobalSearch, type SearchHit } from "./components/GlobalSearch";
+import { HomeSearchOverlay } from "./components/HomeSearchOverlay";
 import { GoogleSignInButton } from "./components/GoogleSignInButton";
 import { BrandLogo } from "./components/BrandLogo";
 import { LeagueBadge } from "./components/LeagueBadge";
@@ -1650,6 +1651,28 @@ export default function App() {
   const [compareLoading, setCompareLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  /** Home search overlay. Opened from the greeting row below xl; xl+ uses the header field. */
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const mobileSearchTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const closeMobileSearch = () => {
+    setMobileSearchOpen(false);
+    mobileSearchTriggerRef.current?.focus();
+  };
+
+  /** Growing past the greeting row (xl) drops the overlay; the sheet owns Escape. */
+  useEffect(() => {
+    if (!mobileSearchOpen) return;
+    const onResize = () => {
+      if (window.innerWidth >= 1280) setMobileSearchOpen(false);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [mobileSearchOpen]);
+
+  /** The search trigger lives on Home only, so leaving it closes the overlay. */
+  useEffect(() => {
+    if (activeTab !== "dashboard") setMobileSearchOpen(false);
+  }, [activeTab]);
   const [result, setResult] = useState<ComparisonResult | null>(null);
   const [comparisonFilter, setComparisonFilter] = useState<"all" | "discrepancy" | "matched">("all");
   const [history, setHistory] = useState<SavedHistoryItem[]>([]);
@@ -5196,21 +5219,12 @@ export default function App() {
         apiProvider={apiProvider}
         keyActive={keyActive}
         maskedKey={maskedKey}
-        mobileSearch={
-          <GlobalSearch
-            hits={searchHits}
-            language={language}
-            isLight={isLight}
-            onSelect={handleSearchSelect}
-            className="w-full"
-          />
-        }
       />
 
       {/* Main Content Area — the only column that scrolls. */}
       <div ref={scrollRef} className="flex-1 flex flex-col min-w-0 overflow-y-auto overflow-x-hidden">
-        {/* Top bar — desktop/tablet only. Phones use the floating bottom capsule
-            dock + search inside the Menu drawer for maximum vertical room. */}
+        {/* Top bar — desktop/tablet only. Phones get the slim app bar below
+            instead: title + a search icon that opens the search overlay. */}
         <header
           className={`hidden md:flex h-header px-shell-lg items-center justify-between gap-3 sticky top-0 z-20 shrink-0 backdrop-blur-md border-b ${
             isLight ? "bg-white/80 border-slate-200/80" : "bg-slate-950/75 border-slate-800/80"
@@ -5244,7 +5258,7 @@ export default function App() {
               isLight={isLight}
               onSelect={handleSearchSelect}
               showShortcutHint
-              className="w-64 xl:w-80"
+              className="hidden xl:block w-64 xl:w-80"
             />
             <button
               type="button"
@@ -5349,6 +5363,24 @@ export default function App() {
                   googleAuthUser?.displayName?.trim() ||
                   googleAuthUser?.email?.trim() ||
                   "Guest"
+                }
+                trailing={
+                  <button
+                    ref={mobileSearchTriggerRef}
+                    type="button"
+                    onClick={() => setMobileSearchOpen(true)}
+                    aria-haspopup="dialog"
+                    aria-expanded={mobileSearchOpen}
+                    aria-label={language === "mm" ? "ရှာရန်" : "Search"}
+                    title={language === "mm" ? "ရှာရန်" : "Search"}
+                    className={`inline-flex h-11 w-11 items-center justify-center rounded-full border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+                      isLight
+                        ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+                        : "border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
+                    }`}
+                  >
+                    <Search className="h-5 w-5" strokeWidth={2.2} />
+                  </button>
                 }
               />
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
@@ -10643,6 +10675,22 @@ export default function App() {
             />
           </div>
         </div>
+      )}
+
+      {/* Full-screen home search sheet (phone + tablet, where the greeting
+          row shows). Mounted only while open, so the field starts empty and
+          autofocuses each time; Escape or the close button dismisses it. */}
+      {mobileSearchOpen && (
+        <HomeSearchOverlay
+          hits={searchHits}
+          language={language}
+          isLight={isLight}
+          onClose={closeMobileSearch}
+          onSelect={(hit) => {
+            setMobileSearchOpen(false);
+            handleSearchSelect(hit);
+          }}
+        />
       )}
 
       <TeamEditorModal

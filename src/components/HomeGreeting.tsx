@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { BrandLogo } from "./BrandLogo";
 import { greetingForHour } from "../lib/greeting";
@@ -12,11 +12,14 @@ export function HomeGreeting({
   language,
   isLight,
   identity,
+  trailing,
 }: {
   language: "mm" | "en";
   isLight: boolean;
   /** Google account display name, or "Guest". Shown under the greeting. */
   identity?: string | null;
+  /** Optional control pinned to the far end of the row (home search button). */
+  trailing?: ReactNode;
 }) {
   const [now, setNow] = useState(() => new Date());
 
@@ -41,7 +44,7 @@ export function HomeGreeting({
   return (
     <div className="xl:hidden flex items-center gap-3 px-1" data-home-greeting>
       <BrandLogo size={44} className="h-10 w-10 sm:h-11 sm:w-11" />
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <p
           className={`text-[17px] sm:text-lg font-bold leading-snug tracking-tight ${
             isLight ? "text-slate-900" : "text-slate-100"
@@ -60,6 +63,7 @@ export function HomeGreeting({
           </p>
         )}
       </div>
+      {trailing && <div className="shrink-0">{trailing}</div>}
     </div>
   );
 }

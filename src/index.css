@@ -473,6 +473,146 @@ strong {
   padding: 0 0.875rem;
 }
 
+/* Home search pill: a clean elevated field with no coloured frame. Depth
+   comes from a soft layered shadow that breathes slowly while the sheet is
+   open. Neutral ink in both themes, so no green ever shows on paper and dark
+   stays black-on-navy rather than glowing. */
+@keyframes search-pill-breathe {
+  0%,
+  100% {
+    box-shadow: var(--search-shadow-rest);
+  }
+  50% {
+    box-shadow: var(--search-shadow-focus);
+  }
+}
+
+/* Sweeping halo around the pill: a soft band of light/shadow travels along
+   the rounded edge. No crisp ring or coloured frame — the band is wide and
+   blurred, so dark reads as a glint on black and light as a travelling
+   graphite shadow. Animating the gradient angle via @property keeps the
+   mask aligned with the pill shape instead of rotating a rectangle. */
+@property --search-beam-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes search-beam-sweep {
+  to {
+    --search-beam-angle: 360deg;
+  }
+}
+
+.search-ai-aura {
+  position: relative;
+}
+
+.search-ai-aura::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  z-index: 0;
+  border-radius: 9999px;
+  padding: 6px;
+  background: conic-gradient(
+    from var(--search-beam-angle),
+    transparent 0deg,
+    transparent 168deg,
+    rgba(255, 255, 255, 0.18) 232deg,
+    rgba(255, 255, 255, 0.78) 316deg,
+    rgba(255, 255, 255, 1) 345deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  filter: blur(7px)
+    drop-shadow(0 0 5px rgba(255, 255, 255, 0.85))
+    drop-shadow(0 0 14px rgba(255, 255, 255, 0.5))
+    drop-shadow(0 0 28px rgba(255, 255, 255, 0.28));
+  animation: search-beam-sweep 3.2s linear infinite;
+  pointer-events: none;
+  will-change: --search-beam-angle;
+}
+
+:root[data-theme="light"] .search-ai-aura::before {
+  background: conic-gradient(
+    from var(--search-beam-angle),
+    transparent 0deg,
+    transparent 160deg,
+    rgba(15, 23, 42, 0.08) 232deg,
+    rgba(15, 23, 42, 0.42) 316deg,
+    rgba(15, 23, 42, 0.72) 345deg,
+    transparent 360deg
+  );
+  filter: blur(7px)
+    drop-shadow(0 0 5px rgba(15, 23, 42, 0.3))
+    drop-shadow(0 0 14px rgba(15, 23, 42, 0.16));
+}
+
+/* Gradient-border ring: a crisp 1px conic gradient follows the pill edge and
+   shares the halo's animated angle, so border and glow travel together. The
+   gradient is transparent over most of its sweep so only a travelling arc of
+   light reads as the border — not a solid silver frame around the field. */
+.search-ai-aura::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 9999px;
+  padding: 1px;
+  background: conic-gradient(
+    from var(--search-beam-angle),
+    transparent 0deg,
+    transparent 148deg,
+    rgba(255, 255, 255, 0.16) 208deg,
+    rgba(255, 255, 255, 0.7) 310deg,
+    rgba(255, 255, 255, 1) 346deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: search-beam-sweep 3.2s linear infinite;
+  pointer-events: none;
+  will-change: --search-beam-angle;
+}
+
+:root[data-theme="light"] .search-ai-aura::after {
+  background: conic-gradient(
+    from var(--search-beam-angle),
+    transparent 0deg,
+    transparent 148deg,
+    rgba(15, 23, 42, 0.1) 208deg,
+    rgba(15, 23, 42, 0.34) 310deg,
+    rgba(15, 23, 42, 0.55) 346deg,
+    transparent 360deg
+  );
+}
+
+.search-ai-aura .search-ai-field {
+  z-index: 1;
+}
+
+.search-ai-field {
+  --search-shadow-rest: inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 2px 6px rgba(0, 0, 0, 0.45), 0 14px 32px -16px rgba(0, 0, 0, 0.85);
+  --search-shadow-focus: inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 4px 10px rgba(0, 0, 0, 0.5), 0 22px 46px -16px rgba(0, 0, 0, 0.95);
+  box-shadow: var(--search-shadow-rest);
+  animation: search-pill-breathe 3.6s ease-in-out infinite;
+}
+
+:root[data-theme="light"] .search-ai-field {
+  --search-shadow-rest: 0 1px 2px rgba(15, 23, 42, 0.04),
+    0 12px 28px -14px rgba(15, 23, 42, 0.28);
+  --search-shadow-focus: 0 2px 6px rgba(15, 23, 42, 0.06),
+    0 20px 44px -16px rgba(15, 23, 42, 0.4);
+}
+
 /* Dark theme orbiting beams */
 .scan-btn-orbit-local {
   --scan-orbit-track: rgba(16, 185, 129, 0.2);
@@ -651,6 +791,17 @@ strong {
     animation: none !important;
     background: var(--scan-orbit-bright, #34d399);
     opacity: 0.45;
+  }
+  .search-ai-field {
+    animation: none !important;
+  }
+  .search-ai-aura::before {
+    animation: none !important;
+    opacity: 0.5;
+  }
+  .search-ai-aura::after {
+    animation: none !important;
+    opacity: 0.55;
   }
 }
 
