@@ -51,6 +51,7 @@ import { GoogleSignInButton } from "./components/GoogleSignInButton";
 import { BrandLogo } from "./components/BrandLogo";
 import { LeagueBadge } from "./components/LeagueBadge";
 import { ConfirmDialog } from "./components/ConfirmDialog";
+import { MobileSplashScreen } from "./components/MobileSplashScreen";
 import {
   apiFetch,
   setApiAuthFailureHandler,
@@ -1525,6 +1526,8 @@ export default function App() {
   const [dragTarget, setDragTarget] = useState<"local" | "online" | null>(null);
   const [zoomedUpload, setZoomedUpload] = useState<{ src: string; label: string } | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [splashMinElapsed, setSplashMinElapsed] = useState(false);
+  const [splashUnmounted, setSplashUnmounted] = useState(false);
   /** The scrolling column. The header hides on downward scroll inside it. */
   const scrollRef = useRef<HTMLDivElement>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -4898,25 +4901,54 @@ export default function App() {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [zoomedUpload]);
 
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const timer = window.setTimeout(() => setSplashMinElapsed(true), prefersReduced ? 180 : 1100);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const splashExiting = splashMinElapsed && !isCheckingAuth;
+
+  useEffect(() => {
+    if (!splashExiting) return;
+    const timer = window.setTimeout(() => setSplashUnmounted(true), 380);
+    return () => window.clearTimeout(timer);
+  }, [splashExiting]);
+
+  const splashOverlay = !splashUnmounted ? (
+    <MobileSplashScreen
+      isLight={isLight}
+      language={language}
+      appName={t("appName")}
+      appSub={t("appSub")}
+      exiting={splashExiting}
+    />
+  ) : null;
+
   if (isCheckingAuth) {
     return (
-      <div
-        className={`min-h-dvh flex items-center justify-center p-6 ${
-          isLight ? "bg-slate-50 text-slate-900" : "bg-slate-950 text-slate-100"
-        }`}
-      >
-        <div className="flex flex-col items-center gap-3.5 text-center">
-          <div className="relative flex items-center justify-center">
-            <BrandLogo size={52} className="drop-shadow-lg" />
-          </div>
-          <div className="flex items-center gap-2">
-            <RefreshCw className="w-4 h-4 text-good animate-spin" />
-            <p className={`text-sm font-medium ${isLight ? "text-slate-600" : "text-slate-300"}`}>
-              {language === "mm" ? "Google အကောင့် အခြေအနေ စစ်ဆေးနေသည်…" : "Checking Google account session…"}
-            </p>
+      <>
+        {splashOverlay}
+        <div
+          className={`min-h-dvh flex items-center justify-center p-6 ${
+            isLight ? "bg-slate-50 text-slate-900" : "bg-slate-950 text-slate-100"
+          }`}
+        >
+          <div className="flex flex-col items-center gap-3.5 text-center">
+            <div className="relative flex items-center justify-center">
+              <BrandLogo size={52} className="drop-shadow-lg" />
+            </div>
+            <div className="flex items-center gap-2">
+              <RefreshCw className="w-4 h-4 text-good animate-spin" />
+              <p className={`text-sm font-medium ${isLight ? "text-slate-600" : "text-slate-300"}`}>
+                {language === "mm" ? "Google အကောင့် အခြေအနေ စစ်ဆေးနေသည်…" : "Checking Google account session…"}
+              </p>
+            </div>
           </div>
         </div>
-      </div>
+      </>
     );
   }
 
@@ -4925,7 +4957,9 @@ export default function App() {
   // save panel asks them to reconnect the scope there.
   if (needsAuth && !googleAuthUser) {
     return (
-      <div
+      <>
+        {splashOverlay}
+        <div
         className={`relative min-h-dvh flex flex-col overflow-x-hidden transition-colors duration-200 ${
           isLight ? "bg-slate-50 text-slate-900" : "bg-slate-950 text-slate-100"
         }`}
@@ -5104,11 +5138,14 @@ export default function App() {
           </div>
         </main>
       </div>
+      </>
     );
   }
 
   return (
-    <div
+    <>
+      {splashOverlay}
+      <div
       className={`h-screen overflow-hidden flex flex-col md:flex-row font-sans text-base transition-colors duration-200 pt-[env(safe-area-inset-top)] md:pt-0 ${
         isLight
           ? "bg-slate-50/90 text-slate-900"
@@ -10591,5 +10628,6 @@ export default function App() {
         onResetOverride={(id) => void handleResetTeamOverride(id)}
       />
     </div>
+    </>
   );
 }
