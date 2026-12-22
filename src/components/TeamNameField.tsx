@@ -73,19 +73,77 @@ export function TeamNameField({
   const scannedRef = useRef(value);
 
   /**
+   * The input edits its own draft and reports upward after a short pause.
+   *
+   * The sheet holds one `value` per field in the app's top-level state, so a
+   * controlled input there re-rendered the whole Scan Result screen (both
+   * layouts, every row) on every character. Typing backspace therefore waited
+   * for React to reconcile the entire table before the character even moved.
+   * With a local draft only this field re-renders per keystroke; the parent is
+   * told once the user pauses, and immediately on blur or Enter.
+   */
+  const [draft, setDraft] = useState(value);
+  const draftRef = useRef(value);
+  const lastSentRef = useRef(value);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const commitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Adopt a change that came from outside (a picked suggestion, an alias
+  // remap, undo). The echo of our own write is ignored so the cursor stays put.
+  useEffect(() => {
+    if (value === lastSentRef.current) return;
+    lastSentRef.current = value;
+    draftRef.current = value;
+    setDraft(value);
+  }, [value]);
+
+  useEffect(
+    () => () => {
+      if (commitTimerRef.current) clearTimeout(commitTimerRef.current);
+    },
+    []
+  );
+
+  const sendNow = useCallback((next: string) => {
+    if (commitTimerRef.current) {
+      clearTimeout(commitTimerRef.current);
+      commitTimerRef.current = null;
+    }
+    if (next === lastSentRef.current) return;
+    lastSentRef.current = next;
+    onChangeRef.current(next);
+  }, []);
+
+  const onDraftChange = useCallback(
+    (next: string) => {
+      setDraft(next);
+      draftRef.current = next;
+      if (commitTimerRef.current) clearTimeout(commitTimerRef.current);
+      commitTimerRef.current = setTimeout(() => {
+        commitTimerRef.current = null;
+        if (next === lastSentRef.current) return;
+        lastSentRef.current = next;
+        onChangeRef.current(next);
+      }, 250);
+    },
+    []
+  );
+
+  /**
    * Opens the list and remembers the current text first. Only called when the
    * list is closed, so typing after the panel is open does not overwrite the
    * spelling that was really printed on the sheet.
    */
   const openList = useCallback(() => {
     setOpen((wasOpen) => {
-      if (!wasOpen) scannedRef.current = value;
+      if (!wasOpen) scannedRef.current = draftRef.current;
       return true;
     });
-  }, [value]);
+  }, []);
 
-  const suggestions = open ? rankTeamSuggestions(value, groups, league) : [];
-  const status = resolveNameStatus(value, groups, league);
+  const suggestions = open ? rankTeamSuggestions(draft, groups, league) : [];
+  const status = resolveNameStatus(draft, groups, league);
 
   /**
    * Places the panel under the field, flipping above when there is no room.
@@ -114,7 +172,7 @@ export function TeamNameField({
   useLayoutEffect(() => {
     if (!open) return;
     positionPanel();
-  }, [open, value, suggestions.length, positionPanel]);
+  }, [open, draft, suggestions.length, positionPanel]);
 
   useEffect(() => {
     if (!open) return;
@@ -136,16 +194,24 @@ export function TeamNameField({
     };
   }, [open, positionPanel]);
 
-  useEffect(() => setHighlighted(0), [value]);
+  useEffect(() => setHighlighted(0), [draft]);
 
   const commit = (next: string) => {
-    onChange(next);
+    setDraft(next);
+    draftRef.current = next;
+    sendNow(next);
     setOpen(false);
     inputRef.current?.blur();
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") {
+      setOpen(false);
+      return;
+    }
+    if (event.key === "Enter" && (!open || suggestions.length === 0)) {
+      // Enter without a highlighted suggestion is "I am done typing".
+      sendNow(draftRef.current);
       setOpen(false);
       return;
     }
@@ -194,13 +260,14 @@ export function TeamNameField({
         <input
           ref={inputRef}
           type="text"
-          value={value}
+          value={draft}
           placeholder={placeholder}
           title={dotTitle}
           onChange={(event) => {
-            onChange(event.target.value);
+            onDraftChange(event.target.value);
             openList();
           }}
+          onBlur={() => sendNow(draftRef.current)}
           onFocus={openList}
           onKeyDown={onKeyDown}
           className={inputClassName}

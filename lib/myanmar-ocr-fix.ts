@@ -61,10 +61,29 @@ export function normalizeMyanmarDigits(raw: unknown): string {
 }
 
 /**
+ * `normalizeMyanmarText` runs six Myanmar-specific regex replacements and the
+ * live link compares one sheet cell against every spelling of a club on every
+ * keystroke, so the same cell is normalised thousands of times. The result is
+ * cached on the input string, which is a stable value once a row is rendered.
+ */
+const SKELETON_CACHE = new Map<string, string>();
+const SKELETON_CACHE_MAX = 8000;
+
+export function comparisonSkeleton(raw: string): string {
+  const input = String(raw ?? "");
+  const cached = SKELETON_CACHE.get(input);
+  if (cached !== undefined) return cached;
+  const skeleton = buildComparisonSkeleton(input);
+  if (SKELETON_CACHE.size >= SKELETON_CACHE_MAX) SKELETON_CACHE.clear();
+  SKELETON_CACHE.set(input, skeleton);
+  return skeleton;
+}
+
+/**
  * Strips common club suffixes and normalizes Myanmar visually-similar marks
  * for comparison against the Team Names registry.
  */
-export function comparisonSkeleton(raw: string): string {
+function buildComparisonSkeleton(raw: string): string {
   return normalizeMyanmarText(raw)
     .toLowerCase()
     .replace(/\b(?:fc|afc|sc|cf|ac|bk|fk|sk|rb|rc)\b/g, " ")

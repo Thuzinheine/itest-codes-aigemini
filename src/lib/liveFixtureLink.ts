@@ -13,7 +13,7 @@
  * happily link to "Brentford U18 4-1 Crystal Palace U18", so the reserve and
  * women's sides are rejected before any name comparison runs.
  */
-import { liveNameKey, liveTeamMatchesKeys } from "./liveTeamFilter";
+import { liveNameKey, liveNameTokens, liveTeamMatchesKeys } from "./liveTeamFilter";
 import { myanmarSimilarity } from "../../lib/myanmar-ocr-fix.ts";
 
 export interface ScannedFixtureLike {
@@ -122,8 +122,17 @@ export interface TeamNameIndex {
 export function buildLiveTeamNameIndex(
   registry: ScannedLeagueLike[]
 ): Map<string, TeamNameIndex> {
+  // The app rebuilds this index on every keystroke because the scanned list is
+  // part of the memo's dependencies, while the registry itself almost never
+  // changes. Keying the result on the registry array's identity turns that into
+  // a lookup, and the registry is replaced wholesale when the user teaches a new
+  // spelling, so a stale cache cannot outlive its input.
+  const shared = Array.isArray(registry) ? registry : [];
+  const cached = TEAM_NAME_INDEX_CACHE.get(shared);
+  if (cached) return cached;
+
   const index = new Map<string, TeamNameIndex>();
-  for (const group of Array.isArray(registry) ? registry : []) {
+  for (const group of shared) {
     for (const team of group?.teams ?? []) {
       const name = String(team?.name ?? "").trim();
       if (!name) continue;
@@ -154,8 +163,11 @@ export function buildLiveTeamNameIndex(
       }
     }
   }
+  TEAM_NAME_INDEX_CACHE.set(shared, index);
   return index;
 }
+
+const TEAM_NAME_INDEX_CACHE = new WeakMap<ScannedLeagueLike[], Map<string, TeamNameIndex>>();
 
 /**
  * Competition names spell a division two ways — "First Division" and
@@ -217,6 +229,22 @@ export function leaguesLikelySame(a?: string, b?: string): boolean {
   const right = leagueSignature(b);
   if (!left || !right) return false;
   if (left === right) return true;
+
+  // The link asks this once per fixture per row, and the two signatures are the
+  // same handful of competitions every time, so the answers are cached.
+  const cacheKey = left < right ? `${left}\u0000${right}` : `${right}\u0000${left}`;
+  const cached = LEAGUE_SAME_CACHE.get(cacheKey);
+  if (cached !== undefined) return cached;
+  const verdict = leaguesLikelySameUncached(left, right);
+  if (LEAGUE_SAME_CACHE.size >= LEAGUE_SAME_CACHE_MAX) LEAGUE_SAME_CACHE.clear();
+  LEAGUE_SAME_CACHE.set(cacheKey, verdict);
+  return verdict;
+}
+
+const LEAGUE_SAME_CACHE = new Map<string, boolean>();
+const LEAGUE_SAME_CACHE_MAX = 20000;
+
+function leaguesLikelySameUncached(left: string, right: string): boolean {
   if (left.replace(/ /g, "") === right.replace(/ /g, "")) return true;
   const sorted = (value: string) => value.split(" ").sort().join(" ");
   if (sorted(left) === sorted(right)) return true;
@@ -336,8 +364,12 @@ export function resolveRowLeague(
  * English signature before the two sides are compared.
  */
 export function buildLiveLeagueIndex(registry: ScannedLeagueLike[]): Map<string, string> {
+  const shared = Array.isArray(registry) ? registry : [];
+  const cached = LEAGUE_INDEX_CACHE.get(shared);
+  if (cached) return cached;
+
   const index = new Map<string, string>();
-  for (const group of Array.isArray(registry) ? registry : []) {
+  for (const group of shared) {
     const canonical = String(group?.league ?? "").trim();
     if (!canonical) continue;
     const signature = leagueSignature(canonical);
@@ -346,8 +378,11 @@ export function buildLiveLeagueIndex(registry: ScannedLeagueLike[]): Map<string,
       if (key && !index.has(key)) index.set(key, signature);
     }
   }
+  LEAGUE_INDEX_CACHE.set(shared, index);
   return index;
 }
+
+const LEAGUE_INDEX_CACHE = new WeakMap<ScannedLeagueLike[], Map<string, string>>();
 
 /**
  * Ranks how well one live name matches a club's known spellings.
@@ -361,6 +396,170 @@ function nameScore(liveName: string | undefined, names: string[]): number {
   if (names.some((name) => liveNameKey(name) === key)) return 3;
   if (liveTeamMatchesKeys(liveName, names)) return 2;
   return 0;
+}
+
+/**
+ * One day's fixtures, prepared once so a row no longer has to look at all of
+ * them.
+ *
+ * The link runs on every keystroke while a name is being edited, and the three
+ * passes below used to walk the whole day for each row: `liveLeagueSignature`
+ * and `liveNameKey` were re-derived per fixture per row, and every fixture was
+ * name-compared even when the league alone ruled it out. On a 500-fixture
+ * matchday that is 1500 string normalisations per row before any comparison
+ * happens. Here each fixture is normalised once and bucketed by its clubs'
+ * names and by its competition, so a row only visits fixtures that can still
+ * qualify.
+ */
+interface FixtureIndex<T extends LiveFixtureLike> {
+  /** Fixtures of the day, non-senior sides already removed. */
+  senior: T[];
+  /** Fixture → its clubs' name keys, tokens and competition signature. */
+  meta: Map<T, FixtureMeta>;
+  /** Normalised full name → fixtures whose home or away club carries that key. */
+  byKey: Map<string, T[]>;
+  /** First meaningful word of a club name → fixtures, for the case where the
+   *  feed prints a shorter name than the registry ("Brighton" vs "Brighton &
+   *  Hove Albion"). */
+  byFirstToken: Map<string, T[]>;
+  /** Any meaningful word of a club name → fixtures, for the opposite case. */
+  byToken: Map<string, T[]>;
+  /** Competition signature → fixtures in that competition. */
+  byLeagueKey: Map<string, T[]>;
+  /** The distinct competition signatures of the day, so a fuzzy league match
+   *  costs a handful of comparisons instead of one per fixture. */
+  leagueKeys: string[];
+}
+
+interface FixtureMeta {
+  leagueKey: string;
+}
+
+const FIXTURE_INDEX_CACHE = new WeakMap<object, { leagues: unknown; index: unknown }>();
+
+function pushTo<T>(map: Map<string, T[]>, key: string, value: T): void {
+  if (!key) return;
+  const bucket = map.get(key);
+  if (bucket) bucket.push(value);
+  else map.set(key, [value]);
+}
+
+function buildFixtureIndex<T extends LiveFixtureLike>(
+  fixtures: T[],
+  leagues: LiveLeagueLike[]
+): FixtureIndex<T> {
+  const shared = Array.isArray(fixtures) ? fixtures : [];
+  const leagueList = Array.isArray(leagues) ? leagues : [];
+  const cached = FIXTURE_INDEX_CACHE.get(shared);
+  if (cached && cached.leagues === leagueList) return cached.index as FixtureIndex<T>;
+
+  const leagueById = new Map<string, LiveLeagueLike>();
+  for (const league of leagueList) leagueById.set(league.id, league);
+
+  const senior = shared.filter((fixture) => !isNonSeniorFixture(fixture));
+  const meta = new Map<T, FixtureMeta>();
+  const byKey = new Map<string, T[]>();
+  const byFirstToken = new Map<string, T[]>();
+  const byToken = new Map<string, T[]>();
+  const byLeagueKey = new Map<string, T[]>();
+
+  for (const fixture of senior) {
+    const leagueKey = liveLeagueSignature(leagueById.get(fixture.leagueId));
+    meta.set(fixture, { leagueKey });
+    pushTo(byLeagueKey, leagueKey, fixture);
+
+    for (const side of [fixture.home?.name, fixture.away?.name]) {
+      const name = String(side ?? "");
+      if (!name) continue;
+      pushTo(byKey, liveNameKey(name), fixture);
+      const tokens = liveNameTokens(name);
+      if (tokens.length === 0) continue;
+      pushTo(byFirstToken, tokens[0], fixture);
+      for (const token of tokens) pushTo(byToken, token, fixture);
+    }
+  }
+
+  const index: FixtureIndex<T> = {
+    senior,
+    meta,
+    byKey,
+    byFirstToken,
+    byToken,
+    byLeagueKey,
+    leagueKeys: Array.from(byLeagueKey.keys()),
+  };
+  FIXTURE_INDEX_CACHE.set(shared, { leagues: leagueList, index });
+  return index;
+}
+
+/**
+ * Every fixture that could still match one side of a row.
+ *
+ * `nameScore` credits a club either by its exact normalised name or by a word
+ * match in either direction, so the candidates are the union of three postings:
+ * the whole-name bucket, the bucket of the rarest word the registry spelling
+ * insists on (the feed name must contain all of them), and the buckets of every
+ * word in the spelling (for when the feed prints a shorter name). On a typical
+ * matchday that leaves a handful of fixtures out of hundreds.
+ */
+function candidateFixturesFor<T extends LiveFixtureLike>(
+  index: FixtureIndex<T>,
+  names: string[]
+): Set<T> {
+  const out = new Set<T>();
+  for (const raw of names) {
+    const name = String(raw ?? "");
+    if (!name) continue;
+    const key = liveNameKey(name);
+    for (const fixture of index.byKey.get(key) ?? []) out.add(fixture);
+
+    const tokens = liveNameTokens(name);
+    if (tokens.length === 0) continue;
+    // A word-level match requires every word of the shorter name to appear in
+    // the longer one, and words shorter than four letters never count, so a
+    // spelling that carries one cannot match by words at all.
+    const usable = tokens.filter((token) => token.length >= 4);
+    if (usable.length === tokens.length) {
+      let rarest: T[] | undefined;
+      for (const token of usable) {
+        const bucket = index.byToken.get(token);
+        if (!bucket) continue;
+        if (!rarest || bucket.length < rarest.length) rarest = bucket;
+      }
+      for (const fixture of rarest ?? []) out.add(fixture);
+    }
+    for (const token of tokens) {
+      for (const fixture of index.byFirstToken.get(token) ?? []) out.add(fixture);
+    }
+  }
+  return out;
+}
+
+/**
+ * Fixtures whose competition the row can plausibly belong to.
+ *
+ * `leaguesLikelySame` forgives spelling, word order and demonyms, so the row's
+ * signature is compared against the day's distinct competitions — a few dozen —
+ * rather than against every fixture. Empty when neither signature names a
+ * competition the day contains.
+ */
+function fixturesInLeagues<T extends LiveFixtureLike>(
+  index: FixtureIndex<T>,
+  signatures: string[]
+): T[] {
+  const wanted = signatures.filter(Boolean);
+  if (wanted.length === 0) return [];
+  const out: T[] = [];
+  const seen = new Set<T>();
+  for (const leagueKey of index.leagueKeys) {
+    if (!wanted.some((signature) => leaguesLikelySame(signature, leagueKey))) continue;
+    for (const fixture of index.byLeagueKey.get(leagueKey) ?? []) {
+      if (seen.has(fixture)) continue;
+      seen.add(fixture);
+      out.push(fixture);
+    }
+  }
+  return out;
 }
 
 export interface LinkOptions<T extends LiveFixtureLike> {
@@ -401,14 +600,29 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
   options: LinkOptions<T>
 ): LinkResult<T> {
   const { rows, registry, fixtures } = options;
-  const leagueById = new Map<string, LiveLeagueLike>();
-  for (const league of options.leagues ?? []) leagueById.set(league.id, league);
   const leagueIndex = buildLiveLeagueIndex(registry);
 
   const nameIndex = buildLiveTeamNameIndex(registry);
-  const senior = (Array.isArray(fixtures) ? fixtures : []).filter(
-    (fixture) => !isNonSeniorFixture(fixture)
+  const fixtureIndex = buildFixtureIndex(
+    Array.isArray(fixtures) ? fixtures : [],
+    options.leagues ?? []
   );
+  const senior = fixtureIndex.senior;
+
+  /**
+   * The row's league is resolved once per distinct spelling, not once per row:
+   * `resolveRowLeague` falls back to comparing against every registry spelling,
+   * which on a misread league is the most expensive part of a keystroke.
+   */
+  const rowLeagueCache = new Map<string, ReturnType<typeof resolveRowLeague>>();
+  const resolveLeagueOnce = (raw?: string) => {
+    const key = String(raw ?? "").trim();
+    const cached = rowLeagueCache.get(key);
+    if (cached) return cached;
+    const resolved = resolveRowLeague(raw, leagueIndex);
+    rowLeagueCache.set(key, resolved);
+    return resolved;
+  };
 
   const hits = new Map<number, LiveFixtureHit<T>>();
   const unresolved: number[] = [];
@@ -436,18 +650,30 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
     // "အော်တလံ စီးရီးအေ" (Italy) looks nothing like its true name to a string
     // compare while the two clubs are unambiguous. A guess also earns no bonus:
     // it must not be the reason a near-tie is decided in favour of one fixture.
-    const resolved = resolveRowLeague(row.league, leagueIndex);
+    const resolved = resolveLeagueOnce(row.league);
     const rowLeague = resolved.signature;
 
     let best: { fixture: T; score: number } | null = null;
     let runnerUp = 0;
 
-    for (const fixture of senior) {
+    /**
+     * Only fixtures that can still qualify are visited. `nameScore` credits a
+     * club by whole name or by a word match in either direction, so the pool is
+     * gathered from the name and token buckets instead of walking the day.
+     */
+    const candidateSet = candidateFixturesFor(fixtureIndex, home.english);
+    if (candidateSet.size === 0) {
+      for (const fixture of candidateFixturesFor(fixtureIndex, away.english)) candidateSet.add(fixture);
+    }
+    const candidates = candidateSet.size > 0 ? Array.from(candidateSet) : senior;
+
+    for (const fixture of candidates) {
+      const meta = fixtureIndex.meta.get(fixture);
       const homeScore = nameScore(fixture.home?.name, home.english);
       const awayScore = nameScore(fixture.away?.name, away.english);
       if (!homeScore || !awayScore) continue;
 
-      const leagueKey = liveLeagueSignature(leagueById.get(fixture.leagueId));
+      const leagueKey = meta?.leagueKey ?? "";
       const leagueAgrees =
         resolved.confident && !!rowLeague && !!leagueKey && leaguesLikelySame(rowLeague, leagueKey);
       // The registry knows not only which competition a club plays in, it knows
@@ -524,14 +750,21 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
 
     const known = home ?? away;
     if (!known) return;
-    const rowLeague = resolveRowLeague(row.league, leagueIndex).signature;
-    const inRowLeague = (fixture: T) =>
-      leaguesLikelySame(rowLeague, liveLeagueSignature(leagueById.get(fixture.leagueId))) ||
-      leaguesLikelySame(known.league, liveLeagueSignature(leagueById.get(fixture.leagueId)));
+    const rowLeague = resolveLeagueOnce(row.league).signature;
+    /**
+     * The anchor only has to *contain* the known club, so only the fixtures
+     * carrying one of its registry spellings can qualify — the day's other
+     * fixtures cannot be this row's match. The score still runs, because a
+     * token-level match is not an exact one.
+     */
+    const anchored = candidateFixturesFor<T>(fixtureIndex, known.english);
 
     const candidates: T[] = [];
-    for (const fixture of senior) {
-      if (!inRowLeague(fixture)) continue;
+    for (const fixture of anchored) {
+      const leagueKey = fixtureIndex.meta.get(fixture)?.leagueKey ?? "";
+      const sameRow = leaguesLikelySame(rowLeague, leagueKey);
+      const sameClub = leaguesLikelySame(known.league, leagueKey);
+      if (!sameRow && !sameClub) continue;
       const side = home ? fixture.home?.name : fixture.away?.name;
       // Exact or partial token credit both count here: the anchor only has to be
       // recognisable, because the uniqueness of the fixture does the real work.
@@ -594,11 +827,11 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
     return best;
   };
 
-  rows.forEach((row, index) => {
-    if (reasons.get(index) !== "registry") return;
+  rows.forEach((row, rowIndex) => {
+    if (reasons.get(rowIndex) !== "registry") return;
     // A row that prints the same club twice is a misread, not a fixture.
     if (liveNameKey(row.homeTeam) === liveNameKey(row.awayTeam)) return;
-    const rowLeague = resolveRowLeague(row.league, leagueIndex).signature;
+    const rowLeague = resolveLeagueOnce(row.league).signature;
     if (!rowLeague) return;
 
     const anchorHome = nameIndex.get(liveNameKey(row.homeTeam));
@@ -607,10 +840,12 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
     let best: { fixture: T; sum: number } | null = null;
     let runnerUp = 0;
 
-    for (const fixture of senior) {
+    // Only the row's own competition can qualify — the condition below used to
+    // reject every other fixture one by one, so the pool is gathered once.
+    for (const fixture of fixturesInLeagues<T>(fixtureIndex, [rowLeague])) {
       if (claimed.has(fixture.id)) continue;
-      const leagueKey = liveLeagueSignature(leagueById.get(fixture.leagueId));
-      if (!leagueKey || !leaguesLikelySame(rowLeague, leagueKey)) continue;
+      const leagueKey = fixtureIndex.meta.get(fixture)?.leagueKey ?? "";
+      if (!leagueKey) continue;
 
       const homeClub = englishIndex.get(liveNameKey(fixture.home?.name));
       const awayClub = englishIndex.get(liveNameKey(fixture.away?.name));
@@ -647,10 +882,10 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
 
     if (!best || best.sum - runnerUp < PAIR_MIN_MARGIN) return;
 
-    hits.set(index, { fixture: best.fixture, confidence: "guess" });
+    hits.set(rowIndex, { fixture: best.fixture, confidence: "guess" });
     claimed.add(best.fixture.id);
-    reasons.delete(index);
-    const at = unresolved.indexOf(index);
+    reasons.delete(rowIndex);
+    const at = unresolved.indexOf(rowIndex);
     if (at >= 0) unresolved.splice(at, 1);
   });
 

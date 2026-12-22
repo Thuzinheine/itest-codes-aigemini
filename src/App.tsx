@@ -52,6 +52,7 @@ import { GoogleSignInButton } from "./components/GoogleSignInButton";
 import { BrandLogo } from "./components/BrandLogo";
 import { LeagueBadge } from "./components/LeagueBadge";
 import { ConfirmDialog } from "./components/ConfirmDialog";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { MobileSplashScreen } from "./components/MobileSplashScreen";
 import { HomeGreeting } from "./components/HomeGreeting";
 import {
@@ -82,8 +83,10 @@ import { buildAliasSaveInput } from "../lib/team-name-suggest";
 import { linkScannedFixtures, describeLiveFixture, type LiveFixtureLike } from "./lib/liveFixtureLink";
 import {
   buildTeamOverrideId,
+  buildTeamOverrideRemap,
   findLeagueGroupIndex,
   mergeTeamRegistry,
+  remapTeamName,
   type TeamOverride,
 } from "../lib/team-overrides";
 import {
@@ -104,6 +107,11 @@ import {
   testFirestoreConnection,
   writeCachedTeamOverrides,
 } from "./lib/teamOverridesStore";
+import {
+  buildLiveTeamFilterSets,
+  type LiveTeamFilterSets,
+  type ScannedTeamRow,
+} from "./lib/liveTeamFilter";
 
 interface OddsDetail {
   handicap: string;
@@ -302,6 +310,32 @@ function flushScheduledStorageWrites() {
 if (typeof window !== "undefined") {
   // A pending debounce must not be lost when the tab is closed or refreshed.
   window.addEventListener("pagehide", flushScheduledStorageWrites);
+}
+
+/**
+ * Tracks a CSS media query so a layout can be *rendered* only on the screens
+ * that show it.
+ *
+ * The Scan Result sheet used to mount the desktop table and the phone card
+ * list at the same time and let CSS hide one: on a 47-row scan that was 869
+ * text inputs and two full copies of every row, re-rendered on every keystroke
+ * and rebuilt when Edit was pressed. Rendering one layout halves the work
+ * without changing what either screen looks like.
+ */
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState<boolean>(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return true;
+    return window.matchMedia(query).matches;
+  });
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mql = window.matchMedia(query);
+    const onChange = () => setMatches(mql.matches);
+    onChange();
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, [query]);
+  return matches;
 }
 
 /**
@@ -1083,6 +1117,56 @@ function leagueMatchesGroup(league: string, group: LeagueTeamNames): boolean {
 }
 
 /**
+ * The missing-team report asks two questions about every row on every render:
+ * which registry group the row's league is, and whether the club is already
+ * known there. Both used to walk the whole registry (normalising every league
+ * alias each time), so a single keystroke paid for ~100 full league scans.
+ * The answers only change when the registry array itself is replaced, so they
+ * are cached against its identity.
+ */
+const leagueGroupCache = new WeakMap<LeagueTeamNames[], Map<string, LeagueTeamNames | null>>();
+
+function findLeagueGroupCached(league: string, groups: LeagueTeamNames[]): LeagueTeamNames | null {
+  let byLeague = leagueGroupCache.get(groups);
+  if (!byLeague) {
+    byLeague = new Map();
+    leagueGroupCache.set(groups, byLeague);
+  }
+  const key = String(league ?? "");
+  const cached = byLeague.get(key);
+  if (cached !== undefined) return cached;
+  const found = findMatchingLeague(league, groups) ?? null;
+  byLeague.set(key, found);
+  return found;
+}
+
+interface TeamNameLookup {
+  byKey: Map<string, TeamName>;
+  bySkeleton: Map<string, TeamName>;
+}
+
+const teamLookupCache = new WeakMap<LeagueTeamNames, TeamNameLookup>();
+
+function getTeamLookup(group: LeagueTeamNames): TeamNameLookup {
+  const cached = teamLookupCache.get(group);
+  if (cached) return cached;
+  const byKey = new Map<string, TeamName>();
+  const bySkeleton = new Map<string, TeamName>();
+  for (const team of group.teams) {
+    const names = [team.name, ...(team.aliases || [])];
+    for (const name of names) {
+      const key = teamKey(name);
+      if (key && !byKey.has(key)) byKey.set(key, team);
+      const skel = comparisonSkeleton(name);
+      if (skel.length >= 2 && !bySkeleton.has(skel)) bySkeleton.set(skel, team);
+    }
+  }
+  const built = { byKey, bySkeleton };
+  teamLookupCache.set(group, built);
+  return built;
+}
+
+/**
  * Returns the registry entry a scanned name matches, or null. The missing-team
  * report uses this to tell "known spelling" apart from "never seen before".
  */
@@ -1091,20 +1175,19 @@ function findRegistryTeam(
   league: string,
   groups: LeagueTeamNames[]
 ): TeamName | null {
-  const group = findMatchingLeague(league, groups);
+  const group = findLeagueGroupCached(league, groups);
   if (!group) return null;
   const key = teamKey(raw);
   const skel = comparisonSkeleton(raw);
   if (!key && !skel) return null;
-  for (const team of group.teams) {
-    if (teamKey(team.name) === key) return team;
-    if (team.aliases.some((alias) => teamKey(alias) === key)) return team;
+  const lookup = getTeamLookup(group);
+  if (key) {
+    const hit = lookup.byKey.get(key);
+    if (hit) return hit;
   }
   if (skel.length >= 2) {
-    for (const team of group.teams) {
-      if (comparisonSkeleton(team.name) === skel) return team;
-      if (team.aliases.some((alias) => comparisonSkeleton(alias) === skel)) return team;
-    }
+    const hit = lookup.bySkeleton.get(skel);
+    if (hit) return hit;
   }
   return null;
 }
@@ -1514,6 +1597,11 @@ export default function App() {
   const [scanSubTab, setScanSubTab] = useState<"local" | "online">("local");
   const [isEditMode, setIsEditMode] = useState(false);
   /**
+   * The Scan Result sheet has a desktop table (xl and up) and a phone/tablet
+   * card list. Only one of them is rendered — see `useMediaQuery`.
+   */
+  const isWideLayout = useMediaQuery("(min-width: 1280px)");
+  /**
    * Phone/tablet cards showing their "previous price" fields.
    *
    * The baseline row ("အရင်") used to sit under every price cell on every card,
@@ -1700,6 +1788,34 @@ export default function App() {
   useEffect(() => {
     leagueTeamsRef.current = leagueTeams;
   }, [leagueTeams]);
+  /**
+   * Clubs the Live scores page may filter by, taken from whatever the user has
+   * scanned. `compared` prefers the live comparison and falls back to the most
+   * recent saved one, so the chips still work after a reload (the comparison
+   * itself is not restored on startup, only the scans are).
+   */
+  const liveTeamFilterSets = useMemo<LiveTeamFilterSets>(() => {
+    // Only the Live Scores screen reads these sets. Building them scans every
+    // scanned club against the whole registry, so doing it while the reader is
+    // on the Scan Result sheet made every committed edit pay for a screen that
+    // is not even open.
+    if (activeTab !== "liveScores") {
+      return { local: [], online: [], compared: [] };
+    }
+    const comparedRows: ScannedTeamRow[] =
+      result?.matches?.length
+        ? result.matches.map((m) => ({ homeTeam: m.homeTeam, awayTeam: m.awayTeam }))
+        : (history[0]?.result?.matches ?? []).map((m) => ({
+            homeTeam: m.homeTeam,
+            awayTeam: m.awayTeam,
+          }));
+    return buildLiveTeamFilterSets({
+      local: localScanned,
+      online: onlineScanned,
+      compared: comparedRows,
+      registry: leagueTeams,
+    });
+  }, [activeTab, localScanned, onlineScanned, result, history, leagueTeams]);
   const teamOverridesRef = useRef<TeamOverride[]>([]);
   useEffect(() => {
     teamOverridesRef.current = teamOverrides;
@@ -3506,7 +3622,7 @@ export default function App() {
       // A scan often prints an alias ("Serie A"). Group under the registry's
       // canonical league so copied rows paste into the right Teams block
       // instead of creating a second, colliding league.
-      const matchedLeague = findMatchingLeague(league, leagueTeams);
+      const matchedLeague = findLeagueGroupCached(league, leagueTeams);
       const canonicalLeague = matchedLeague ? matchedLeague.league : league;
       [row.homeTeam, row.awayTeam].forEach((raw) => {
         const name = normalizeTeamKey(raw);
@@ -3617,9 +3733,119 @@ export default function App() {
     setTeamEditorOpen(true);
   };
 
+  /**
+   * Applies a name edit to the tables that are already on screen.
+   *
+   * The registry merge only reaches the *next* scan, so without this the sheet
+   * under the user's eyes kept the old spelling until they scanned again — the
+   * "it does not take effect immediately" complaint. Every visible list is
+   * rewritten here, including the baseline: leaving the old spelling in the
+   * baseline would make the next scan compare a renamed club against itself and
+   * report a brand-new fixture.
+   *
+   * Saved history is deliberately not rewritten. A history entry records what a
+   * scan actually found at that moment; editing it would erase the evidence.
+   */
+  const remapVisibleTables = (overrides: TeamOverride[]) => {
+    const remap = buildTeamOverrideRemap(overrides);
+    if (remap.size === 0) return;
+
+    const rewriteList = (list: ScannedMatch[]): ScannedMatch[] =>
+      list.map((row) => {
+        const homeTeam = remapTeamName(row.homeTeam, remap);
+        const awayTeam = remapTeamName(row.awayTeam, remap);
+        return homeTeam === row.homeTeam && awayTeam === row.awayTeam
+          ? row
+          : { ...row, homeTeam, awayTeam };
+      });
+
+    const rewriteFormat = <T extends { homeTeam: string; awayTeam: string }>(item: T): T => {
+      const homeTeam = remapTeamName(item.homeTeam, remap);
+      const awayTeam = remapTeamName(item.awayTeam, remap);
+      return homeTeam === item.homeTeam && awayTeam === item.awayTeam
+        ? item
+        : { ...item, homeTeam, awayTeam };
+    };
+
+    const nextLocal = rewriteList(localScanned);
+    const nextOnline = rewriteList(onlineScanned);
+    const localDirty = nextLocal.some((row, i) => row !== localScanned[i]);
+    const onlineDirty = nextOnline.some((row, i) => row !== onlineScanned[i]);
+
+    if (localDirty) {
+      setLocalScanned(nextLocal);
+      scheduleLocalStorageWrite("odds_local_scanned", JSON.stringify(nextLocal));
+    }
+    if (onlineDirty) {
+      setOnlineScanned(nextOnline);
+      scheduleLocalStorageWrite("odds_online_scanned", JSON.stringify(nextOnline));
+    }
+
+    if (localBaseline) {
+      const nextBase = rewriteList(localBaseline);
+      if (nextBase.some((row, i) => row !== localBaseline[i])) {
+        setLocalBaseline(nextBase);
+        safeSetLocalStorage("odds_local_baseline", JSON.stringify(nextBase));
+      }
+    }
+    if (onlineBaseline) {
+      const nextBase = rewriteList(onlineBaseline);
+      if (nextBase.some((row, i) => row !== onlineBaseline[i])) {
+        setOnlineBaseline(nextBase);
+        safeSetLocalStorage("odds_online_baseline", JSON.stringify(nextBase));
+      }
+    }
+
+    if (result) {
+      const nextMatches = result.matches.map(rewriteFormat);
+      if (nextMatches.some((row, i) => row !== result.matches[i])) {
+        setResult({ ...result, matches: nextMatches });
+      }
+    }
+  };
+
   const applyLocalOverride = (nextList: TeamOverride[]) => {
     setTeamOverrides(nextList);
     if (firebaseUid) writeCachedTeamOverrides(firebaseUid, nextList);
+    remapVisibleTables(nextList);
+  };
+
+  /**
+   * Photograph of every table an edit can rewrite.
+   *
+   * A save now closes the dialog straight away and writes to Firestore behind
+   * the user's back. If that write fails, the tables have to go back exactly as
+   * they were — and the remap is one-way, so the old rows cannot be recomputed
+   * from the new ones. Keeping a copy is what makes the rollback honest.
+   */
+  const captureTableSnapshot = () => ({
+    localScanned,
+    onlineScanned,
+    localBaseline,
+    onlineBaseline,
+    result,
+  });
+
+  const restoreTableSnapshot = (snap: ReturnType<typeof captureTableSnapshot>) => {
+    setLocalScanned(snap.localScanned);
+    setOnlineScanned(snap.onlineScanned);
+    setLocalBaseline(snap.localBaseline);
+    setOnlineBaseline(snap.onlineBaseline);
+    setResult(snap.result);
+    scheduleLocalStorageWrite("odds_local_scanned", JSON.stringify(snap.localScanned));
+    scheduleLocalStorageWrite("odds_online_scanned", JSON.stringify(snap.onlineScanned));
+    if (snap.localBaseline) {
+      safeSetLocalStorage("odds_local_baseline", JSON.stringify(snap.localBaseline));
+    }
+    if (snap.onlineBaseline) {
+      safeSetLocalStorage("odds_online_baseline", JSON.stringify(snap.onlineBaseline));
+    }
+  };
+
+  /** Briefly shows a toast; the timer for the previous one is left to expire. */
+  const flashToast = (message: string, ms = 2800) => {
+    setToastMsg(message);
+    setTimeout(() => setToastMsg(null), ms);
   };
 
   const handleSaveTeamOverride = async (payload: {
@@ -3639,6 +3865,36 @@ export default function App() {
     }
     setTeamEditorSaving(true);
     setTeamEditorError(null);
+
+    // Write the optimistic entry first and let Firestore catch up. The dialog
+    // used to stay open behind a spinner for two round-trips, which is what made
+    // saving feel slow: the answer was already known locally.
+    const optimistic: TeamOverride = {
+      id: payload.overrideId || buildTeamOverrideId(payload.league, payload.teamName),
+      ownerId: firebaseUid,
+      action: "upsert",
+      league: payload.league,
+      teamName: payload.teamName,
+      originalName: payload.originalName,
+      aliases: payload.aliases,
+      updatedAtMs: Date.now(),
+    };
+    const previousOverrides = teamOverrides;
+    const previousTables = captureTableSnapshot();
+
+    applyLocalOverride([
+      ...previousOverrides.filter((item) => item.id !== optimistic.id),
+      optimistic,
+    ]);
+    setTeamEditorOpen(false);
+    setTeamEditorSaving(false);
+    flashToast(
+      language === "mm"
+        ? `"${payload.teamName}" ကို သိမ်းနေသည်…`
+        : `Saving "${payload.teamName}"…`,
+      6000
+    );
+
     try {
       const saved = await saveTeamOverride(
         firebaseUid,
@@ -3651,20 +3907,30 @@ export default function App() {
         },
         payload.overrideId
       );
-      const next = [...teamOverrides.filter((item) => item.id !== saved.id), saved];
-      applyLocalOverride(next);
-      setTeamEditorOpen(false);
-      setToastMsg(
+      // The server may hand back a different document id than the provisional
+      // one, so the optimistic entry is replaced rather than merged.
+      applyLocalOverride([
+        ...previousOverrides.filter((item) => item.id !== saved.id && item.id !== optimistic.id),
+        saved,
+      ]);
+      flashToast(
         language === "mm"
           ? `"${saved.teamName}" ကို သိမ်းပြီးပါပြီ (ဖုန်း/PC sync ပြီး)`
           : `Saved "${saved.teamName}" (synced)`
       );
-      setTimeout(() => setToastMsg(null), 2800);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setTeamEditorError(msg);
-    } finally {
-      setTeamEditorSaving(false);
+      // Nothing reached Firestore, so the screen must not keep claiming it did.
+      setTeamOverrides(previousOverrides);
+      if (firebaseUid) writeCachedTeamOverrides(firebaseUid, previousOverrides);
+      restoreTableSnapshot(previousTables);
+      flashToast(
+        language === "mm"
+          ? "မသိမ်းနိုင်ပါ — ပြောင်းလဲမှုကို ပြန်ဖျက်လိုက်ပါပြီ"
+          : "Could not save — the change was rolled back",
+        4000
+      );
+      setTeamEditorError(err instanceof Error ? err.message : String(err));
+      setTeamEditorOpen(true);
     }
   };
 
@@ -3677,19 +3943,49 @@ export default function App() {
     if (!firebaseUid) return;
     setTeamEditorSaving(true);
     setTeamEditorError(null);
-    try {
-      const baseIdx = findLeagueGroupIndex(baseLeagueTeams, payload.league);
-      const baseName = payload.originalName || payload.teamName;
-      const inBase =
-        baseIdx >= 0 &&
-        baseLeagueTeams[baseIdx].teams.some((t) => teamKey(t.name) === teamKey(baseName));
 
+    const baseIdx = findLeagueGroupIndex(baseLeagueTeams, payload.league);
+    const baseName = payload.originalName || payload.teamName;
+    const inBase =
+      baseIdx >= 0 &&
+      baseLeagueTeams[baseIdx].teams.some((t) => teamKey(t.name) === teamKey(baseName));
+    const docId = payload.overrideId || buildTeamOverrideId(payload.league, baseName);
+
+    // Same reasoning as saving: the list this UI shows is already decided, so
+    // closing first and writing afterwards is what the user expects.
+    const previousOverrides = teamOverrides;
+    const previousTables = captureTableSnapshot();
+
+    if (!inBase && payload.overrideId) {
+      applyLocalOverride(previousOverrides.filter((item) => item.id !== payload.overrideId));
+    } else {
+      applyLocalOverride([
+        ...previousOverrides.filter((item) => item.id !== docId),
+        {
+          id: docId,
+          ownerId: firebaseUid,
+          action: "delete",
+          league: payload.league,
+          teamName: baseName,
+          originalName: payload.originalName,
+          aliases: [],
+          updatedAtMs: Date.now(),
+        },
+      ]);
+    }
+    setTeamEditorOpen(false);
+    setTeamEditorSaving(false);
+    flashToast(
+      language === "mm"
+        ? `"${payload.teamName}" ကို ဖယ်ရှားနေသည်…`
+        : `Removing "${payload.teamName}"…`,
+      6000
+    );
+
+    try {
       if (!inBase && payload.overrideId) {
         await removeTeamOverride(firebaseUid, payload.overrideId);
-        applyLocalOverride(teamOverrides.filter((item) => item.id !== payload.overrideId));
       } else {
-        const docId =
-          payload.overrideId || buildTeamOverrideId(payload.league, baseName);
         const saved = await saveTeamOverride(
           firebaseUid,
           {
@@ -3701,20 +3997,28 @@ export default function App() {
           },
           docId
         );
-        applyLocalOverride([...teamOverrides.filter((item) => item.id !== saved.id), saved]);
+        applyLocalOverride([
+          ...previousOverrides.filter((item) => item.id !== saved.id && item.id !== docId),
+          saved,
+        ]);
       }
-      setTeamEditorOpen(false);
-      setToastMsg(
+      flashToast(
         language === "mm"
           ? `"${payload.teamName}" ကို ဖယ်ရှားပြီးပါပြီ`
           : `Removed "${payload.teamName}"`
       );
-      setTimeout(() => setToastMsg(null), 2800);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setTeamEditorError(msg);
-    } finally {
-      setTeamEditorSaving(false);
+      setTeamOverrides(previousOverrides);
+      if (firebaseUid) writeCachedTeamOverrides(firebaseUid, previousOverrides);
+      restoreTableSnapshot(previousTables);
+      flashToast(
+        language === "mm"
+          ? "မဖယ်ရှားနိုင်ပါ — ပြောင်းလဲမှုကို ပြန်ဖျက်လိုက်ပါပြီ"
+          : "Could not remove — the change was rolled back",
+        4000
+      );
+      setTeamEditorError(err instanceof Error ? err.message : String(err));
+      setTeamEditorOpen(true);
     }
   };
 
@@ -3722,21 +4026,33 @@ export default function App() {
     if (!firebaseUid) return;
     setTeamEditorSaving(true);
     setTeamEditorError(null);
+
+    const previousOverrides = teamOverrides;
+    const previousTables = captureTableSnapshot();
+
+    applyLocalOverride(previousOverrides.filter((item) => item.id !== overrideId));
+    setTeamEditorOpen(false);
+    setTeamEditorSaving(false);
+    flashToast(language === "mm" ? "မူလအတိုင်း ပြန်ထားနေသည်…" : "Restoring…", 6000);
+
     try {
       await removeTeamOverride(firebaseUid, overrideId);
-      applyLocalOverride(teamOverrides.filter((item) => item.id !== overrideId));
-      setTeamEditorOpen(false);
-      setToastMsg(
-        language === "mm"
-          ? "မူလစာရင်းအတိုင်း ပြန်ထားပြီးပါပြီ"
-          : "Restored base registry entry"
+      flashToast(
+        language === "mm" ? "မူလစာရင်းအတိုင်း ပြန်ထားပြီးပါပြီ" : "Restored base registry entry",
+        2600
       );
-      setTimeout(() => setToastMsg(null), 2600);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setTeamEditorError(msg);
-    } finally {
-      setTeamEditorSaving(false);
+      setTeamOverrides(previousOverrides);
+      writeCachedTeamOverrides(firebaseUid, previousOverrides);
+      restoreTableSnapshot(previousTables);
+      flashToast(
+        language === "mm"
+          ? "မပြန်ထားနိုင်ပါ — ပြောင်းလဲမှုကို ပြန်ဖျက်လိုက်ပါပြီ"
+          : "Could not restore — the change was rolled back",
+        4000
+      );
+      setTeamEditorError(err instanceof Error ? err.message : String(err));
+      setTeamEditorOpen(true);
     }
   };
 
@@ -4693,6 +5009,31 @@ export default function App() {
   };
 
   const currentScannedList = scanSubTab === "local" ? localScanned : onlineScanned;
+
+  /**
+   * The Live column is the expensive part of this table: every row is paired
+   * against the whole matchday, and the pairing used to re-run on *every*
+   * keystroke while a team name was being edited. Backspacing one character
+   * therefore blocked the input until the whole day had been scanned again,
+   * which read as the entire sheet going slow the moment Edit was pressed.
+   *
+   * The link now runs against a settled copy of the list: while typing, the
+   * scores already on screen stay (dimmed), and exactly one recompute happens
+   * shortly after the last keystroke. Outside Edit Mode nothing changes.
+   */
+  const [liveSettledList, setLiveSettledList] = useState<ScannedMatch[]>(currentScannedList);
+  useEffect(() => {
+    if (liveSettledList === currentScannedList) return;
+    if (!isEditMode) {
+      setLiveSettledList(currentScannedList);
+      return;
+    }
+    const timer = setTimeout(() => setLiveSettledList(currentScannedList), 350);
+    return () => clearTimeout(timer);
+  }, [currentScannedList, isEditMode, liveSettledList]);
+  /** True while the scores shown belong to the previous edit. */
+  const liveScoresPending = liveSettledList !== currentScannedList;
+
   const currentReferenceImages = scanSubTab === "local" ? localImages : onlineImages;
   const safeRefImageIdx = Math.min(refImageIdx, Math.max(0, currentReferenceImages.length - 1));
   const currentReferenceImage = currentReferenceImages[safeRefImageIdx] ?? null;
@@ -4713,12 +5054,12 @@ export default function App() {
         reasons: new Map<number, "registry" | "no-fixture" | "ambiguous">(),
       };
     return linkScannedFixtures({
-      rows: currentScannedList,
+      rows: liveSettledList,
       registry: leagueTeams,
       fixtures: liveDay.matches,
       leagues: liveDay.leagues,
     });
-  }, [liveDay, currentScannedList, leagueTeams]);
+  }, [liveDay, liveSettledList, leagueTeams]);
 
   /**
    * A dash in the Live column is honest but silent. When the reader asks it why,
@@ -5293,7 +5634,11 @@ export default function App() {
           }`}
         >
           {toastMsg && (
-            <div className={`fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] right-4 md:bottom-6 md:right-6 z-50 rounded-xl px-4 py-3 text-sm font-medium shadow-lg border animate-fadeIn backdrop-blur-md ${isLight ? "bg-white/95 text-good border-emerald-300" : "bg-slate-900/95 border-emerald-500/40 text-good"}`}>
+            <div
+              role="status"
+              aria-live="polite"
+              className={`fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] right-4 md:bottom-6 md:right-6 z-50 rounded-xl px-4 py-3 text-sm font-medium shadow-lg border animate-fadeIn backdrop-blur-md ${isLight ? "bg-white/95 text-good border-emerald-300" : "bg-slate-900/95 border-emerald-500/40 text-good"}`}
+            >
               ✓ {toastMsg}
             </div>
           )}
@@ -5315,6 +5660,8 @@ export default function App() {
           />
           {error && (
             <div
+              role="alert"
+              aria-live="assertive"
               className={`rounded-2xl p-4 text-sm flex items-center justify-between gap-3 border ${
                 isLight
                   ? "bg-red-50 border-red-200 text-bad"
@@ -5353,6 +5700,28 @@ export default function App() {
             </div>
           )}
 
+          {/* One tab crashing must not blank the shell: the boundary below keeps
+              the sidebar and tab bar usable and clears on a tab switch. */}
+          <ErrorBoundary
+            label={
+              activeTab === "dashboard"
+                ? language === "mm" ? "ပင်မစာမျက်နှာ" : "Home"
+                : activeTab === "scan"
+                  ? language === "mm" ? "စကင်န်" : "Scan"
+                  : activeTab === "compare"
+                    ? language === "mm" ? "နှိုင်းယှဉ်ချက်" : "Compare"
+                    : activeTab === "liveScores"
+                      ? language === "mm" ? "တိုက်ရိုက်ရလဒ်" : "Live scores"
+                      : activeTab === "history"
+                        ? language === "mm" ? "မှတ်တမ်း" : "History"
+                        : activeTab === "teamNames"
+                          ? language === "mm" ? "အသင်းနာမည်များ" : "Team names"
+                          : language === "mm" ? "ဆက်တင်" : "Settings"
+            }
+            language={language}
+            isLight={isLight}
+            resetKey={activeTab}
+          >
           {/* TAB 1: DASHBOARD */}
           {activeTab === "dashboard" && (
             <div className="space-y-6 animate-fadeIn">
@@ -6562,6 +6931,7 @@ export default function App() {
                     </div>
 
                     {/* Desktop (xl and up): the fixed 8-column grid (avoids cramped sideways scrolling on tablets). */}
+                    {isWideLayout && (
                     <div className="hidden xl:block">
                     <div className="w-full overflow-x-auto">
                       <table className="w-full min-w-[940px] text-left text-sm border-collapse table-fixed">
@@ -7038,7 +7408,9 @@ export default function App() {
                                       }`}
                                     >
                                       <div
-                                        className={`mx-auto inline-flex max-w-full flex-col items-center rounded-lg px-1.5 py-1 ${
+                                        className={`mx-auto inline-flex max-w-full flex-col items-center rounded-lg px-1.5 py-1 transition-opacity ${
+                                          liveScoresPending ? "opacity-40" : ""
+                                        } ${
                                           liveHits.hits.get(globalIndex)?.fixture.status === "live"
                                             ? isLight
                                               ? "bg-red-50 ring-1 ring-red-200"
@@ -7080,13 +7452,14 @@ export default function App() {
                       </table>
                     </div>
                     </div>
+                    )}
 
                     {/* Phone & Tablet (below xl): Collapsible unified card per
                         league containing its header and matches divided by
                         crisp hairlines. In View Mode, Time + status sit on the
                         left rail and Live/Result scores align right alongside
                         the Home & Away team names. */}
-                    {(() => {
+                    {!isWideLayout && (() => {
                       const leagueGroups = Object.entries(groupByDefaultLeague(currentScannedList));
                       const allCollapsed =
                         leagueGroups.length > 0 &&
@@ -9574,7 +9947,11 @@ export default function App() {
 
           {activeTab === "liveScores" && (
             <div className="mx-auto max-w-3xl">
-              <LiveScores isLight={isLight} language={language} />
+              <LiveScores
+                isLight={isLight}
+                language={language}
+                teamFilterSets={liveTeamFilterSets}
+              />
             </div>
           )}
 
@@ -10563,6 +10940,7 @@ export default function App() {
               </div>
             </div>
           )}
+          </ErrorBoundary>
         </main>
       </div>
       {/* Mobile iPhone-style floating glass capsule Tab Bar */}

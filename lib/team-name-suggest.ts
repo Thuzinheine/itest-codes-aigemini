@@ -33,9 +33,98 @@ function normalizeKey(raw: string): string {
     .toLocaleLowerCase();
 }
 
+/**
+ * Membership sets for one scope — a single league group, or the whole registry.
+ *
+ * The scan table renders one name field per club, so a 47-row sheet mounts 94
+ * of them. Every keystroke re-renders all of them, and each one used to walk
+ * the entire registry looking for its own spelling: measured at 27 ms per
+ * keystroke with the league known and 64 ms when it was not, because an
+ * unknown league falls back to all 464 teams. Both numbers grow linearly with
+ * the registry, which is the wrong shape for a list that is meant to reach
+ * thousands of clubs.
+ *
+ * Sets answer the same question in constant time, so the cost stops depending
+ * on how many teams exist.
+ */
+type TeamLookup = {
+  /** Normalised canonical names and aliases. */
+  exact: Set<string>;
+  /** `comparisonSkeleton` of the same strings, for near-miss spellings. */
+  skeleton: Set<string>;
+};
+
+type RegistryLookup = {
+  /** Every group combined — the fallback when a row's league is unknown. */
+  all: TeamLookup;
+  /** One lookup per group object, so a scoped check touches only its league. */
+  perGroup: Map<NameFieldGroup, TeamLookup>;
+};
+
+function addToLookup(lookup: TeamLookup, team: NameFieldTeam): void {
+  const nameKey = normalizeKey(team.name);
+  if (nameKey) lookup.exact.add(nameKey);
+  const nameSkel = comparisonSkeleton(team.name);
+  if (nameSkel.length >= 2) lookup.skeleton.add(nameSkel);
+  for (const alias of team.aliases || []) {
+    const aliasKey = normalizeKey(alias);
+    if (aliasKey) lookup.exact.add(aliasKey);
+    const aliasSkel = comparisonSkeleton(alias);
+    if (aliasSkel.length >= 2) lookup.skeleton.add(aliasSkel);
+  }
+}
+
+/**
+ * Cached by the identity of the groups array. `App` holds the merged registry in
+ * a `useMemo`, so the same array survives every keystroke and the index is built
+ * once per registry change instead of once per render.
+ */
+const lookupCache = new WeakMap<NameFieldGroup[], RegistryLookup>();
+
+function getLookup(groups: NameFieldGroup[]): RegistryLookup {
+  const cached = lookupCache.get(groups);
+  if (cached) return cached;
+
+  const all: TeamLookup = { exact: new Set(), skeleton: new Set() };
+  const perGroup = new Map<NameFieldGroup, TeamLookup>();
+  for (const group of groups) {
+    const lookup: TeamLookup = { exact: new Set(), skeleton: new Set() };
+    for (const team of group.teams) {
+      addToLookup(lookup, team);
+      addToLookup(all, team);
+    }
+    perGroup.set(group, lookup);
+  }
+  const built: RegistryLookup = { all, perGroup };
+  lookupCache.set(groups, built);
+  return built;
+}
+
+/**
+ * `findMatchingLeague` is fuzzy (it tolerates a misspelled or abbreviated
+ * league header), so it is not something a plain map can replace. Its answer is
+ * cached per league label instead: the label of a row does not change while the
+ * user is typing a club name.
+ */
+const leagueCache = new WeakMap<NameFieldGroup[], Map<string, NameFieldGroup | null>>();
+
+function resolveLeagueGroup(groups: NameFieldGroup[], league: string): NameFieldGroup | null {
+  let byLabel = leagueCache.get(groups);
+  if (!byLabel) {
+    byLabel = new Map();
+    leagueCache.set(groups, byLabel);
+  }
+  const key = normalizeKey(league);
+  const cached = byLabel.get(key);
+  if (cached !== undefined) return cached;
+  const found = findMatchingLeague(league, groups) ?? null;
+  byLabel.set(key, found);
+  return found;
+}
+
 /** The teams a row's league limits the search to, or the whole registry. */
 function candidateGroups(groups: NameFieldGroup[], league: string): NameFieldGroup[] {
-  const scoped = findMatchingLeague(league, groups);
+  const scoped = resolveLeagueGroup(groups, league);
   if (scoped) return [scoped];
   // An unknown league header must not silently hide every team.
   return groups;
@@ -58,6 +147,10 @@ export function rankTeamSuggestions(
       .slice(0, MAX_SUGGESTIONS)
       .map((team) => ({ team, via: "browse" as const, score: 0 }));
   }
+
+  const cacheKey = `${league}\u0000${q}`;
+  const hit = suggestionCache.get(groups)?.get(cacheKey);
+  if (hit) return hit;
 
   const seen = new Set<string>();
   const out: Suggestion[] = [];
@@ -103,12 +196,30 @@ export function rankTeamSuggestions(
   out.sort(
     (a, b) => rank[a.via] - rank[b.via] || b.score - a.score || a.team.name.localeCompare(b.team.name)
   );
-  return out.slice(0, MAX_SUGGESTIONS);
+  const result = out.slice(0, MAX_SUGGESTIONS);
+
+  // One panel is open at a time, so a small map is enough. Keyed by the groups
+  // array identity: a registry edit produces a new array and every stale answer
+  // dies with it. Bounded because each keystroke of a search is a new key.
+  let store = suggestionCache.get(groups);
+  if (!store) {
+    store = new Map();
+    suggestionCache.set(groups, store);
+  }
+  if (store.size >= SUGGESTION_CACHE_MAX) store.clear();
+  store.set(`${league}\u0000${q}`, result);
+  return result;
 }
+
+const suggestionCache = new WeakMap<NameFieldGroup[], Map<string, Suggestion[]>>();
+const SUGGESTION_CACHE_MAX = 200;
 
 /**
  * Whether a spelling is already one the registry stores for this league.
  * Drives the dot beside the input: known / unknown / empty.
+ *
+ * Set lookups rather than a walk: this runs once per field per keystroke (94
+ * times on a 47-row sheet), so its shape matters more than its readability.
  */
 export function resolveNameStatus(
   name: string,
@@ -118,20 +229,13 @@ export function resolveNameStatus(
   const key = normalizeKey(name);
   if (!key) return "empty";
 
+  const registry = getLookup(groups);
+  const scopedGroup = resolveLeagueGroup(groups, league);
+  const lookup = scopedGroup ? registry.perGroup.get(scopedGroup) ?? registry.all : registry.all;
+
+  if (lookup.exact.has(key)) return "known";
   const skel = comparisonSkeleton(name);
-  for (const group of candidateGroups(groups, league)) {
-    for (const team of group.teams) {
-      if (normalizeKey(team.name) === key) return "known";
-      if ((team.aliases || []).some((alias) => normalizeKey(alias) === key)) return "known";
-      if (skel.length >= 2 && comparisonSkeleton(team.name) === skel) return "known";
-      if (
-        skel.length >= 2 &&
-        (team.aliases || []).some((alias) => comparisonSkeleton(alias) === skel)
-      ) {
-        return "known";
-      }
-    }
-  }
+  if (skel.length >= 2 && lookup.skeleton.has(skel)) return "known";
   return "unknown";
 }
 

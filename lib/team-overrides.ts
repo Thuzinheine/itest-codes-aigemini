@@ -118,6 +118,88 @@ export function findLeagueGroupIndex(leagues: LeagueTeamNamesLike[], rawLeague: 
 }
 
 /**
+ * Builds `spelling -> canonical name` from the user's own edits so a screen that
+ * is already on display can be corrected without waiting for the next scan.
+ *
+ * The registry merge only helps future scans: a table rendered before the edit
+ * keeps the old spelling until it is read again. This map is what lets the open
+ * screen catch up immediately.
+ *
+ * Only `upsert` overrides contribute. A `delete` means "stop correcting future
+ * scans", not "revert the table that is showing", and the original spelling it
+ * would have to restore is not recorded anywhere once the document is gone.
+ *
+ * Renames chain: `A -> B` followed by `B -> C` leaves both `A` and `B` pointing
+ * at `C`, which is what the merged registry ends up believing too.
+ */
+export function buildTeamOverrideRemap(overrides: TeamOverride[]): Map<string, string> {
+  const remap = new Map<string, string>();
+  if (!overrides || overrides.length === 0) return remap;
+
+  // Chronological order so a later edit for the same spelling wins, matching
+  // `mergeTeamRegistry`.
+  const sorted = [...overrides]
+    .filter((ov) => ov.action === "upsert")
+    .sort((a, b) => (a.updatedAtMs ?? 0) - (b.updatedAtMs ?? 0));
+
+  /** source key -> target key (one hop; chains are resolved afterwards). */
+  const hop = new Map<string, string>();
+  /** target key -> the spelling to display. */
+  const display = new Map<string, string>();
+
+  for (const ov of sorted) {
+    const canonical = normalizeRegistryText(ov.teamName);
+    const targetKey = registryKey(canonical);
+    if (!targetKey) continue;
+    display.set(targetKey, canonical);
+
+    // `originalName` is the spelling the sheet printed before the rename;
+    // `aliases` are the other spellings the user said mean the same club.
+    const sources = [
+      normalizeRegistryText(ov.originalName),
+      ...(ov.aliases ?? []).map((alias) => normalizeRegistryText(alias)),
+    ];
+    for (const source of sources) {
+      const sourceKey = registryKey(source);
+      if (!sourceKey || sourceKey === targetKey) continue;
+      hop.set(sourceKey, targetKey);
+    }
+  }
+
+  const resolve = (startKey: string): string => {
+    let key = startKey;
+    // Eight hops is far beyond any real edit chain; the cap only stops a
+    // pathological A -> B -> A pair from looping forever.
+    for (let depth = 0; depth < 8; depth += 1) {
+      const next = hop.get(key);
+      if (!next || next === key) break;
+      key = next;
+    }
+    return key;
+  };
+
+  for (const sourceKey of hop.keys()) {
+    const finalKey = resolve(sourceKey);
+    if (finalKey === sourceKey) continue;
+    const finalName = display.get(finalKey);
+    if (!finalName) continue;
+    remap.set(sourceKey, finalName);
+  }
+
+  return remap;
+}
+
+/**
+ * Rewrites one team name using a remap built by {@link buildTeamOverrideRemap}.
+ * A name the user never mentioned is returned byte-for-byte, so an unrelated
+ * club can never be dragged into an edit by a fuzzy match.
+ */
+export function remapTeamName(name: string, remap: Map<string, string>): string {
+  if (!name || remap.size === 0) return name;
+  return remap.get(registryKey(name)) ?? name;
+}
+
+/**
  * Pure merge of the bundled/server base registry with user-scoped Firestore overrides.
  * Applies overrides in chronological order (`updatedAtMs` ascending) so newer edits win.
  */

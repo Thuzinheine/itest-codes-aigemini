@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { RotateCcw, Save, Trash2, X } from "lucide-react";
 import { parseAliasesInput } from "../../lib/team-overrides.ts";
 
@@ -45,6 +45,8 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
   const [teamName, setTeamName] = useState("");
   const [aliasesText, setAliasesText] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const titleId = useId().replace(/:/g, "");
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open || !draft) return;
@@ -52,6 +54,52 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
     setTeamName(draft.teamName);
     setAliasesText(draft.aliasesText);
     setConfirmDelete(false);
+  }, [open, draft]);
+
+  /**
+   * Modal behaviour: focus starts in the first field, Tab stays inside the
+   * panel, Escape closes, and focus returns to whatever opened the dialog.
+   * Without this the editor could be tabbed away from into the page behind it.
+   */
+  useEffect(() => {
+    if (!open || !draft) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const panel = panelRef.current;
+    const focusables = () =>
+      Array.from(
+        panel?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        ) ?? []
+      ).filter((el) => el.offsetParent !== null);
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        props.onClose();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const items = focusables();
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      previousFocus?.focus();
+    };
+    // `props.onClose` is stable enough for this lifetime; re-running on every
+    // parent render would steal focus back to the first field.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, draft]);
 
   if (!open || !draft) return null;
@@ -74,16 +122,21 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
+      role="presentation"
       onClick={props.onClose}
     >
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         className={`w-full max-w-md rounded-2xl border p-5 shadow-2xl space-y-4 ${
           isLight ? "bg-white border-slate-200 text-slate-900" : "bg-slate-900 border-slate-700 text-slate-100"
         }`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-base font-bold">
+          <h3 id={titleId} className="text-base font-bold">
             {draft.mode === "add"
               ? language === "mm"
                 ? "အသင်းအသစ် ထည့်ရန်"

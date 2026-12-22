@@ -1,0 +1,319 @@
+# Data Schema — Field တစ်ခုချင်း အဓိပ္ပာယ်
+
+> ဒီဖိုင်က app ထဲ စီးဆင်းနေတဲ့ **data shape တစ်ခုချင်း** ကို ဖော်ပြထားသည်။
+> Field အမည်တူရင် type အမည်လည်း အတူတူပဲ — `lib/` က server/CLI/test အတွက်၊ `src/App.tsx` က UI အတွက် (တူညီသော်လည်း သီးခြား declare ထားသည်)။
+>
+> အားလုံး **string အဖြစ်သာ** သိမ်းသည် (ကြေးက "3 -50" ကဲ့သို့ စာသား)။ ဂဏန်းပြောင်းခြင်းကို `lib/odds-math.ts` ကသာ လုပ်သည်။
+
+---
+
+## ၁။ `ScannedMatchRow` — scan တစ်ကြောင်း
+
+အတိအကျ သတ်မှတ်ချက် — `lib/scan-utils.ts:7`
+UI အတွက် မိတ္တူ — `src/App.tsx:118` (`ScannedMatch`, `prevHomeOdds`/`prevOverOdds`/`prevUnderOdds`/`nameCheck`/`nameAltHome`/`nameAltAway` ပိုပါသည်)
+
+| Field | Type | မဖြစ်မနေ | အဓိပ္ပာယ် |
+|---|---|---|---|
+| `league` | string | ✅ (server) | ပြိုင်ပွဲအမည် — စာရွက်မှာ **time ကော်လံ** ပေါ်မှာ ပုံနှိပ်။ နောက်လိုင်းများသို့ ဆက်သယ်သည်။ UI တွင် optional |
+| `time` | string | ✅ | ပွဲချိန်။ Local: `"12:15"`။ Online: `"6:00 PM"` (ရက်စွဲ ဖြုတ်သည်) |
+| `homeTeam` | string | ✅ | ဘယ်ဘက်အသင်း — မြန်မာ/English ရိုက်ထားတိုင်း |
+| `awayTeam` | string | ✅ | ညာဘက်အသင်း |
+| `handicap` | string | ✅ | **Body 1 = Home ၏ Body ကြေး၊ အမြဲ**။ `"1 -70"`, `"= -60"`, `"3 ="`, `"2 -"` |
+| `homeOdds` | string | ✅ | Local မှာ **အမြဲ `""`**။ Online မှာ Body 1 နှင့် တူညီ (server က ဖြည့်သည်) |
+| `awayOdds` | string | ✅ | **Body 2 = Away ၏ Body ကြေး၊ အမြဲ** |
+| `homeHasArrow` | boolean | ✅ | `↑` က Home ဘက်ရှိ။ **`"↑"` သည် team cell ရှေ့မှာ** ပုံနှိပ် |
+| `awayHasArrow` | boolean | ✅ | `↑` က Away ဘက်ရှိ။ **`"↑"` သည် Body 2 ရှေ့မှာ** ပုံနှိပ် (အသင်းနာမည်ရှေ့ မဟုတ်) |
+| `arrowPicked` | boolean | ✅ | တစ်ဖက်ဖက် `↑` ရှိလျှင် `true` (scan သို့ user ရွေးချယ်မှု) |
+| `goalLine` | string | ✅ | **`G ↑` — ဘယ်ဘက်ဆုံးကော်လံ = ဂိုးပေါ် (Over)** |
+| `goalDown` | string | ✅ | **`G ↓` — ညာဘက်ဆုံးကော်လံ = ဂိုးအောက် (Under)**။ အကျဉ်းဆုံးကော်လံ — ကျော်လွဲလွယ်သည် |
+| `overOdds` | string | ✅ | Local: အမြဲ `""`။ Online: `goalLine` နှင့် တူ |
+| `underOdds` | string | ✅ | Local & Online နှစ်မျိုးလုံး **အမြဲ `""`** |
+| `prevHandicap` | string | ✅ | 5:30pm update မတိုင်မီ Body 1 — ခြစ်ထားသော အနက်ကြေး |
+| `prevAwayOdds` | string | ✅ | မတိုင်မီ Body 2 |
+| `prevGoalLine` | string | ✅ | မတိုင်မီ `G ↑` |
+| `prevGoalDown` | string | ✅ | မတိုင်မီ `G ↓` |
+| `prevHomeOdds` | string | UI သာ | Online အတွက် `prevHandicap` မိတ္တူ |
+| `prevOverOdds` / `prevUnderOdds` | string | UI သာ | Online အတွက် `prevGoalLine`/`prevGoalDown` မိတ္တူ |
+| `nameCheck` | `"ok"` \| `"diff"` \| `"unchecked"` | UI သာ | ဒုတိယဖတ်ရလဒ် — `diff` ဖြစ်ရင် အနီဖြင့် သတိပေး |
+| `nameAltHome` / `nameAltAway` | string | UI သာ | ဒုတိယဖတ်က မတူခဲ့ရင် သူမြင်တာ (user နှိုင်းယှဉ်ရန်) |
+
+### မဖြစ်မနေ လိုက်နာရမည့် စည်းမျဉ်း
+
+1. **`handicap`/`awayOdds` က `↑` နေရာနှင့် မသက်ဆိုင်** — Home/Away အလိုက် အမြဲ။
+2. **`goalLine`/`goalDown` က `↑` နှင့် မသက်ဆိုင်** — ကော်လံအတိုင်း အမြဲ။
+3. **`G ↑` ကို `G ↓` သို့ မကူးရ**၊ **Body 1 ကို Body 2 သို့ မကူးရ**။
+4. **ဗလာ ကော်လံ ကို `""`** — ဂဏန်း ခန့်မှန်း မဖြည့်ရ။
+5. **Key အားလုံး ပါရမည်** — key ချန်ထားတာ `""` ထက် ဆိုးသည်။
+
+### Local vs Online — ကွာဟချက်
+
+| | Local (ကြေးစာရွက်) | Online (screenshot) |
+|---|---|---|
+| `handicap` (Body 1) | နှစ်ဖက်လုံး ပုံနှိပ် | **Home က အပေါ်အသင်းမှသာ** |
+| `awayOdds` (Body 2) | နှစ်ဖက်လုံး ပုံနှိပ် | **Away က အပေါ်အသင်းမှသာ** |
+| `goalLine` (`G ↑`) | ဘယ်ဘက်ဆုံး Over ကြေး | Line 2 အလယ် Over/Under ကြေး |
+| `goalDown` (`G ↓`) | ညာဘက်ဆုံး Under ကြေး | **အမြဲ `""`** |
+| `overOdds` | `""` | `= goalLine` |
+| `underOdds` | `""` | `""` |
+| `prev*` | update ရှိရင် ပြည့် | **အမြဲ `""`** |
+
+> ဒါကြောင့် **Local နှင့် Online ကို ကော်လံတူ တစ်ဇယားအဖြစ် ရေးထားတာ** — compare လုပ်ရလွယ်ဖို့။
+
+---
+
+## ၂။ `/api/scan-sheet` — Request / Response
+
+**Request** (`server.ts:2503`)
+
+```jsonc
+{
+  "image": "data:image/webp;base64,...",  // သို့ text လိုသည် (တစ်ခုခု)
+  "text": "user မှတ်ချက် (≤20,000 chars, optional)",
+  "type": "local" | "online",             // မဖြစ်မနေ
+  "customApiKey": "...",                  // user ရဲ့ key (optional)
+  "apiProvider": "gemini" | "openrouter",
+  "scanMode": "fast" | "balanced" | "accurate",
+  "teamOverrides": [...]                  // per-user registry ထပ်ဆောင်း
+}
+```
+
+**ကန့်သတ်:** image ≤ 4.5 MB (data URL အပါး) · text ≤ 20,000 chars · JSON body ≤ 6 MB
+
+**Response**
+
+```jsonc
+{
+  "scannedMatches": [ /* ScannedMatchRow[] */ ],
+  "ocrText": "...",           // Step 1 က ဖတ်ထားတဲ့ စာသား (debug)
+  "pipeline": "cloud-vision" | "two-step-fast" | "two-step" | "single-pass",
+  "modelUsed": "...",
+  "fallbackNote": "...",      // model ကျော်ခဲ့ရင်
+  "teamNames": { ... }        // registry snap အချက်အလက်
+}
+```
+
+---
+
+## ၃။ `/api/compare-scanned` — Request / Response
+
+**Request** (`server.ts:3445`)
+
+```jsonc
+{
+  "localScanned": ScannedMatchRow[],   // ≤ 300 rows
+  "onlineScanned": ScannedMatchRow[],  // ≤ 300 rows
+  "customApiKey": "...",
+  "apiProvider": "gemini" | "openrouter",
+  "language": "mm" | "en",
+  "teamOverrides": [...]
+}
+```
+
+> Row တစ်ခုချင်းကို **field သတ်မှတ်ထားတာသာ** ယူသည် (`league`≤120, `time`≤40, team≤120, odds≤40) — client က ကျန်တာ ထည့်လို့ မရ။
+
+**Response — `ComparisonSummaryOutput`** (`lib/odds-math.ts:58`)
+
+```jsonc
+{
+  "summary": "မြန်မာ/English အနှစ်ချုပ် စာသား",
+  "matches": [ MatchComparisonItem ],
+  "stats": { "totalLocal": 0, "matched": 0, "unmatched": 0, "discrepant": 0, "aiMatchedCount": 0 }
+}
+```
+
+### `MatchComparisonItem` (`lib/odds-math.ts:38`)
+
+| Field | အဓိပ္ပာယ် |
+|---|---|
+| `id` | ထူးခြားသော key |
+| `time` / `homeTeam` / `awayTeam` | တွဲထားသော ပွဲ |
+| `local` / `online` | `OddsComparisonDetail` — handicap, homeOdds, awayOdds, goalLine, goalDown, overOdds, underOdds |
+| `status` | `"MATCHED"` \| `"UNMATCHED_ONLINE"` |
+| `hasDiscrepancy` | ကြေးကွာဟမှု ရှိ/မရှိ |
+| `discrepancyNote` | လူဖတ်ရလွယ်သော ရှင်းလင်းချက် |
+| `bodyGapWater` | Body ကွာဟချက် — **200-point/goal scale** (10 = 0.05 goal) |
+| `goalGapWater` | Goal ကွာဟချက် |
+| `bodyAdvantageSide` | `"local"` \| `"online"` \| `"even"` \| `"flip"` |
+| `bodyAdvantagePct` | အားသာချက် ရာခိုင်နှုန်း |
+| `bodyFavSide` | `"home"` \| `"away"` \| `"level"` — ကြေးအရ ဘယ်ဖက်ကို ပေးထားလဲ |
+| `goalAdvantageSide` / `goalAdvantagePct` | Goal အတွက် အလားတူ |
+| `matchMethod` | `"exact"` \| `"registry"` \| `"fuzzy"` \| `"ai"` \| `"unmatched"` — ဘယ်လို တွဲခဲ့လဲ |
+
+### ကြေးတွက်ချက် စကေးကန့် — အရေးကြီး
+
+**1 goal = 200 water points** (100% water = 0.5 goal line step)
+
+```
+"= -50"   → 0.25 goal
+"1 +50"   → 0.75 goal
+"1 ="     → 1.00 goal
+"= -100"  → 0.50 goal
+```
+
+`parseOddsLine()` → `{ raw, format, baseGoals, water, score200, sign }`
+`format`: `"myanmar"` \| `"asian"` (Asian: `"-0.75"`, `"0/0.5"`, `"2.5/3"`)
+
+> တွက်ချက်မှု **အားလုံး ကုဒ်ထဲမှာ deterministic** — LLM က ဂဏန်း မတွက်ရ။
+
+---
+
+## ၄။ Team-Names Registry — `data/team-names.json`
+
+`lib/team-names-types.ts`
+
+```ts
+type TeamNamesRegistry = {
+  schemaVersion: 1;
+  updatedAt: string;        // "YYYY-MM-DD"
+  leagues: LeagueTeamNames[];
+};
+
+type LeagueTeamNames = {
+  league: string;           // canonical: "England Premier League"
+  leagueAliases: string[];  // ["အင်္ဂလန် ပရီးမီးယားလိဂ်", "EPL"]
+  teams: TeamName[];
+};
+
+type TeamName = {
+  name: string;             // canonical English: "Arsenal"
+  aliases: string[];        // ["Arsenal FC", "အာဆင်နယ်", "ဂန်းနားများ"]
+};
+```
+
+### Normalization — နှိုင်းယှဉ်ချိန် အမြဲ run သည်
+
+```ts
+normalizeRegistryText(raw)  // NFC → zero-width ဖျက် → whitespace ချုံ့ → trim
+registryKey(raw)            // normalize → toLocaleLowerCase
+```
+
+> မြန်မာစာ ကုဒ်ပွိုင့် အစီအစဉ် ကွာခြားမှု (keyboard အလိုက်) ကို NFC + zero-width scrub က ဖြေရှင်းသည်။
+
+### Per-User Override — Firestore (`lib/team-overrides.ts`)
+
+```ts
+type TeamOverride = {
+  action?: "upsert" | "delete";
+  league: string;
+  teamName: string;
+  aliases: string[];
+};
+```
+
+- `buildTeamOverrideId(league, teamName)` — document id
+- `mergeTeamRegistry(base, overrides)` — base registry ပေါ် override ထပ်သည်
+- Firestore path: `users/{uid}/…` — **uid မရှိရင် override မရ**
+- Browser cache: `teamOverridesStore.readCachedTeamOverrides(uid)`
+
+---
+
+## ၅။ Live Scores — `lib/livescores.ts`
+
+| Type | Field အဓိက |
+|---|---|
+| `LiveScoresPayload` | `date`, `leagues[]`, `matches[]` |
+| `LiveLeague` | `id`, `name`, `country`, `logo`, `tier` |
+| `LiveMatch` | `id`, `home`, `away`, `status`, `minute`, `score`, `kickoff`, `leagueId` |
+| `LiveTeam` | `name`, `logo`, `color` |
+| `MatchStatus` | `"live"` \| `"scheduled"` \| `"finished"` \| `"other"` |
+
+**Upstream:** `https://prod-cdn-public-api.livescore.com/v1/api/app/date/soccer/{date}`
+
+- Logo base: `https://storage.lsmedia1.com/images/team/medium`
+- `leagueTier(country, name)` → `0` (top) \| `1` \| `2`
+- `filterLiveMatches()` — အသက်အရွယ် (`isNonSeniorFixture`) ဖြတ်သည်
+
+`src/lib/liveFixtureLink.ts` — scan row ↔ fixture တွဲခြင်း
+- `linkScannedFixtures()` → `LinkResult { hits[], unmatched[] }`
+- `matchMethod` ရဲ့ အလားတူ: exact → registry → fuzzy
+- `leaguesLikelySame(a, b)` — လိဂ်နာမည် နှိုင်းယှဉ်
+
+---
+
+## ၆။ `src/App.tsx` — localStorage Keys
+
+| Key | Value | အသုံး |
+|---|---|---|
+| `odds_app_settings` | JSON — provider, model, scanMode, language, theme | Settings |
+| `odds_app_secrets` | JSON — API keys (**"Remember" ရွေးမှ localStorage၊ မဟုတ်ရင် sessionStorage**) | Settings |
+| `odds_team_names_cache_v3` | JSON — registry + ETag | Registry cache |
+| `odds_team_names_v2` | JSON — legacy (cache မရှိရင် read) | Migration |
+| `odds_sidebar_collapsed` | `"1"` | Sidebar |
+| `odds_team_view_mode` | `"list"` \| `"grid"` | Team Names tab |
+| `odds_team_save_mode` | `"auto"` \| `"key"` \| `"open"` | Sheet save |
+| `odds_team_sheet_unlock_v1` | token (`u1.…`) | Sheet save (unlock) |
+| `odds_team_sheet_web_app_url` | URL | Apps Script |
+| `odds_google_spreadsheet_ref` | URL / id | Google Sheets |
+| `odds_saved_history_tables_v3` | JSON — `SavedHistoryItem[]` | History tab |
+| `odds_local_scanned` | JSON — `ScannedMatch[]` | Scan tab |
+| `odds_online_scanned` | JSON — `ScannedMatch[]` | Scan tab |
+| `odds_local_baseline` | JSON — `ScannedMatch[]` | Baseline (မူလကြေး) |
+| `odds_online_baseline` | JSON — `ScannedMatch[]` | Baseline |
+
+> **အရေးကြီး:** ကြေးဒေတာ (scan rows, comparison, baseline) က **browser ထဲသာ**။ Server/DB သို့ မပို့။ Firebase ကို **override + auth** အတွက်သာ သုံးသည်။
+
+### Storage helper
+
+```ts
+safeSetLocalStorage(key, value): boolean    // quota error ကို event ပစ်
+safeSetSessionStorage(key, value): boolean
+scheduleLocalStorageWrite(key, value, delay) // debounce 400ms
+flushScheduledStorageWrites()
+```
+
+Quota ပြည့်ရင် `odds-storage-error` event ကို window ပေါ် ပစ်သည် → UI toast။
+
+---
+
+## ၇။ `SavedHistoryItem`
+
+```ts
+{
+  id: string;
+  date: string;
+  summary: string;
+  count: number;
+  result: ComparisonResult;      // §3 တစ်ခုလုံး
+  localScanned: ScannedMatch[];  // ပြန်ဖွင့်ရန်
+  onlineScanned: ScannedMatch[];
+}
+```
+
+History backup/restore — `handleExportHistoryBackup()` / `handleImportHistoryBackup()`
+
+---
+
+## ၈။ Baseline — "မူလကြေး သိမ်းမည်"
+
+`lib/scan-utils.ts`
+
+```ts
+snapshotBaselineRows(rows)              // deep copy သိမ်း
+applyBaselineToScan(rows, baseline)     // scan အသစ်ပေါ် မူလကြေး တွဲ
+baselineRowKey(row)                     // league+time+teams
+splitPricePair(raw)                     // "~~old~~ new" → { current, prev }
+```
+
+**`~~` ပုံစံ:** Step 1 OCR က ကြေးနှစ်ခုကို `~~2 +60~~ 2 +80` (ခြစ်ထား → အသစ်) အနေဖြင့် ရေးသည်။ `splitPricePair()` က ခွဲပြီး `current` ကို `handicap`၊ `prev` ကို `prevHandicap` ထဲ ထည့်သည်။
+
+---
+
+## ၉။ Scan Mode Presets
+
+`lib/gemini-models.ts`
+
+```ts
+SCAN_MODE_PRESETS = {
+  fast:      { models: [lite → 3.6],          thinkingLevel: "minimal", runNameCheck: false },
+  balanced:  { models: [lite → 3.6 → 3.8],    thinkingLevel: "minimal", runNameCheck: true },
+  accurate:  { models: [3.8 → 3.6 → lite],    thinkingLevel: "medium",  runNameCheck: true }
+}
+```
+
+| Preset | Step 1 budget | အသုံး |
+|---|---|---|
+| `fast` | 58% (≤26s) | ရှင်းသောပုံ |
+| `balanced` | 58% (≤26s) | နေ့စဉ် |
+| `accurate` | 72% (≤34s) | မှုန်သောပုံ |
+
+`RETIRED_GEMINI_MODEL_RE = /^gemini-2\.5(?:-|$)|^gemini-4-argon$/i` — ဟာင်းပြီး model ကို အလိုအလျောက် ဖြုတ်။

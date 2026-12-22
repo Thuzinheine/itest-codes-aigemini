@@ -58,22 +58,47 @@ const CLUB_STOP_WORDS = new Set([
   "the",
 ]);
 
+/**
+ * `liveNameKey` normalises a string five regex passes deep, and the live link
+ * calls it from inside a loop over every fixture for every row. The same club
+ * name is normalised thousands of times per keystroke, so the result is cached
+ * on identity of the input string: club names are stable string values, and the
+ * cache is bounded so a stream of typed characters cannot grow it forever.
+ */
+const NAME_KEY_CACHE = new Map<string, string>();
+const NAME_KEY_CACHE_MAX = 5000;
+
 /** Lower-case comparison key: no zero-width chars, punctuation or extra spaces. */
 export function liveNameKey(raw?: string): string {
-  return String(raw ?? "")
+  const input = String(raw ?? "");
+  if (!input) return "";
+  const cached = NAME_KEY_CACHE.get(input);
+  if (cached !== undefined) return cached;
+  const key = input
     .normalize("NFC")
     .toLowerCase()
     .replace(/[\u200B-\u200D\uFEFF]/g, "")
     .replace(/[.&'’\-_/,()]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+  if (NAME_KEY_CACHE.size >= NAME_KEY_CACHE_MAX) NAME_KEY_CACHE.clear();
+  NAME_KEY_CACHE.set(input, key);
+  return key;
 }
+
+const NAME_TOKENS_CACHE = new Map<string, string[]>();
 
 /** Meaningful words of a club name: FC/AFC and 1–2 letter words dropped. */
 export function liveNameTokens(raw?: string): string[] {
-  return liveNameKey(raw)
+  const input = String(raw ?? "");
+  const cached = NAME_TOKENS_CACHE.get(input);
+  if (cached) return cached;
+  const tokens = liveNameKey(input)
     .split(" ")
     .filter((token) => token.length >= 3 && !CLUB_STOP_WORDS.has(token));
+  if (NAME_TOKENS_CACHE.size >= NAME_KEY_CACHE_MAX) NAME_TOKENS_CACHE.clear();
+  NAME_TOKENS_CACHE.set(input, tokens);
+  return tokens;
 }
 
 /** Consonant skeleton of a Burmese name (combining marks removed). */
@@ -110,9 +135,24 @@ function similarity(a: string, b: string): number {
  * all aliases. Falls back to the closest consonant-skeleton match (>= 0.78 and
  * 0.05 ahead of the runner-up) for a misread scanned name.
  */
+const REGISTRY_ENTRIES_CACHE = new WeakMap<FilterRegistryLeague[], Map<string, string[]>>();
+const REGISTRY_ENTRIES_CACHE_MAX = 2000;
+
 function registryEntriesFor(raw: string, registry: FilterRegistryLeague[]): string[] {
   const key = liveNameKey(raw);
   if (!key) return [];
+  // The Live Scores screen rebuilds its filter sets whenever a scanned row is
+  // committed, and this walks every registry club with a DP similarity each
+  // time. The answer only depends on the registry and the spelling, so it is
+  // kept per registry instance.
+  let byName = REGISTRY_ENTRIES_CACHE.get(registry);
+  if (!byName) {
+    byName = new Map();
+    REGISTRY_ENTRIES_CACHE.set(registry, byName);
+  }
+  const cached = byName.get(key);
+  if (cached) return cached;
+
   let best: string[] = [];
   let bestScore = 0;
   let secondScore = 0;
@@ -123,7 +163,11 @@ function registryEntriesFor(raw: string, registry: FilterRegistryLeague[]): stri
         team.name,
         ...(Array.isArray(team.aliases) ? team.aliases.map(String) : []),
       ].filter(Boolean);
-      if (names.some((name) => liveNameKey(name) === key)) return names;
+      if (names.some((name) => liveNameKey(name) === key)) {
+        if (byName.size >= REGISTRY_ENTRIES_CACHE_MAX) byName.clear();
+        byName.set(key, names);
+        return names;
+      }
       let score = 0;
       for (const name of names) {
         const value = similarity(raw, name);
@@ -138,7 +182,10 @@ function registryEntriesFor(raw: string, registry: FilterRegistryLeague[]): stri
       }
     }
   }
-  return bestScore >= 0.78 && bestScore - secondScore >= 0.05 ? best : [];
+  const result = bestScore >= 0.78 && bestScore - secondScore >= 0.05 ? best : [];
+  if (byName.size >= REGISTRY_ENTRIES_CACHE_MAX) byName.clear();
+  byName.set(key, result);
+  return result;
 }
 
 /**

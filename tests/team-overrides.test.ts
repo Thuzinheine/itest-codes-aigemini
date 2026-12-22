@@ -2,9 +2,11 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   buildTeamOverrideId,
+  buildTeamOverrideRemap,
   mergeTeamRegistry,
   normalizeTeamOverrideInput,
   parseAliasesInput,
+  remapTeamName,
   type TeamOverride,
 } from "../lib/team-overrides.ts";
 import type { LeagueTeamNames } from "../lib/team-names-types.ts";
@@ -197,5 +199,89 @@ describe("team-overrides", () => {
     ]);
     assert.equal(merged[0].teams[0].name, "ဟူးစီးတီး");
     assert.deepEqual(merged[0].teams[0].aliases, ["Hull City", "Hull"]);
+  });
+});
+
+describe("buildTeamOverrideRemap", () => {
+  const upsert = (
+    teamName: string,
+    originalName: string,
+    aliases: string[] = [],
+    updatedAtMs = 100
+  ): TeamOverride => ({
+    id: `ov_${teamName}`,
+    ownerId: "u1",
+    action: "upsert",
+    league: "England Premier League",
+    teamName,
+    originalName,
+    aliases,
+    updatedAtMs,
+  });
+
+  it("maps the original spelling and every alias to the new name", () => {
+    const remap = buildTeamOverrideRemap([
+      upsert("ဟူးစီးတီး", "ဟားလ်စီးတီး", ["Hull City", "Hull"]),
+    ]);
+
+    assert.equal(remapTeamName("ဟားလ်စီးတီး", remap), "ဟူးစီးတီး");
+    assert.equal(remapTeamName("Hull City", remap), "ဟူးစီးတီး");
+    assert.equal(remapTeamName("hull", remap), "ဟူးစီးတီး");
+    // The canonical spelling maps to itself, which is harmless.
+    assert.equal(remapTeamName("ဟူးစီးတီး", remap), "ဟူးစီးတီး");
+  });
+
+  it("leaves clubs the user never mentioned untouched", () => {
+    const remap = buildTeamOverrideRemap([upsert("ဟူးစီးတီး", "ဟားလ်စီးတီး")]);
+    assert.equal(remapTeamName("ချဲလ်ဆီး", remap), "ချဲလ်ဆီး");
+    assert.equal(remapTeamName("Chelsea", remap), "Chelsea");
+    assert.equal(remapTeamName("", remap), "");
+  });
+
+  it("ignores deletes, because a delete only stops future corrections", () => {
+    const remap = buildTeamOverrideRemap([
+      {
+        id: "ov_del",
+        ownerId: "u1",
+        action: "delete",
+        league: "England Premier League",
+        teamName: "ချဲလ်ဆီး",
+        originalName: "ချဲလ်စီး",
+        aliases: [],
+        updatedAtMs: 100,
+      },
+    ]);
+    assert.equal(remap.size, 0);
+    assert.equal(remapTeamName("ချဲလ်စီး", remap), "ချဲလ်စီး");
+  });
+
+  it("follows a rename chain to its latest target", () => {
+    const remap = buildTeamOverrideRemap([
+      upsert("အလယ်နာမည်", "ပထမနာမည်", [], 100),
+      upsert("နောက်ဆုံးနာမည်", "အလယ်နာမည်", [], 200),
+    ]);
+
+    assert.equal(remapTeamName("ပထမနာမည်", remap), "နောက်ဆုံးနာမည်");
+    assert.equal(remapTeamName("အလယ်နာမည်", remap), "နောက်ဆုံးနာမည်");
+  });
+
+  it("lets the newest edit win when two overrides claim the same spelling", () => {
+    const remap = buildTeamOverrideRemap([
+      upsert("အဟောင်း", "မူလ", [], 100),
+      upsert("အသစ်", "မူလ", [], 200),
+    ]);
+    assert.equal(remapTeamName("မူလ", remap), "အသစ်");
+  });
+
+  it("returns an empty map for no overrides", () => {
+    assert.equal(buildTeamOverrideRemap([]).size, 0);
+    assert.equal(remapTeamName("Arsenal", new Map()).length, "Arsenal".length);
+  });
+
+  it("normalises Myanmar code-point order before matching", () => {
+    // "ဒါ်ဘီ" and "ဒါဘီ" differ only by an OCR-stray asat; the registry key
+    // normalisation must still recognise them as the same club.
+    const remap = buildTeamOverrideRemap([upsert("ဒါဘီ", "ဒါ်ဘီ")]);
+    assert.equal(remapTeamName("ဒါ်ဘီ", remap), "ဒါဘီ");
   });
 });
