@@ -8562,6 +8562,14 @@ export default function App() {
                                         ? entryIdx === lastIdx
                                         : entryIdx >= entries.length - 2;
                                       const isLeftColTablet = entryIdx % 2 === 0;
+                                      /**
+                                       * A league with an odd number of matches left the
+                                       * last tablet cell empty, so a one-match league
+                                       * showed only its left half. The trailing card
+                                       * now spans both columns instead.
+                                       */
+                                      const isSpanningTabletCol =
+                                        hasOddCount && entryIdx === lastIdx;
 
                                       const oddsItems = [
                                         {
@@ -8639,9 +8647,13 @@ export default function App() {
                                         <div
                                           key={globalIndex}
                                           className={`px-3 py-2.5 flex flex-col gap-2 ${
+                                            isSpanningTabletCol ? "md:col-span-2" : ""
+                                          } ${
                                             !isLastOnPhone ? `border-b ${dividerColor}` : ""
                                           } ${isInLastTabletRow ? "md:border-b-0" : `md:border-b ${dividerColor}`} ${
-                                            isLeftColTablet ? `md:border-r ${dividerColor}` : ""
+                                            isLeftColTablet && !isSpanningTabletCol
+                                              ? `md:border-r ${dividerColor}`
+                                              : ""
                                           } ${isEditMode ? "py-3" : ""}`}
                                         >
                                           {isEditMode ? (
