@@ -3477,30 +3477,63 @@ export default function App() {
    * `searchHits` is how many entries matched — the caller uses it to tell
    * "no leagues at all" apart from "nothing matched this search".
    */
-  const teamSearchText = teamSearch.trim().toLowerCase();
+  const normSearch = (s: string) =>
+    normalizeTeamKey(s)
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .normalize("NFC")
+      .toLocaleLowerCase();
+  const compactSearch = (s: string) => normSearch(s).replace(/[\s\-_.'"/]+/g, "");
+  const teamSearchText = normSearch(teamSearch);
+  const teamSearchCompact = compactSearch(teamSearch);
+  const hintedSearchLeague = teamSearchText ? findMatchingLeague(teamSearch, leagueTeams) : null;
   const filteredLeagueGroups = (() => {
     const open = leagueTeams.filter((g) => leagueKey(g.league) === leagueKey(activeTeamLeague));
     const pool = activeTeamLeague ? open : leagueTeams;
-    if (!teamSearchText) return pool.map((g) => ({ league: g.league, teams: g.teams }));
+    if (!teamSearchText) {
+      return pool.map((g) => ({ league: g.league, teams: g.teams, leagueMatched: false }));
+    }
+    const extraAliasesByLeague = new Map<string, string[]>();
+    for (const [aliasKey, canonical] of Object.entries(leagueAliasesMap)) {
+      const targetKey = leagueKey(canonical);
+      const list = extraAliasesByLeague.get(targetKey) ?? [];
+      list.push(aliasKey);
+      extraAliasesByLeague.set(targetKey, list);
+    }
+    const matchesQuery = (candidate: string) => {
+      const n = normSearch(candidate);
+      if (n.includes(teamSearchText)) return true;
+      if (teamSearchCompact.length >= 2 && compactSearch(candidate).includes(teamSearchCompact)) {
+        return true;
+      }
+      return false;
+    };
     return pool
       .map((g) => {
+        const gKey = leagueKey(g.league);
+        const leagueCandidates = [
+          g.league,
+          ...(g.leagueAliases ?? []),
+          ...(extraAliasesByLeague.get(gKey) ?? []),
+        ];
         const leagueMatched =
-          g.league.toLowerCase().includes(teamSearchText) ||
-          Boolean(g.leagueAliases?.some((alias) => alias.toLowerCase().includes(teamSearchText)));
+          Boolean(hintedSearchLeague && leagueKey(hintedSearchLeague.league) === gKey) ||
+          leagueCandidates.some(matchesQuery);
         return {
           league: g.league,
+          leagueMatched,
           teams: leagueMatched
             ? g.teams
             : g.teams.filter(
                 (team) =>
-                  team.name.toLowerCase().includes(teamSearchText) ||
-                  team.aliases.some((alias) => alias.toLowerCase().includes(teamSearchText))
+                  matchesQuery(team.name) || team.aliases.some(matchesQuery)
               ),
         };
       })
-      .filter((g) => g.teams.length > 0);
+      .filter((g) => g.leagueMatched || g.teams.length > 0);
   })();
   const searchHitCount = filteredLeagueGroups.reduce((sum, g) => sum + g.teams.length, 0);
+  const matchedLeagueCount = filteredLeagueGroups.filter((g) => g.leagueMatched).length;
 
   /**
    * Rewrites scanned team names to the registry's spelling, inside each row's
@@ -4010,6 +4043,7 @@ export default function App() {
     originalName: string;
     aliases: string[];
     overrideId?: string;
+    previousLeague?: string;
   }) => {
     if (!firebaseUid) {
       setTeamEditorError(
@@ -4022,34 +4056,73 @@ export default function App() {
     setTeamEditorSaving(true);
     setTeamEditorError(null);
 
-    // Write the optimistic entry first and let Firestore catch up. The dialog
-    // used to stay open behind a spinner for two round-trips, which is what made
-    // saving feel slow: the answer was already known locally.
+    const prevLeague = payload.previousLeague?.trim() || "";
+    const movingLeague = Boolean(prevLeague && teamKey(prevLeague) !== teamKey(payload.league));
+    const oldBaseName = payload.originalName || payload.teamName;
+    const oldBaseIdx = movingLeague ? findLeagueGroupIndex(baseLeagueTeams, prevLeague) : -1;
+    const oldInBase =
+      movingLeague &&
+      oldBaseIdx >= 0 &&
+      baseLeagueTeams[oldBaseIdx].teams.some((t) => teamKey(t.name) === teamKey(oldBaseName));
+    const nowMs = Date.now();
+
+    // Write the optimistic entry first and let Firestore catch up. When moving a
+    // club to a different league, also clear the old slot so no duplicate stays behind.
+    const optimisticNewId = movingLeague
+      ? buildTeamOverrideId(payload.league, payload.teamName)
+      : payload.overrideId || buildTeamOverrideId(payload.league, payload.teamName);
     const optimistic: TeamOverride = {
-      id: payload.overrideId || buildTeamOverrideId(payload.league, payload.teamName),
+      id: optimisticNewId,
       ownerId: firebaseUid,
       action: "upsert",
       league: payload.league,
       teamName: payload.teamName,
-      originalName: payload.originalName,
+      originalName: movingLeague ? "" : payload.originalName,
       aliases: payload.aliases,
-      updatedAtMs: Date.now(),
+      updatedAtMs: nowMs,
     };
+    const oldDeleteId =
+      movingLeague && oldInBase
+        ? payload.overrideId || buildTeamOverrideId(prevLeague, oldBaseName)
+        : undefined;
+    const optimisticDelete: TeamOverride | null =
+      movingLeague && oldInBase && oldDeleteId
+        ? {
+            id: oldDeleteId,
+            ownerId: firebaseUid,
+            action: "delete",
+            league: prevLeague,
+            teamName: oldBaseName,
+            originalName: oldBaseName,
+            aliases: [],
+            updatedAtMs: nowMs - 1,
+          }
+        : null;
+
     const previousOverrides = teamOverrides;
     const previousTables = captureTableSnapshot();
 
     const matchedBadgeFile = findLeagueBadgeFile(payload.league);
     if (matchedBadgeFile) rememberLeagueBadge(payload.league, matchedBadgeFile);
 
-    applyLocalOverride([
-      ...previousOverrides.filter((item) => item.id !== optimistic.id),
+    const dropIds = new Set<string>([optimistic.id]);
+    if (movingLeague && payload.overrideId) dropIds.add(payload.overrideId);
+    if (optimisticDelete) dropIds.add(optimisticDelete.id);
+    const nextOptimisticList = [
+      ...previousOverrides.filter((item) => !dropIds.has(item.id)),
+      ...(optimisticDelete ? [optimisticDelete] : []),
       optimistic,
-    ]);
+    ];
+    applyLocalOverride(nextOptimisticList);
     setTeamEditorOpen(false);
     setTeamEditorSaving(false);
     flashToast(
       language === "mm"
-        ? `"${payload.teamName}" ကို သိမ်းနေသည်…`
+        ? movingLeague
+          ? `"${payload.teamName}" ကို "${payload.league}" သို့ ပြောင်းနေသည်…`
+          : `"${payload.teamName}" ကို သိမ်းနေသည်…`
+        : movingLeague
+        ? `Moving "${payload.teamName}" to "${payload.league}"…`
         : `Saving "${payload.teamName}"…`,
       6000
     );
@@ -4061,20 +4134,45 @@ export default function App() {
           action: "upsert",
           league: payload.league,
           teamName: payload.teamName,
-          originalName: payload.originalName,
+          originalName: movingLeague ? "" : payload.originalName,
           aliases: payload.aliases,
         },
-        payload.overrideId
+        movingLeague ? undefined : payload.overrideId
       );
-      // The server may hand back a different document id than the provisional
-      // one, so the optimistic entry is replaced rather than merged.
+      let savedDelete: TeamOverride | null = null;
+      if (movingLeague) {
+        if (oldInBase) {
+          savedDelete = await saveTeamOverride(
+            firebaseUid,
+            {
+              action: "delete",
+              league: prevLeague,
+              teamName: oldBaseName,
+              originalName: oldBaseName,
+              aliases: [],
+            },
+            oldDeleteId
+          );
+        } else if (payload.overrideId && payload.overrideId !== saved.id) {
+          await removeTeamOverride(firebaseUid, payload.overrideId);
+        }
+      }
+      const removeIds = new Set<string>([saved.id, optimistic.id]);
+      if (movingLeague && payload.overrideId) removeIds.add(payload.overrideId);
+      if (savedDelete) removeIds.add(savedDelete.id);
+      if (optimisticDelete) removeIds.add(optimisticDelete.id);
       applyLocalOverride([
-        ...previousOverrides.filter((item) => item.id !== saved.id && item.id !== optimistic.id),
+        ...previousOverrides.filter((item) => !removeIds.has(item.id)),
+        ...(savedDelete ? [savedDelete] : []),
         saved,
       ]);
       flashToast(
         language === "mm"
-          ? `"${saved.teamName}" ကို သိမ်းပြီးပါပြီ (ဖုန်း/PC sync ပြီး)`
+          ? movingLeague
+            ? `"${saved.teamName}" ကို "${saved.league}" သို့ ပြောင်းသိမ်းပြီးပါပြီ`
+            : `"${saved.teamName}" ကို သိမ်းပြီးပါပြီ (ဖုန်း/PC sync ပြီး)`
+          : movingLeague
+          ? `Moved "${saved.teamName}" to "${saved.league}"`
           : `Saved "${saved.teamName}" (synced)`
       );
     } catch (err) {
@@ -4091,6 +4189,84 @@ export default function App() {
       setTeamEditorError(err instanceof Error ? err.message : String(err));
       setTeamEditorOpen(true);
     }
+  };
+
+  const handleAutoFillTeamEditor = async (
+    league: string,
+    teamName: string
+  ): Promise<{ league: string; teamName: string; aliasesText: string }> => {
+    const providerToUse =
+      apiProvider === "openrouter"
+        ? "openrouter"
+        : teamProviderInfo?.serverOpenRouterConfigured && !geminiApiKey.trim()
+          ? "openrouter"
+          : apiProvider;
+    const keyForProvider = providerToUse === "openrouter" ? "" : geminiApiKey.trim();
+
+    const liveHints: Array<{ league: string; country?: string; teams: string[] }> = [];
+    if (liveDay) {
+      const leagueMeta = new Map<string, { name: string; country?: string }>();
+      for (const l of liveDay.leagues) leagueMeta.set(l.id, { name: l.name, country: l.country });
+      const teamsByLeague = new Map<string, Set<string>>();
+      for (const m of liveDay.matches) {
+        let bucket = teamsByLeague.get(m.leagueId);
+        if (!bucket) {
+          bucket = new Set<string>();
+          teamsByLeague.set(m.leagueId, bucket);
+        }
+        if (m.home?.name) bucket.add(m.home.name);
+        if (m.away?.name) bucket.add(m.away.name);
+      }
+      for (const [leagueId, teamSet] of teamsByLeague.entries()) {
+        if (liveHints.length >= 60) break;
+        const meta = leagueMeta.get(leagueId);
+        if (!meta?.name || teamSet.size === 0) continue;
+        liveHints.push({
+          league: meta.name,
+          country: meta.country,
+          teams: Array.from(teamSet).slice(0, 40),
+        });
+      }
+    }
+
+    const response = await apiFetch("/api/resolve-missing-teams", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        items: [{ league: league.trim(), teamName: teamName.trim() }],
+        liveHints,
+        apiProvider: providerToUse,
+        customApiKey: keyForProvider,
+        ...(providerToUse === "openrouter"
+          ? { openRouterEntries: serializeOpenRouterConnections(openRouterConnections) }
+          : {}),
+      }),
+    });
+    const { data, raw } = await readJson(response);
+    if (!response.ok || !data) throw new Error(data?.error || describeBadResponse(response, raw));
+    const entry = Array.isArray(data.teams) ? data.teams[0] : null;
+    if (!entry) {
+      throw new Error(
+        language === "mm"
+          ? "AI မှ အသင်းအချက်အလက် မရရှိပါ။"
+          : "The AI returned no suggestion for this team."
+      );
+    }
+    const nextLeague = String(entry.league || league).trim();
+    const nextBurmese = String(entry.burmese || teamName).trim();
+    const engName = String(entry.name || "").trim();
+    const rawAliases = Array.isArray(entry.aliases)
+      ? entry.aliases.map((a: unknown) => String(a || "").trim()).filter(Boolean)
+      : [];
+    const mergedAliases = parseAliasesInput(
+      [teamName, engName, ...rawAliases].filter(Boolean).join(", "),
+      nextBurmese
+    );
+    return {
+      league: nextLeague,
+      teamName: nextBurmese,
+      aliasesText: mergedAliases.join(", "),
+    };
   };
 
   const handleDeleteTeamOverride = async (payload: {
@@ -10675,7 +10851,9 @@ export default function App() {
                     value={teamSearch}
                     onChange={(e) => setTeamSearch(e.target.value)}
                     placeholder={
-                      language === "mm" ? "အသင်းနာမည် / alias ရှာရန်" : "Search team or alias"
+                      language === "mm"
+                        ? "လိဂ် / အသင်းနာမည် / alias ရှာရန်"
+                        : "Search league, team, or alias"
                     }
                     className={`w-full min-h-11 md:min-h-0 text-sm rounded-xl pl-9 pr-12 md:pr-9 py-2 border focus:outline-none focus:ring-1 focus:ring-focus ${
                       isLight
@@ -10743,10 +10921,40 @@ export default function App() {
 
               {/* ── League picker / breadcrumb ─────────────────────────── */}
               {!activeTeamLeague && teamSearchText && filteredLeagueGroups.length > 0 ? (
-                /* A search is running and no league is open: show the hits
-                   themselves, grouped per league, so the answer is one screen
-                   away instead of "pick a league, possibly the wrong one". */
+                /* A search is running and no league is open: show matched league
+                   chips when multiple leagues hit by name, plus grouped results. */
                 <div className="space-y-4">
+                  {matchedLeagueCount > 1 && (
+                    <div
+                      className={`flex flex-wrap items-center gap-2 rounded-2xl border p-3 ${
+                        isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"
+                      }`}
+                    >
+                      {filteredLeagueGroups
+                        .filter((g) => g.leagueMatched)
+                        .map((g) => (
+                          <button
+                            key={`lm-${g.league}`}
+                            type="button"
+                            onClick={() => setActiveTeamLeague(g.league)}
+                            className={`inline-flex items-center gap-1.5 rounded-btn border px-2.5 py-1.5 text-xs font-semibold transition ${
+                              isLight
+                                ? "border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100"
+                                : "border-slate-700 bg-slate-800/70 text-slate-200 hover:bg-slate-800"
+                            }`}
+                          >
+                            <LeagueBadge
+                              league={g.league}
+                              file={findLeagueBadgeFile(g.league)}
+                              size={16}
+                              isLight={isLight}
+                            />
+                            <span className="truncate max-w-[14rem]">{g.league}</span>
+                            <span className="font-mono text-[10px] opacity-60">{g.teams.length}</span>
+                          </button>
+                        ))}
+                    </div>
+                  )}
                   {filteredLeagueGroups.map((group) => (
                     <div
                       key={group.league}
@@ -10935,12 +11143,27 @@ export default function App() {
                           ? "ဤ League အတွက် အသင်းနာမည် မရှိသေးပါ။"
                           : "No team names in this league yet."}
                       </p>
-                    ) : filteredLeagueGroups[0]?.teams.length === 0 ? (
-                      <p className={`text-sm py-6 text-center ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                        {language === "mm"
-                          ? `"${teamSearch}" နှင့် ကိုက်ညီသော အသင်းနာမည် မတွေ့ပါ။`
-                          : `No team matches "${teamSearch}".`}
-                      </p>
+                    ) : filteredLeagueGroups.length === 0 || filteredLeagueGroups[0].teams.length === 0 ? (
+                      <div className="py-6 text-center space-y-2">
+                        <p className={`text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                          {language === "mm"
+                            ? `"${teamSearch}" နှင့် ကိုက်ညီသော အသင်းနာမည် မတွေ့ပါ။`
+                            : `No team matches "${teamSearch}".`}
+                        </p>
+                        {teamSearchText && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTeamLeague("")}
+                            className={`inline-flex items-center gap-1 rounded-btn border px-3 py-1.5 text-xs font-semibold transition ${
+                              isLight
+                                ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                                : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
+                            }`}
+                          >
+                            {language === "mm" ? "လိဂ်အားလုံးထဲ ရှာမည်" : "Search all leagues"}
+                          </button>
+                        )}
+                      </div>
                     ) : (
                       // List = one full-width row per team; Grid = tiles, two or
                       // three to a row, so a long roster is scanned by eye
@@ -12116,6 +12339,7 @@ export default function App() {
         onSave={(payload) => void handleSaveTeamOverride(payload)}
         onDelete={(payload) => void handleDeleteTeamOverride(payload)}
         onResetOverride={(id) => void handleResetTeamOverride(id)}
+        onAutoFill={handleAutoFillTeamEditor}
       />
 
       <MissingTeamsModal

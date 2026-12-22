@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { RotateCcw, Save, Trash2, X } from "lucide-react";
+import { RotateCcw, Save, Sparkles, Trash2, X } from "lucide-react";
 import { parseAliasesInput } from "../../lib/team-overrides.ts";
 
 export interface TeamEditorDraft {
@@ -29,6 +29,7 @@ interface TeamEditorModalProps {
     originalName: string;
     aliases: string[];
     overrideId?: string;
+    previousLeague?: string;
   }) => void;
   onDelete: (payload: {
     league: string;
@@ -37,6 +38,10 @@ interface TeamEditorModalProps {
     overrideId?: string;
   }) => void;
   onResetOverride?: (overrideId: string) => void;
+  onAutoFill?: (
+    league: string,
+    teamName: string
+  ) => Promise<{ league: string; teamName: string; aliasesText: string }>;
 }
 
 export function TeamEditorModal(props: TeamEditorModalProps) {
@@ -45,6 +50,8 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
   const [teamName, setTeamName] = useState("");
   const [aliasesText, setAliasesText] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
   const titleId = useId().replace(/:/g, "");
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -54,6 +61,8 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
     setTeamName(draft.teamName);
     setAliasesText(draft.aliasesText);
     setConfirmDelete(false);
+    setAiLoading(false);
+    setAiError(null);
   }, [open, draft]);
 
   /**
@@ -105,7 +114,33 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
   if (!open || !draft) return null;
 
   const previewAliases = parseAliasesInput(aliasesText, teamName);
-  const canSubmit = Boolean(league.trim() && teamName.trim() && !saving && signedIn);
+  const canSubmit = Boolean(league.trim() && teamName.trim() && !saving && !aiLoading && signedIn);
+  const leagueChangedInEdit =
+    draft.mode === "edit" &&
+    league.trim().normalize("NFC").toLocaleLowerCase() !==
+      draft.league.trim().normalize("NFC").toLocaleLowerCase();
+
+  const handleAutoFill = async () => {
+    if (!props.onAutoFill || !teamName.trim() || aiLoading || saving) return;
+    setAiLoading(true);
+    setAiError(null);
+    try {
+      const filled = await props.onAutoFill(league.trim(), teamName.trim());
+      if (filled.league) setLeague(filled.league);
+      if (filled.teamName) setTeamName(filled.teamName);
+      if (filled.aliasesText) setAliasesText(filled.aliasesText);
+    } catch (err) {
+      setAiError(
+        err instanceof Error
+          ? err.message
+          : language === "mm"
+          ? "AI ဖြင့် Eng/MM မထုတ်နိုင်ပါ။"
+          : "Could not auto-fill with AI."
+      );
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,6 +151,7 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
       originalName: draft.mode === "edit" ? draft.originalName : "",
       aliases: previewAliases,
       overrideId: draft.overrideId,
+      previousLeague: draft.mode === "edit" ? draft.league : undefined,
     });
   };
 
@@ -182,16 +218,39 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
 
         <form onSubmit={handleSubmit} className="space-y-3">
           <label className="block space-y-1">
-            <span className={`text-xs font-semibold ${isLight ? "text-slate-700" : "text-slate-300"}`}>
-              {language === "mm" ? "လိဂ်အမည်" : "League"}
-            </span>
+            <div className="flex items-center justify-between gap-2">
+              <span className={`text-xs font-semibold ${isLight ? "text-slate-700" : "text-slate-300"}`}>
+                {language === "mm" ? "လိဂ်အမည် (ရွေးနိုင်/ရိုက်ထည့်နိုင်)" : "League (pick or type new)"}
+              </span>
+              {props.onAutoFill && (
+                <button
+                  type="button"
+                  disabled={!teamName.trim() || aiLoading || saving}
+                  onClick={() => void handleAutoFill()}
+                  className={`inline-flex items-center gap-1 rounded-btn border px-2 py-0.5 text-[11px] font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed ${
+                    isLight
+                      ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                      : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
+                  }`}
+                >
+                  <Sparkles className={`w-3 h-3 ${aiLoading ? "animate-spin" : ""}`} />
+                  {aiLoading
+                    ? language === "mm"
+                      ? "ရှာနေသည်…"
+                      : "Filling…"
+                    : language === "mm"
+                    ? "AI Eng/MM ဖြည့်မည်"
+                    : "AI Fill Eng/MM"}
+                </button>
+              )}
+            </div>
             <input
               list="team-editor-leagues"
               value={league}
               onChange={(e) => setLeague(e.target.value)}
               maxLength={120}
-              disabled={draft.mode === "edit"}
-              placeholder={language === "mm" ? "ဥပမာ — England Premier League" : "e.g. England Premier League"}
+              disabled={saving || aiLoading}
+              placeholder={language === "mm" ? "ဥပမာ — Wales Premier League" : "e.g. Wales Premier League"}
               className={`w-full rounded-xl px-3 py-2 text-sm border focus:outline-none focus:ring-1 focus:ring-focus disabled:opacity-60 ${
                 isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"
               }`}
@@ -201,6 +260,14 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
                 <option key={l} value={l} />
               ))}
             </datalist>
+            {leagueChangedInEdit && (
+              <p className={`text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                {language === "mm"
+                  ? `သိမ်းပါက "${draft.league}" မှ "${league.trim() || "—"}" သို့ ပြောင်းရွှေ့ပေးပါမည်။`
+                  : `Saving will move this team from "${draft.league}" to "${league.trim() || "—"}".`}
+              </p>
+            )}
+            {aiError && <p className="text-[11px] text-bad break-words">{aiError}</p>}
           </label>
 
           <label className="block space-y-1">

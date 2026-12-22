@@ -174,9 +174,11 @@ const KNOWN_LEAGUE_HINTS: Array<{ pattern: RegExp; canonical: string }> = [
   { pattern: /ပိုလန်|ekstraklasa/i, canonical: "poland ekstraklasa" },
   { pattern: /အင်္ဂလန်.*ပရီးမီးယားလိဂ်|english\s*premier\s*league|\bepl\b/i, canonical: "england premier league" },
   { pattern: /အင်္ဂလန်.*ချန်ပီယံရှစ်|efl\s*championship/i, canonical: "england championship" },
-  // Generic fallbacks (only reached when no country word is present).
-  { pattern: /ပရီးမီးယားလိဂ်|premier\s*league/i, canonical: "england premier league" },
-  { pattern: /ချန်ပီယံရှစ်|championship/i, canonical: "england championship" },
+  // Generic fallbacks — anchored so they ONLY match bare competition names
+  // without another country/tier prefix (never swallow "Wales Premier League",
+  // "ဝေလ ပရီးမီးယားလိဂ်", "Premier League 2", "Scottish Championship", etc.).
+  { pattern: /^(?:ပရီးမီးယားလိဂ်|premier\s*league)$/i, canonical: "england premier league" },
+  { pattern: /^(?:ချန်ပီယံရှစ်|championship)$/i, canonical: "england championship" },
 ];
 
 export function findMatchingLeague<T extends { league: string; leagueAliases?: string[] }>(
