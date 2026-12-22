@@ -314,9 +314,8 @@
 
 :root {
   /* Safe-area insets as lengths, so JS-positioned popovers (the team-name
-     suggestion list) can keep clear of the notch and home indicator too. */
+     suggestion list) can keep clear of the notch too. */
   --safe-top: env(safe-area-inset-top, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
 }
@@ -330,9 +329,6 @@ body {
      default white behind the notch/status bar and on overscroll before React
      mounts its own background. `--app-bg` is set from the active theme. */
   background-color: var(--app-bg, #0b1320);
-  /* The app shell owns the full screen, so the page itself must never bounce:
-     an overscroll pull on iOS exposes the browser canvas under the notch. */
-  overscroll-behavior-y: none;
   /* Dynamic viewport height, so the shell matches what is actually visible
      while the mobile toolbar collapses/expands. */
   min-height: 100dvh;

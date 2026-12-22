@@ -942,7 +942,7 @@ export const LiveScores = memo(function LiveScores({
               <div
                 role="dialog"
                 aria-label={copy.filterTitle}
-                className={`absolute right-0 top-[calc(100%+0.5rem)] z-50 max-h-[calc(100dvh-8rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[min(20rem,calc(100vw-2rem))] origin-top-right animate-fadeIn overflow-y-auto overscroll-contain rounded-2xl border p-3 shadow-xl ${
+                className={`absolute right-0 top-[calc(100%+0.5rem)] z-50 max-h-[calc(100dvh-8rem-env(safe-area-inset-top))] w-[min(20rem,calc(100vw-2rem))] origin-top-right animate-fadeIn overflow-y-auto overscroll-contain rounded-2xl border p-3 shadow-xl ${
                   isLight
                     ? "border-slate-200 bg-white shadow-slate-900/10"
                     : "border-slate-800 bg-slate-900 shadow-black/40"

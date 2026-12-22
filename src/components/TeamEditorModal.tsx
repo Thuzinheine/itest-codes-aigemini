@@ -157,7 +157,7 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
 
   return (
     <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 py-3 backdrop-blur-[2px] pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 py-3 backdrop-blur-[2px] pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-4"
       role="presentation"
       onClick={props.onClose}
     >
@@ -166,7 +166,7 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`flex max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-md flex-col overflow-y-auto overscroll-contain rounded-2xl border p-5 shadow-xl space-y-4 ${
+        className={`flex max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] w-full max-w-md flex-col overflow-y-auto overscroll-contain rounded-2xl border p-5 shadow-xl space-y-4 ${
           isLight ? "bg-white border-slate-200 text-slate-900" : "bg-slate-900 border-slate-700 text-slate-100"
         }`}
         onClick={(e) => e.stopPropagation()}
