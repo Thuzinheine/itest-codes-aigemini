@@ -9970,9 +9970,249 @@ export default function App() {
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                {/* RIGHT COLUMN: Account + Preferences. First in DOM so phone/tablet
+                    shows the Account card at the very top; on desktop it takes the
+                    right column while the API card sits on the left. */}
+                <div className="lg:col-start-8 lg:col-span-5 space-y-5">
+                  {/* Account card */}
+                  <div
+                    className={`border rounded-2xl p-4 sm:p-5 shadow-xs space-y-3 ${
+                      isLight ? "bg-white border-slate-200" : "bg-slate-900/70 border-slate-800"
+                    }`}
+                  >
+                  <h3 className={`text-sm font-bold ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+                      {language === "mm" ? "အကောင့် အခြေအနေ" : "Account"}
+                    </h3>
+                    {googleAuthUser ? (
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="relative h-10 w-10 shrink-0">
+                            <span className="flex h-10 w-10 items-center justify-center rounded-full overflow-hidden border border-good/40 bg-good/10 text-sm font-bold text-good">
+                              {googleAuthUser.photoURL ? (
+                                <img
+                                  src={googleAuthUser.photoURL}
+                                  alt={googleAuthUser.displayName || "Google"}
+                                  referrerPolicy="no-referrer"
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <span>
+                                  {(googleAuthUser.displayName?.[0] || googleAuthUser.email?.[0] || "G").toUpperCase()}
+                                </span>
+                              )}
+                            </span>
+                            <span
+                              className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 bg-good ${
+                                isLight ? "border-white" : "border-slate-900"
+                              }`}
+                            />
+                          </span>
+                          <div className="min-w-0">
+                            <p className={`text-xs sm:text-sm font-bold truncate ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+                              {googleAuthUser.displayName || googleAuthUser.email?.split("@")[0] || "Google Account"}
+                            </p>
+                            {googleAuthUser.email && (
+                              <p className={`text-[11px] truncate ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                                {googleAuthUser.email}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={requestGoogleSignOut}
+                          className={`inline-flex h-11 lg:h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition ${
+                            isLight
+                              ? "border-slate-200 bg-white text-bad hover:bg-red-50"
+                              : "border-slate-700 bg-slate-900 text-bad hover:bg-red-500/10"
+                          }`}
+                        >
+                          <LogOut className="w-3.5 h-3.5" />
+                          <span>{language === "mm" ? "ထွက်မည်" : "Sign out"}</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <p className={`text-xs leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                          {language === "mm"
+                            ? "လက်ရှိ Guest အနေဖြင့် သုံးနေပါသည်။ Google Sheet သိမ်းရန် Sign in လုပ်ပါ။"
+                            : "Using guest mode. Sign in with Google to save sheets and sync team names."}
+                        </p>
+                        <GoogleSignInButton
+                          onClick={() => void handleGoogleSheetsSignIn()}
+                          disabled={googleAuthLoading}
+                          label={
+                            googleAuthLoading
+                              ? language === "mm" ? "ဝင်ရောက်နေသည်…" : "Signing in…"
+                              : language === "mm" ? "Google ဖြင့် ဝင်ရောက်ရန်" : "Sign in with Google"
+                          }
+                          className="w-full h-11 text-xs sm:text-sm font-semibold"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Preferences card */}
+                  <div
+                    className={`border rounded-2xl p-4 sm:p-6 space-y-5 shadow-xs ${
+                      isLight ? "bg-white border-slate-200" : "bg-slate-900/70 border-slate-800"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                          isLight ? "bg-slate-100 text-slate-700" : "bg-slate-800 text-slate-300"
+                        }`}
+                      >
+                        <Globe className="w-4 h-4" />
+                      </span>
+                      <div>
+                        <h3 className={`text-sm font-bold ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+                          {language === "mm" ? "အသုံးပြုမှု ပုံစံ" : "Preferences"}
+                        </h3>
+                        <p className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                          {language === "mm" ? "ချက်ချင်း သက်ရောက်ပါသည်" : "Applies immediately"}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Language: consistent 2-col segmented control */}
+                    <div className="space-y-2">
+                      <label className={`block text-xs font-semibold ${isLight ? "text-slate-600" : "text-slate-400"}`}>
+                        {t("languageLabel")}
+                      </label>
+                      <div
+                        className={`grid grid-cols-2 gap-1 rounded-xl p-1 border ${
+                          isLight ? "bg-slate-100 border-slate-200" : "bg-slate-950/70 border-slate-800"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => saveSettings({ language: "mm" })}
+                          className={`h-10 rounded-lg text-xs sm:text-sm font-semibold transition ${
+                            language === "mm"
+                              ? isLight
+                                ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
+                                : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
+                              : isLight
+                              ? "text-slate-600 hover:text-slate-900"
+                              : "text-slate-400 hover:text-slate-200"
+                          }`}
+                        >
+                          မြန်မာ
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => saveSettings({ language: "en" })}
+                          className={`h-10 rounded-lg text-xs sm:text-sm font-semibold transition ${
+                            language === "en"
+                              ? isLight
+                                ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
+                                : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
+                              : isLight
+                              ? "text-slate-600 hover:text-slate-900"
+                              : "text-slate-400 hover:text-slate-200"
+                          }`}
+                        >
+                          English
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Theme: consistent 2-col segmented control */}
+                    <div className="space-y-2">
+                      <label className={`block text-xs font-semibold ${isLight ? "text-slate-600" : "text-slate-400"}`}>
+                        {t("themeLabel")}
+                      </label>
+                      <div
+                        className={`grid grid-cols-2 gap-1 rounded-xl p-1 border ${
+                          isLight ? "bg-slate-100 border-slate-200" : "bg-slate-950/70 border-slate-800"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => saveSettings({ theme: "dark" })}
+                          className={`h-10 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition ${
+                            theme === "dark"
+                              ? isLight
+                                ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
+                                : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
+                              : isLight
+                              ? "text-slate-600 hover:text-slate-900"
+                              : "text-slate-400 hover:text-slate-200"
+                          }`}
+                        >
+                          <Moon className="w-3.5 h-3.5 shrink-0" />
+                          <span>Dark</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => saveSettings({ theme: "light" })}
+                          className={`h-10 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition ${
+                            theme === "light"
+                              ? isLight
+                                ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
+                                : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
+                              : isLight
+                              ? "text-slate-600 hover:text-slate-900"
+                              : "text-slate-400 hover:text-slate-200"
+                          }`}
+                        >
+                          <Sun className="w-3.5 h-3.5 shrink-0" />
+                          <span>Light</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Scan Mode: compact 3-col segmented control */}
+                    <div className="space-y-2">
+                      <label className={`flex items-center gap-1.5 text-xs font-semibold ${isLight ? "text-slate-600" : "text-slate-400"}`}>
+                        <Zap className="w-3.5 h-3.5 text-good" />
+                        {t("scanModeLabel")}
+                      </label>
+                      <div
+                        className={`grid grid-cols-3 gap-1 rounded-xl p-1 border ${
+                          isLight ? "bg-slate-100 border-slate-200" : "bg-slate-950/70 border-slate-800"
+                        }`}
+                      >
+                        {(
+                          [
+                            { key: "fast", label: t("scanModeFast") },
+                            { key: "balanced", label: t("scanModeBalanced") },
+                            { key: "accurate", label: t("scanModeAccurate") },
+                          ] as const
+                        ).map((option) => (
+                          <button
+                            key={option.key}
+                            type="button"
+                            onClick={() => saveSettings({ scanMode: option.key })}
+                            className={`h-10 px-1.5 rounded-lg text-xs font-semibold truncate transition ${
+                              scanMode === option.key
+                                ? isLight
+                                  ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
+                                  : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
+                                : isLight
+                                ? "text-slate-600 hover:text-slate-900"
+                                : "text-slate-400 hover:text-slate-200"
+                            }`}
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                      <p className={`text-[11px] leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                        {t("scanModeHelp")}
+                      </p>
+                      <p className={`text-[11px] leading-relaxed ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                        {apiProvider === "openrouter" ? t("scanModeModelsOpenRouter") : t("scanModeModels")}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
                 {/* LEFT COLUMN: AI API Provider & Keys */}
                 <div
-                  className={`lg:col-span-7 border rounded-2xl p-4 sm:p-6 space-y-5 shadow-xs ${
+                  className={`lg:col-start-1 lg:col-span-7 lg:row-start-1 border rounded-2xl p-4 sm:p-6 space-y-5 shadow-xs ${
                     isLight ? "bg-white border-slate-200" : "bg-slate-900/70 border-slate-800"
                   }`}
                 >
@@ -10697,244 +10937,6 @@ export default function App() {
                         {language === "mm" ? "OK (သိမ်းမည်)" : "OK (Save)"}
                       </button>
                     </div>
-                  </div>
-                </div>
-
-                {/* RIGHT COLUMN: Preferences & Account */}
-                <div className="lg:col-span-5 space-y-5">
-                  {/* Preferences Card */}
-                  <div
-                    className={`border rounded-2xl p-4 sm:p-6 space-y-5 shadow-xs ${
-                      isLight ? "bg-white border-slate-200" : "bg-slate-900/70 border-slate-800"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                          isLight ? "bg-slate-100 text-slate-700" : "bg-slate-800 text-slate-300"
-                        }`}
-                      >
-                        <Globe className="w-4 h-4" />
-                      </span>
-                      <div>
-                        <h3 className={`text-sm font-bold ${isLight ? "text-slate-900" : "text-slate-100"}`}>
-                          {language === "mm" ? "အသုံးပြုမှု ပုံစံ" : "Preferences"}
-                        </h3>
-                        <p className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                          {language === "mm" ? "ချက်ချင်း သက်ရောက်ပါသည်" : "Applies immediately"}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Language: consistent 2-col segmented control */}
-                    <div className="space-y-2">
-                      <label className={`block text-xs font-semibold ${isLight ? "text-slate-600" : "text-slate-400"}`}>
-                        {t("languageLabel")}
-                      </label>
-                      <div
-                        className={`grid grid-cols-2 gap-1 rounded-xl p-1 border ${
-                          isLight ? "bg-slate-100 border-slate-200" : "bg-slate-950/70 border-slate-800"
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => saveSettings({ language: "mm" })}
-                          className={`h-10 rounded-lg text-xs sm:text-sm font-semibold transition ${
-                            language === "mm"
-                              ? isLight
-                                ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
-                                : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
-                              : isLight
-                              ? "text-slate-600 hover:text-slate-900"
-                              : "text-slate-400 hover:text-slate-200"
-                          }`}
-                        >
-                          မြန်မာ
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => saveSettings({ language: "en" })}
-                          className={`h-10 rounded-lg text-xs sm:text-sm font-semibold transition ${
-                            language === "en"
-                              ? isLight
-                                ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
-                                : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
-                              : isLight
-                              ? "text-slate-600 hover:text-slate-900"
-                              : "text-slate-400 hover:text-slate-200"
-                          }`}
-                        >
-                          English
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Theme: consistent 2-col segmented control */}
-                    <div className="space-y-2">
-                      <label className={`block text-xs font-semibold ${isLight ? "text-slate-600" : "text-slate-400"}`}>
-                        {t("themeLabel")}
-                      </label>
-                      <div
-                        className={`grid grid-cols-2 gap-1 rounded-xl p-1 border ${
-                          isLight ? "bg-slate-100 border-slate-200" : "bg-slate-950/70 border-slate-800"
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => saveSettings({ theme: "dark" })}
-                          className={`h-10 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition ${
-                            theme === "dark"
-                              ? isLight
-                                ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
-                                : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
-                              : isLight
-                              ? "text-slate-600 hover:text-slate-900"
-                              : "text-slate-400 hover:text-slate-200"
-                          }`}
-                        >
-                          <Moon className="w-3.5 h-3.5 shrink-0" />
-                          <span>Dark</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => saveSettings({ theme: "light" })}
-                          className={`h-10 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition ${
-                            theme === "light"
-                              ? isLight
-                                ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
-                                : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
-                              : isLight
-                              ? "text-slate-600 hover:text-slate-900"
-                              : "text-slate-400 hover:text-slate-200"
-                          }`}
-                        >
-                          <Sun className="w-3.5 h-3.5 shrink-0" />
-                          <span>Light</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Scan Mode: compact 3-col segmented control */}
-                    <div className="space-y-2">
-                      <label className={`flex items-center gap-1.5 text-xs font-semibold ${isLight ? "text-slate-600" : "text-slate-400"}`}>
-                        <Zap className="w-3.5 h-3.5 text-good" />
-                        {t("scanModeLabel")}
-                      </label>
-                      <div
-                        className={`grid grid-cols-3 gap-1 rounded-xl p-1 border ${
-                          isLight ? "bg-slate-100 border-slate-200" : "bg-slate-950/70 border-slate-800"
-                        }`}
-                      >
-                        {(
-                          [
-                            { key: "fast", label: t("scanModeFast") },
-                            { key: "balanced", label: t("scanModeBalanced") },
-                            { key: "accurate", label: t("scanModeAccurate") },
-                          ] as const
-                        ).map((option) => (
-                          <button
-                            key={option.key}
-                            type="button"
-                            onClick={() => saveSettings({ scanMode: option.key })}
-                            className={`h-10 px-1.5 rounded-lg text-xs font-semibold truncate transition ${
-                              scanMode === option.key
-                                ? isLight
-                                  ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
-                                  : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
-                                : isLight
-                                ? "text-slate-600 hover:text-slate-900"
-                                : "text-slate-400 hover:text-slate-200"
-                            }`}
-                          >
-                            {option.label}
-                          </button>
-                        ))}
-                      </div>
-                      <p className={`text-[11px] leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                        {t("scanModeHelp")}
-                      </p>
-                      <p className={`text-[11px] leading-relaxed ${isLight ? "text-slate-400" : "text-slate-500"}`}>
-                        {apiProvider === "openrouter" ? t("scanModeModelsOpenRouter") : t("scanModeModels")}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Google Account Card */}
-                  <div
-                    className={`border rounded-2xl p-4 sm:p-5 shadow-xs space-y-3 ${
-                      isLight ? "bg-white border-slate-200" : "bg-slate-900/70 border-slate-800"
-                    }`}
-                  >
-                    <h3 className={`text-sm font-bold ${isLight ? "text-slate-900" : "text-slate-100"}`}>
-                      {language === "mm" ? "အကောင့် အခြေအနေ" : "Account"}
-                    </h3>
-                    {googleAuthUser ? (
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span className="relative h-10 w-10 shrink-0">
-                            <span className="flex h-10 w-10 items-center justify-center rounded-full overflow-hidden border border-good/40 bg-good/10 text-sm font-bold text-good">
-                              {googleAuthUser.photoURL ? (
-                                <img
-                                  src={googleAuthUser.photoURL}
-                                  alt={googleAuthUser.displayName || "Google"}
-                                  referrerPolicy="no-referrer"
-                                  className="h-full w-full object-cover"
-                                />
-                              ) : (
-                                <span>
-                                  {(googleAuthUser.displayName?.[0] || googleAuthUser.email?.[0] || "G").toUpperCase()}
-                                </span>
-                              )}
-                            </span>
-                            <span
-                              className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 bg-good ${
-                                isLight ? "border-white" : "border-slate-900"
-                              }`}
-                            />
-                          </span>
-                          <div className="min-w-0">
-                            <p className={`text-xs sm:text-sm font-bold truncate ${isLight ? "text-slate-900" : "text-slate-100"}`}>
-                              {googleAuthUser.displayName || googleAuthUser.email?.split("@")[0] || "Google Account"}
-                            </p>
-                            {googleAuthUser.email && (
-                              <p className={`text-[11px] truncate ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                                {googleAuthUser.email}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={requestGoogleSignOut}
-                          className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition ${
-                            isLight
-                              ? "border-slate-200 bg-white text-bad hover:bg-red-50"
-                              : "border-slate-700 bg-slate-900 text-bad hover:bg-red-500/10"
-                          }`}
-                        >
-                          <LogOut className="w-3.5 h-3.5" />
-                          <span>{language === "mm" ? "ထွက်မည်" : "Sign out"}</span>
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        <p className={`text-xs leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                          {language === "mm"
-                            ? "လက်ရှိ Guest အနေဖြင့် သုံးနေပါသည်။ Google Sheet သိမ်းရန် Sign in လုပ်ပါ။"
-                            : "Using guest mode. Sign in with Google to save sheets and sync team names."}
-                        </p>
-                        <GoogleSignInButton
-                          onClick={() => void handleGoogleSheetsSignIn()}
-                          disabled={googleAuthLoading}
-                          label={
-                            googleAuthLoading
-                              ? language === "mm" ? "ဝင်ရောက်နေသည်…" : "Signing in…"
-                              : language === "mm" ? "Google ဖြင့် ဝင်ရောက်ရန်" : "Sign in with Google"
-                          }
-                          className="w-full h-11 text-xs sm:text-sm font-semibold"
-                        />
-                      </div>
-                    )}
                   </div>
                 </div>
               </div>
