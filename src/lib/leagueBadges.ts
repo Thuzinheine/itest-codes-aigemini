@@ -290,6 +290,46 @@ const LABEL_ALIASES: Record<string, string> = {
   "south korea|k league 1": "republic of korea|k league 1",
   // Short form of the Belgian top flight.
   "belgium|pro league": "belgium|belgian pro league",
+  "belgium|jupiler pro league": "belgium|belgian pro league",
+  // Continental competitions often written with their confederation prefix.
+  "uefa|champions league": "champions league|league stage",
+  "uefa|europa league": "europa league|league stage",
+  "uefa|conference league": "conference league|league stage",
+  "uefa|europa conference league": "conference league|league stage",
+  "afc|champions league": "asia|afc champions league elite",
+  "afc|champions league elite": "asia|afc champions league elite",
+  "asia|afc champions league": "asia|afc champions league elite",
+  "caf|champions league": "africa|caf champions league",
+  // Common English/sponsor/alternate spellings produced by OCR or AI resolution.
+  "england|efl championship": "england|championship",
+  "england|efl league one": "england|league 1",
+  "england|efl league two": "england|league 2",
+  "england|carabao cup": "england|efl cup",
+  "spain|primera division": "spain|laliga",
+  "spain|segunda division": "spain|laliga 2",
+  "germany|2nd bundesliga": "germany|2 bundesliga",
+  "italy|serie a enilive": "italy|serie a",
+  "france|ligue 1 mcdonald s": "france|ligue 1",
+  "turkey|1 lig": "turkiye|1st lig",
+  "turkiye|1 lig": "turkiye|1st lig",
+  "turkey|2 lig": "turkiye|2nd lig",
+  "turkey|turkish super lig": "turkiye|super lig",
+  "saudi arabia|saudi pro league": "saudi arabia|saudi professional league",
+  "saudi arabia|pro league": "saudi arabia|saudi professional league",
+  "saudi|pro league": "saudi arabia|saudi professional league",
+  "south korea|k league": "republic of korea|k league 1",
+  "korea|k league 1": "republic of korea|k league 1",
+  "scotland|scottish premiership": "scotland|premiership",
+  "scotland|scottish championship": "scotland|championship",
+  "usa|major league soccer": "usa|mls",
+  "brazil|brasileirao": "brazil|serie a",
+  "brazil|brasileirao serie a": "brazil|serie a",
+  "brazil|brasileirao serie b": "brazil|serie b",
+  "argentina|liga profesional": "argentina|primera division",
+  "czechia|1st league": "czech republic|1st league",
+  "czech republic|chance liga": "czech republic|1st league",
+  "australia|a league men": "australia|a league",
+  "japan|j league": "japan|j1 league",
 };
 
 /** Folded comparison key: no case, no accents, no punctuation. */
@@ -338,10 +378,465 @@ export function resolveLeagueBadge(label: string): string | null {
   return null;
 }
 
+/** Common Burmese competition names that map directly to official CDN emblems. */
+const BURMESE_COMPETITION_BADGES: Array<[RegExp, string]> = [
+  [/အာရှ\s*ချန်ပီယံလိဂ်|afc\s*champions/i, "afc-champions-league-elite.png"],
+  [/အာဖရိက\s*ချန်ပီယံလိဂ်|caf\s*champions/i, "caf-champions-league.png"],
+  [/ချန်ပီယံလိဂ်/, "2023-champions-league.png"],
+  [/ယူရိုပါလိဂ်/, "europa-league-2024.png"],
+  [/ကွန်ဖရင့်လိဂ်/, "2023-europa-league-1.png"],
+  [/အက်ဖ်အေ\s*ဖလား|fa\s*cup/i, "2023-england-fa-cup.png"],
+  [/ကာရာဘောင်|efl\s*cup/i, "2023-england-efl-cup.png"],
+  [/ကိုပါ\s*လစ်ဘာတာဒိုးရက်စ်/, "2024-copa-libertadores.png"],
+  [/ကိုပါ\s*အီတာလီယာ/, "coppa-italia.png"],
+  [/ကိုပါ\s*ဒယ်လ်\s*ရေး/, "2023-copa-del-rey.png"],
+  [/ကမ္ဘာ့ဖလား/, "world-cup-ls-logo.png"],
+  [/ယူရို\s*နေရှင်းလိဂ်|နေရှင်းလိဂ်/, "uefa-nations-league-2024.png"],
+  [/စပိန်\s*လာလီဂါ\s*[-–]?\s*[2၂]|စပိန်\s*လီဂါ\s*[-–]?\s*[2၂]/, "2023-spain-laliga-2.png"],
+  [/စပိန်\s*လာလီဂါ|လာလီဂါ/, "2023-spain-laliga.png"],
+  [/ဂျာမ[န]်?\s*ဘွန်ဒက်လီဂါ\s*[-–]?\s*[2၂]/, "2023-germany-2-bundesliga.png"],
+  [/ဂျာမနီ\s*ဘွန်ဒက်လီဂါ\s*[-–]?\s*[2၂]/, "2023-germany-2-bundesliga.png"],
+  [/ဘွန်ဒက်လီဂါ\s*[-–]?\s*[2၂]/, "2023-germany-2-bundesliga.png"],
+  [/ဂျာမ[န]်?\s*ဘွန်ဒက်လီဂါ|ဂျာမနီ\s*ဘွန်ဒက်လီဂါ/, "2023-bundesliga.png"],
+  [/အင်္ဂလန်\s*ချန်ပီယံရှစ်|ချန်ပီယံရှစ်/, "england-championship.png"],
+  [/အင်္ဂလန်\s*လိဂ်\s*(1|၁|ဝမ်း)|လိဂ်ဝမ်း/, "england-league-1.png"],
+  [/အင်္ဂလန်\s*လိဂ်\s*(2|၂|တူး)|လိဂ်တူး/, "england-league-2.png"],
+  [/အင်္ဂလန်\s*ပရီးမီးယား|ပရီးမီးယားလိဂ်/, "premier-league-2024.png"],
+  [/အီတလီ\s*စီးရီးဘီ|စီးရီးဘီ/, "2023-italy-serie-b.png"],
+  [/အီတလီ\s*စီးရီးစီ|စီးရီးစီ/, "2023-italy-serie-c.png"],
+  [/အီတလီ\s*စီးရီးအေ|စီးရီးအေ/, "2023-italy-serie-a.png"],
+  [/ပြင်သစ်\s*လီဂူး\s*[-–]?\s*[2၂]/, "ligue-2-2025.png"],
+  [/ပြင်သစ်\s*လီဂူး/, "2023-ligue-1.png"],
+  [/တူရကီ\s*စူပါလိဂ်|တူရကီလိဂ်/, "2024-turkish-super-lig.png"],
+  [/ဆော်ဒီ\s*ပရိုလိဂ်|ဆော်ဒီလိဂ်/, "2023-saudi-arabia-pro-league.png"],
+  [/ဂျပန်\s*ဂျေ[1၁]?\s*လိဂ်|ဂျပန်လိဂ်/, "2023-japan-j1-league.png"],
+  [/ကို[း]?ရီးယား\s*လိဂ်|တောင်ကိုရီးယား/, "2023-korea-k-league-1.png"],
+  [/စကော့တလန်\s*ပရီးမီးယား|စကော့တလန်လိဂ်/, "scotland-premiership.png"],
+  [/နယ်သာလန်|ဟော်လန်/, "2023-eredivisie.png"],
+  [/ပေါ်တူဂီ\s*(2|၂)|ပေါ်တူဂီလိဂ်\s*[-–]?\s*(2|၂)/, "2023-liga-portugal-2.png"],
+  [/ပေါ်တူဂီ/, "2023-primeira-liga.png"],
+  [/ဘယ်လ?်?ဂျီယ[မံ်]/, "2023-belgian-pro-league.png"],
+  [/ဆွစ်ဇာလန်/, "2023-switzerland-super-league.png"],
+  [/ဩစတြီးယားလိဂ်\s*(2|၂)/, "2023-austria-2liga.png"],
+  [/ဩစတြီးယား/, "2023-austria-bundesliga.png"],
+  [/ပိုလန်/, "2023-poland-ekstraklasa.png"],
+  [/ယူကရိန်း/, "2023-ukraine-premier-league.png"],
+  [/အင်ဒိုနီးရှား/, "indonesia-super-league-2026.png"],
+  [/မလေးရှား/, "malaysian-super-league.png"],
+  [/စင်ကာပူ/, "singapore-premier-league.png"],
+  [/အိန္ဒိယ/, "indian-super-league.png"],
+  [/တရုတ်/, "2023-china-super-league.png"],
+];
+
 /** The badge's file name without the host, for tests and debugging. */
 export function resolveLeagueBadgeFile(label: string): string | null {
   const url = resolveLeagueBadge(label);
-  return url ? url.slice(url.lastIndexOf("/") + 1) : null;
+  if (url) return url.slice(url.lastIndexOf("/") + 1);
+  const raw = String(label || "").normalize("NFC").trim();
+  if (/[\u1000-\u109F]/.test(raw)) {
+    for (const [pattern, file] of BURMESE_COMPETITION_BADGES) {
+      if (pattern.test(raw)) return file;
+    }
+  }
+  return null;
+}
+
+const BADGE_CACHE_KEY = "odds_league_badge_cache";
+const BADGE_CACHE_MAX = 400;
+const SAFE_BADGE_FILE_RE = /^[A-Za-z0-9][A-Za-z0-9 ._'-]*\.(?:png|jpe?g|webp|svg)$/i;
+
+let runtimeBadgeCache: Map<string, string> | null = null;
+
+/** Accept only plain image filenames (no slashes, traversals, schemes, or query strings). */
+export function sanitizeLeagueBadgeFile(file?: string | null): string | null {
+  const value = String(file ?? "").trim();
+  if (!value || value.includes("..") || value.includes("/") || value.includes("\\")) return null;
+  if (!SAFE_BADGE_FILE_RE.test(value)) return null;
+  return value;
+}
+
+function readBadgeCache(): Map<string, string> {
+  if (runtimeBadgeCache) return runtimeBadgeCache;
+  const map = new Map<string, string>();
+  try {
+    if (typeof localStorage !== "undefined") {
+      const raw = localStorage.getItem(BADGE_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        if (parsed && typeof parsed === "object") {
+          for (const [key, val] of Object.entries(parsed)) {
+            const safe = sanitizeLeagueBadgeFile(typeof val === "string" ? val : null);
+            const cleanKey = leagueBadgeKey(key);
+            if (cleanKey && safe) map.set(cleanKey, safe);
+            if (map.size >= BADGE_CACHE_MAX) break;
+          }
+        }
+      }
+    }
+  } catch {
+    // Ignore storage read errors (private browsing / restricted quota).
+  }
+  runtimeBadgeCache = map;
+  return map;
+}
+
+function writeBadgeCache(map: Map<string, string>): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    const entries = Array.from(map.entries()).slice(-BADGE_CACHE_MAX);
+    const obj: Record<string, string> = {};
+    for (const [k, v] of entries) obj[k] = v;
+    localStorage.setItem(BADGE_CACHE_KEY, JSON.stringify(obj));
+  } catch {
+    // Ignore storage write errors.
+  }
+}
+
+/** Remember a verified competition badge filename for a registry league label. */
+export function rememberLeagueBadge(label: string, file?: string | null): void {
+  const key = leagueBadgeKey(label);
+  const safe = sanitizeLeagueBadgeFile(file);
+  if (!key || !safe) return;
+  const map = readBadgeCache();
+  if (map.get(key) === safe) return;
+  map.set(key, safe);
+  writeBadgeCache(map);
+}
+
+/**
+ * Learn badge filenames from live feed leagues so newly added leagues keep
+ * displaying their real competition logo even on days with no fixture.
+ */
+export function registerLiveLeagueBadges(
+  leagues: Array<{ name?: string; country?: string; badgeUrl?: string | null }>
+): void {
+  if (!Array.isArray(leagues) || leagues.length === 0) return;
+  const map = readBadgeCache();
+  let dirty = false;
+  for (const league of leagues) {
+    const safe = sanitizeLeagueBadgeFile(league?.badgeUrl);
+    if (!safe) continue;
+    const country = String(league?.country ?? "").trim();
+    const name = String(league?.name ?? "").trim();
+    const keys: string[] = [];
+    if (country && name) keys.push(leagueBadgeKey(`${country} ${name}`));
+    if (!country && name) keys.push(leagueBadgeKey(name));
+    for (const key of keys) {
+      if (!key || map.get(key) === safe) continue;
+      map.set(key, safe);
+      dirty = true;
+    }
+  }
+  if (dirty) writeBadgeCache(map);
+}
+
+/** Look up a previously learned badge filename from live feed history. */
+export function resolveCachedLeagueBadgeFile(label: string): string | null {
+  const key = leagueBadgeKey(label);
+  if (!key) return null;
+  const map = readBadgeCache();
+  return map.get(key) ?? null;
+}
+
+/** Public keyless country flag CDN used only when a league has no competition artwork. */
+export const LEAGUE_FLAG_BASE = "https://flagcdn.com/w40";
+
+/** Folded country/territory prefix → ISO 3166-1 alpha-2 code (lowercase). */
+const COUNTRY_ISO_TABLE = `
+afghanistan=af
+albania=al
+algeria=dz
+andorra=ad
+angola=ao
+argentina=ar
+armenia=am
+australia=au
+austria=at
+azerbaijan=az
+bahrain=bh
+bangladesh=bd
+belarus=by
+belgium=be
+benin=bj
+bolivia=bo
+bosnia=ba
+bosnia and herzegovina=ba
+botswana=bw
+brazil=br
+brunei=bn
+bulgaria=bg
+burkina faso=bf
+cambodia=kh
+cameroon=cm
+canada=ca
+chile=cl
+china=cn
+colombia=co
+congo=cg
+costa rica=cr
+croatia=hr
+cyprus=cy
+czech republic=cz
+czechia=cz
+denmark=dk
+dr congo=cd
+ecuador=ec
+egypt=eg
+el salvador=sv
+england=gb-eng
+estonia=ee
+eswatini=sz
+ethiopia=et
+faroe islands=fo
+finland=fi
+france=fr
+gabon=ga
+georgia=ge
+germany=de
+ghana=gh
+gibraltar=gi
+greece=gr
+guatemala=gt
+guinea=gn
+honduras=hn
+hong kong=hk
+hungary=hu
+iceland=is
+india=in
+indonesia=id
+iran=ir
+iraq=iq
+ireland=ie
+israel=il
+italy=it
+ivory coast=ci
+jamaica=jm
+japan=jp
+jordan=jo
+kazakhstan=kz
+kenya=ke
+korea=kr
+kosovo=xk
+kuwait=kw
+kyrgyzstan=kg
+laos=la
+latvia=lv
+lebanon=lb
+lesotho=ls
+libya=ly
+lithuania=lt
+luxembourg=lu
+macau=mo
+madagascar=mg
+malawi=mw
+malaysia=my
+mali=ml
+malta=mt
+mauritius=mu
+mexico=mx
+moldova=md
+mongolia=mn
+montenegro=me
+morocco=ma
+mozambique=mz
+myanmar=mm
+namibia=na
+nepal=np
+netherlands=nl
+holland=nl
+new zealand=nz
+nicaragua=ni
+niger=ne
+nigeria=ng
+north korea=kp
+north macedonia=mk
+northern ireland=gb-nir
+norway=no
+oman=om
+pakistan=pk
+palestine=ps
+panama=pa
+paraguay=py
+peru=pe
+philippines=ph
+poland=pl
+portugal=pt
+qatar=qa
+republic of ireland=ie
+republic of korea=kr
+romania=ro
+russia=ru
+rwanda=rw
+san marino=sm
+saudi=sa
+saudi arabia=sa
+scotland=gb-sct
+senegal=sn
+serbia=rs
+singapore=sg
+slovakia=sk
+slovenia=si
+south africa=za
+south korea=kr
+spain=es
+sri lanka=lk
+sudan=sd
+sweden=se
+switzerland=ch
+syria=sy
+taiwan=tw
+tajikistan=tj
+tanzania=tz
+thailand=th
+togo=tg
+tunisia=tn
+turkey=tr
+turkiye=tr
+turkmenistan=tm
+uae=ae
+uganda=ug
+ukraine=ua
+united arab emirates=ae
+uruguay=uy
+usa=us
+united states=us
+uzbekistan=uz
+venezuela=ve
+vietnam=vn
+viet nam=vn
+wales=gb-wls
+yemen=ye
+zambia=zm
+zimbabwe=zw
+`;
+
+let countryIsoMap: Map<string, string> | null = null;
+
+function getCountryIsoMap(): Map<string, string> {
+  if (countryIsoMap) return countryIsoMap;
+  const map = new Map<string, string>();
+  for (const line of COUNTRY_ISO_TABLE.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq > 0) map.set(trimmed.slice(0, eq), trimmed.slice(eq + 1));
+  }
+  countryIsoMap = map;
+  return map;
+}
+
+/** Burmese country names → ISO 3166-1 alpha-2 code (lowercase). */
+const BURMESE_COUNTRY_CODES: Array<[string, string]> = [
+  ["ဗီယက်နမ်", "vn"],
+  ["ထိုင်း", "th"],
+  ["မြန်မာ", "mm"],
+  ["အင်ဒိုနီးရှား", "id"],
+  ["မလေးရှား", "my"],
+  ["စင်ကာပူ", "sg"],
+  ["ဖိလစ်ပိုင်", "ph"],
+  ["ကမ္ဘောဒီးယား", "kh"],
+  ["လာအို", "la"],
+  ["ဂျပန်", "jp"],
+  ["တောင်ကိုရီးယား", "kr"],
+  ["ကိုးရီးယား", "kr"],
+  ["ကိုရီးယား", "kr"],
+  ["တရုတ်", "cn"],
+  ["ဟောင်ကောင်", "hk"],
+  ["အိန္ဒိယ", "in"],
+  ["ဩစတြေးလျ", "au"],
+  ["ဆော်ဒီ", "sa"],
+  ["ကာတာ", "qa"],
+  ["ယူအေအီး", "ae"],
+  ["အီရန်", "ir"],
+  ["အီရတ်", "iq"],
+  ["အိုမန်", "om"],
+  ["ဂျော်ဒန်", "jo"],
+  ["ကူဝိတ်", "kw"],
+  ["ဘာရိန်း", "bh"],
+  ["ဥဇဘက်", "uz"],
+  ["အင်္ဂလန်", "gb-eng"],
+  ["စကော့တလန်", "gb-sct"],
+  ["ဝေးလ်", "gb-wls"],
+  ["မြောက်အိုင်ယာလန်", "gb-nir"],
+  ["အိုင်ယာလန်", "ie"],
+  ["စပိန်", "es"],
+  ["အီတလီ", "it"],
+  ["ဂျာမနီ", "de"],
+  ["ဂျာမန်", "de"],
+  ["ပြင်သစ်", "fr"],
+  ["နယ်သာလန်", "nl"],
+  ["ဟော်လန်", "nl"],
+  ["ပေါ်တူဂီ", "pt"],
+  ["ဘယ်လ်ဂျီယံ", "be"],
+  ["ဘယ်လ်ဂျီယမ်", "be"],
+  ["ဘယ်ဂျီယံ", "be"],
+  ["တူရကီ", "tr"],
+  ["ဩစတြီးယား", "at"],
+  ["ဆွစ်ဇာလန်", "ch"],
+  ["ဆိုက်ပရပ်", "cy"],
+  ["ပိုလန်", "pl"],
+  ["ယူကရိန်း", "ua"],
+  ["ရုရှား", "ru"],
+  ["ဒိန်းမတ်", "dk"],
+  ["ဆွီဒင်", "se"],
+  ["နော်ဝေ", "no"],
+  ["ဖင်လန်", "fi"],
+  ["ဂရိ", "gr"],
+  ["ရိုမေးနီးယား", "ro"],
+  ["ချက်", "cz"],
+  ["ခရိုအေးရှား", "hr"],
+  ["ဆားဘီးယား", "rs"],
+  ["ဟန်ဂေရီ", "hu"],
+  ["ဘူလ်ဂေးရီးယား", "bg"],
+  ["ဆလိုဗက်", "sk"],
+  ["ဆလိုဗေးနီးယား", "si"],
+  ["အီဂျစ်", "eg"],
+  ["မော်ရိုကို", "ma"],
+  ["အယ်လ်ဂျီးရီးယား", "dz"],
+  ["တူနီးရှား", "tn"],
+  ["နိုင်ဂျီးရီးယား", "ng"],
+  ["ဂါနာ", "gh"],
+  ["ကင်ညာ", "ke"],
+  ["တောင်အာဖရိက", "za"],
+  ["အမေရိကန်", "us"],
+  ["မက္ကဆီကို", "mx"],
+  ["ဘရာဇီး", "br"],
+  ["အာဂျင်တီးနား", "ar"],
+  ["ချီလီ", "cl"],
+  ["ကိုလံဘီယာ", "co"],
+  ["ဥရုဂွေး", "uy"],
+  ["ပါရာဂွေး", "py"],
+  ["ပီရူး", "pe"],
+  ["အီကွေဒေါ", "ec"],
+];
+
+/**
+ * Extract the country/nation ISO code from a league label such as
+ * "Vietnam V-League" ("vn"), "Myanmar National League" ("mm"), or Burmese
+ * sheet headers like "ဗီယက်နမ် V-League" ("vn").
+ */
+export function resolveLeagueCountryCode(label: string): string | null {
+  const raw = String(label || "").normalize("NFC").trim();
+  if (/[\u1000-\u109F]/.test(raw)) {
+    for (const [burmese, code] of BURMESE_COUNTRY_CODES) {
+      if (raw.includes(burmese)) return code;
+    }
+  }
+  const words = leagueBadgeKey(raw).split(" ").filter(Boolean);
+  if (words.length < 2) return null;
+  const map = getCountryIsoMap();
+  for (let cut = Math.min(4, words.length - 1); cut >= 1; cut -= 1) {
+    const prefix = words.slice(0, cut).join(" ");
+    const code = map.get(prefix);
+    if (code) return code;
+  }
+  return null;
+}
+
+/** Public country flag URL for leagues that have no competition emblem on the CDN. */
+export function resolveLeagueCountryFlag(label: string): string | null {
+  const code = resolveLeagueCountryCode(label);
+  return code ? `${LEAGUE_FLAG_BASE}/${code}.png` : null;
 }
 
 /**

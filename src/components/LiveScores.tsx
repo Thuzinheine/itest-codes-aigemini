@@ -33,6 +33,7 @@ import {
 } from "../../lib/livescores";
 import { LiveTeamFilterChips } from "./LiveTeamFilterChips";
 import { LeagueBadge } from "./LeagueBadge";
+import { registerLiveLeagueBadges } from "../lib/leagueBadges";
 import {
   countLiveMatchesForFilter,
   liveMatchMatchesFilter,
@@ -253,6 +254,7 @@ export const LiveScores = memo(function LiveScores({
         if (!response.ok || !body?.ok) {
           throw new Error(String(body?.error || copy.offline));
         }
+        registerLiveLeagueBadges((body as LiveScoresPayload).leagues ?? []);
         setDays((prev) => ({
           ...prev,
           [targetDate]: { payload: body as LiveScoresPayload, stale: Boolean(body.stale), loadedAt: Date.now() },
@@ -289,6 +291,7 @@ export const LiveScores = memo(function LiveScores({
       const response = await apiFetch(`/api/live-scores?date=${targetDate}`, { cache: "no-store" });
       const body = await response.json().catch(() => null);
       if (!response.ok || !body?.ok) return;
+      registerLiveLeagueBadges((body as LiveScoresPayload).leagues ?? []);
       setDays((prev) =>
         prev[targetDate]
           ? prev
@@ -1072,7 +1075,8 @@ export const LiveScores = memo(function LiveScores({
               >
                 {league.hasLive && <span className="h-1.5 w-1.5 rounded-full bg-bad" />}
                 <LeagueBadge
-                  league={league.name}
+                  key={`${league.id}-${league.badgeUrl || ""}`}
+                  league={league.country ? `${league.country} ${league.name}` : league.name}
                   file={league.badgeUrl}
                   size={16}
                   isLight={isLight}
@@ -1253,7 +1257,8 @@ export const LiveScores = memo(function LiveScores({
                 }`}
               >
                 <LeagueBadge
-                  league={league.name}
+                  key={`${league.id}-${league.badgeUrl || ""}`}
+                  league={league.country ? `${league.country} ${league.name}` : league.name}
                   file={league.badgeUrl}
                   size={18}
                   isLight={isLight}

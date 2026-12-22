@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef } from "react";
 import { Check, RefreshCw, Save, Sparkles, X } from "lucide-react";
+import { LeagueBadge } from "./LeagueBadge";
 
 export interface MissingTeamReviewRow {
   id: string;
@@ -23,6 +24,7 @@ interface MissingTeamsModalProps {
   leagues: string[];
   items: MissingTeamReviewRow[];
   canSwitchOpenRouter?: boolean;
+  resolveBadgeFile?: (league: string) => string | null;
   onClose: () => void;
   onRetry: () => void;
   onSwitchOpenRouter?: () => void;
@@ -300,12 +302,20 @@ export function MissingTeamsModal(props: MissingTeamsModalProps) {
 
                       <div className="min-w-0 flex-1 space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                          <span className={isLight ? "text-slate-500" : "text-slate-400"}>
-                            {language === "mm" ? "မူရင်း Scan:" : "Scanned:"}{" "}
-                            <span className={`font-semibold ${isLight ? "text-slate-800" : "text-slate-200"}`}>
-                              {row.sourceName || "—"}
+                          <span className="inline-flex items-center gap-1.5 min-w-0">
+                            <LeagueBadge
+                              league={row.league || row.sourceLeague}
+                              file={props.resolveBadgeFile?.(row.league || row.sourceLeague)}
+                              size={16}
+                              isLight={isLight}
+                            />
+                            <span className={isLight ? "text-slate-500" : "text-slate-400"}>
+                              {language === "mm" ? "မူရင်း Scan:" : "Scanned:"}{" "}
+                              <span className={`font-semibold ${isLight ? "text-slate-800" : "text-slate-200"}`}>
+                                {row.sourceName || "—"}
+                              </span>
+                              {row.sourceLeague ? ` · ${row.sourceLeague}` : ""}
                             </span>
-                            {row.sourceLeague ? ` · ${row.sourceLeague}` : ""}
                           </span>
                         </div>
 

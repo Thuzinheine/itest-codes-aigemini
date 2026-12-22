@@ -83,10 +83,17 @@ import { TeamNameField } from "./components/TeamNameField";
 import { buildAliasSaveInput } from "../lib/team-name-suggest";
 import {
   buildLiveTeamNameIndex,
+  leaguesLikelySame,
   linkScannedFixtures,
   describeLiveFixture,
   type LiveFixtureLike,
 } from "./lib/liveFixtureLink";
+import {
+  registerLiveLeagueBadges,
+  rememberLeagueBadge,
+  resolveCachedLeagueBadgeFile,
+  sanitizeLeagueBadgeFile,
+} from "./lib/leagueBadges";
 import {
   buildTeamOverrideId,
   buildTeamOverrideRemap,
@@ -100,6 +107,7 @@ import {
   applyRegistryAutoCorrection,
   comparisonSkeleton,
   findMatchingLeague,
+  myanmarSimilarity,
 } from "../lib/myanmar-ocr-fix";
 import {
   applyBaselineToScan,
@@ -1787,6 +1795,32 @@ export default function App() {
   const [missingTeamsSaving, setMissingTeamsSaving] = useState(false);
   const [missingTeamsError, setMissingTeamsError] = useState<string | null>(null);
   const [missingTeamsRows, setMissingTeamsRows] = useState<MissingTeamReviewRow[]>([]);
+  const lastMissingResolveItemsRef = useRef<Array<{ league: string; teamName: string }>>([]);
+  const [expandedMissingKey, setExpandedMissingKey] = useState<string | null>(null);
+  const [dismissedMissingKeys, setDismissedMissingKeys] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem("odds_dismissed_missing_teams");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === "string") : [];
+    } catch {
+      return [];
+    }
+  });
+  /** Maps scanned league labels (e.g. Burmese/short sheet names) to canonical registry leagues saved via AI. */
+  const [leagueAliasesMap, setLeagueAliasesMap] = useState<Record<string, string>>(() => {
+    try {
+      const raw = localStorage.getItem("odds_league_aliases");
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+      const out: Record<string, string> = {};
+      for (const [k, v] of Object.entries(parsed)) {
+        if (typeof v === "string" && k.trim() && v.trim()) out[k] = v;
+      }
+      return out;
+    } catch {
+      return {};
+    }
+  });
   const [quickAddingKey, setQuickAddingKey] = useState<string | null>(null);
   /** Which team's alias save is in flight, so only that row's button spins. */
   const [aliasSavingKey, setAliasSavingKey] = useState<string | null>(null);
@@ -2312,6 +2346,7 @@ export default function App() {
           leagues.push(...(payload.leagues ?? []));
         }
         if (matches.length === 0) return;
+        registerLiveLeagueBadges(leagues);
         setLiveDay({ date: days[0], matches, leagues });
       } catch {
         // A failed pull leaves the last scores on screen; it never blanks them.
@@ -3575,51 +3610,186 @@ export default function App() {
    * so the text file can be updated with a concrete to-do list. */
 
   type MissingTeamEntry = {
+    key: string;
     league: string;
     /** false = the league itself is not in the registry yet. */
     leagueKnown: boolean;
     name: string;
     /** How many rows printed this spelling. */
     count: number;
+    sources: { local: boolean; online: boolean };
+    sampleMatches: Array<{ source: "local" | "online"; homeTeam: string; awayTeam: string }>;
+    /** Closest existing canonical club in the same league when likely a typo/alias. */
+    suggestedAliasTarget?: string;
   };
 
-  const missingTeams = useMemo<MissingTeamEntry[]>(() => {
+  const dismissedMissingSet = useMemo(() => new Set(dismissedMissingKeys), [dismissedMissingKeys]);
+
+  const dismissMissingKey = (key: string) => {
+    setDismissedMissingKeys((prev) => {
+      if (prev.includes(key)) return prev;
+      const next = [...prev, key].slice(-300);
+      safeSetLocalStorage("odds_dismissed_missing_teams", JSON.stringify(next));
+      return next;
+    });
+    setExpandedMissingKey((cur) => (cur === key ? null : cur));
+  };
+
+  const restoreAllDismissedMissing = () => {
+    setDismissedMissingKeys([]);
+    safeRemoveLocalStorage("odds_dismissed_missing_teams");
+  };
+
+  const { missingTeams, dismissedMissingCount } = useMemo(() => {
     const found = new Map<string, MissingTeamEntry>();
-    [...localScanned, ...onlineScanned].forEach((row) => {
-      const league = normalizeTeamKey(row.league);
-      if (!league) return;
-      // A scan often prints an alias ("Serie A"). Group under the registry's
-      // canonical league so copied rows paste into the right Teams block
-      // instead of creating a second, colliding league.
-      const matchedLeague = findLeagueGroupCached(league, leagueTeams);
-      const canonicalLeague = matchedLeague ? matchedLeague.league : league;
-      [row.homeTeam, row.awayTeam].forEach((raw) => {
-        const name = normalizeTeamKey(raw);
-        if (!name) return;
-        if (findRegistryTeam(name, league, leagueTeams)) return;
-        const key = `${teamKey(canonicalLeague)}|${teamKey(name)}`;
-        const existing = found.get(key);
-        if (existing) {
-          existing.count += 1;
-          return;
+
+    // Cross-league index used only when a scanned row's league label is not yet
+    // recognized in the registry (e.g. a club was saved via AI under its clean
+    // English league while the sheet still carries an older Burmese/short label).
+    const byTeamKey = new Map<string, Set<LeagueTeamNames>>();
+    const byTeamSkeleton = new Map<string, Set<LeagueTeamNames>>();
+    const addToIndex = (map: Map<string, Set<LeagueTeamNames>>, k: string, grp: LeagueTeamNames) => {
+      if (!k) return;
+      let bucket = map.get(k);
+      if (!bucket) {
+        bucket = new Set();
+        map.set(k, bucket);
+      }
+      bucket.add(grp);
+    };
+    for (const grp of leagueTeams) {
+      for (const team of grp.teams) {
+        for (const sp of [team.name, ...(team.aliases || [])]) {
+          addToIndex(byTeamKey, teamKey(sp), grp);
+          const skel = comparisonSkeleton(sp);
+          if (skel.length >= 2) addToIndex(byTeamSkeleton, skel, grp);
         }
-        found.set(key, {
-          league: canonicalLeague,
-          leagueKnown: Boolean(matchedLeague),
-          name,
-          count: 1,
+      }
+    }
+    const lookupGroupsForTeam = (name: string): Set<LeagueTeamNames> => {
+      const k = teamKey(name);
+      const exact = k ? byTeamKey.get(k) : undefined;
+      if (exact && exact.size > 0) return exact;
+      const skel = comparisonSkeleton(name);
+      if (skel.length >= 2) {
+        const fuzzy = byTeamSkeleton.get(skel);
+        if (fuzzy && fuzzy.size > 0) return fuzzy;
+      }
+      return new Set();
+    };
+    const resolveGroupForRow = (
+      rawLeague: string,
+      homeClean: string,
+      awayClean: string
+    ): LeagueTeamNames | null => {
+      const direct = findLeagueGroupCached(rawLeague, leagueTeams);
+      if (direct) return direct;
+      const aliased = leagueAliasesMap[teamKey(rawLeague)];
+      if (aliased) {
+        const viaAlias = findLeagueGroupCached(aliased, leagueTeams);
+        if (viaAlias) return viaAlias;
+      }
+      // If both clubs on this row exist in the exact same registry league,
+      // that league is unambiguously the right group even if the header spelling differed.
+      if (homeClean && awayClean) {
+        const homeGroups = lookupGroupsForTeam(homeClean);
+        const awayGroups = lookupGroupsForTeam(awayClean);
+        const shared: LeagueTeamNames[] = [];
+        homeGroups.forEach((g) => {
+          if (awayGroups.has(g)) shared.push(g);
+        });
+        if (shared.length === 1) return shared[0];
+      }
+      return null;
+    };
+
+    const scanSources: Array<{ source: "local" | "online"; rows: ScannedMatch[] }> = [
+      { source: "local", rows: localScanned },
+      { source: "online", rows: onlineScanned },
+    ];
+    scanSources.forEach(({ source, rows }) => {
+      rows.forEach((row) => {
+        const league = normalizeTeamKey(row.league);
+        if (!league) return;
+        const homeClean = normalizeTeamKey(row.homeTeam);
+        const awayClean = normalizeTeamKey(row.awayTeam);
+        const matchedLeague = resolveGroupForRow(league, homeClean, awayClean);
+        const canonicalLeague = matchedLeague ? matchedLeague.league : league;
+        [homeClean, awayClean].forEach((name) => {
+          if (!name) return;
+          if (matchedLeague) {
+            if (findRegistryTeam(name, matchedLeague.league, leagueTeams)) return;
+          } else {
+            // Club already saved under a standardized league name (only 1 matching league globally).
+            if (lookupGroupsForTeam(name).size === 1) return;
+          }
+          const key = `${teamKey(canonicalLeague)}|${teamKey(name)}`;
+          const existing = found.get(key);
+          if (existing) {
+            existing.count += 1;
+            existing.sources[source] = true;
+            if (
+              existing.sampleMatches.length < 3 &&
+              !existing.sampleMatches.some(
+                (s) => s.source === source && s.homeTeam === homeClean && s.awayTeam === awayClean
+              )
+            ) {
+              existing.sampleMatches.push({ source, homeTeam: homeClean, awayTeam: awayClean });
+            }
+            return;
+          }
+          // Look for a close existing club inside the same known league so the
+          // user can link a spelling variant as an alias instead of creating a duplicate.
+          let suggestedAliasTarget: string | undefined;
+          if (matchedLeague && matchedLeague.teams.length > 0) {
+            let bestScore = 0;
+            let bestName: string | undefined;
+            const normKey = teamKey(name);
+            for (const candidate of matchedLeague.teams) {
+              for (const spelling of [candidate.name, ...candidate.aliases]) {
+                const score = myanmarSimilarity(name, spelling);
+                const spKey = teamKey(spelling);
+                const boost =
+                  normKey.length >= 3 && spKey.length >= 3 && (spKey.includes(normKey) || normKey.includes(spKey))
+                    ? Math.max(score, 0.8)
+                    : score;
+                if (boost > bestScore) {
+                  bestScore = boost;
+                  bestName = candidate.name;
+                }
+              }
+            }
+            if (bestScore >= 0.72 && bestName) suggestedAliasTarget = bestName;
+          }
+          found.set(key, {
+            key,
+            league: canonicalLeague,
+            leagueKnown: Boolean(matchedLeague),
+            name,
+            count: 1,
+            sources: { local: source === "local", online: source === "online" },
+            sampleMatches: [{ source, homeTeam: homeClean, awayTeam: awayClean }],
+            suggestedAliasTarget,
+          });
         });
       });
     });
-    // Unknown leagues first: those are the biggest gap in the registry.
-    return [...found.values()].sort(
+
+    const allSorted = [...found.values()].sort(
       (a, b) =>
         Number(a.leagueKnown) - Number(b.leagueKnown) ||
         a.league.localeCompare(b.league) ||
         b.count - a.count ||
         a.name.localeCompare(b.name)
     );
-  }, [localScanned, onlineScanned, leagueTeams]);
+    const visible: MissingTeamEntry[] = [];
+    let hiddenCount = 0;
+    for (const entry of allSorted) {
+      if (dismissedMissingSet.has(entry.key)) hiddenCount += 1;
+      else visible.push(entry);
+    }
+    return { missingTeams: visible, dismissedMissingCount: hiddenCount };
+  }, [localScanned, onlineScanned, leagueTeams, leagueAliasesMap, dismissedMissingSet]);
 
   const missingByLeague = useMemo(() => {
     const groups = new Map<string, { league: string; leagueKnown: boolean; teams: MissingTeamEntry[] }>();
@@ -3715,17 +3885,20 @@ export default function App() {
    * Saved history is deliberately not rewritten. A history entry records what a
    * scan actually found at that moment; editing it would erase the evidence.
    */
-  const remapVisibleTables = (overrides: TeamOverride[]) => {
+  const remapVisibleTables = (overrides: TeamOverride[], leagueRemap?: Map<string, string>) => {
     const remap = buildTeamOverrideRemap(overrides);
-    if (remap.size === 0) return;
+    const hasLeagueRemap = Boolean(leagueRemap && leagueRemap.size > 0);
+    if (remap.size === 0 && !hasLeagueRemap) return;
 
     const rewriteList = (list: ScannedMatch[]): ScannedMatch[] =>
       list.map((row) => {
         const homeTeam = remapTeamName(row.homeTeam, remap);
         const awayTeam = remapTeamName(row.awayTeam, remap);
-        return homeTeam === row.homeTeam && awayTeam === row.awayTeam
+        const nextLeague = hasLeagueRemap ? leagueRemap!.get(teamKey(row.league)) : undefined;
+        const league = nextLeague && nextLeague !== row.league ? nextLeague : row.league;
+        return homeTeam === row.homeTeam && awayTeam === row.awayTeam && league === row.league
           ? row
-          : { ...row, homeTeam, awayTeam };
+          : { ...row, league, homeTeam, awayTeam };
       });
 
     const rewriteFormat = <T extends { homeTeam: string; awayTeam: string }>(item: T): T => {
@@ -3775,10 +3948,10 @@ export default function App() {
     }
   };
 
-  const applyLocalOverride = (nextList: TeamOverride[]) => {
+  const applyLocalOverride = (nextList: TeamOverride[], leagueRemap?: Map<string, string>) => {
     setTeamOverrides(nextList);
     if (firebaseUid) writeCachedTeamOverrides(firebaseUid, nextList);
-    remapVisibleTables(nextList);
+    remapVisibleTables(nextList, leagueRemap);
   };
 
   /**
@@ -3857,6 +4030,9 @@ export default function App() {
     };
     const previousOverrides = teamOverrides;
     const previousTables = captureTableSnapshot();
+
+    const matchedBadgeFile = findLeagueBadgeFile(payload.league);
+    if (matchedBadgeFile) rememberLeagueBadge(payload.league, matchedBadgeFile);
 
     applyLocalOverride([
       ...previousOverrides.filter((item) => item.id !== optimistic.id),
@@ -5084,6 +5260,78 @@ export default function App() {
   };
 
   /**
+   * Resolve the best competition logo filename for a registry league label:
+   * today's/yesterday's live feed wins (including fuzzy league-name matches
+   * like "La Liga" ↔ "LaLiga" or "Saudi Pro League" ↔ "Saudi Professional
+   * League"), falling back to previously learned live-feed logos.
+   */
+  const findLeagueBadgeFile = (label: string): string | null => {
+    const clean = String(label || "").trim();
+    if (!clean) return null;
+    if (liveDay?.leagues?.length) {
+      for (const l of liveDay.leagues) {
+        const badge = sanitizeLeagueBadgeFile(l?.badgeUrl);
+        if (!badge) continue;
+        const candidate = `${l?.country ?? ""} ${l?.name ?? ""}`.trim();
+        if (leaguesLikelySame(clean, candidate) || (!l?.country && leaguesLikelySame(clean, l?.name))) {
+          return badge;
+        }
+      }
+    }
+    return resolveCachedLeagueBadgeFile(clean);
+  };
+
+  /**
+   * Resolve the best competition logo/flag for a Scan Result league group.
+   * Besides matching the heading text against Team Names, it inspects the
+   * linked Live fixture hits inside that group so even Burmese, abbreviated,
+   * or newly-added leagues immediately display their real LiveScore logo or
+   * country flag.
+   */
+  const resolveScanLeagueBadge = (
+    leagueName: string,
+    entries: Array<{ match: ScannedMatch; globalIndex: number }>
+  ): { league: string; file: string | null } => {
+    const matched = findMatchingLeague(leagueName, leagueTeams)?.league;
+    if (matched) {
+      const file = findLeagueBadgeFile(matched);
+      return { league: matched, file };
+    }
+
+    const rawFile = findLeagueBadgeFile(leagueName);
+    if (rawFile) return { league: leagueName, file: rawFile };
+
+    if (liveDay?.leagues?.length && entries.length > 0) {
+      const counts = new Map<string, number>();
+      for (const { globalIndex } of entries) {
+        const hit = liveHits.hits.get(globalIndex);
+        const lid = hit?.fixture?.leagueId;
+        if (!lid) continue;
+        counts.set(lid, (counts.get(lid) ?? 0) + 1);
+      }
+      let bestId = "";
+      let bestCount = 0;
+      for (const [lid, count] of counts.entries()) {
+        if (count > bestCount) {
+          bestId = lid;
+          bestCount = count;
+        }
+      }
+      if (bestId) {
+        const liveLeague = liveDay.leagues.find((l) => l.id === bestId);
+        if (liveLeague) {
+          const label = `${liveLeague.country ?? ""} ${liveLeague.name ?? ""}`.trim() || leagueName;
+          const file = sanitizeLeagueBadgeFile(liveLeague.badgeUrl) || findLeagueBadgeFile(label);
+          if (file) rememberLeagueBadge(leagueName, file);
+          return { league: label, file };
+        }
+      }
+    }
+
+    return { league: leagueName, file: null };
+  };
+
+  /**
    * For every Scan Result row flagged as "registry" missing, figure out which
    * club name(s) are absent from the team-name registry index so the user can
    * either add one club manually or resolve all missing clubs via AI (Eng/MM).
@@ -5124,8 +5372,17 @@ export default function App() {
     return { missingByRowIndex: byRow, missingRegistryEntries: unique };
   }, [liveDay, liveHits, liveSettledList, leagueTeams]);
 
-  const handleResolveMissingTeams = async (providerOverride?: "gemini" | "openrouter") => {
-    if (missingRegistryEntries.length === 0) return;
+  const handleResolveMissingTeams = async (
+    providerOverride?: "gemini" | "openrouter",
+    customItems?: Array<{ league: string; teamName: string }>
+  ) => {
+    const targetItems =
+      customItems ??
+      (lastMissingResolveItemsRef.current.length > 0
+        ? lastMissingResolveItemsRef.current
+        : missingRegistryEntries);
+    if (targetItems.length === 0) return;
+    lastMissingResolveItemsRef.current = targetItems;
     setMissingTeamsOpen(true);
     setMissingTeamsLoading(true);
     setMissingTeamsError(null);
@@ -5179,7 +5436,7 @@ export default function App() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            items: missingRegistryEntries,
+            items: targetItems,
             liveHints,
             apiProvider: providerToUse,
             customApiKey: keyForProvider,
@@ -5274,7 +5531,7 @@ export default function App() {
         const englishName = row.name.trim();
         const sourceName = row.sourceName.trim();
         const combinedAliases = parseAliasesInput(
-          [row.aliasesText, englishName, sourceName].filter(Boolean).join(", "),
+          [sourceName, englishName, row.aliasesText].filter(Boolean).join(", "),
           teamName
         );
         const existingOv = findOverrideForTeam(league, teamName);
@@ -5293,11 +5550,13 @@ export default function App() {
     );
 
     const savedOverrides: TeamOverride[] = [];
+    const savedRows: MissingTeamReviewRow[] = [];
     const failedIds = new Set<string>();
     let firstError = "";
     results.forEach((outcome, idx) => {
       if (outcome.status === "fulfilled") {
         savedOverrides.push(outcome.value);
+        savedRows.push(toSave[idx]);
       } else {
         failedIds.add(toSave[idx].id);
         if (!firstError) {
@@ -5307,11 +5566,39 @@ export default function App() {
     });
 
     if (savedOverrides.length > 0) {
+      const leagueRemap = new Map<string, string>();
+      for (const row of savedRows) {
+        const cleanLeague = row.league.trim();
+        const cleanSourceLeague = row.sourceLeague.trim();
+        const badge = findLeagueBadgeFile(cleanLeague);
+        if (badge) {
+          rememberLeagueBadge(cleanLeague, badge);
+          if (cleanSourceLeague) rememberLeagueBadge(cleanSourceLeague, badge);
+        }
+        if (cleanSourceLeague && cleanLeague && teamKey(cleanSourceLeague) !== teamKey(cleanLeague)) {
+          leagueRemap.set(teamKey(cleanSourceLeague), cleanLeague);
+        }
+      }
+      if (leagueRemap.size > 0) {
+        setLeagueAliasesMap((prev) => {
+          const next: Record<string, string> = { ...prev };
+          leagueRemap.forEach((canonical, aliasKey) => {
+            next[aliasKey] = canonical;
+          });
+          const entries = Object.entries(next).slice(-200);
+          const capped = Object.fromEntries(entries);
+          safeSetLocalStorage("odds_league_aliases", JSON.stringify(capped));
+          return capped;
+        });
+      }
       const savedIds = new Set(savedOverrides.map((item) => item.id));
-      applyLocalOverride([
-        ...teamOverrides.filter((item) => !savedIds.has(item.id)),
-        ...savedOverrides,
-      ]);
+      applyLocalOverride(
+        [
+          ...teamOverrides.filter((item) => !savedIds.has(item.id)),
+          ...savedOverrides,
+        ],
+        leagueRemap
+      );
       flashToast(
         language === "mm"
           ? `အသင်း ${savedOverrides.length} သင်းကို သိမ်းပြီး Live Scores နှင့် ပြန်ချိတ်ပြီးပါပြီ`
@@ -7286,11 +7573,17 @@ export default function App() {
                                   className="py-2.5 px-4 border border-slate-700/30 text-sm tracking-wide select-none"
                                 >
                                   <div className="flex items-center justify-center gap-2">
-                                    <LeagueBadge
-                                      league={findMatchingLeague(leagueName, leagueTeams)?.league || leagueName}
-                                      size={18}
-                                      isLight={isLight}
-                                    />
+                                    {(() => {
+                                      const badgeInfo = resolveScanLeagueBadge(leagueName, entries);
+                                      return (
+                                        <LeagueBadge
+                                          league={badgeInfo.league}
+                                          file={badgeInfo.file}
+                                          size={18}
+                                          isLight={isLight}
+                                        />
+                                      );
+                                    })()}
                                     <LeagueNameField
                                       leagueName={leagueName}
                                       isEditMode={isEditMode}
@@ -7814,7 +8107,7 @@ export default function App() {
                           )}
 
                           {leagueGroups.map(([leagueName, entries]) => {
-                            const badgeLeague = findMatchingLeague(leagueName, leagueTeams)?.league || leagueName;
+                            const badgeInfo = resolveScanLeagueBadge(leagueName, entries);
                             const isCollapsed = collapsedLeagues.has(leagueName);
                             const liveCount = entries.reduce(
                               (acc, { globalIndex }) =>
@@ -7847,7 +8140,12 @@ export default function App() {
                                   {isEditMode ? (
                                     <>
                                       <div className="flex min-w-0 flex-1 items-center gap-2 pl-3 py-2">
-                                        <LeagueBadge league={badgeLeague} size={20} isLight={isLight} />
+                                        <LeagueBadge
+                                          league={badgeInfo.league}
+                                          file={badgeInfo.file}
+                                          size={20}
+                                          isLight={isLight}
+                                        />
                                         <div className="min-w-0 flex-1 text-[13px] font-bold tracking-wide">
                                           <LeagueNameField
                                             leagueName={leagueName}
@@ -7887,7 +8185,12 @@ export default function App() {
                                       className="flex min-h-[42px] w-full items-center justify-between gap-2 px-3 py-2 text-left transition active:opacity-80"
                                     >
                                       <div className="flex min-w-0 flex-1 items-center gap-2">
-                                        <LeagueBadge league={badgeLeague} size={20} isLight={isLight} />
+                                        <LeagueBadge
+                                          league={badgeInfo.league}
+                                          file={badgeInfo.file}
+                                          size={20}
+                                          isLight={isLight}
+                                        />
                                         <span className="min-w-0 flex-1 break-words text-[13px] font-bold tracking-wide">
                                           {leagueName}
                                         </span>
@@ -8514,7 +8817,7 @@ export default function App() {
                           {missingRegistryEntries.length > 0 && (
                             <button
                               type="button"
-                              onClick={() => void handleResolveMissingTeams()}
+                              onClick={() => void handleResolveMissingTeams(undefined, missingRegistryEntries)}
                               disabled={missingTeamsLoading}
                               className={`inline-flex items-center gap-1.5 rounded-btn px-3 py-1.5 text-xs font-semibold transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-60 ${
                                 isLight
@@ -9865,19 +10168,20 @@ export default function App() {
               </div>
 
               {/* ── Missing teams report ───────────────────────────────
-                  This replaces the old "Import from scans" button. Scans no
-                  longer write names; they only reveal which spellings are
-                  still absent from the registry. */}
+                  Lists every scanned spelling absent from the registry, with
+                  batch/per-league AI Eng/MM + alias resolution, duplicate
+                  alias linking, league logo/flag, source match preview, and
+                  dismiss/restore for OCR noise. */}
               <div
-                className={`border rounded-2xl shadow-md ${
+                className={`border rounded-2xl shadow-md overflow-hidden ${
                   isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"
                 }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                  <div>
-                    <h3 className={`text-base md:text-sm font-bold flex items-center gap-2 ${isLight ? "text-slate-900" : "text-white"}`}>
-                      <ShieldAlert className={`w-4 h-4 ${missingTeams.length ? warnText : goodText}`} />
-                      {language === "mm" ? "Registry ထဲ မပါသေးသော အသင်းများ" : "Missing teams"}
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+                  <div className="min-w-0">
+                    <h3 className={`text-base md:text-sm font-bold flex flex-wrap items-center gap-2 ${isLight ? "text-slate-900" : "text-white"}`}>
+                      <ShieldAlert className={`w-4 h-4 shrink-0 ${missingTeams.length ? warnText : goodText}`} />
+                      <span>{language === "mm" ? "Registry ထဲ မပါသေးသော အသင်းများ" : "Missing teams"}</span>
                       <span
                         className={`text-xs px-2 py-0.5 rounded-full font-mono ${
                           isLight ? "bg-slate-200 text-slate-600" : "bg-slate-800 text-slate-400"
@@ -9885,105 +10189,305 @@ export default function App() {
                       >
                         {missingTeams.length}
                       </span>
+                      {dismissedMissingCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={restoreAllDismissedMissing}
+                          className={`text-[11px] font-medium underline underline-offset-2 transition ${
+                            isLight ? "text-slate-500 hover:text-slate-800" : "text-slate-400 hover:text-slate-200"
+                          }`}
+                        >
+                          {language === "mm"
+                            ? `ဖယ်ထားသည် ${dismissedMissingCount} · ပြန်ပြမည်`
+                            : `Hidden ${dismissedMissingCount} · Show`}
+                        </button>
+                      )}
                     </h3>
-                    <p className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                    <p className={`mt-0.5 text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                       {language === "mm"
-                        ? "Scan မှာ registry ထဲမပါသေးတဲ့ နာမည်တွေပါ — “+” နှိပ်ပြီး ချက်ချင်း စာရင်းထဲ ထည့်နိုင်ပါတယ်။"
-                        : "Names missing from the registry — click + to add immediately."}
+                        ? "AI နဲ့ Eng/MM + Alias တစ်ပြိုင်တည်း ထုတ်သိမ်းနိုင်သလို၊ အသင်းနာမည်နှိပ်ပြီး မူရင်းပွဲစဉ်ကို ကြည့်နိုင်ပါတယ်။"
+                        : "Resolve Eng/MM + aliases in one batch with AI, or tap any name to inspect its source match."}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyMissingTeams()}
-                    disabled={!missingTeams.length}
-                    className={`flex min-h-11 md:min-h-0 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition disabled:opacity-40 disabled:cursor-not-allowed ${
-                      isLight
-                        ? "border-slate-300 text-slate-700 hover:bg-slate-100"
-                        : "border-slate-700 text-slate-200 hover:bg-slate-800"
-                    }`}
-                  >
-                    {copiedMissing ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    {copiedMissing
-                      ? language === "mm"
-                        ? "Copy ကူးပြီး"
-                        : "Copied"
-                      : language === "mm"
-                      ? "TXT စာရင်းကူးရန်"
-                      : "Copy TXT list"}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleResolveMissingTeams(
+                          undefined,
+                          missingTeams.map((t) => ({ league: t.league, teamName: t.name }))
+                        )
+                      }
+                      disabled={!missingTeams.length || missingTeamsLoading}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-btn bg-fill px-3.5 text-xs font-semibold text-on-fill transition hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <Sparkles className={`w-3.5 h-3.5 shrink-0 ${missingTeamsLoading ? "animate-spin" : ""}`} />
+                      {language === "mm" ? "AI Eng/MM ထုတ်မည်" : "AI Fill Eng/MM"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyMissingTeams()}
+                      disabled={!missingTeams.length}
+                      className={`inline-flex h-9 items-center gap-1.5 rounded-btn border px-3 text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-40 disabled:cursor-not-allowed ${
+                        isLight
+                          ? "border-slate-300 text-slate-700 hover:bg-slate-100"
+                          : "border-slate-700 text-slate-300 hover:bg-slate-800"
+                      }`}
+                    >
+                      {copiedMissing ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copiedMissing
+                        ? language === "mm"
+                          ? "ကူးပြီး"
+                          : "Copied"
+                        : language === "mm"
+                        ? "TXT ကူးရန်"
+                        : "Copy TXT"}
+                    </button>
+                  </div>
                 </div>
                 {missingTeams.length > 0 && (
                   <div
-                    className={`border-t divide-y max-h-72 overflow-auto ${
+                    className={`border-t divide-y max-h-96 overflow-auto ${
                       isLight ? "border-slate-200 divide-slate-100" : "border-slate-800 divide-slate-800/70"
                     }`}
                   >
-                    {missingByLeague.map((group) => (
-                      <div key={group.league} className="px-4 py-2.5 space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className={`text-xs font-bold ${isLight ? "text-slate-800" : "text-slate-200"}`}>
-                            {group.league}
-                          </span>
-                          {!group.leagueKnown && (
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded-full border ${warnChip}`}>
-                              {language === "mm" ? "လိဂ်အသစ်" : "new league"}
-                            </span>
-                          )}
-                          <span className={`text-[11px] font-mono ${isLight ? "text-slate-400" : "text-slate-500"}`}>
-                            {group.teams.length}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {group.teams.map((team) => {
-                            const addKey = `${teamKey(group.league)}::${teamKey(team.name)}`;
-                            const busy = quickAddingKey === addKey;
-                            return (
-                              <div
-                                key={team.name}
-                                className={`inline-flex items-stretch overflow-hidden rounded-lg border divide-x ${
-                                  isLight
-                                    ? "border-slate-200 divide-slate-200 bg-slate-50"
-                                    : "border-slate-700 divide-slate-700 bg-slate-800/80"
-                                }`}
-                              >
-                                <button
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() => void handleQuickAddMissingTeam(group.league, team.name)}
-                                  title={language === "mm" ? "တစ်ချက်နှိပ်ပြီး စာရင်းထဲ ထည့်ရန်" : "Click to add to registry"}
-                                  className={`inline-flex min-h-8 items-center gap-1.5 text-xs px-2.5 py-1.5 transition disabled:opacity-50 ${
-                                    isLight
-                                      ? "text-slate-800 hover:bg-emerald-50 hover:text-emerald-800"
-                                      : "text-slate-200 hover:bg-emerald-500/20 hover:text-good"
+                    {missingByLeague.map((group) => {
+                      const expandedInGroup = group.teams.find((t) => t.key === expandedMissingKey);
+                      const aliasSuggestions = group.teams.filter((t) => Boolean(t.suggestedAliasTarget));
+                      return (
+                        <div key={group.league} className="px-4 py-3 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2 min-w-0">
+                              <LeagueBadge
+                                league={group.league}
+                                file={findLeagueBadgeFile(group.league)}
+                                size={18}
+                                isLight={isLight}
+                              />
+                              <span className={`text-xs font-bold truncate ${isLight ? "text-slate-800" : "text-slate-200"}`}>
+                                {group.league}
+                              </span>
+                              {!group.leagueKnown && (
+                                <span className={`text-[10px] px-1.5 py-0.5 rounded-full border ${warnChip}`}>
+                                  {language === "mm" ? "လိဂ်အသစ်" : "new league"}
+                                </span>
+                              )}
+                              <span className={`text-[11px] font-mono ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                                {group.teams.length}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={missingTeamsLoading}
+                              onClick={() =>
+                                void handleResolveMissingTeams(
+                                  undefined,
+                                  group.teams.map((t) => ({ league: t.league, teamName: t.name }))
+                                )
+                              }
+                              className={`inline-flex items-center gap-1 rounded-btn border px-2 py-1 text-[11px] font-semibold transition focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-40 ${
+                                isLight
+                                  ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                                  : "border-slate-700 bg-slate-800/70 text-slate-200 hover:bg-slate-800"
+                              }`}
+                            >
+                              <Sparkles className="w-3 h-3" />
+                              {language === "mm" ? "ဒီလိဂ် AI ထုတ်" : "AI fill league"}
+                            </button>
+                          </div>
+
+                          <div className="flex flex-wrap gap-2">
+                            {group.teams.map((team) => {
+                              const addKey = `${teamKey(group.league)}::${teamKey(team.name)}`;
+                              const busy = quickAddingKey === addKey;
+                              const isExpanded = expandedMissingKey === team.key;
+                              const sourceTag =
+                                team.sources.local && team.sources.online
+                                  ? "L·O"
+                                  : team.sources.local
+                                  ? "L"
+                                  : "O";
+                              return (
+                                <div
+                                  key={team.key}
+                                  className={`inline-flex items-stretch overflow-hidden rounded-lg border divide-x transition ${
+                                    isExpanded
+                                      ? isLight
+                                        ? "border-slate-500 divide-slate-300 bg-slate-100"
+                                        : "border-slate-500 divide-slate-600 bg-slate-800"
+                                      : isLight
+                                      ? "border-slate-200 divide-slate-200 bg-slate-50"
+                                      : "border-slate-700 divide-slate-700 bg-slate-800/80"
                                   }`}
                                 >
-                                  <Plus className="w-3.5 h-3.5 shrink-0 opacity-75" />
-                                  <span className="leading-snug">{team.name}</span>
-                                  {team.count > 1 && (
-                                    <span className={`font-mono text-[11px] ${isLight ? "text-slate-400" : "text-slate-500"}`}>
-                                      ×{team.count}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedMissingKey((cur) => (cur === team.key ? null : team.key))
+                                    }
+                                    title={language === "mm" ? "မူရင်းပွဲစဉ် ကြည့်ရန်" : "Show source match"}
+                                    className={`inline-flex min-h-8 items-center gap-1.5 text-xs px-2.5 py-1.5 transition ${
+                                      isLight
+                                        ? "text-slate-800 hover:bg-slate-200/60"
+                                        : "text-slate-200 hover:bg-slate-700/70"
+                                    }`}
+                                  >
+                                    <span className="leading-snug">{team.name}</span>
+                                    <span
+                                      className={`rounded px-1 py-0.5 text-[10px] font-mono leading-none ${
+                                        isLight
+                                          ? "bg-slate-200/90 text-slate-600"
+                                          : "bg-slate-900/70 text-slate-400"
+                                      }`}
+                                    >
+                                      {sourceTag}
                                     </span>
-                                  )}
-                                </button>
+                                    {team.count > 1 && (
+                                      <span className={`font-mono text-[11px] ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                                        ×{team.count}
+                                      </span>
+                                    )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => void handleQuickAddMissingTeam(group.league, team.name)}
+                                    title={language === "mm" ? "တစ်ချက်နှိပ်ပြီး စာရင်းထဲ ထည့်ရန်" : "Quick add to registry"}
+                                    aria-label={language === "mm" ? `${team.name} ထည့်ရန်` : `Add ${team.name}`}
+                                    className={`inline-flex w-7 items-center justify-center transition disabled:opacity-50 ${
+                                      isLight
+                                        ? "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900"
+                                        : "text-slate-300 hover:bg-slate-700 hover:text-white"
+                                    }`}
+                                  >
+                                    <Plus className="w-3.5 h-3.5 shrink-0" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => openAddTeamModal(group.league, team.name)}
+                                    title={language === "mm" ? "အမည်ခွဲထည့်ပြီး သိမ်းရန်" : "Edit aliases before adding"}
+                                    aria-label={language === "mm" ? `${team.name} ပြင်ပြီးထည့်ရန်` : `Edit ${team.name} before adding`}
+                                    className={`inline-flex w-7 items-center justify-center transition ${
+                                      isLight
+                                        ? "text-slate-500 hover:bg-slate-200/70 hover:text-slate-800"
+                                        : "text-slate-400 hover:bg-slate-700 hover:text-slate-100"
+                                    }`}
+                                  >
+                                    <Pencil className="w-3 h-3" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => dismissMissingKey(team.key)}
+                                    title={language === "mm" ? "ဖယ်ထားရန် (OCR အမှား)" : "Dismiss (ignore noise)"}
+                                    aria-label={language === "mm" ? `${team.name} ဖယ်ထားရန်` : `Dismiss ${team.name}`}
+                                    className={`inline-flex w-7 items-center justify-center transition ${
+                                      isLight
+                                        ? "text-slate-400 hover:bg-red-50 hover:text-bad"
+                                        : "text-slate-500 hover:bg-red-500/15 hover:text-bad"
+                                    }`}
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          {/* Duplicate protection: one-click alias linking suggestions */}
+                          {aliasSuggestions.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 pt-0.5">
+                              {aliasSuggestions.map((team) => {
+                                const aliasKey = `alias::${teamKey(group.league)}::${teamKey(team.suggestedAliasTarget!)}`;
+                                const savingAlias = aliasSavingKey === aliasKey;
+                                return (
+                                  <button
+                                    key={`alias-hint-${team.key}`}
+                                    type="button"
+                                    disabled={savingAlias}
+                                    onClick={() => void handleSaveAlias(team.name, team.suggestedAliasTarget!)}
+                                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-50 ${
+                                      isLight
+                                        ? "border-amber-200 bg-amber-50/80 text-amber-900 hover:bg-amber-100"
+                                        : "border-amber-500/30 bg-amber-500/10 text-warn hover:bg-amber-500/20"
+                                    }`}
+                                  >
+                                    <span>
+                                      “{team.name}” ≈ <span className="font-semibold">{team.suggestedAliasTarget}</span>
+                                    </span>
+                                    <span className="opacity-70">·</span>
+                                    <span className="font-semibold">
+                                      {savingAlias
+                                        ? language === "mm"
+                                          ? "ချိတ်နေသည်…"
+                                          : "Linking…"
+                                        : language === "mm"
+                                        ? "Alias ချိတ်မည်"
+                                        : "Link alias"}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          {/* Source match preview strip + jump to Scan Result */}
+                          {expandedInGroup && (
+                            <div
+                              className={`rounded-xl border px-3 py-2.5 text-xs space-y-1.5 ${
+                                isLight
+                                  ? "border-slate-200 bg-slate-50 text-slate-700"
+                                  : "border-slate-700/80 bg-slate-950/60 text-slate-300"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-semibold">
+                                  {expandedInGroup.name}{" "}
+                                  <span className="font-normal opacity-60">
+                                    ({language === "mm" ? "တွေ့ရှိသော ပွဲစဉ်များ" : "Source matches"})
+                                  </span>
+                                </span>
                                 <button
                                   type="button"
-                                  onClick={() => openAddTeamModal(group.league, team.name)}
-                                  title={language === "mm" ? "အမည်ခွဲထည့်ပြီး သိမ်းရန်" : "Edit aliases before adding"}
-                                  aria-label={language === "mm" ? `${team.name} ပြင်ပြီးထည့်ရန်` : `Edit ${team.name} before adding`}
-                                  className={`inline-flex w-8 items-center justify-center transition ${
-                                    isLight
-                                      ? "text-slate-500 hover:bg-slate-200/70 hover:text-slate-800"
-                                      : "text-slate-400 hover:bg-slate-700 hover:text-slate-100"
-                                  }`}
+                                  onClick={() => setExpandedMissingKey(null)}
+                                  className="opacity-60 hover:opacity-100 transition"
+                                  aria-label={language === "mm" ? "ပိတ်ရန်" : "Close preview"}
                                 >
-                                  <Pencil className="w-3.5 h-3.5" />
+                                  <X className="w-3.5 h-3.5" />
                                 </button>
                               </div>
-                            );
-                          })}
+                              <ul className="space-y-1">
+                                {expandedInGroup.sampleMatches.map((sample, sIdx) => (
+                                  <li
+                                    key={`${expandedInGroup.key}-s-${sIdx}`}
+                                    className="flex flex-wrap items-center justify-between gap-2"
+                                  >
+                                    <span className="min-w-0 truncate">
+                                      {sample.homeTeam || "—"} <span className="opacity-50">v</span>{" "}
+                                      {sample.awayTeam || "—"}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setScanSubTab(sample.source);
+                                        setActiveTab("scan");
+                                      }}
+                                      className={`inline-flex shrink-0 items-center gap-1 rounded-btn border px-2 py-0.5 text-[11px] font-semibold transition ${
+                                        isLight
+                                          ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                                          : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
+                                      }`}
+                                    >
+                                      <span>{sample.source === "local" ? "Local" : "Online"}</span>
+                                      <ChevronRight className="w-3 h-3" />
+                                    </button>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -10085,7 +10589,12 @@ export default function App() {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className={`flex items-center gap-2 text-sm font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
-                          <LeagueBadge league={group.league} size={22} isLight={isLight} />
+                          <LeagueBadge
+                            league={group.league}
+                            file={findLeagueBadgeFile(group.league)}
+                            size={22}
+                            isLight={isLight}
+                          />
                           {group.league}
                         </span>
                         <button
@@ -10173,6 +10682,7 @@ export default function App() {
                         <span className={`flex items-center gap-3 ${teamViewMode === "grid" ? "flex-col gap-1.5" : "min-w-0"}`}>
                           <LeagueBadge
                             league={group.league}
+                            file={findLeagueBadgeFile(group.league)}
                             size={teamViewMode === "grid" ? 32 : 22}
                             isLight={isLight}
                           />
@@ -10219,7 +10729,12 @@ export default function App() {
                         {language === "mm" ? "League များ" : "Leagues"}
                       </button>
                       <span className={`flex items-center gap-2 text-sm font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
-                        <LeagueBadge league={activeTeamLeague} size={22} isLight={isLight} />
+                        <LeagueBadge
+                          league={activeTeamLeague}
+                          file={findLeagueBadgeFile(activeTeamLeague)}
+                          size={22}
+                          isLight={isLight}
+                        />
                         {activeTeamLeague}
                       </span>
                       <span className={`text-xs ${isLight ? "text-slate-400" : "text-slate-500"}`}>
@@ -11447,6 +11962,7 @@ export default function App() {
         leagues={leagueTeams.map((g) => g.league)}
         items={missingTeamsRows}
         canSwitchOpenRouter={Boolean(teamProviderInfo?.serverOpenRouterConfigured || openRouterConnections.length > 0)}
+        resolveBadgeFile={findLeagueBadgeFile}
         onClose={() => {
           if (!missingTeamsSaving) setMissingTeamsOpen(false);
         }}

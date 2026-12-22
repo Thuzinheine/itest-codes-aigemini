@@ -3903,7 +3903,7 @@ Return ONLY valid JSON: { "pairs": [ { "localIndex": number, "onlineIndex": numb
           "Content-Security-Policy",
           "default-src 'self'; " +
             "script-src 'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com; " +
-            "img-src 'self' data: blob: https://*.googleusercontent.com; " +
+            "img-src 'self' data: blob: https://*.googleusercontent.com https://storage.lsmedia1.com https://flagcdn.com; " +
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
             "font-src 'self' data: https://fonts.gstatic.com; " +
             "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com " +

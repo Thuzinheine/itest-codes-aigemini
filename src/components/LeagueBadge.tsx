@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Trophy } from "lucide-react";
 
 import {
   LEAGUE_BADGE_BASE,
   leagueMonogram,
+  resolveCachedLeagueBadgeFile,
   resolveLeagueBadgeFile,
+  resolveLeagueCountryFlag,
+  sanitizeLeagueBadgeFile,
 } from "../lib/leagueBadges";
 
 /**
@@ -15,10 +18,10 @@ import {
  * and the reason `storage.lsmedia1.com` is in the CSP. No proxy: one badge
  * per league means a route hop would buy nothing.
  *
- * A league with no artwork is not an error case. The page must look finished
- * for a competition the user added a minute ago, so `leagueMonogram` draws a
- * two-letter mark from the league's own name (or a quiet trophy icon when the
- * name has no Latin characters) and the slot keeps its size.
+ * A league with no competition artwork (smaller domestic leagues such as
+ * Vietnam V-League, Thailand Thai League or Myanmar National League) falls back
+ * to the country flag so the slot still carries a clear visual emblem, and
+ * finally to `leagueMonogram` (or a trophy icon) if the country is unknown.
  */
 export interface LeagueBadgeProps {
   /** Full registry label, e.g. "Italy Serie A". */
@@ -44,15 +47,37 @@ export function LeagueBadge({
   className = "",
 }: LeagueBadgeProps) {
   const [brokenFile, setBrokenFile] = useState<string | null>(null);
-  const file = feedFile || resolveLeagueBadgeFile(league);
+  const [brokenFlag, setBrokenFlag] = useState<string | null>(null);
+  const file =
+    sanitizeLeagueBadgeFile(feedFile) ||
+    resolveLeagueBadgeFile(league) ||
+    resolveCachedLeagueBadgeFile(league);
+  const flagUrl = resolveLeagueCountryFlag(league);
+
+  useEffect(() => {
+    setBrokenFile(null);
+  }, [file]);
+
+  useEffect(() => {
+    setBrokenFlag(null);
+  }, [flagUrl]);
+
   const showArt = Boolean(file) && brokenFile !== file;
+  const showFlag = !showArt && Boolean(flagUrl) && brokenFlag !== flagUrl;
   const monogram = leagueMonogram(league);
 
   return (
     <span
       className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md ${
-        // 12% padding reads as a badge, not a sticker, at every size used here.
-        showArt ? "" : isLight ? "bg-slate-200/80 text-slate-500" : "bg-slate-700/70 text-slate-300"
+        showArt
+          ? ""
+          : showFlag
+          ? isLight
+            ? "bg-slate-100 ring-1 ring-black/10"
+            : "bg-slate-800 ring-1 ring-white/15"
+          : isLight
+          ? "bg-slate-200/80 text-slate-500"
+          : "bg-slate-700/70 text-slate-300"
       } ${className}`}
       style={{ width: size, height: size }}
       aria-hidden="true"
@@ -65,11 +90,21 @@ export function LeagueBadge({
           height={size}
           loading="lazy"
           decoding="async"
-          // Public artwork: the CDN answers either way, and there is no reason
-          // to tell a third party which league the reader is looking at.
           referrerPolicy="no-referrer"
           onError={() => setBrokenFile(file ?? null)}
           className="h-full w-full object-contain"
+        />
+      ) : showFlag ? (
+        <img
+          src={flagUrl!}
+          alt=""
+          width={size}
+          height={size}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setBrokenFlag(flagUrl ?? null)}
+          className="h-full w-full object-cover"
         />
       ) : monogram === "?" ? (
         <Trophy style={{ width: Math.round(size * 0.58), height: Math.round(size * 0.58) }} />
