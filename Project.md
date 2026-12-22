@@ -1311,7 +1311,7 @@ Mix555History = {
 
 | နေရာ | အကြောင်း |
 |---|---|
-| Scan tab toggle (ဖုန်း + desktop) | သုံးကော်လံ — Local (အစိမ်း) / Online (အပြာ) / **555mix (အဝါ `warn-fill`)** |
+| Scan tab toggle (ဖုန်း + desktop) | သုံးကော်လံ — Local (အစိမ်း) / **555mix (အဝါ `warn-fill`)** / Online (အပြာ၊ အရန်) |
 | Pull row (555mix tab မှာသာ) | ဆွဲယူ ခလုတ် + "နောက်ဆုံး ရယူ ၁၄:၃၂" + error စာကြောင်း |
 | ပွဲတန်း (table + ဖုန်း card) | badge **"ပြောင်း ၃ ကြိမ် · ၁၄:၃၂"** — အသင်းနာမည် အောက်၊ ကြေးမရွေ့သော ပွဲတွင် မပေါ်။ `title` တွင် နောက်ဆုံး ရွေ့ ၅ ခု |
 | CSV | ကော်လံ ၁–၉ အတူ၊ အဆုံးတွင် **Moves / Last Move / High Tax** ထပ် |
