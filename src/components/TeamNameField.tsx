@@ -68,7 +68,7 @@ export function TeamNameField({
 }: TeamNameFieldProps) {
   const [open, setOpen] = useState(false);
   const [highlighted, setHighlighted] = useState(0);
-  const [box, setBox] = useState<{ top: number; left: number; width: number } | null>(null);
+  const [box, setBox] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   /**
@@ -165,14 +165,25 @@ export function TeamNameField({
       setOpen(false);
       return;
     }
-    const below = window.innerHeight - rect.bottom;
-    const height = Math.min(280, Math.max(1, suggestions.length) * 44 + 64);
-    const top = below < height + 12 ? Math.max(8, rect.top - height - 6) : rect.bottom + 4;
+    // The sheet can sit under the notch or the home indicator, so the list
+    // clamps against the safe box, not the raw viewport.
+    const styles = getComputedStyle(document.documentElement);
+    const safeTop = parseFloat(styles.getPropertyValue("--safe-top")) || 0;
+    const safeBottom = parseFloat(styles.getPropertyValue("--safe-bottom")) || 0;
+    const minTop = safeTop + 8;
+    const maxBottom = window.innerHeight - safeBottom - 8;
+    const below = maxBottom - rect.bottom;
+    const available = Math.max(120, maxBottom - minTop);
+    const height = Math.min(280, Math.max(1, suggestions.length) * 44 + 64, available);
+    const top =
+      below < height + 12
+        ? Math.min(Math.max(minTop, rect.top - height - 6), maxBottom - height)
+        : Math.min(rect.bottom + 4, maxBottom - height);
     // On a phone the field can sit near the right edge, and a fixed-width panel
     // would hang off-screen with no way to reach it.
     const width = Math.min(Math.max(rect.width, 200), window.innerWidth - 16);
     const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8);
-    setBox({ top, left, width });
+    setBox({ top, left, width, maxHeight: height });
   }, [suggestions.length]);
 
   useLayoutEffect(() => {
@@ -309,7 +320,7 @@ export function TeamNameField({
         createPortal(
           <div
             ref={listRef}
-            style={{ top: box.top, left: box.left, width: box.width }}
+            style={{ top: box.top, left: box.left, width: box.width, maxHeight: box.maxHeight }}
             className={`fixed z-[70] overflow-hidden rounded-xl border ${panelClass}`}
           >
             {suggestions.length > 0 && (

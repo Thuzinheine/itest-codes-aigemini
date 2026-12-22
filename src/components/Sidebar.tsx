@@ -183,7 +183,7 @@ export function Sidebar({
 
       <aside
         id="app-drawer"
-        className={`fixed inset-y-0 left-0 z-40 w-[min(18rem,86vw)] border-r flex flex-col will-change-[width,transform] transition-[transform,width,background-color,border-color] duration-[220ms] ${easeRail} md:static md:inset-auto md:z-30 md:shrink-0 md:h-screen md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-[min(18rem,86vw)] pl-[env(safe-area-inset-left)] border-r flex flex-col will-change-[width,transform] transition-[transform,width,background-color,border-color] duration-[220ms] ${easeRail} md:static md:inset-auto md:z-30 md:shrink-0 md:h-screen md:translate-x-0 md:pl-0 ${
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         } ${collapsed ? "md:w-sidebar-collapsed" : "md:w-sidebar"} ${
           isLight ? "bg-white border-slate-200 shadow-sm" : "bg-slate-900 border-slate-800"
@@ -192,7 +192,7 @@ export function Sidebar({
         {/* Brand block shares the same 14px (px-3.5) horizontal inset as nav/footer
             so collapsing gently glides the toggle into the exact 44px center axis. */}
         <div
-          className={`h-header px-3.5 border-b flex items-center shrink-0 pt-[env(safe-area-inset-top)] md:pt-0 ${
+          className={`h-[calc(4rem+env(safe-area-inset-top))] px-3.5 border-b flex items-center shrink-0 pt-[env(safe-area-inset-top)] md:h-header md:pt-0 ${
             isLight ? "border-slate-200" : "border-slate-800/60"
           }`}
         >

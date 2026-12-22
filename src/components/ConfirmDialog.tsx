@@ -116,7 +116,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="confirm-dialog-backdrop fixed inset-0 z-[60] flex items-end justify-center bg-slate-950/60 p-4 backdrop-blur-[3px] sm:items-center sm:p-6"
+      className="confirm-dialog-backdrop fixed inset-0 z-[60] flex items-end justify-center bg-slate-950/60 px-4 py-4 backdrop-blur-[3px] pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center sm:p-6"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onCancel();
@@ -128,7 +128,7 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        className={`confirm-dialog-panel max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-2xl border shadow-xl ${
+        className={`confirm-dialog-panel max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-sm overflow-y-auto overscroll-contain rounded-2xl border shadow-xl ${
           isLight
             ? "border-slate-200 bg-white shadow-slate-900/20"
             : "border-slate-700/80 bg-slate-900 shadow-black/60"

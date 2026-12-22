@@ -6307,7 +6307,10 @@ export default function App() {
       {splashOverlay}
       <div
       inert={splashBlocksApp}
-      className={`h-screen overflow-hidden flex flex-col md:flex-row font-sans text-base transition-colors duration-200 pt-[env(safe-area-inset-top)] md:pt-0 ${
+      /* `100dvh` (not `h-screen`) so the iOS/Android browser toolbar collapsing
+         neither clips the last row nor leaves a strip of dead space. Desktop
+         keeps the plain viewport height, where no dynamic chrome exists. */
+      className={`h-[100dvh] md:h-screen overflow-hidden flex flex-col md:flex-row font-sans text-base transition-colors duration-200 pt-[env(safe-area-inset-top)] md:pt-0 ${
         isLight
           ? "bg-slate-50/90 text-slate-900"
           : "bg-[#0b1320] text-slate-100 selection:bg-fill selection:text-slate-950"
@@ -6414,7 +6417,7 @@ export default function App() {
         {/* Content Body: the scan tab spans the full width on desktop so the
             odds table fits; below md the sheet renders as stacked cards. */}
         <main
-          className={`flex-1 min-w-0 px-shell pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:p-shell-lg w-full mx-auto space-y-8 ${
+          className={`flex-1 min-w-0 px-shell pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] md:p-shell-lg w-full mx-auto space-y-8 ${
             activeTab === "scan" ? "max-w-none" : "max-w-7xl"
           }`}
         >
@@ -6422,7 +6425,7 @@ export default function App() {
             <div
               role="status"
               aria-live="polite"
-              className={`fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] right-4 md:bottom-6 md:right-6 z-50 rounded-xl px-4 py-3 text-sm font-medium shadow-lg border animate-fadeIn backdrop-blur-md ${isLight ? "bg-white/95 text-good border-emerald-300" : "bg-slate-900/95 border-emerald-500/40 text-good"}`}
+              className={`fixed left-4 right-4 sm:left-auto bottom-[calc(5.75rem+env(safe-area-inset-bottom))] md:bottom-6 md:right-6 z-50 max-w-sm rounded-xl px-4 py-3 text-sm font-medium shadow-lg border animate-fadeIn backdrop-blur-md sm:w-auto ${isLight ? "bg-white/95 text-good border-emerald-300" : "bg-slate-900/95 border-emerald-500/40 text-good"}`}
             >
               ✓ {toastMsg}
             </div>
@@ -10112,12 +10115,12 @@ export default function App() {
               </section>
 
               {teamSaveDialogOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="presentation">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]" role="presentation">
                   <div
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="team-save-title"
-                    className={`w-full max-w-lg rounded-2xl border p-4 sm:p-5 shadow-xl space-y-4 ${isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-700"}`}
+                    className={`w-full max-w-lg max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain rounded-2xl border p-4 sm:p-5 shadow-xl space-y-4 ${isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-700"}`}
                   >
                     <div>
                       <h3 id="team-save-title" className={`text-lg md:text-base font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
@@ -12283,11 +12286,11 @@ export default function App() {
           aria-modal="true"
           aria-label={zoomedUpload.label}
           onClick={() => setZoomedUpload(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm animate-fadeIn"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-sm animate-fadeIn"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative max-w-4xl max-h-[90vh] w-full flex flex-col items-center gap-3"
+            className="relative max-w-4xl max-h-[calc(100dvh-4rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full flex flex-col items-center gap-3"
           >
             <div className="w-full flex items-center justify-between text-slate-200 px-1">
               <span className="text-sm font-semibold truncate">{zoomedUpload.label}</span>
@@ -12303,7 +12306,7 @@ export default function App() {
             <img
               src={zoomedUpload.src}
               alt={zoomedUpload.label}
-              className="max-h-[80vh] w-auto max-w-full rounded-xl border border-slate-700 object-contain shadow-xl bg-slate-950"
+              className="min-h-0 max-h-[calc(100dvh-10rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-auto max-w-full rounded-xl border border-slate-700 object-contain shadow-xl bg-slate-950"
             />
           </div>
         </div>
