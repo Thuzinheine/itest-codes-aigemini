@@ -41,6 +41,10 @@ interface TeamNameFieldProps {
    */
   onSaveAlias?: (scannedName: string, targetName: string) => void | Promise<void>;
   savingAlias?: boolean;
+  /** Opens the full alias/team editor directly for a known club from Scan Result. */
+  onEditTeam?: (teamName: string) => void;
+  /** Opens the cross-league alias linker dialog for an unrecognised spelling. */
+  onLinkOther?: (scannedName: string) => void;
 }
 
 /**
@@ -59,6 +63,8 @@ export function TeamNameField({
   placeholder,
   onSaveAlias,
   savingAlias,
+  onEditTeam,
+  onLinkOther,
 }: TeamNameFieldProps) {
   const [open, setOpen] = useState(false);
   const [highlighted, setHighlighted] = useState(0);
@@ -160,7 +166,7 @@ export function TeamNameField({
       return;
     }
     const below = window.innerHeight - rect.bottom;
-    const height = Math.min(240, suggestions.length * 44 + 12);
+    const height = Math.min(280, Math.max(1, suggestions.length) * 44 + 64);
     const top = below < height + 12 ? Math.max(8, rect.top - height - 6) : rect.bottom + 4;
     // On a phone the field can sit near the right edge, and a fixed-width panel
     // would hang off-screen with no way to reach it.
@@ -297,42 +303,106 @@ export function TeamNameField({
 
       {open &&
         box &&
-        suggestions.length > 0 &&
+        (suggestions.length > 0 ||
+          (status === "known" && Boolean(onEditTeam && draft.trim())) ||
+          (status === "unknown" && Boolean(onLinkOther && scannedRef.current.trim()))) &&
         createPortal(
           <div
             ref={listRef}
             style={{ top: box.top, left: box.left, width: box.width }}
             className={`fixed z-[70] overflow-hidden rounded-xl border ${panelClass}`}
           >
-            <div className={`px-2.5 pb-1 pt-2 text-[10px] font-semibold ${hintClass}`}>
-              {language === "mm" ? "Registry က ဒီလို ရေးထားတယ်" : "Registry spelling"}
-            </div>
-            <div className="max-h-56 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {suggestions.map((s, index) => (
-                <button
-                  key={s.team.name}
-                  type="button"
-                  onMouseEnter={() => setHighlighted(index)}
-                  onClick={() => commit(s.team.name)}
-                  className={`flex min-h-11 w-full items-center justify-between gap-2 px-2.5 py-2 text-left text-sm transition-colors ${
-                    index === highlighted ? (isLight ? "bg-slate-100" : "bg-slate-800") : ""
-                  } ${isLight ? "text-slate-900" : "text-slate-100"}`}
-                >
-                  <span className="truncate">{s.team.name}</span>
-                  {s.via === "similar" && (
-                    <span className={`shrink-0 text-[10px] ${hintClass}`}>
-                      {Math.round(s.score * 100)}
-                    </span>
-                  )}
-                  {s.via === "prefix" && (
-                    <span className={`shrink-0 text-[10px] ${hintClass}`}>%</span>
-                  )}
-                </button>
-              ))}
-            </div>
+            {suggestions.length > 0 && (
+              <>
+                <div className={`px-2.5 pb-1 pt-2 text-[10px] font-semibold ${hintClass}`}>
+                  {language === "mm" ? "Registry က ဒီလို ရေးထားတယ်" : "Registry spelling"}
+                </div>
+                <div className="max-h-56 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {suggestions.map((s, index) => {
+                    const scanned = scannedRef.current.trim();
+                    const canQuickAlias =
+                      Boolean(onSaveAlias) &&
+                      Boolean(scanned) &&
+                      status !== "known" &&
+                      s.team.name.normalize("NFC").trim() !== scanned.normalize("NFC").trim();
+                    return (
+                      <div
+                        key={s.team.name}
+                        onMouseEnter={() => setHighlighted(index)}
+                        className={`flex min-h-11 w-full items-center justify-between gap-1.5 px-2.5 py-1.5 text-left text-sm transition-colors ${
+                          index === highlighted ? (isLight ? "bg-slate-100" : "bg-slate-800") : ""
+                        } ${isLight ? "text-slate-900" : "text-slate-100"}`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => commit(s.team.name)}
+                          className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left"
+                        >
+                          <span className="truncate">{s.team.name}</span>
+                          {s.via === "similar" && (
+                            <span className={`shrink-0 text-[10px] ${hintClass}`}>
+                              {Math.round(s.score * 100)}
+                            </span>
+                          )}
+                          {s.via === "prefix" && (
+                            <span className={`shrink-0 text-[10px] ${hintClass}`}>%</span>
+                          )}
+                        </button>
+                        {canQuickAlias && (
+                          <button
+                            type="button"
+                            disabled={savingAlias}
+                            onClick={async (event) => {
+                              event.stopPropagation();
+                              await onSaveAlias?.(scanned, s.team.name);
+                              setOpen(false);
+                            }}
+                            title={
+                              language === "mm"
+                                ? `"${scanned}" ကို "${s.team.name}" ၏ Alias အဖြစ် မှတ်ထားမည်`
+                                : `Save "${scanned}" as an alias of "${s.team.name}"`
+                            }
+                            className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-semibold transition disabled:opacity-50 ${
+                              isLight
+                                ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                                : "border-slate-600 bg-slate-900 text-slate-200 hover:bg-slate-700"
+                            }`}
+                          >
+                            Alias
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )}
 
-            {/* The alias prompt. Offered only when the sheet's spelling is not
-                already known, because saving it would add nothing then. */}
+            {/* Known team: offer 1-tap direct alias/name editor without visiting Team Names. */}
+            {status === "known" && onEditTeam && draft.trim() && (
+              <button
+                type="button"
+                onClick={() => {
+                  const target = draft.trim();
+                  setOpen(false);
+                  onEditTeam(target);
+                }}
+                className={`flex min-h-10 w-full items-center justify-between gap-2 border-t px-2.5 py-2 text-left text-[11px] font-semibold transition-colors ${
+                  isLight
+                    ? "border-slate-200 text-slate-700 hover:bg-slate-50"
+                    : "border-slate-700 text-slate-200 hover:bg-slate-800"
+                }`}
+              >
+                <span className="truncate">
+                  {language === "mm" ? "Alias / နာမည် ပြင်မည်" : "Edit aliases / name"}
+                </span>
+                <span className={`shrink-0 max-w-[8rem] truncate text-[10px] font-normal ${hintClass}`}>
+                  {draft.trim()}
+                </span>
+              </button>
+            )}
+
+            {/* The alias prompt for unrecognised spellings. */}
             {(() => {
               const scanned = scannedRef.current.trim();
               if (!onSaveAlias || !scanned) return null;
@@ -341,8 +411,6 @@ export function TeamNameField({
                 (s) => s.team.name.normalize("NFC").trim() === scanned.normalize("NFC").trim()
               );
               if (matchesSomeTeam) return null;
-              // The label names the destination, so it is never ambiguous which
-              // club the sheet's spelling is being attached to.
               const target = suggestions[highlighted] || suggestions[0];
               if (!target) return null;
               return (
@@ -368,6 +436,29 @@ export function TeamNameField({
                 </button>
               );
             })()}
+
+            {/* Cross-league alias search fallback when the right club is not in top suggestions. */}
+            {status !== "known" && onLinkOther && scannedRef.current.trim() && (
+              <button
+                type="button"
+                onClick={() => {
+                  const scanned = scannedRef.current.trim();
+                  setOpen(false);
+                  onLinkOther(scanned);
+                }}
+                className={`flex min-h-10 w-full items-center justify-between gap-2 border-t px-2.5 py-2 text-left text-[11px] font-semibold transition-colors ${
+                  isLight
+                    ? "border-slate-200 text-slate-700 hover:bg-slate-50"
+                    : "border-slate-700 text-slate-200 hover:bg-slate-800"
+                }`}
+              >
+                <span className="truncate">
+                  {language === "mm"
+                    ? "တခြား Registry အသင်းနဲ့ ချိတ် / ထည့်မည်…"
+                    : "Link to another club / add new…"}
+                </span>
+              </button>
+            )}
           </div>,
           document.body
         )}

@@ -28,6 +28,7 @@ import {
   CheckCheck,
   Plus,
   Pencil,
+  Link2,
   Copy,
   Check,
   ZoomIn,
@@ -79,6 +80,7 @@ import {
 } from "./lib/googleSheetsClient";
 import { TeamEditorModal, type TeamEditorDraft } from "./components/TeamEditorModal";
 import { MissingTeamsModal, type MissingTeamReviewRow } from "./components/MissingTeamsModal";
+import { ScanAliasModal } from "./components/ScanAliasModal";
 import { TeamNameField } from "./components/TeamNameField";
 import { buildAliasSaveInput } from "../lib/team-name-suggest";
 import {
@@ -1822,6 +1824,11 @@ export default function App() {
     }
   });
   const [quickAddingKey, setQuickAddingKey] = useState<string | null>(null);
+  /** Target club name + league when opening the Scan Result Alias linker modal. */
+  const [scanAliasTarget, setScanAliasTarget] = useState<{
+    league: string;
+    scannedName: string;
+  } | null>(null);
   /** Which team's alias save is in flight, so only that row's button spins. */
   const [aliasSavingKey, setAliasSavingKey] = useState<string | null>(null);
   /** Effective team registry used everywhere (UI, missing report, scan matching). */
@@ -4261,8 +4268,65 @@ export default function App() {
    * the registry before it corrects a scan, so the next sheet is read right
    * without anyone retyping it.
    */
-  const handleSaveAlias = async (scannedName: string, targetName: string) => {
-    const target = findTeamEntryByName(targetName, leagueTeams);
+  const resolveScanTeamEntry = (
+    rawName: string,
+    rawLeague: string
+  ): { group: LeagueTeamNames; team: TeamName } | null => {
+    const cleanName = normalizeTeamKey(rawName);
+    if (!cleanName) return null;
+    const key = teamKey(cleanName);
+    const skel = comparisonSkeleton(cleanName);
+    const scopedGroup = findLeagueGroupCached(rawLeague, leagueTeams);
+    if (scopedGroup) {
+      const hit = scopedGroup.teams.find(
+        (t) =>
+          [t.name, ...(t.aliases || [])].some(
+            (sp) =>
+              teamKey(sp) === key ||
+              (skel.length >= 2 && comparisonSkeleton(sp) === skel)
+          )
+      );
+      if (hit) return { group: scopedGroup, team: hit };
+    }
+    // Fall back to exact global lookup when unambiguous.
+    const matches: Array<{ group: LeagueTeamNames; team: TeamName }> = [];
+    for (const grp of leagueTeams) {
+      const hit = grp.teams.find((t) =>
+        [t.name, ...(t.aliases || [])].some(
+          (sp) =>
+            teamKey(sp) === key ||
+            (skel.length >= 2 && comparisonSkeleton(sp) === skel)
+        )
+      );
+      if (hit) matches.push({ group: grp, team: hit });
+    }
+    return matches.length === 1 ? matches[0] : null;
+  };
+
+  const openEditForScannedName = (rawName: string, rawLeague: string) => {
+    const entry = resolveScanTeamEntry(rawName, rawLeague);
+    if (entry) {
+      openEditTeamModal(entry.group.league, entry.team);
+    } else {
+      setScanAliasTarget({ league: rawLeague, scannedName: rawName });
+    }
+  };
+
+  const handleSaveAlias = async (
+    scannedName: string,
+    targetName: string,
+    targetLeague?: string
+  ) => {
+    let target: { group: LeagueTeamNames; team: TeamName } | null = null;
+    if (targetLeague) {
+      const grp = findLeagueGroupCached(targetLeague, leagueTeams);
+      const tKey = teamKey(targetName);
+      const foundTeam = grp?.teams.find((t) => teamKey(t.name) === tKey);
+      if (grp && foundTeam) target = { group: grp, team: foundTeam };
+    }
+    if (!target) {
+      target = findTeamEntryByName(targetName, leagueTeams);
+    }
     if (!target) return;
 
     const pending = buildAliasSaveInput(scannedName, target.team);
@@ -7696,6 +7760,15 @@ export default function App() {
                                             onSaveAlias={(scanned, target) =>
                                               void handleSaveAlias(scanned, target)
                                             }
+                                            onEditTeam={(name) =>
+                                              openEditForScannedName(name, m.league ?? "")
+                                            }
+                                            onLinkOther={(scanned) =>
+                                              setScanAliasTarget({
+                                                league: m.league ?? "",
+                                                scannedName: scanned,
+                                              })
+                                            }
                                             savingAlias={aliasSavingKey !== null}
                                             onChange={(next) =>
                                               handleMatchFieldChange(scanSubTab, globalIndex, "homeTeam", next)
@@ -7755,6 +7828,15 @@ export default function App() {
                                             inputClassName={inputClass}
                                             onSaveAlias={(scanned, target) =>
                                               void handleSaveAlias(scanned, target)
+                                            }
+                                            onEditTeam={(name) =>
+                                              openEditForScannedName(name, m.league ?? "")
+                                            }
+                                            onLinkOther={(scanned) =>
+                                              setScanAliasTarget({
+                                                league: m.league ?? "",
+                                                scannedName: scanned,
+                                              })
                                             }
                                             savingAlias={aliasSavingKey !== null}
                                             onChange={(next) =>
@@ -8439,6 +8521,15 @@ export default function App() {
                                                     onSaveAlias={(scanned, target) =>
                                                       void handleSaveAlias(scanned, target)
                                                     }
+                                                    onEditTeam={(name) =>
+                                                      openEditForScannedName(name, m.league ?? "")
+                                                    }
+                                                    onLinkOther={(scanned) =>
+                                                      setScanAliasTarget({
+                                                        league: m.league ?? "",
+                                                        scannedName: scanned,
+                                                      })
+                                                    }
                                                     savingAlias={aliasSavingKey !== null}
                                                     onChange={(next) =>
                                                       handleMatchFieldChange(scanSubTab, globalIndex, "homeTeam", next)
@@ -8469,6 +8560,15 @@ export default function App() {
                                                     inputClassName={`${cardInputBase} font-medium`}
                                                     onSaveAlias={(scanned, target) =>
                                                       void handleSaveAlias(scanned, target)
+                                                    }
+                                                    onEditTeam={(name) =>
+                                                      openEditForScannedName(name, m.league ?? "")
+                                                    }
+                                                    onLinkOther={(scanned) =>
+                                                      setScanAliasTarget({
+                                                        league: m.league ?? "",
+                                                        scannedName: scanned,
+                                                      })
                                                     }
                                                     savingAlias={aliasSavingKey !== null}
                                                     onChange={(next) =>
@@ -8872,26 +8972,93 @@ export default function App() {
                                 >
                                   {liveEmptyReason(index)}
                                 </span>
-                                {rowMissing.map((missingName) => (
-                                  <button
-                                    key={`add-${index}-${missingName}`}
-                                    type="button"
-                                    onClick={() => openAddTeamModal(row.league || "", missingName, "")}
-                                    className={`inline-flex items-center gap-1 rounded-btn border px-2 py-0.5 text-[11px] font-semibold transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus ${
-                                      isLight
-                                        ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
-                                        : "border-slate-600 bg-slate-800 text-slate-200 hover:bg-slate-700"
-                                    }`}
-                                    title={
-                                      language === "mm"
-                                        ? `"${missingName}" ကို Team Names ထဲ ထည့်မည်`
-                                        : `Add "${missingName}" to Team Names`
-                                    }
-                                  >
-                                    <Plus className="w-3 h-3" />
-                                    <span className="max-w-[9rem] truncate">{missingName}</span>
-                                  </button>
-                                ))}
+                                {reason === "registry"
+                                  ? rowMissing.map((missingName) => (
+                                      <div
+                                        key={`add-${index}-${missingName}`}
+                                        className={`inline-flex items-center overflow-hidden rounded-btn border ${
+                                          isLight ? "border-slate-300" : "border-slate-600"
+                                        }`}
+                                      >
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setScanAliasTarget({
+                                              league: row.league || "",
+                                              scannedName: missingName,
+                                            })
+                                          }
+                                          className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus ${
+                                            isLight
+                                              ? "bg-white text-slate-700 hover:bg-slate-100"
+                                              : "bg-slate-800 text-slate-200 hover:bg-slate-700"
+                                          }`}
+                                          title={
+                                            language === "mm"
+                                              ? `"${missingName}" ကို ရှိပြီးသား အသင်းနှင့် Alias ချိတ်မည်`
+                                              : `Link "${missingName}" as an alias of an existing team`
+                                          }
+                                        >
+                                          <Link2 className="w-3 h-3 shrink-0" />
+                                          <span className="max-w-[9rem] truncate">{missingName}</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => openAddTeamModal(row.league || "", missingName, "")}
+                                          className={`inline-flex items-center justify-center border-l px-1.5 py-0.5 text-[11px] transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus ${
+                                            isLight
+                                              ? "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-200"
+                                              : "border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-700"
+                                          }`}
+                                          title={
+                                            language === "mm"
+                                              ? `"${missingName}" ကို အသင်းအသစ် ထည့်မည်`
+                                              : `Add "${missingName}" as a new team`
+                                          }
+                                          aria-label={
+                                            language === "mm"
+                                              ? `${missingName} အသင်းအသစ် ထည့်ရန်`
+                                              : `Add ${missingName} as new team`
+                                          }
+                                        >
+                                          <Plus className="w-3 h-3" />
+                                        </button>
+                                      </div>
+                                    ))
+                                  : [row.homeTeam, row.awayTeam]
+                                      .map((n) => normalizeTeamKey(n))
+                                      .filter((n, i, arr) => Boolean(n) && arr.indexOf(n) === i)
+                                      .map((teamName) => {
+                                        const foundEntry = resolveScanTeamEntry(teamName, row.league || "");
+                                        return (
+                                          <button
+                                            key={`fix-${index}-${teamName}`}
+                                            type="button"
+                                            onClick={() => openEditForScannedName(teamName, row.league || "")}
+                                            className={`inline-flex items-center gap-1 rounded-btn border px-2 py-0.5 text-[11px] font-medium transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus ${
+                                              isLight
+                                                ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                                                : "border-slate-700 bg-slate-800/80 text-slate-200 hover:bg-slate-700"
+                                            }`}
+                                            title={
+                                              foundEntry
+                                                ? language === "mm"
+                                                  ? `"${foundEntry.team.name}" ၏ Alias / English နာမည် ပြင်မည်`
+                                                  : `Edit aliases for "${foundEntry.team.name}"`
+                                                : language === "mm"
+                                                ? `"${teamName}" ကို Registry အသင်းနှင့် Alias ချိတ်မည်`
+                                                : `Link "${teamName}" as an alias`
+                                            }
+                                          >
+                                            {foundEntry ? (
+                                              <Pencil className="w-2.5 h-2.5 shrink-0 opacity-75" />
+                                            ) : (
+                                              <Link2 className="w-3 h-3 shrink-0 opacity-75" />
+                                            )}
+                                            <span className="max-w-[8rem] truncate">{teamName}</span>
+                                          </button>
+                                        );
+                                      })}
                               </div>
                             </li>
                           );
@@ -11983,6 +12150,30 @@ export default function App() {
           )
         }
         onSaveSelected={() => void handleSaveMissingTeams()}
+      />
+
+      <ScanAliasModal
+        open={Boolean(scanAliasTarget)}
+        isLight={isLight}
+        language={language}
+        saving={aliasSavingKey !== null}
+        signedIn={Boolean(firebaseUid)}
+        scannedName={scanAliasTarget?.scannedName || ""}
+        league={scanAliasTarget?.league || ""}
+        groups={leagueTeams}
+        resolveBadgeFile={findLeagueBadgeFile}
+        onClose={() => {
+          if (aliasSavingKey === null) setScanAliasTarget(null);
+        }}
+        onSignIn={() => void handleGoogleSheetsSignIn()}
+        onLinkAlias={(scanned, target, targetLeague) =>
+          handleSaveAlias(scanned, target, targetLeague)
+        }
+        onAddNew={(league, scannedName) => openAddTeamModal(league, scannedName, "")}
+        onEditExisting={(league, team) => {
+          setScanAliasTarget(null);
+          openEditTeamModal(league, team);
+        }}
       />
     </div>
     </>
