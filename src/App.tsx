@@ -6513,6 +6513,10 @@ export default function App() {
           {/* TAB 1: DASHBOARD */}
           {activeTab === "dashboard" && (
             <div className="space-y-6 animate-fadeIn">
+              {/* iOS standalone paints under the status bar, so this row needs
+                  its own inset on top of the shell's. The extra 0.5rem keeps
+                  the greeting clear of the larger Dynamic Island / notch. */}
+              <div className="pt-[calc(0.5rem+env(safe-area-inset-top))] xl:pl-[env(safe-area-inset-left)] xl:pr-[env(safe-area-inset-right)]">
               <HomeGreeting
                 language={language}
                 isLight={isLight}
@@ -6540,6 +6544,7 @@ export default function App() {
                   </button>
                 }
               />
+              </div>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
                 {/* Local Upload */}
                 <div
