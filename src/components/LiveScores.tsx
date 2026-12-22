@@ -85,8 +85,8 @@ function edgeFade(isLight: boolean, side: "left" | "right"): string {
   // The fade has to match whatever sits behind the strip — the page shell, not
   // the white card — or it shows as a pale block where it should be invisible.
   return side === "left"
-    ? `bg-gradient-to-r ${isLight ? "from-slate-50 via-slate-50/85" : "from-slate-950 via-slate-950/85"} to-transparent`
-    : `bg-gradient-to-l ${isLight ? "from-slate-50 via-slate-50/85" : "from-slate-950 via-slate-950/85"} to-transparent`;
+    ? `bg-gradient-to-r ${isLight ? "from-[#fbfbf9] via-[#fbfbf9]/85" : "from-[#0b1320] via-[#0b1320]/85"} to-transparent`
+    : `bg-gradient-to-l ${isLight ? "from-[#fbfbf9] via-[#fbfbf9]/85" : "from-[#0b1320] via-[#0b1320]/85"} to-transparent`;
 }
 
 /** "today" / "yesterday" / a weekday, in the user's language. */function describeDate(isoDate: string, language: "mm" | "en"): string {
@@ -572,22 +572,13 @@ export const LiveScores = memo(function LiveScores({
    * stays 500: it is a shape, not text, and needs to look identical in both
    * themes.
    */
-  const liveText = "text-good";
-  const liveScore = "text-good";
-  const liveDot = "bg-good";
+  const liveText = "text-bad";
+  const liveScore = strong;
+  const liveDot = "bg-bad";
   const chipIdle = isLight
     ? "bg-slate-100 text-slate-600 hover:bg-slate-200"
     : "bg-slate-800/70 text-slate-300 hover:bg-slate-700";
-  /**
-   * Active chips are white on green in both themes. The old value was
-   * emerald-500 with slate-950 text, which worked on the dark shell and turned
-   * into a dark button with a bright halo on paper. emerald-600 with white text
-   * is the same green the rest of the app uses in light mode (3.8:1, and the
-   * label is 14px bold, so it clears AA for large text).
-   */
-  const chipActive = isLight
-    ? "bg-fill text-on-fill shadow-sm shadow-emerald-900/20 hover:opacity-90"
-    : "bg-fill text-on-fill shadow-sm shadow-emerald-500/25";
+  const chipActive = "bg-fill text-on-fill shadow-sm hover:opacity-90";
   /**
    * Row separators. This used to be `divide-slate-200 dark:divide-slate-800`,
    * and the dark: variant follows the OS colour scheme, not the app theme —
@@ -1007,7 +998,7 @@ export const LiveScores = memo(function LiveScores({
       {/* Search + live-only toggle side-by-side on both mobile and desktop */}
       <div className="flex items-center gap-2">
         <label
-          className={`flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border px-3 transition-colors duration-150 focus-within:border-emerald-500/60 focus-within:ring-2 focus-within:ring-emerald-500/20 ${
+          className={`flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border px-3 transition-colors duration-150 focus-within:border-focus focus-within:ring-2 focus-within:ring-focus/20 ${
             isLight ? "border-slate-200 bg-white" : "border-slate-800 bg-slate-900"
           }`}
         >
@@ -1058,7 +1049,7 @@ export const LiveScores = memo(function LiveScores({
             tabIndex={0}
             role="group"
             aria-label={copy.competitionsLabel}
-            className="flex w-full max-w-full snap-x gap-2 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"
+            className="flex w-full max-w-full snap-x gap-2 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/60"
           >
             <button
               type="button"
@@ -1079,7 +1070,7 @@ export const LiveScores = memo(function LiveScores({
                   leagueId === league.id ? chipActive : chipIdle
                 }`}
               >
-                {league.hasLive && <span className="h-1.5 w-1.5 rounded-full bg-good" />}
+                {league.hasLive && <span className="h-1.5 w-1.5 rounded-full bg-bad" />}
                 <LeagueBadge
                   league={league.name}
                   file={league.badgeUrl}
@@ -1273,7 +1264,7 @@ export const LiveScores = memo(function LiveScores({
                 </span>
                 {liveInLeague > 0 && (
                   <span className={`shrink-0 inline-flex items-center gap-1 text-xs font-bold tabular-nums ${liveText}`}>
-                    <span className="h-1.5 w-1.5 rounded-full bg-good" aria-hidden="true" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-bad" aria-hidden="true" />
                     {copy.liveShort} {liveInLeague}
                   </span>
                 )}

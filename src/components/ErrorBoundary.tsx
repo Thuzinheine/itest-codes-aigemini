@@ -89,10 +89,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         <button
           type="button"
           onClick={this.handleRetry}
-          className={`inline-flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold transition ${
+          className={`inline-flex min-h-11 items-center justify-center rounded-btn px-4 text-sm font-semibold transition ${
             isLight
-              ? "bg-emerald-50 text-good hover:bg-emerald-100"
-              : "bg-fill/10 text-good hover:bg-fill/20"
+              ? "bg-slate-100 text-slate-900 hover:bg-slate-200"
+              : "bg-white/10 text-slate-100 hover:bg-white/15"
           }`}
         >
           {mm ? "ပြန်စမ်းရန်" : "Try again"}

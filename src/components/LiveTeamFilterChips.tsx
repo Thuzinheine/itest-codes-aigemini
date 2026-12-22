@@ -76,9 +76,7 @@ export function LiveTeamFilterChips({
     : isLight
       ? "bg-slate-100 text-slate-600 hover:bg-slate-200"
       : "bg-slate-800/70 text-slate-300 hover:bg-slate-700";
-  const chipActive = isLight
-    ? "bg-fill text-on-fill shadow-sm shadow-emerald-900/20 hover:opacity-90"
-    : "bg-fill text-on-fill shadow-sm shadow-emerald-500/25";
+  const chipActive = "bg-fill text-on-fill shadow-sm hover:opacity-90";
 
   return (
     <div

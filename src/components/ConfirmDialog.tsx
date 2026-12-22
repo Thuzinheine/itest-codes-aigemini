@@ -111,8 +111,8 @@ export function ConfirmDialog({
       ? "border-red-200 bg-red-50 text-bad ring-red-500/10"
       : "border-red-500/30 bg-red-500/10 text-bad ring-red-500/10"
     : isLight
-    ? "border-emerald-200 bg-emerald-50 text-good ring-emerald-500/10"
-    : "border-emerald-500/30 bg-emerald-500/10 text-good ring-emerald-500/10";
+    ? "border-slate-200 bg-slate-100 text-slate-800 ring-slate-500/10"
+    : "border-slate-700 bg-slate-800 text-slate-100 ring-white/5";
 
   return (
     <div
@@ -128,7 +128,7 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        className={`confirm-dialog-panel max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-3xl border shadow-2xl ${
+        className={`confirm-dialog-panel max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-2xl border shadow-xl ${
           isLight
             ? "border-slate-200 bg-white shadow-slate-900/20"
             : "border-slate-700/80 bg-slate-900 shadow-black/60"
@@ -162,7 +162,7 @@ export function ConfirmDialog({
               ref={cancelRef}
               type="button"
               onClick={onCancel}
-              className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/80 focus-visible:ring-offset-2 ${
+              className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-btn border px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 ${
                 isLight
                   ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 focus-visible:ring-offset-white"
                   : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 focus-visible:ring-offset-slate-900"
@@ -173,12 +173,12 @@ export function ConfirmDialog({
             <button
               type="button"
               onClick={onConfirm}
-              className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-xl px-4 py-2.5 text-sm font-bold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
+              className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-btn px-4 py-2.5 text-sm font-bold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
                 isDanger
                   ? `bg-red-600 text-white hover:bg-red-500 active:bg-red-700 focus-visible:ring-red-400 ${
                       isLight ? "focus-visible:ring-offset-white" : "focus-visible:ring-offset-slate-900"
                     }`
-                  : `bg-fill text-on-fill hover:opacity-90 active:bg-emerald-600 focus-visible:ring-emerald-400 ${
+                  : `bg-fill text-on-fill hover:opacity-90 focus-visible:ring-focus ${
                       isLight ? "focus-visible:ring-offset-white" : "focus-visible:ring-offset-slate-900"
                     }`
               }`}

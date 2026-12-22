@@ -724,7 +724,7 @@ function LeagueNameField({
         className={`min-w-0 flex-1 rounded border px-2 py-1 text-center text-sm font-bold focus:outline-none focus:ring-1 ${
           isLight
             ? "border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:ring-slate-400"
-            : "border-slate-600 bg-slate-900 text-emerald-300 placeholder:text-slate-500 focus:ring-emerald-400"
+            : "border-slate-600 bg-slate-900 text-slate-100 placeholder:text-slate-500 focus:ring-focus"
         }`}
       />
     </span>
@@ -1250,7 +1250,7 @@ function TeamDisplay(props: {
       onClick={onEdit}
       title={language === "mm" ? "ပြင်ရန် / ဖျက်ရန်" : "Edit / Delete"}
       aria-label={language === "mm" ? `${team.name} ပြင်ရန်` : `Edit ${team.name}`}
-      className={`shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-lg border transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 ${
+      className={`shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-lg border transition focus:outline-none focus-visible:ring-2 focus-visible:ring-focus/60 ${
         isLight
           ? "border-slate-200 bg-slate-50 text-slate-600 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"
           : "border-slate-700/80 bg-slate-900/90 text-slate-300 hover:border-emerald-500/50 hover:bg-emerald-500/15 hover:text-good"
@@ -1450,7 +1450,7 @@ function DraftAliasAdder(props: {
         maxLength={120}
         placeholder={props.language === "mm" ? "မန်ယူ" : "Man Utd"}
         aria-label={props.language === "mm" ? "အခြားအမည် ထည့်ရန်" : "Add another name"}
-        className={`w-32 md:w-28 min-h-11 md:min-h-0 rounded-full px-2.5 py-1 md:px-2 md:py-0.5 text-xs border outline-none focus:ring-1 focus:ring-emerald-400 ${
+        className={`w-32 md:w-28 min-h-11 md:min-h-0 rounded-full px-2.5 py-1 md:px-2 md:py-0.5 text-xs border outline-none focus:ring-1 focus:ring-focus ${
           props.isLight
             ? "bg-white border-slate-300 text-slate-900 placeholder:text-slate-400"
             : "bg-slate-950 border-slate-700 text-slate-100 placeholder:text-slate-600"
@@ -2007,9 +2007,6 @@ export default function App() {
   /** Free-text filter across every league, so a name can be found without
    *  opening each league in turn once the list grows past a few hundred. */
   const [teamSearch, setTeamSearch] = useState("");
-  const [localProgress, setLocalProgress] = useState(0);
-  const [onlineProgress, setOnlineProgress] = useState(0);
-  const [bothProgress, setBothProgress] = useState(0);
   // Real elapsed time so a long scan looks like progress, not a hang.
   const [scanElapsed, setScanElapsed] = useState(0);
   const anyScanRunning = loadingLocal || loadingOnline || loadingBoth || compareLoading;
@@ -2024,57 +2021,6 @@ export default function App() {
     const interval = setInterval(() => setScanElapsed(Math.floor((Date.now() - startedAt) / 1000)), 500);
     return () => clearInterval(interval);
   }, [anyScanRunning]);
-
-  useEffect(() => {
-    let interval: ReturnType<typeof setInterval> | undefined;
-    if (loadingLocal) {
-      setLocalProgress(15);
-      interval = setInterval(() => {
-        setLocalProgress((prev) => (prev >= 95 ? 95 : prev + 12));
-      }, 200);
-    } else {
-      setLocalProgress(100);
-      const timer = setTimeout(() => setLocalProgress(0), 300);
-      return () => clearTimeout(timer);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [loadingLocal]);
-
-  useEffect(() => {
-    let interval: ReturnType<typeof setInterval> | undefined;
-    if (loadingOnline) {
-      setOnlineProgress(15);
-      interval = setInterval(() => {
-        setOnlineProgress((prev) => (prev >= 95 ? 95 : prev + 12));
-      }, 200);
-    } else {
-      setOnlineProgress(100);
-      const timer = setTimeout(() => setOnlineProgress(0), 300);
-      return () => clearTimeout(timer);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [loadingOnline]);
-
-  useEffect(() => {
-    let interval: ReturnType<typeof setInterval> | undefined;
-    if (loadingBoth) {
-      setBothProgress(15);
-      interval = setInterval(() => {
-        setBothProgress((prev) => (prev >= 95 ? 95 : prev + 10));
-      }, 250);
-    } else {
-      setBothProgress(100);
-      const timer = setTimeout(() => setBothProgress(0), 300);
-      return () => clearTimeout(timer);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [loadingBoth]);
 
   useEffect(() => {
     // Clean up legacy oversized base64 image keys if present
@@ -5282,7 +5228,7 @@ export default function App() {
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const timer = window.setTimeout(() => setSplashMinElapsed(true), prefersReduced ? 120 : 700);
+    const timer = window.setTimeout(() => setSplashMinElapsed(true), prefersReduced ? 120 : 1800);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -5454,7 +5400,7 @@ export default function App() {
 
             <div className="md:col-span-5">
               <div
-                className={`w-full max-w-md mx-auto rounded-2xl sm:rounded-3xl border p-5 sm:p-7 lg:p-9 shadow-2xl space-y-5 sm:space-y-6 backdrop-blur-sm ${
+                className={`w-full max-w-md mx-auto rounded-2xl border p-5 sm:p-7 lg:p-9 shadow-xl space-y-5 sm:space-y-6 backdrop-blur-sm ${
                   isLight
                     ? "bg-white/95 border-slate-200 shadow-slate-200/70"
                     : "bg-slate-900/90 border-slate-800 shadow-black/50"
@@ -5536,7 +5482,7 @@ export default function App() {
       className={`h-screen overflow-hidden flex flex-col md:flex-row font-sans text-base transition-colors duration-200 pt-[env(safe-area-inset-top)] md:pt-0 ${
         isLight
           ? "bg-slate-50/90 text-slate-900"
-          : "bg-[#070b14] text-slate-100 selection:bg-fill selection:text-slate-950"
+          : "bg-[#0b1320] text-slate-100 selection:bg-fill selection:text-slate-950"
       }`}
     >
       {/* LEFT SIDEBAR MENU — pinned: it never scrolls with the page. */}
@@ -5601,6 +5547,17 @@ export default function App() {
               showShortcutHint
               className="hidden xl:block w-64 xl:w-80"
             />
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={mobileSearchOpen}
+              aria-label={language === "mm" ? "ရှာရန်" : "Search"}
+              title={language === "mm" ? "ရှာရန်" : "Search"}
+              className={`inline-flex xl:hidden ${headerIconButton}`}
+            >
+              <Search className="h-4 w-4" strokeWidth={2.2} />
+            </button>
             <button
               type="button"
               onClick={() => saveSettings({ theme: isLight ? "dark" : "light" })}
@@ -5742,7 +5699,7 @@ export default function App() {
                     aria-expanded={mobileSearchOpen}
                     aria-label={language === "mm" ? "ရှာရန်" : "Search"}
                     title={language === "mm" ? "ရှာရန်" : "Search"}
-                    className={`inline-flex h-11 w-11 items-center justify-center rounded-full border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+                    className={`inline-flex md:hidden h-11 w-11 items-center justify-center rounded-full border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
                       isLight
                         ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
                         : "border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
@@ -5836,7 +5793,7 @@ export default function App() {
                                 e.stopPropagation();
                                 setZoomedUpload({ src: localImages[0], label: `${t("localTitle")} #1` });
                               }}
-                              className="block w-full overflow-hidden rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                              className="block w-full overflow-hidden rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                               title={language === "mm" ? "ပုံချဲ့ကြည့်ရန်" : "Preview image"}
                             >
                               <img
@@ -6017,9 +5974,6 @@ export default function App() {
                             {language === "mm" ? "Local စကန်ဖတ်နေသည်..." : "Scanning Local..."}
                             {localBatchStatus ? ` (${localBatchStatus.current}/${localBatchStatus.total})` : ""}
                           </span>
-                          <span className={`font-mono shrink-0 px-2 py-0.5 rounded text-xs ${isLight ? "bg-emerald-100 text-good" : "bg-fill/20 text-good"}`}>
-                            {localProgress}%
-                          </span>
                           <span className={`font-mono shrink-0 text-xs ${goodSoftText}`}>{scanElapsed}s</span>
                         </span>
                       ) : (
@@ -6118,7 +6072,7 @@ export default function App() {
                                 e.stopPropagation();
                                 setZoomedUpload({ src: onlineImages[0], label: `${t("onlineTitle")} #1` });
                               }}
-                              className="block w-full overflow-hidden rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                              className="block w-full overflow-hidden rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
                               title={language === "mm" ? "ပုံချဲ့ကြည့်ရန်" : "Preview image"}
                             >
                               <img
@@ -6297,9 +6251,6 @@ export default function App() {
                             {language === "mm" ? "Online စကန်ဖတ်နေသည်..." : "Scanning Online..."}
                             {onlineBatchStatus ? ` (${onlineBatchStatus.current}/${onlineBatchStatus.total})` : ""}
                           </span>
-                          <span className={`font-mono shrink-0 px-2 py-0.5 rounded text-xs ${isLight ? "bg-blue-100 text-info" : "bg-sky-500/20 text-info"}`}>
-                            {onlineProgress}%
-                          </span>
                           <span className="font-mono shrink-0 text-xs text-info/80">{scanElapsed}s</span>
                         </span>
                       ) : (
@@ -6329,7 +6280,7 @@ export default function App() {
                           loadingBoth
                             ? "scan-btn-orbit scan-btn-orbit-both text-good cursor-wait"
                             : bothReady
-                            ? "px-6 shadow-lg bg-fill text-on-fill hover:opacity-95 shadow-emerald-500/25"
+                            ? "px-6 shadow-md bg-fill text-on-fill hover:opacity-95"
                             : isLight
                             ? "px-6 border border-slate-300 bg-white text-slate-500 hover:bg-slate-50"
                             : "px-6 border border-slate-700 bg-slate-900/70 text-slate-400 hover:bg-slate-800/80"
@@ -6340,9 +6291,6 @@ export default function App() {
                             <Sparkles className={`w-4 h-4 shrink-0 animate-spin ${goodSoftText}`} />
                             <span className="truncate">
                               {language === "mm" ? "စာရွက်နှစ်ခုလုံး စကန်ဖတ်နေသည်..." : "Scanning Both Sheets..."}
-                            </span>
-                            <span className={`font-mono shrink-0 px-2 py-0.5 rounded text-xs ${isLight ? "bg-emerald-100 text-good" : "bg-fill/20 text-good"}`}>
-                              {bothProgress}%
                             </span>
                             <span className={`font-mono shrink-0 text-xs ${goodSoftText}`}>{scanElapsed}s</span>
                           </span>
@@ -7012,7 +6960,7 @@ export default function App() {
                                 </td>
                               </tr>
                               {entries.map(({ match: m, globalIndex }) => {
-                                const inputClass = `w-full bg-transparent text-sm focus:outline-none focus:ring-1 focus:ring-emerald-400 rounded px-1 ${
+                                const inputClass = `w-full bg-transparent text-sm focus:outline-none focus:ring-1 focus:ring-focus rounded px-1 ${
                                   isLight ? "text-slate-900" : "text-slate-100"
                                 }`;
                                 const bodyChanged = hasChange(m.handicap, m.prevHandicap);
@@ -7216,7 +7164,7 @@ export default function App() {
                                             onChange={(e) =>
                                               handleMatchFieldChange(scanSubTab, globalIndex, "handicap", e.target.value)
                                             }
-                                            className="w-full bg-transparent text-center font-mono text-sm focus:outline-none focus:ring-1 focus:ring-emerald-400 rounded px-1"
+                                            className="w-full bg-transparent text-center font-mono text-sm focus:outline-none focus:ring-1 focus:ring-focus rounded px-1"
                                           />
                                           <input
                                             type="text"
@@ -7310,7 +7258,7 @@ export default function App() {
                                             onChange={(e) =>
                                               handleMatchFieldChange(scanSubTab, globalIndex, "goalLine", e.target.value)
                                             }
-                                            className={`w-full bg-transparent text-center font-mono text-sm focus:outline-none focus:ring-1 focus:ring-emerald-400 rounded px-1 ${
+                                            className={`w-full bg-transparent text-center font-mono text-sm focus:outline-none focus:ring-1 focus:ring-focus rounded px-1 ${
                                               isLight ? "text-slate-900" : "text-slate-100"
                                             }`}
                                           />
@@ -7359,7 +7307,7 @@ export default function App() {
                                             onChange={(e) =>
                                               handleMatchFieldChange(scanSubTab, globalIndex, "goalDown", e.target.value)
                                             }
-                                            className={`w-full bg-transparent text-center font-mono text-sm focus:outline-none focus:ring-1 focus:ring-emerald-400 rounded px-1 ${
+                                            className={`w-full bg-transparent text-center font-mono text-sm focus:outline-none focus:ring-1 focus:ring-focus rounded px-1 ${
                                               isLight ? "text-slate-900" : "text-slate-100"
                                             }`}
                                           />
@@ -7630,7 +7578,7 @@ export default function App() {
                                 {!isCollapsed && (
                                   <div className="grid grid-cols-1 md:grid-cols-2">
                                     {entries.map(({ match: m, globalIndex }, entryIdx) => {
-                                      const cardInputBase = `min-w-0 w-full rounded-lg border px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-400 ${
+                                      const cardInputBase = `min-w-0 w-full rounded-lg border px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-focus ${
                                         isLight
                                           ? "bg-white border-slate-300 text-slate-900 placeholder:text-slate-400"
                                           : "bg-slate-950/60 border-slate-700 text-slate-100 placeholder:text-slate-500"
@@ -8265,17 +8213,24 @@ export default function App() {
                     <button
                       onClick={handleCompareScanned}
                       disabled={compareLoading}
-                      className="px-10 py-4 rounded-2xl bg-fill text-on-fill font-bold text-sm shadow-xl shadow-emerald-500/20 hover:opacity-90 transition disabled:opacity-50 flex items-center gap-3 cursor-pointer"
+                      className={`h-12 md:h-11 rounded-xl font-bold text-sm leading-none transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer relative overflow-hidden ${
+                        compareLoading
+                          ? "min-w-[18rem] scan-btn-orbit scan-btn-orbit-both text-good cursor-wait"
+                          : "px-8 bg-fill text-on-fill shadow-md hover:opacity-90"
+                      }`}
                     >
                       {compareLoading ? (
-                        <>
-                          <RefreshCw className="w-5 h-5 animate-spin" />
-                          {language === "mm" ? "ဒေတာများကို တိုက်စစ်နေပါပြီ..." : "Comparing verified data..."}
-                        </>
+                        <span className="scan-btn-inner">
+                          <Sparkles className={`w-4 h-4 shrink-0 animate-spin ${goodSoftText}`} />
+                          <span className="truncate">
+                            {language === "mm" ? "ဒေတာများကို တိုက်စစ်နေသည်..." : "Comparing verified data..."}
+                          </span>
+                          <span className={`font-mono shrink-0 text-xs ${goodSoftText}`}>{scanElapsed}s</span>
+                        </span>
                       ) : (
                         <>
-                          <CheckCheck className="w-5 h-5" />
-                          {t("compareVerifiedBtn")}
+                          <CheckCheck className="w-4 h-4 shrink-0" />
+                          <span>{t("compareVerifiedBtn")}</span>
                         </>
                       )}
                     </button>
@@ -8854,7 +8809,7 @@ export default function App() {
                       }}
                       placeholder={language === "mm" ? "ဥပမာ — အင်္ဂလန် ပရီမီယာလိဂ်" : "e.g. English Premier League"}
                       maxLength={120}
-                      className={`w-full rounded-xl px-3 py-2.5 text-sm border focus:outline-none focus:ring-1 focus:ring-emerald-400 ${
+                      className={`w-full rounded-xl px-3 py-2.5 text-sm border focus:outline-none focus:ring-1 focus:ring-focus ${
                         isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"
                       }`}
                     />
@@ -8872,7 +8827,7 @@ export default function App() {
                         aria-label={language === "mm" ? "ရာသီ ရွေးချယ်ရန်" : "Select season"}
                         aria-expanded={teamSeasonMenuOpen}
                         onClick={() => setTeamSeasonMenuOpen((open) => !open)}
-                        className={`flex min-h-11 md:min-h-0 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-sm text-left focus:outline-none focus:ring-1 focus:ring-emerald-400 ${
+                        className={`flex min-h-11 md:min-h-0 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-sm text-left focus:outline-none focus:ring-1 focus:ring-focus ${
                           isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"
                         }`}
                       >
@@ -9037,7 +8992,7 @@ export default function App() {
                                   onChange={(event) => { setTeamSaveMessage(null); setTeamSuggestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, burmese: event.target.value } : item)); }}
                                   maxLength={120}
                                   placeholder={language === "mm" ? "မြန်မာအမည်" : "Burmese name"}
-                                  className={`w-full min-w-0 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-sm font-medium outline-none transition hover:border-slate-500/30 focus:border-emerald-400 focus:bg-transparent focus:ring-1 focus:ring-emerald-400/40 ${
+                                  className={`w-full min-w-0 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-sm font-medium outline-none transition hover:border-slate-500/30 focus:border-focus focus:bg-transparent focus:ring-1 focus:ring-focus/40 ${
                                     isLight ? "text-slate-900 placeholder:text-slate-400" : "text-slate-100 placeholder:text-slate-600"
                                   }`}
                                 />
@@ -9047,7 +9002,7 @@ export default function App() {
                                   onChange={(event) => { setTeamSaveMessage(null); setTeamSuggestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item)); }}
                                   maxLength={120}
                                   placeholder={language === "mm" ? "အင်္ဂလိပ်အမည်" : "English name"}
-                                  className={`w-full min-w-0 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[13px] outline-none transition hover:border-slate-500/30 focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400/40 ${
+                                  className={`w-full min-w-0 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[13px] outline-none transition hover:border-slate-500/30 focus:border-focus focus:ring-1 focus:ring-focus/40 ${
                                     isLight ? "text-slate-600 placeholder:text-slate-400" : "text-slate-300 placeholder:text-slate-600"
                                   }`}
                                 />
@@ -9124,7 +9079,7 @@ export default function App() {
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="team-save-title"
-                    className={`w-full max-w-lg rounded-2xl border p-4 sm:p-5 shadow-2xl space-y-4 ${isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-700"}`}
+                    className={`w-full max-w-lg rounded-2xl border p-4 sm:p-5 shadow-xl space-y-4 ${isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-700"}`}
                   >
                     <div>
                       <h3 id="team-save-title" className={`text-lg md:text-base font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
@@ -9252,7 +9207,7 @@ export default function App() {
                                     } catch {}
                                   }}
                                   placeholder="https://docs.google.com/spreadsheets/d/.../edit"
-                                  className={`w-full rounded-xl px-3 py-2 text-xs border focus:outline-none focus:ring-1 focus:ring-blue-400 ${
+                                  className={`w-full rounded-xl px-3 py-2 text-xs border focus:outline-none focus:ring-1 focus:ring-focus ${
                                     isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"
                                   }`}
                                 />
@@ -9310,7 +9265,7 @@ export default function App() {
                                 } catch {}
                               }}
                               placeholder="https://script.google.com/macros/s/.../exec"
-                              className={`w-full rounded-xl px-3 py-2 text-xs border focus:outline-none focus:ring-1 focus:ring-blue-400 ${isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"}`}
+                              className={`w-full rounded-xl px-3 py-2 text-xs border focus:outline-none focus:ring-1 focus:ring-focus ${isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"}`}
                             />
                             <span className={`block text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                               {language === "mm"
@@ -9363,7 +9318,7 @@ export default function App() {
                                   value={teamSaveToken}
                                   onChange={(event) => setTeamSaveToken(event.target.value)}
                                   onKeyDown={(event) => { if (event.key === "Enter" && !teamSaveLoading) void saveApprovedTeamSuggestions(); }}
-                                  className={`w-full rounded-xl px-3 py-2.5 text-sm border focus:outline-none focus:ring-1 focus:ring-blue-400 ${isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"}`}
+                                  className={`w-full rounded-xl px-3 py-2.5 text-sm border focus:outline-none focus:ring-1 focus:ring-focus ${isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"}`}
                                 />
                               </label>
                             )}
@@ -9659,7 +9614,7 @@ export default function App() {
                     placeholder={
                       language === "mm" ? "အသင်းနာမည် / alias ရှာရန်" : "Search team or alias"
                     }
-                    className={`w-full min-h-11 md:min-h-0 text-sm rounded-xl pl-9 pr-12 md:pr-9 py-2 border focus:outline-none focus:ring-1 focus:ring-emerald-400 ${
+                    className={`w-full min-h-11 md:min-h-0 text-sm rounded-xl pl-9 pr-12 md:pr-9 py-2 border focus:outline-none focus:ring-1 focus:ring-focus ${
                       isLight
                         ? "bg-white border-slate-300 text-slate-900"
                         : "bg-slate-950 border-slate-700 text-slate-100"
@@ -10932,7 +10887,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => handleSaveApiSettings()}
-                        className="h-10 px-5 rounded-xl text-xs sm:text-sm font-bold bg-fill text-on-fill hover:opacity-95 shadow-sm shadow-emerald-500/20 transition cursor-pointer"
+                        className="h-10 px-5 rounded-btn text-xs sm:text-sm font-bold bg-fill text-on-fill hover:opacity-95 shadow-sm transition cursor-pointer"
                       >
                         {language === "mm" ? "OK (သိမ်းမည်)" : "OK (Save)"}
                       </button>
@@ -11051,7 +11006,7 @@ export default function App() {
             <img
               src={zoomedUpload.src}
               alt={zoomedUpload.label}
-              className="max-h-[80vh] w-auto max-w-full rounded-xl border border-slate-700 object-contain shadow-2xl bg-slate-950"
+              className="max-h-[80vh] w-auto max-w-full rounded-xl border border-slate-700 object-contain shadow-xl bg-slate-950"
             />
           </div>
         </div>

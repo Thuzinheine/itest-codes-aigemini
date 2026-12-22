@@ -36,14 +36,14 @@ export function MobileSplashScreen({
       } ${
         isLight
           ? "bg-[#fbfbf9] text-slate-900"
-          : "bg-[#070b14] text-slate-100"
+          : "bg-[#0b1320] text-slate-100"
       }`}
     >
       {/* Subtle ambient glow behind the centered logo */}
       <div
         aria-hidden="true"
         className={`pointer-events-none absolute h-64 w-64 rounded-full blur-3xl ${
-          isLight ? "bg-fill/5" : "bg-emerald-500/12"
+          isLight ? "bg-fill/5" : "bg-white/6"
         }`}
       />
 

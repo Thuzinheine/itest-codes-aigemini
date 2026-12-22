@@ -23,6 +23,7 @@ import {
   FileText,
   History as HistoryIcon,
   LayoutDashboard,
+  Radio,
   Scale,
   ScanText,
   Search,
@@ -62,7 +63,7 @@ const TAB_ICON: Record<AppTab, LucideIcon> = {
   compare: Scale,
   history: HistoryIcon,
   teamNames: Users,
-  liveScores: Search,
+  liveScores: Radio,
   settings: SettingsIcon,
 };
 
@@ -165,7 +166,7 @@ export function HomeSearchOverlay({
     ? "bg-slate-100 text-slate-500"
     : "bg-slate-800 text-slate-300";
   const focusRing =
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500";
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
   return (
     <div
@@ -174,15 +175,15 @@ export function HomeSearchOverlay({
       aria-modal="true"
       aria-label={language === "mm" ? "ရှာရန်" : "Search"}
       className={`fixed inset-0 z-[70] xl:hidden flex flex-col animate-fadeIn ${
-        isLight ? "bg-slate-50 text-slate-900" : "bg-[#070b14] text-slate-100"
+        isLight ? "bg-[#fbfbf9] text-slate-900" : "bg-[#0b1320] text-slate-100"
       }`}
     >
       {/* Top row: elevated pill field + circular close button. */}
       <div className="shrink-0 px-4 pb-3 pt-[max(2rem,calc(env(safe-area-inset-top)+1.25rem))]">
-        <div className="mx-auto flex w-full max-w-2xl items-center gap-2">
-          <div className="search-ai-aura min-w-0 flex-1">
+        <div className="search-bar-settle mx-auto flex w-full max-w-2xl items-center gap-2">
+          <div className="search-orbit min-w-0 flex-1">
             <div
-              className={`search-ai-field relative rounded-full ${
+              className={`search-ai-field relative rounded-full transition-shadow duration-150 ${
                 isLight ? "bg-white" : "bg-slate-900"
               }`}
             >

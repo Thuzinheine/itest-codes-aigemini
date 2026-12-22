@@ -85,8 +85,8 @@ export interface SidebarProps {
 /** Active item uses a lighter tinted surface + left accent bar for a cleaner modern look. */
 function activeItem(isLight: boolean): string {
   return isLight
-    ? "bg-fill/5 text-good-ink font-bold ring-1 ring-inset ring-fill/15"
-    : "bg-emerald-500/12 text-good font-bold ring-1 ring-inset ring-emerald-500/25";
+    ? "bg-fill/6 text-slate-900 font-bold ring-1 ring-inset ring-fill/15"
+    : "bg-white/8 text-white font-bold ring-1 ring-inset ring-white/15";
 }
 
 /** Item background + label colour when the item is not the current page. */
@@ -95,9 +95,9 @@ function idleItem(isLight: boolean): string {
 }
 
 const BADGE_TONE: Record<BadgeTone, { light: string; dark: string }> = {
-  emerald: { light: "bg-emerald-50 text-good", dark: "bg-emerald-500/20 text-good" },
-  amber: { light: "bg-amber-50 text-warn", dark: "bg-amber-500/20 text-warn" },
-  neutral: { light: "bg-slate-200 text-slate-700", dark: "bg-slate-700 text-slate-300" },
+  emerald: { light: "bg-slate-200 text-slate-700", dark: "bg-slate-700/80 text-slate-200" },
+  amber: { light: "bg-amber-100 text-warn", dark: "bg-amber-500/15 text-warn" },
+  neutral: { light: "bg-slate-200 text-slate-700", dark: "bg-slate-700/80 text-slate-300" },
 };
 
 export function Sidebar({
@@ -150,7 +150,7 @@ export function Sidebar({
 
   /** Display is set per button: a base `inline-flex` here would beat `hidden`
    *  and leak the desktop toggle onto mobile. */
-  const toggleButton = `group relative h-11 w-11 items-center justify-center rounded-xl shrink-0 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
+  const toggleButton = `group relative h-11 w-11 items-center justify-center rounded-xl shrink-0 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
     isLight
       ? "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
       : "text-slate-400 hover:bg-slate-800 hover:text-slate-100"
@@ -206,15 +206,15 @@ export function Sidebar({
               <div className="min-w-0">
                 <h1
                   className={`font-bold text-[13px] leading-tight truncate ${
-                    isLight
-                      ? "text-slate-900"
-                      : "bg-gradient-to-r from-emerald-400 to-teal-200 bg-clip-text text-transparent"
+                    isLight ? "text-slate-900" : "text-white"
                   }`}
                 >
                   {t("appName")}
                 </h1>
                 <span
-                  className={`block text-[11px] font-medium leading-tight truncate text-good`}
+                  className={`block text-[11px] font-medium leading-tight truncate ${
+                    isLight ? "text-slate-500" : "text-slate-400"
+                  }`}
                 >
                   {t("appSub")}
                 </span>
@@ -286,7 +286,9 @@ export function Sidebar({
               {active && (
                 <span
                   aria-hidden="true"
-                  className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-good"
+                  className={`absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full ${
+                    isLight ? "bg-slate-900" : "bg-white"
+                  }`}
                 />
               )}
               {/* Fixed 44x44 icon anchor: never shifts a pixel during collapse/expand */}
@@ -309,8 +311,8 @@ export function Sidebar({
                         className={`px-2 py-0.5 rounded-full text-xs font-mono tabular-nums ${
                           active
                             ? isLight
-                              ? "bg-fill/10 text-good-ink"
-                              : "bg-emerald-500/25 text-good"
+                              ? "bg-fill/10 text-slate-900"
+                              : "bg-white/15 text-white"
                             : isLight
                             ? tone.light
                             : tone.dark

@@ -147,8 +147,8 @@ export function GlobalSearch({
   };
 
   const fieldLook = isLight
-    ? "bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
-    : "bg-slate-900 border-slate-800 text-slate-100 placeholder:text-slate-500 focus:border-emerald-500/60 focus:ring-2 focus:ring-emerald-500/20";
+    ? "bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-focus focus:ring-2 focus:ring-focus/20"
+    : "bg-slate-900 border-slate-800 text-slate-100 placeholder:text-slate-500 focus:border-focus focus:ring-2 focus:ring-focus/20";
 
   const menuLook = isLight
     ? "bg-white border-slate-200 shadow-xl shadow-slate-900/10"
