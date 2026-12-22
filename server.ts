@@ -3908,7 +3908,11 @@ Return ONLY valid JSON: { "pairs": [ { "localIndex": number, "onlineIndex": numb
             "font-src 'self' data: https://fonts.gstatic.com; " +
             "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com " +
             "https://www.googleapis.com https://sheets.googleapis.com " +
-            "https://firebaseinstallations.googleapis.com https://firebaseappcheck.googleapis.com; " +
+            "https://firebaseinstallations.googleapis.com https://firebaseappcheck.googleapis.com " +
+            // The 555mix odds column pulls its public feed straight from the
+            // browser, so that origin has to be reachable from the page. The
+            // wildcard keeps a future endpoint move from needing a second edit.
+            "https://*.555mix.com; " +
             "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://content-sheets.googleapis.com; " +
             "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
         );
