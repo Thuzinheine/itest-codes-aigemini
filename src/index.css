@@ -374,6 +374,280 @@ body {
 }
 
 /* ------------------------------------------------------------------ *
+ * Liquid glass — the mobile bottom tab bar
+ *
+ * A real glass slab gives off three cues: the scene behind is blurred and
+ * slightly brighter, the top face catches a sheen, and the rim draws a thin
+ * bright edge that fades toward the bottom. All three are static layers here.
+ *
+ * Only ONE backdrop-filter is used (blur + saturate + brightness in a single
+ * pass) because iOS composites each extra backdrop layer on its own and the
+ * bar sits over a scrolling page. The rim and sheen are pseudo-elements, so
+ * they cost a paint, not a filter.
+ *
+ * The tint is deliberately translucent rather than milky: the content behind
+ * has to remain legible as colour, which is what separates glass from a
+ * frosted white card.
+ * ------------------------------------------------------------------ */
+/* The recipe is shared by two shapes: the floating capsule at the bottom and
+   the full-bleed bar at the top. They differ only in their edges, which the
+   `.liquid-glass-bar` block below adjusts. */
+.liquid-glass,
+.liquid-glass-bar {
+  /* A low tint is what separates glass from frosted plastic: Apple's material
+     keeps roughly two thirds of the scene's colour, and the blur only softens
+     detail. Earlier values (0.58 tint over 26px blur) averaged the background
+     down to flat grey, which is why it read as milky plastic. */
+  --glass-tint: 12 18 30;
+  --glass-tint-alpha: 0.3;
+  --glass-edge-top: rgba(255, 255, 255, 0.42);
+  --glass-edge-mid: rgba(255, 255, 255, 0.1);
+  --glass-sheen: rgba(255, 255, 255, 0.13);
+  --glass-rim: rgba(255, 255, 255, 0.16);
+  --glass-lift: 0 18px 44px -16px rgba(0, 0, 0, 0.72),
+    0 6px 16px -8px rgba(0, 0, 0, 0.48);
+
+  /* No `position` here on purpose. The sheen and rim are absolutely
+     positioned children, so each surface must place itself (the capsule is
+     `relative`, the header `sticky`, the toast `fixed`) and the layers
+     anchor to it. Declaring `relative` in the recipe would quietly un-stick
+     the header and un-fix the toast. */
+  isolation: isolate;
+  background-color: rgb(var(--glass-tint) / var(--glass-tint-alpha));
+  /* One filter pass. 20px is enough to dissolve text behind the bar without
+     turning the scene into a single tone, which is where 26px landed. */
+  -webkit-backdrop-filter: blur(20px) saturate(170%) brightness(1.05);
+  backdrop-filter: blur(20px) saturate(170%) brightness(1.05);
+  box-shadow: var(--glass-lift), inset 0 1px 0 var(--glass-rim),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Top-face sheen: bright at the rim, gone by the middle so the lower half
+   still shows the page through it. */
+.liquid-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    var(--glass-sheen) 0%,
+    rgba(255, 255, 255, 0.02) 42%,
+    transparent 68%
+  );
+  pointer-events: none;
+}
+
+/* Refraction edge: a 1px gradient ring drawn with a mask so the corners keep
+   their radius. Bright along the top lip, fading to nothing at the base —
+   the same falloff a bevelled edge has. */
+.liquid-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    180deg,
+    var(--glass-edge-top) 0%,
+    var(--glass-edge-mid) 38%,
+    rgba(255, 255, 255, 0) 72%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* Light theme: fogged white glass over paper. The tint stays low-alpha so the
+   page hue reads through, and the edge is dark rather than white because a
+   bright rim on white looks like a border, not a bevel. */
+:root[data-theme="light"] .liquid-glass,
+:root[data-theme="light"] .liquid-glass-bar {
+  --glass-tint: 255 255 255;
+  --glass-tint-alpha: 0.34;
+  --glass-edge-top: rgba(255, 255, 255, 0.95);
+  --glass-edge-mid: rgba(15, 23, 42, 0.08);
+  --glass-sheen: rgba(255, 255, 255, 0.55);
+  --glass-rim: rgba(255, 255, 255, 0.92);
+  --glass-lift: 0 16px 40px -14px rgba(15, 23, 42, 0.26),
+    0 3px 10px -5px rgba(15, 23, 42, 0.14);
+  box-shadow: var(--glass-lift), inset 0 1px 0 var(--glass-rim),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.05);
+}
+
+/* No backdrop-filter (older Android WebView, some in-app browsers): the bar
+   would be a translucent smear over text, so fall back to a solid surface
+   that still keeps the rim and shadow. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .liquid-glass,
+  .liquid-glass-bar {
+    background-color: rgb(var(--glass-tint) / 0.97);
+  }
+}
+
+/* Reduce Transparency is an accessibility toggle on iOS; honour it the same
+   way, with a solid surface and a plain hairline. */
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass,
+  .liquid-glass-bar {
+    background-color: rgb(var(--glass-tint) / 0.97);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Liquid glass — the top bar
+ *
+ * Same recipe, different physics. A capsule floats, so it catches a sheen
+ * across its top face and lifts off the page with a wide shadow. A bar glued
+ * to the top edge has no visible top lip to catch light and nothing to lift
+ * away from: it is a wall, not a pebble. So the sheen is off, there is no
+ * corner radius, the drop shadow shrinks to a tight hairline under the bar,
+ * and the refraction ring survives only along the bottom edge — the one edge
+ * that actually meets content.
+ * ------------------------------------------------------------------ */
+.liquid-glass-bar {
+  --glass-tint-alpha: 0.34;
+  --glass-lift: 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 10px 28px -20px rgba(0, 0, 0, 0.7);
+}
+
+/* The bar is full-bleed under the notch on a phone, so the notch would blur
+   whatever sits behind the status bar. Keep the blur but stop the sheen from
+   painting a bright line across it. */
+.liquid-glass-bar::before {
+  display: none;
+}
+
+.liquid-glass-bar::after {
+  padding: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    var(--glass-edge-mid) 22%,
+    var(--glass-edge-mid) 78%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  /* One edge only: a 1px line at the bottom, drawn by clipping the ring's
+     height. The mask keeps the horizontal fade. */
+  height: 1px;
+  inset: auto 0 0 0;
+  -webkit-mask: none;
+  mask: none;
+}
+
+:root[data-theme="light"] .liquid-glass-bar {
+  --glass-tint-alpha: 0.4;
+  --glass-lift: 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 10px 26px -20px rgba(15, 23, 42, 0.35);
+}
+
+:root[data-theme="light"] .liquid-glass-bar::after {
+  background: linear-gradient(
+    90deg,
+    rgba(15, 23, 42, 0) 0%,
+    rgba(15, 23, 42, 0.1) 22%,
+    rgba(15, 23, 42, 0.1) 78%,
+    rgba(15, 23, 42, 0) 100%
+  );
+}
+
+/* ------------------------------------------------------------------ *
+ * Liquid glass — the selected tab
+ *
+ * A second, smaller slab sitting INSIDE the bar. It must not stack another
+ * backdrop-filter on top of the bar's (two nested filters force the compositor
+ * to blur twice and iOS drops frames while the page scrolls under it), so the
+ * lift comes from paint instead: a translucent fill, a rim that is brighter
+ * than the bar's, and a soft outer glow that reads as thickness.
+ *
+ * The rim is an inset box-shadow rather than a masked pseudo-element — at 44px
+ * tall the corner radius is small enough that the two render identically, and
+ * one shadow layer is cheaper than a mask plus a composite.
+ * ------------------------------------------------------------------ */
+/* ONE indicator slides between slots instead of each tab painting its own
+   highlight. Apple's control does not fade a pill in and out; the same slab
+   travels, which is what makes the change feel continuous rather than like a
+   re-render. Width is one slot of the 5-column grid and the position is a pure
+   `translateX`, so the compositor moves it without touching layout. */
+.liquid-pill-indicator {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 6px;
+  width: calc((100% - 12px) / var(--nav-count, 5));
+  border-radius: 999px;
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.05) 55%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    0 1px 3px rgba(0, 0, 0, 0.22);
+  transform: translateX(calc(var(--nav-index, 0) * 100%));
+  transition: transform 340ms cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+  pointer-events: none;
+}
+
+/* A short specular highlight on the very top edge, narrower than the slab so
+   it looks like a reflection rather than a border. */
+.liquid-pill-indicator::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 18%;
+  right: 18%;
+  height: 1px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.55) 45%,
+    rgba(255, 255, 255, 0.55) 55%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+:root[data-theme="light"] .liquid-pill-indicator {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(255, 255, 255, 0.62) 60%,
+    rgba(255, 255, 255, 0.48) 100%
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.06),
+    0 2px 6px -2px rgba(15, 23, 42, 0.22);
+}
+
+:root[data-theme="light"] .liquid-pill-indicator::before {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.95) 45%,
+    rgba(255, 255, 255, 0.95) 55%,
+    transparent
+  );
+}
+
+/* Reduce Motion is a system-wide iOS setting. A 340ms travel is pleasant in
+   normal use and unpleasant for vestibular sensitivity, so the slab jumps
+   instead of gliding — the selection is still visible, just not animated. */
+@media (prefers-reduced-motion: reduce) {
+  .liquid-pill-indicator {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------------ *
  * Weight mapping
  *
  * The Myanmar family only ships 300 / 400 / 700. Snap Tailwind's
@@ -409,7 +683,12 @@ strong {
 
 /* Pages and the List ⇄ Grid switch fade in. Opacity only: no slide, no
  * scale, no stagger. A 6px rise was tried here and read as a twitch on
- * a layout that is already changing shape, so the movement is gone. */
+ * a layout that is already changing shape, so the movement is gone.
+ *
+ * 170ms, not 250ms: the selected-tab slab travels for 340ms, and a fade that
+ * outlasts the slab's arrival makes the tab look like it is still loading
+ * after the bar has settled. Ending the fade at the halfway point of the
+ * travel keeps the two moving together. */
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -420,7 +699,7 @@ strong {
 }
 
 .animate-fadeIn {
-  animation: fadeIn 0.25s ease-out;
+  animation: fadeIn 0.17s ease-out;
 }
 
 /* Confirmation dialog: a short fade for the scrim and a subtle settle for the

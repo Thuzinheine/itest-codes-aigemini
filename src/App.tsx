@@ -1641,6 +1641,22 @@ export default function App() {
   );
   /** The scrolling column. The header hides on downward scroll inside it. */
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  /**
+   * The page column keeps its scrollTop across tab switches, so a tab opened
+   * from halfway down the previous one appeared to start in the middle of its
+   * content — that read as a jump, not a transition. Reset to the top on every
+   * change. Reading from the ref (not the tab element) means no flash of the
+   * old offset before the new tab paints.
+   */
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (!node) return;
+    const previous = node.style.scrollBehavior;
+    node.style.scrollBehavior = "auto";
+    node.scrollTop = 0;
+    node.style.scrollBehavior = previous;
+  }, [activeTab]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [historyQuery, setHistoryQuery] = useState("");
 
@@ -5977,6 +5993,16 @@ export default function App() {
       : t("settings");
 
   const compareDiffCount = result?.matches?.filter((m) => m.hasDiscrepancy).length || 0;
+  /* Which of the five bottom-bar slots is selected. The drawer tabs
+     (history / team names / settings) all live behind Menu, so they light the
+     fifth slot up rather than inventing a position for themselves. */
+  const mobileNavSlot: string =
+    activeTab === "dashboard" ||
+    activeTab === "scan" ||
+    activeTab === "compare" ||
+    activeTab === "liveScores"
+      ? activeTab
+      : "menu";
   const totalTeamCount = leagueTeams.reduce((sum, g) => sum + g.teams.length, 0);
   const todayLabel = useMemo(() => {
     try {
@@ -6344,9 +6370,7 @@ export default function App() {
         {/* Top bar — desktop/tablet only. Phones get the slim app bar below
             instead: title + a search icon that opens the search overlay. */}
         <header
-          className={`hidden md:flex h-header px-shell-lg items-center justify-between gap-3 sticky top-0 z-20 shrink-0 backdrop-blur-md border-b ${
-            isLight ? "bg-white/80 border-slate-200/80" : "bg-slate-950/75 border-slate-800/80"
-          }`}
+          className="hidden md:flex h-header px-shell-lg items-center justify-between gap-3 sticky top-0 z-20 shrink-0 liquid-glass-bar"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex flex-col justify-center min-w-0 leading-tight">
@@ -6425,9 +6449,21 @@ export default function App() {
             <div
               role="status"
               aria-live="polite"
-              className={`fixed left-4 right-4 sm:left-auto bottom-[calc(5.75rem+env(safe-area-inset-bottom))] md:bottom-6 md:right-6 z-50 max-w-sm rounded-xl px-4 py-3 text-sm font-medium shadow-lg border animate-fadeIn backdrop-blur-md sm:w-auto ${isLight ? "bg-white/95 text-good border-emerald-300" : "bg-slate-900/95 border-emerald-500/40 text-good"}`}
+              className={`fixed left-4 right-4 sm:left-auto bottom-[calc(5.75rem+env(safe-area-inset-bottom))] md:bottom-6 md:right-6 z-50 max-w-sm rounded-2xl pl-3.5 pr-4 py-3 text-sm font-medium liquid-glass animate-fadeIn sm:w-auto flex items-center gap-2.5 ${
+                isLight ? "text-good-ink" : "text-good"
+              }`}
             >
-              ✓ {toastMsg}
+              {/* The accent survives as a badge rather than a whole border:
+                  a coloured outline on glass reads as a plastic sticker. */}
+              <span
+                aria-hidden="true"
+                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                  isLight ? "bg-emerald-600 text-white" : "bg-emerald-400/90 text-slate-950"
+                }`}
+              >
+                ✓
+              </span>
+              <span className="min-w-0">{toastMsg}</span>
             </div>
           )}
           <ConfirmDialog
@@ -11218,7 +11254,7 @@ export default function App() {
 
 
           {activeTab === "liveScores" && (
-            <div className="mx-auto max-w-3xl">
+            <div className="mx-auto max-w-3xl animate-fadeIn">
               <LiveScores
                 isLight={isLight}
                 language={language}
@@ -12223,12 +12259,21 @@ export default function App() {
         className="md:hidden fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 mx-auto max-w-md pointer-events-none"
       >
         <div
-          className={`pointer-events-auto grid grid-cols-5 items-center gap-0.5 rounded-full border p-1.5 backdrop-blur-2xl backdrop-saturate-150 transition-colors ${
-            isLight
-              ? "bg-white/75 border-white/85 shadow-[0_10px_32px_-8px_rgba(15,23,42,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] ring-1 ring-slate-900/[0.06]"
-              : "bg-slate-900/72 border-white/12 shadow-[0_12px_36px_-8px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.12)]"
-          }`}
+          className="pointer-events-auto liquid-glass relative grid grid-cols-5 items-center gap-0.5 rounded-full p-1.5"
+          style={
+            {
+              "--nav-index": [
+                "dashboard",
+                "scan",
+                "compare",
+                "liveScores",
+                "menu",
+              ].indexOf(mobileNavSlot),
+            } as React.CSSProperties
+          }
         >
+          {/* The slab travels between slots; it is not a per-tab background. */}
+          <span aria-hidden="true" className="liquid-pill-indicator" />
           {[
             { id: "dashboard" as const, icon: LayoutDashboard, label: "Home", badge: 0, badgeTone: "" },
             { id: "scan" as const, icon: ScanText, label: "Scan", badge: localScanned.length + onlineScanned.length, badgeTone: "bg-fill text-on-fill" },
@@ -12246,21 +12291,19 @@ export default function App() {
                   setMobileMenuOpen(false);
                 }}
                 aria-current={active ? "page" : undefined}
-                className={`relative flex h-[52px] flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition-all duration-200 active:scale-95 ${
+                className={`relative z-10 flex h-[52px] flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition-[color,transform] duration-200 active:scale-95 ${
                   active
-                    ? isLight
-                      ? "bg-slate-900/[0.07] text-good-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]"
-                      : "bg-white/[0.12] text-good shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                    ? isLight ? "text-slate-900" : "text-white"
                     : isLight
-                    ? "text-slate-600 hover:bg-slate-900/[0.03]"
-                    : "text-slate-300/80 hover:bg-white/[0.05]"
+                    ? "text-slate-600/90 hover:text-slate-800"
+                    : "text-slate-300/70 hover:text-slate-100"
                 }`}
               >
                 <span className="relative flex items-center justify-center">
                   <Icon className="h-[20px] w-[20px]" strokeWidth={active ? 2.35 : 1.85} />
                   {item.badge > 0 && (
                     <span
-                      className={`absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-mono font-bold leading-4 text-center tabular-nums shadow-xs ${item.badgeTone}`}
+                      className={`absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-mono font-bold leading-4 text-center tabular-nums shadow-[0_1px_3px_rgba(0,0,0,0.4)] ${item.badgeTone}`}
                     >
                       {item.badge > 99 ? "99+" : item.badge}
                     </span>
@@ -12278,14 +12321,12 @@ export default function App() {
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label={language === "mm" ? "ဘေးဘက်ဘား ဖွင့်ရန်" : "Open menu"}
-                className={`relative flex h-[52px] flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition-all duration-200 active:scale-95 ${
+                className={`relative z-10 flex h-[52px] flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition-[color,transform] duration-200 active:scale-95 ${
                   menuActive
-                    ? isLight
-                      ? "bg-slate-900/[0.07] text-good-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]"
-                      : "bg-white/[0.12] text-good shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                    ? isLight ? "text-slate-900" : "text-white"
                     : isLight
-                    ? "text-slate-600 hover:bg-slate-900/[0.03]"
-                    : "text-slate-300/80 hover:bg-white/[0.05]"
+                    ? "text-slate-600/90 hover:text-slate-800"
+                    : "text-slate-300/70 hover:text-slate-100"
                 }`}
               >
                 <Menu className="h-[20px] w-[20px]" strokeWidth={menuActive ? 2.35 : 1.85} />
