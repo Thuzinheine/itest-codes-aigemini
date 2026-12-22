@@ -78,14 +78,21 @@ import {
   saveTeamNamesViaGoogleSheetsApi,
 } from "./lib/googleSheetsClient";
 import { TeamEditorModal, type TeamEditorDraft } from "./components/TeamEditorModal";
+import { MissingTeamsModal, type MissingTeamReviewRow } from "./components/MissingTeamsModal";
 import { TeamNameField } from "./components/TeamNameField";
 import { buildAliasSaveInput } from "../lib/team-name-suggest";
-import { linkScannedFixtures, describeLiveFixture, type LiveFixtureLike } from "./lib/liveFixtureLink";
+import {
+  buildLiveTeamNameIndex,
+  linkScannedFixtures,
+  describeLiveFixture,
+  type LiveFixtureLike,
+} from "./lib/liveFixtureLink";
 import {
   buildTeamOverrideId,
   buildTeamOverrideRemap,
   findLeagueGroupIndex,
   mergeTeamRegistry,
+  parseAliasesInput,
   remapTeamName,
   type TeamOverride,
 } from "../lib/team-overrides";
@@ -109,6 +116,7 @@ import {
 } from "./lib/teamOverridesStore";
 import {
   buildLiveTeamFilterSets,
+  liveNameKey,
   type LiveTeamFilterSets,
   type ScannedTeamRow,
 } from "./lib/liveTeamFilter";
@@ -1774,6 +1782,11 @@ export default function App() {
   const [teamEditorDraft, setTeamEditorDraft] = useState<TeamEditorDraft | null>(null);
   const [teamEditorSaving, setTeamEditorSaving] = useState(false);
   const [teamEditorError, setTeamEditorError] = useState<string | null>(null);
+  const [missingTeamsOpen, setMissingTeamsOpen] = useState(false);
+  const [missingTeamsLoading, setMissingTeamsLoading] = useState(false);
+  const [missingTeamsSaving, setMissingTeamsSaving] = useState(false);
+  const [missingTeamsError, setMissingTeamsError] = useState<string | null>(null);
+  const [missingTeamsRows, setMissingTeamsRows] = useState<MissingTeamReviewRow[]>([]);
   const [quickAddingKey, setQuickAddingKey] = useState<string | null>(null);
   /** Which team's alias save is in flight, so only that row's button spins. */
   const [aliasSavingKey, setAliasSavingKey] = useState<string | null>(null);
@@ -2228,6 +2241,15 @@ export default function App() {
     if (savedOnlineBaseline) {
       try {
         setOnlineBaseline(normalizeRows(JSON.parse(savedOnlineBaseline)));
+      } catch {}
+    }
+    const savedCompareResult = localStorage.getItem("odds_compare_result");
+    if (savedCompareResult) {
+      try {
+        const parsedCompare = JSON.parse(savedCompareResult);
+        if (parsedCompare && Array.isArray(parsedCompare.matches)) {
+          setResult(parsedCompare);
+        }
       } catch {}
     }
   }, []);
@@ -3294,6 +3316,7 @@ export default function App() {
       if (!response.ok) throw new Error(data.error || "Failed to compare");
 
       setResult(data);
+      safeSetLocalStorage("odds_compare_result", JSON.stringify(data));
       setActiveTab("compare");
 
       const newHistoryItem: SavedHistoryItem = {
@@ -3745,7 +3768,9 @@ export default function App() {
     if (result) {
       const nextMatches = result.matches.map(rewriteFormat);
       if (nextMatches.some((row, i) => row !== result.matches[i])) {
-        setResult({ ...result, matches: nextMatches });
+        const nextResult = { ...result, matches: nextMatches };
+        setResult(nextResult);
+        safeSetLocalStorage("odds_compare_result", JSON.stringify(nextResult));
       }
     }
   };
@@ -3778,6 +3803,11 @@ export default function App() {
     setLocalBaseline(snap.localBaseline);
     setOnlineBaseline(snap.onlineBaseline);
     setResult(snap.result);
+    if (snap.result) {
+      safeSetLocalStorage("odds_compare_result", JSON.stringify(snap.result));
+    } else {
+      safeRemoveLocalStorage("odds_compare_result");
+    }
     scheduleLocalStorageWrite("odds_local_scanned", JSON.stringify(snap.localScanned));
     scheduleLocalStorageWrite("odds_online_scanned", JSON.stringify(snap.onlineScanned));
     if (snap.localBaseline) {
@@ -4564,26 +4594,45 @@ export default function App() {
     }
   };
 
-  const clearScannedData = () => {
+  const clearScannedData = (target: "local" | "online" = scanSubTab) => {
+    const isLocal = target === "local";
+    const sideLabel = isLocal ? "Local Baseline" : "Online Website";
     setConfirmRequest({
-      title: language === "mm" ? "Scan ရလဒ်များ ဖျက်မည်လား?" : "Delete scan results?",
+      title:
+        language === "mm"
+          ? `${sideLabel} စကန်ရလဒ်များ ဖျက်မည်လား?`
+          : `Delete ${sideLabel} scan results?`,
       description:
         language === "mm"
-          ? "Scan ရလဒ်နှင့် တင်ထားသော ပုံများ အားလုံးကို ဖျက်မည်ဖြစ်ပြီး ပြန်လည်ရယူနိုင်မည် မဟုတ်ပါ။"
-          : "All scanned rows and uploaded images will be deleted. This cannot be undone.",
-      confirmLabel: language === "mm" ? "အားလုံးဖျက်မည်" : "Delete all",
+          ? isLocal
+            ? "Local Baseline စကန်ရလဒ်နှင့် တင်ထားသော Local ပုံများကိုသာ ဖျက်မည်ဖြစ်သည်။ Online Website ဒေတာများ မပျက်ပါ။"
+            : "Online Website စကန်ရလဒ်နှင့် တင်ထားသော Online ပုံများကိုသာ ဖျက်မည်ဖြစ်သည်။ Local Baseline ဒေတာများ မပျက်ပါ။"
+          : isLocal
+          ? "Only Local Baseline rows and uploaded Local images will be deleted. Online Website data will stay untouched."
+          : "Only Online Website rows and uploaded Online images will be deleted. Local Baseline data will stay untouched.",
+      confirmLabel:
+        language === "mm"
+          ? isLocal
+            ? "Local ဖျက်မည်"
+            : "Online ဖျက်မည်"
+          : isLocal
+          ? "Delete Local"
+          : "Delete Online",
       cancelLabel: language === "mm" ? "မဖျက်တော့ပါ" : "Cancel",
       tone: "danger",
       onConfirm: () => {
-        setLocalScanned([]);
-        setOnlineScanned([]);
-        setLocalImages([]);
-        setOnlineImages([]);
-        setRefImageIdx(0);
-        safeRemoveLocalStorage("odds_local_scanned");
-        safeRemoveLocalStorage("odds_online_scanned");
-        safeRemoveLocalStorage("odds_local_text");
-        safeRemoveLocalStorage("odds_online_text");
+        if (isLocal) {
+          setLocalScanned([]);
+          setLocalImages([]);
+          safeRemoveLocalStorage("odds_local_scanned");
+          safeRemoveLocalStorage("odds_local_text");
+        } else {
+          setOnlineScanned([]);
+          setOnlineImages([]);
+          safeRemoveLocalStorage("odds_online_scanned");
+          safeRemoveLocalStorage("odds_online_text");
+        }
+        if (scanSubTab === target) setRefImageIdx(0);
       },
     });
   };
@@ -4773,6 +4822,7 @@ export default function App() {
       }
       if (!result && parsed?.result && Array.isArray(parsed.result.matches)) {
         setResult(parsed.result);
+        safeSetLocalStorage("odds_compare_result", JSON.stringify(parsed.result));
       }
 
       setToastMsg(
@@ -5031,6 +5081,257 @@ export default function App() {
         ? "အိမ်ရှင်နဲ့ ဧည့်သည် အသင်းနာမည် တူနေပါတယ် — စာဖတ်မှားထားလို့ ပြင်ပါ"
         : "The home and away cells print the same club — one cell was misread";
     return language === "mm" ? "ဒီပွဲကို Live မှာ မတွေ့ပါ" : "No live fixture for this row";
+  };
+
+  /**
+   * For every Scan Result row flagged as "registry" missing, figure out which
+   * club name(s) are absent from the team-name registry index so the user can
+   * either add one club manually or resolve all missing clubs via AI (Eng/MM).
+   */
+  const { missingByRowIndex, missingRegistryEntries } = useMemo(() => {
+    const byRow = new Map<number, string[]>();
+    const unique: Array<{ league: string; teamName: string }> = [];
+    const seen = new Set<string>();
+    if (!liveDay || liveHits.reasons.size === 0) {
+      return { missingByRowIndex: byRow, missingRegistryEntries: unique };
+    }
+    const index = buildLiveTeamNameIndex(leagueTeams);
+    liveSettledList.forEach((row, idx) => {
+      if (liveHits.reasons.get(idx) !== "registry") return;
+      const league = String(row.league || "").trim();
+      const home = String(row.homeTeam || "").trim();
+      const away = String(row.awayTeam || "").trim();
+      const missing: string[] = [];
+      if (home && !index.has(liveNameKey(home))) missing.push(home);
+      if (away && !index.has(liveNameKey(away)) && liveNameKey(away) !== liveNameKey(home)) {
+        missing.push(away);
+      }
+      // Fallback if the linker flagged the row but both names exist in index
+      // (e.g. an entry lacking English aliases): expose both names for repair.
+      if (missing.length === 0) {
+        if (home) missing.push(home);
+        if (away && liveNameKey(away) !== liveNameKey(home)) missing.push(away);
+      }
+      if (missing.length === 0) return;
+      byRow.set(idx, missing);
+      for (const teamName of missing) {
+        const key = `${liveNameKey(league)}\u0000${liveNameKey(teamName)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        unique.push({ league, teamName });
+      }
+    });
+    return { missingByRowIndex: byRow, missingRegistryEntries: unique };
+  }, [liveDay, liveHits, liveSettledList, leagueTeams]);
+
+  const handleResolveMissingTeams = async (providerOverride?: "gemini" | "openrouter") => {
+    if (missingRegistryEntries.length === 0) return;
+    setMissingTeamsOpen(true);
+    setMissingTeamsLoading(true);
+    setMissingTeamsError(null);
+    setMissingTeamsRows([]);
+
+    const providerToUse =
+      providerOverride ||
+      (apiProvider === "openrouter"
+        ? "openrouter"
+        : teamProviderInfo?.serverOpenRouterConfigured && !geminiApiKey.trim()
+          ? "openrouter"
+          : apiProvider);
+    const keyForProvider = providerToUse === "openrouter" ? "" : geminiApiKey.trim();
+
+    // Compact live-feed hint list so the AI returns exact English spellings
+    // used by today's live competitions and clubs.
+    const liveHints: Array<{ league: string; country?: string; teams: string[] }> = [];
+    if (liveDay) {
+      const leagueMeta = new Map<string, { name: string; country?: string }>();
+      for (const l of liveDay.leagues) {
+        leagueMeta.set(l.id, { name: l.name, country: l.country });
+      }
+      const teamsByLeague = new Map<string, Set<string>>();
+      for (const m of liveDay.matches) {
+        let bucket = teamsByLeague.get(m.leagueId);
+        if (!bucket) {
+          bucket = new Set<string>();
+          teamsByLeague.set(m.leagueId, bucket);
+        }
+        if (m.home?.name) bucket.add(m.home.name);
+        if (m.away?.name) bucket.add(m.away.name);
+      }
+      for (const [leagueId, teamSet] of teamsByLeague.entries()) {
+        if (liveHints.length >= 60) break;
+        const meta = leagueMeta.get(leagueId);
+        if (!meta?.name || teamSet.size === 0) continue;
+        liveHints.push({
+          league: meta.name,
+          country: meta.country,
+          teams: Array.from(teamSet).slice(0, 40),
+        });
+      }
+    }
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 55_000);
+      let response: Response;
+      try {
+        response = await apiFetch("/api/resolve-missing-teams", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            items: missingRegistryEntries,
+            liveHints,
+            apiProvider: providerToUse,
+            customApiKey: keyForProvider,
+            ...(providerToUse === "openrouter"
+              ? { openRouterEntries: serializeOpenRouterConnections(openRouterConnections) }
+              : {}),
+          }),
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timeout);
+      }
+      const { data, raw } = await readJson(response);
+      if (!response.ok || !data) throw new Error(data?.error || describeBadResponse(response, raw));
+      if (!Array.isArray(data.teams) || data.teams.length === 0) {
+        throw new Error(
+          language === "mm"
+            ? "AI မှ မရှိသေးသော အသင်းအချက်အလက် မရရှိပါ။"
+            : "The AI returned no team suggestions."
+        );
+      }
+      const reviewRows: MissingTeamReviewRow[] = data.teams.map((entry: any, i: number) => {
+        const sourceLeague = String(entry?.sourceLeague || "").trim();
+        const sourceName = String(entry?.sourceName || "").trim();
+        const league = String(entry?.league || sourceLeague).trim();
+        const burmese = String(entry?.burmese || sourceName).trim();
+        const name = String(entry?.name || "").trim();
+        const rawAliases: string[] = Array.isArray(entry?.aliases)
+          ? entry.aliases.map((a: unknown) => String(a || "").trim()).filter(Boolean)
+          : [];
+        const dedupedAliases: string[] = [];
+        const seenAlias = new Set<string>([burmese.toLocaleLowerCase()]);
+        for (const candidate of [name, sourceName, ...rawAliases]) {
+          const k = candidate.toLocaleLowerCase();
+          if (!candidate || seenAlias.has(k)) continue;
+          seenAlias.add(k);
+          dedupedAliases.push(candidate);
+        }
+        return {
+          id: `mt-${i}-${liveNameKey(sourceLeague || league)}-${liveNameKey(sourceName || burmese)}`,
+          selected: Boolean(league && burmese),
+          sourceLeague,
+          sourceName,
+          league,
+          burmese,
+          name,
+          aliasesText: dedupedAliases.join(", "),
+        };
+      });
+      setMissingTeamsRows(reviewRows);
+    } catch (err: any) {
+      if (err?.name === "AbortError") {
+        setMissingTeamsError(
+          language === "mm"
+            ? "AI မှ အချိန်မီ မပြန်နိုင်ပါ။ ထပ်မံကြိုးစားပါ သို့မဟုတ် အခြား AI ဝန်ဆောင်မှုကို ရွေးပါ။"
+            : "The AI timed out. Please try again or switch the AI provider in Settings."
+        );
+      } else {
+        setMissingTeamsError(
+          err?.message ||
+            (language === "mm"
+              ? "မရှိသေးသော အသင်းများကို ရှာဖွေရာတွင် အမှားဖြစ်သည်။"
+              : "Could not resolve missing teams.")
+        );
+      }
+    } finally {
+      setMissingTeamsLoading(false);
+    }
+  };
+
+  const handleSaveMissingTeams = async () => {
+    if (!firebaseUid) {
+      setMissingTeamsError(
+        language === "mm"
+          ? "အရင်ဆုံး Google Account ဝင်ပေးပါ။"
+          : "Please sign in with Google first."
+      );
+      return;
+    }
+    const toSave = missingTeamsRows.filter(
+      (row) => row.selected && row.league.trim() && row.burmese.trim()
+    );
+    if (toSave.length === 0) return;
+
+    setMissingTeamsSaving(true);
+    setMissingTeamsError(null);
+
+    const results = await Promise.allSettled(
+      toSave.map((row) => {
+        const league = row.league.trim();
+        const teamName = row.burmese.trim();
+        const englishName = row.name.trim();
+        const sourceName = row.sourceName.trim();
+        const combinedAliases = parseAliasesInput(
+          [row.aliasesText, englishName, sourceName].filter(Boolean).join(", "),
+          teamName
+        );
+        const existingOv = findOverrideForTeam(league, teamName);
+        return saveTeamOverride(
+          firebaseUid,
+          {
+            action: "upsert",
+            league,
+            teamName,
+            originalName: existingOv?.originalName || "",
+            aliases: combinedAliases,
+          },
+          existingOv?.id
+        );
+      })
+    );
+
+    const savedOverrides: TeamOverride[] = [];
+    const failedIds = new Set<string>();
+    let firstError = "";
+    results.forEach((outcome, idx) => {
+      if (outcome.status === "fulfilled") {
+        savedOverrides.push(outcome.value);
+      } else {
+        failedIds.add(toSave[idx].id);
+        if (!firstError) {
+          firstError = outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason);
+        }
+      }
+    });
+
+    if (savedOverrides.length > 0) {
+      const savedIds = new Set(savedOverrides.map((item) => item.id));
+      applyLocalOverride([
+        ...teamOverrides.filter((item) => !savedIds.has(item.id)),
+        ...savedOverrides,
+      ]);
+      flashToast(
+        language === "mm"
+          ? `အသင်း ${savedOverrides.length} သင်းကို သိမ်းပြီး Live Scores နှင့် ပြန်ချိတ်ပြီးပါပြီ`
+          : `Saved ${savedOverrides.length} team${savedOverrides.length === 1 ? "" : "s"} and updated Live links`,
+        3600
+      );
+    }
+
+    setMissingTeamsSaving(false);
+    if (failedIds.size === 0) {
+      setMissingTeamsOpen(false);
+      setMissingTeamsRows([]);
+    } else {
+      setMissingTeamsRows((prev) => prev.filter((row) => failedIds.has(row.id)));
+      setMissingTeamsError(
+        language === "mm"
+          ? `အသင်း ${failedIds.size} သင်း မသိမ်းနိုင်ပါ: ${firstError}`
+          : `Could not save ${failedIds.size} team${failedIds.size === 1 ? "" : "s"}: ${firstError}`
+      );
+    }
   };
 
   /**
@@ -6502,15 +6803,37 @@ export default function App() {
 
                       <button
                         type="button"
-                        onClick={clearScannedData}
-                        className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
+                        onClick={() => clearScannedData(scanSubTab)}
+                        disabled={
+                          scanSubTab === "local"
+                            ? localScanned.length === 0 && localImages.length === 0
+                            : onlineScanned.length === 0 && onlineImages.length === 0
+                        }
+                        title={
+                          scanSubTab === "local"
+                            ? language === "mm"
+                              ? "Local Baseline ဖျက်မည်"
+                              : "Clear Local Baseline"
+                            : language === "mm"
+                            ? "Online Website ဖျက်မည်"
+                            : "Clear Online Website"
+                        }
+                        className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed ${
                           isLight
                             ? "bg-red-50 text-bad hover:bg-red-100 border border-red-200"
                             : "bg-red-950/60 text-bad hover:bg-red-900/60 border border-red-500/30"
                         }`}
                       >
                         <Trash2 className="w-4 h-4 shrink-0" />
-                        <span>{language === "mm" ? "ဖျက်မည်" : "Clear"}</span>
+                        <span>
+                          {scanSubTab === "local"
+                            ? language === "mm"
+                              ? "Local ဖျက်"
+                              : "Clear Local"
+                            : language === "mm"
+                            ? "Online ဖျက်"
+                            : "Clear Online"}
+                        </span>
                       </button>
                     </div>
                   )}
@@ -6572,16 +6895,38 @@ export default function App() {
                     </button>
 
                     <button
-                      onClick={clearScannedData}
-                      title={language === "mm" ? "စကန်ဒေတာများ ဖျက်မည်" : "Clear Scanned Data"}
-                      className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition ${
+                      type="button"
+                      onClick={() => clearScannedData(scanSubTab)}
+                      disabled={
+                        scanSubTab === "local"
+                          ? localScanned.length === 0 && localImages.length === 0
+                          : onlineScanned.length === 0 && onlineImages.length === 0
+                      }
+                      title={
+                        scanSubTab === "local"
+                          ? language === "mm"
+                            ? "Local Baseline ဖျက်မည်"
+                            : "Clear Local Baseline"
+                          : language === "mm"
+                          ? "Online Website ဖျက်မည်"
+                          : "Clear Online Website"
+                      }
+                      className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed ${
                         isLight
                           ? "bg-red-100 text-bad hover:bg-red-200"
                           : "bg-red-950/60 text-bad hover:bg-red-900/60 border border-red-500/30"
                       }`}
                     >
                       <Trash2 className="w-4 h-4" />
-                      <span>{language === "mm" ? "ဖျက်မည်" : "Clear"}</span>
+                      <span>
+                        {scanSubTab === "local"
+                          ? language === "mm"
+                            ? "Local ဖျက်မည်"
+                            : "Clear Local"
+                          : language === "mm"
+                          ? "Online ဖျက်မည်"
+                          : "Clear Online"}
+                      </span>
                     </button>
 
                     <div
@@ -8156,7 +8501,7 @@ export default function App() {
                       }`}
                     >
                       <div
-                        className={`flex items-center justify-between gap-2 text-sm font-bold ${
+                        className={`flex flex-wrap items-center justify-between gap-2 text-sm font-bold ${
                           isLight ? "text-slate-800" : "text-slate-100"
                         }`}
                       >
@@ -8165,18 +8510,40 @@ export default function App() {
                             ? `ရလဒ် မရသေးသော ပွဲ ${liveHits.reasons.size} ပွဲ`
                             : `${liveHits.reasons.size} rows without a result`}
                         </span>
-                        <span className={`text-xs font-normal ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                          {language === "mm" ? "အကြောင်းရင်း" : "Reason"}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          {missingRegistryEntries.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => void handleResolveMissingTeams()}
+                              disabled={missingTeamsLoading}
+                              className={`inline-flex items-center gap-1.5 rounded-btn px-3 py-1.5 text-xs font-semibold transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-60 ${
+                                isLight
+                                  ? "bg-fill text-on-fill hover:opacity-90"
+                                  : "bg-fill text-on-fill hover:opacity-90"
+                              }`}
+                            >
+                              <Sparkles className={`w-3.5 h-3.5 ${missingTeamsLoading ? "animate-spin" : ""}`} />
+                              <span>
+                                {language === "mm"
+                                  ? `မရှိသေးတဲ့ အသင်းများ Eng/MM ထုတ်မည် (${missingRegistryEntries.length})`
+                                  : `Fill Missing (Eng/MM) · ${missingRegistryEntries.length}`}
+                              </span>
+                            </button>
+                          )}
+                          <span className={`text-xs font-normal ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                            {language === "mm" ? "အကြောင်းရင်း" : "Reason"}
+                          </span>
+                        </div>
                       </div>
-                      <ul className="mt-2 space-y-1.5">
+                      <ul className="mt-2.5 space-y-2">
                         {currentScannedList.map((row, index) => {
                           const reason = liveHits.reasons.get(index);
                           if (!reason) return null;
+                          const rowMissing = reason === "registry" ? (missingByRowIndex.get(index) ?? []) : [];
                           return (
                             <li
                               key={`miss-${index}`}
-                              className={`flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs ${
+                              className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs ${
                                 isLight ? "text-slate-700" : "text-slate-300"
                               }`}
                             >
@@ -8188,19 +8555,41 @@ export default function App() {
                                   {row.league}
                                 </span>
                               </span>
-                              <span
-                                className={
-                                  reason === "registry"
-                                    ? isLight
-                                      ? "text-amber-700"
-                                      : "text-amber-400"
-                                    : isLight
-                                    ? "text-slate-500"
-                                    : "text-slate-400"
-                                }
-                              >
-                                {liveEmptyReason(index)}
-                              </span>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={
+                                    reason === "registry"
+                                      ? isLight
+                                        ? "text-amber-700"
+                                        : "text-amber-400"
+                                      : isLight
+                                      ? "text-slate-500"
+                                      : "text-slate-400"
+                                  }
+                                >
+                                  {liveEmptyReason(index)}
+                                </span>
+                                {rowMissing.map((missingName) => (
+                                  <button
+                                    key={`add-${index}-${missingName}`}
+                                    type="button"
+                                    onClick={() => openAddTeamModal(row.league || "", missingName, "")}
+                                    className={`inline-flex items-center gap-1 rounded-btn border px-2 py-0.5 text-[11px] font-semibold transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus ${
+                                      isLight
+                                        ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                                        : "border-slate-600 bg-slate-800 text-slate-200 hover:bg-slate-700"
+                                    }`}
+                                    title={
+                                      language === "mm"
+                                        ? `"${missingName}" ကို Team Names ထဲ ထည့်မည်`
+                                        : `Add "${missingName}" to Team Names`
+                                    }
+                                  >
+                                    <Plus className="w-3 h-3" />
+                                    <span className="max-w-[9rem] truncate">{missingName}</span>
+                                  </button>
+                                ))}
+                              </div>
                             </li>
                           );
                         })}
@@ -8687,8 +9076,11 @@ export default function App() {
                         <button
                           onClick={() => {
                             setResult(h.result);
+                            safeSetLocalStorage("odds_compare_result", JSON.stringify(h.result));
                             setLocalScanned(h.localScanned || []);
                             setOnlineScanned(h.onlineScanned || []);
+                            safeSetLocalStorage("odds_local_scanned", JSON.stringify(h.localScanned || []));
+                            safeSetLocalStorage("odds_online_scanned", JSON.stringify(h.onlineScanned || []));
                             setActiveTab("compare");
                           }}
                           className={`inline-flex min-h-11 md:min-h-0 items-center justify-center px-4 py-2 rounded-xl ${isLight ? "bg-emerald-50 text-good hover:bg-emerald-100" : "bg-fill/10 text-good hover:bg-fill/20"} text-sm font-medium`}
@@ -11042,6 +11434,39 @@ export default function App() {
         onSave={(payload) => void handleSaveTeamOverride(payload)}
         onDelete={(payload) => void handleDeleteTeamOverride(payload)}
         onResetOverride={(id) => void handleResetTeamOverride(id)}
+      />
+
+      <MissingTeamsModal
+        open={missingTeamsOpen}
+        isLight={isLight}
+        language={language}
+        loading={missingTeamsLoading}
+        saving={missingTeamsSaving}
+        signedIn={Boolean(firebaseUid)}
+        error={missingTeamsError}
+        leagues={leagueTeams.map((g) => g.league)}
+        items={missingTeamsRows}
+        canSwitchOpenRouter={Boolean(teamProviderInfo?.serverOpenRouterConfigured || openRouterConnections.length > 0)}
+        onClose={() => {
+          if (!missingTeamsSaving) setMissingTeamsOpen(false);
+        }}
+        onRetry={() => void handleResolveMissingTeams()}
+        onSwitchOpenRouter={() => void handleResolveMissingTeams("openrouter")}
+        onSignIn={() => void handleGoogleSheetsSignIn()}
+        onToggleItem={(id) =>
+          setMissingTeamsRows((prev) =>
+            prev.map((row) => (row.id === id ? { ...row, selected: !row.selected } : row))
+          )
+        }
+        onToggleAll={(selected) =>
+          setMissingTeamsRows((prev) => prev.map((row) => ({ ...row, selected })))
+        }
+        onChangeItem={(id, patch) =>
+          setMissingTeamsRows((prev) =>
+            prev.map((row) => (row.id === id ? { ...row, ...patch } : row))
+          )
+        }
+        onSaveSelected={() => void handleSaveMissingTeams()}
       />
     </div>
     </>

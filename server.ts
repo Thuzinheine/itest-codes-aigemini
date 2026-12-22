@@ -2090,6 +2090,243 @@ Return JSON only with this shape: {"teams":[{"burmese":"အတာလန္တာ
     }
   });
 
+  // Resolve missing scanned clubs (league + Burmese/English label) into curated
+  // Eng/MM entries so the user can review and batch-save them straight into the
+  // registry from the Scan Result panel. Uses the same rate limiter and
+  // provider fallback chain as /api/generate-team-names. Nothing is saved here.
+  app.post("/api/resolve-missing-teams", teamGenerationLimiter, async (req, res) => {
+    try {
+      const {
+        items: rawItems,
+        liveHints: rawLiveHints,
+        customApiKey,
+        apiProvider = "gemini",
+      } = req.body as {
+        items?: Array<{ league?: string; teamName?: string }>;
+        liveHints?: Array<{ league?: string; country?: string; teams?: string[] }>;
+        customApiKey?: string;
+        apiProvider?: ApiProvider;
+      };
+
+      if (apiProvider !== "gemini" && apiProvider !== "openrouter") {
+        return res.status(400).json({ error: "AI ဝန်ဆောင်မှု ရွေးချယ်မှု မမှန်ပါ။" });
+      }
+      if (!Array.isArray(rawItems) || rawItems.length === 0) {
+        return res.status(400).json({ error: "စစ်ဆေးရန် အသင်းနာမည် မပါဝင်ပါ။" });
+      }
+
+      const cleanText = (value: unknown, maxLen = 120): string =>
+        String(value ?? "").normalize("NFC").replace(/\s+/g, " ").trim().slice(0, maxLen);
+
+      const seenInput = new Set<string>();
+      const items: Array<{ league: string; teamName: string }> = [];
+      for (const rawItem of rawItems) {
+        const teamName = cleanText(rawItem?.teamName, 120);
+        const league = cleanText(rawItem?.league, 120);
+        if (!teamName || /^[=+\-@]/.test(teamName)) continue;
+        if (league && /^[=+\-@]/.test(league)) continue;
+        const key = `${league.toLocaleLowerCase()}\u0000${teamName.toLocaleLowerCase()}`;
+        if (seenInput.has(key)) continue;
+        seenInput.add(key);
+        items.push({ league, teamName });
+        if (items.length >= 80) break;
+      }
+
+      if (items.length === 0) {
+        return res.status(400).json({ error: "မှန်ကန်သော အသင်းနာမည် မတွေ့ပါ။" });
+      }
+
+      // Optional compact list of today's live competitions & clubs so the AI
+      // returns exact English spellings that match the live feed immediately.
+      const liveHints: Array<{ league: string; teams: string[] }> = [];
+      if (Array.isArray(rawLiveHints)) {
+        for (const hint of rawLiveHints.slice(0, 60)) {
+          const hintLeague = cleanText(
+            [hint?.country, hint?.league].filter(Boolean).join(" "),
+            120
+          );
+          if (!hintLeague || /^[=+\-@]/.test(hintLeague)) continue;
+          const hintTeams = Array.isArray(hint?.teams)
+            ? hint.teams
+                .map((t) => cleanText(t, 80))
+                .filter((t) => Boolean(t) && !/^[=+\-@]/.test(t))
+                .slice(0, 40)
+            : [];
+          if (hintTeams.length > 0) {
+            liveHints.push({ league: hintLeague, teams: hintTeams });
+          }
+        }
+      }
+
+      const itemsJson = JSON.stringify(items);
+      const hintsSection = liveHints.length > 0
+        ? `\nToday's live feed competitions & club names (if a scanned club plays in one of these, use the EXACT English club name and league spelling from this list):\n${JSON.stringify(liveHints)}\n`
+        : "";
+
+      const prompt = `Resolve each missing football club below (taken from a Myanmar football odds sheet / ကြေးစာရွက်) into clean Burmese and English registry entries.
+
+Missing entries (each has the sheet's "league" label if known and "teamName"):
+${itemsJson}
+${hintsSection}
+Rules:
+1. Return one entry for EVERY input item in the same order, keeping "sourceLeague" and "sourceName" EXACTLY equal to the input's "league" and "teamName".
+2. "league": Clean standard English format "Country Competition" (e.g. "England Premier League", "Spain La Liga", "Germany Bundesliga 2", "AFC Champions League"). Never confuse a lower division or cup with a top division. If a matching competition appears in Today's live feed list above, prefer that exact league name.
+3. "burmese": Primary Burmese-script name commonly printed on Myanmar odds sheets (must use Myanmar script, e.g. "ဘရိုက်တန်", "အာဆင်နယ်"). If the input "teamName" is already good Burmese script, keep it; if it is English or noisy OCR, provide the standard Burmese name.
+4. "name": Standard English club name (ASCII/Latin). If the club appears in Today's live feed list above, copy that EXACT English spelling.
+5. "aliases": Array of helpful alternate spellings/abbreviations in BOTH English and Burmese (e.g. official short/full English names, common Burmese variants). Always include the original "sourceName" if it differs from "burmese". Do not duplicate "burmese" or "name" inside "aliases".
+6. Do not invent fake clubs. If uncertain about a club's league, keep the cleaned sheet league label as "league" and provide your best real-club identification.
+
+Return JSON only with this exact shape:
+{"teams":[{"sourceLeague":"...","sourceName":"...","league":"England Premier League","burmese":"ဘရိုက်တန်","name":"Brighton & Hove Albion","aliases":["Brighton","ဘရိုက်တန်အယ်လ်ဘီယွန်"]}]}`;
+
+      let raw = "";
+      if (apiProvider === "openrouter") {
+        const connections = resolveOpenRouterConnections(req.body);
+        if (connections.length === 0) {
+          return res.status(400).json({ error: "OpenRouter API Key မရှိသေးပါ။ ဆက်တင်များထဲတွင် ထည့်ပါ။" });
+        }
+        raw = await callOpenRouter(
+          connections,
+          [
+            { role: "system", content: "Return only valid JSON matching the requested schema. Do not use markdown fences." },
+            { role: "user", content: prompt },
+          ],
+          "low",
+          { timeoutMs: 25_000, totalBudgetMs: 48_000, maxTokens: 8192 }
+        );
+      } else {
+        const geminiKeys = resolveGeminiKeys(customApiKey);
+        if (geminiKeys.length === 0) {
+          return res.status(400).json({ error: "Gemini API Key မရှိသေးပါ။ ဆက်တင်များထဲတွင် ထည့်ပါ။" });
+        }
+        const response = await callGeminiWithKeys(
+          geminiKeys,
+          {
+            contents: { parts: [{ text: prompt }] },
+            config: {
+              responseMimeType: "application/json",
+              maxOutputTokens: 12288,
+              systemInstruction: "You resolve football club names from Myanmar odds sheets into standardized English and Burmese registry entries. Return valid JSON only; the user will review every entry before saving.",
+            },
+          },
+          {
+            models: getTeamNameModelChain(),
+            thinkingLevel: "minimal",
+            maxRetries: 1,
+            timeoutMs: 25_000,
+            totalBudgetMs: 48_000,
+            hedgeMs: Math.min(Number(process.env.SCAN_MODEL_FAILOVER_MS || 4500), 4_500),
+          }
+        );
+        raw = response.text || "";
+        if (!raw.trim()) {
+          const partsText = Array.isArray((response as any).candidates?.[0]?.content?.parts)
+            ? (response as any).candidates[0].content.parts.map((p: any) => p?.text || "").join("")
+            : "";
+          const fallback = (response as any).text || partsText || (response as any).parsed || (response as any).output_text;
+          raw = typeof fallback === "string" ? fallback : fallback ? JSON.stringify(fallback) : "";
+        }
+      }
+
+      const normalizedRaw = String(raw || "")
+        .trim()
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```\s*$/, "")
+        .trim();
+      if (!normalizedRaw) {
+        return res.status(502).json({ error: "AI မှ အသင်းစာရင်း အလွတ် ပြန်လာပါသည်။ ထပ်မံကြိုးစားပါ။" });
+      }
+
+      let parsed: any;
+      try {
+        parsed = parseJsonStrict(normalizedRaw, "missing teams");
+      } catch {
+        return res.status(502).json({ error: "AI မှ စာရင်းကို ဖတ်ရှုနိုင်သော ပုံစံဖြင့် မရရှိပါ။ ထပ်မံကြိုးစားပါ။" });
+      }
+
+      const rawTeams: any[] | null = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed?.teams)
+        ? parsed.teams
+        : Array.isArray(parsed?.results)
+        ? parsed.results
+        : Array.isArray(parsed?.data)
+        ? parsed.data
+        : null;
+
+      if (!Array.isArray(rawTeams) || rawTeams.length === 0) {
+        return res.status(502).json({ error: "AI မှ မရှိသေးသော အသင်းများအတွက် အချက်အလက် မပြန်ပေးနိုင်ပါ။ ထပ်မံကြိုးစားပါ။" });
+      }
+
+      const resolved: Array<{
+        sourceLeague: string;
+        sourceName: string;
+        league: string;
+        burmese: string;
+        name: string;
+        aliases: string[];
+      }> = [];
+      const seenOut = new Set<string>();
+
+      for (let i = 0; i < rawTeams.length && resolved.length < 80; i++) {
+        const entry = rawTeams[i];
+        const fallbackItem = items[i];
+        const sourceName = cleanText(entry?.sourceName ?? fallbackItem?.teamName, 120);
+        const sourceLeague = cleanText(entry?.sourceLeague ?? fallbackItem?.league, 120);
+        const league = cleanText(entry?.league ?? sourceLeague, 120);
+        const burmese = cleanText(entry?.burmese ?? entry?.myanmar ?? entry?.mm ?? sourceName, 120);
+        const name = cleanText(entry?.name ?? entry?.english ?? entry?.club, 120);
+
+        if (!burmese || /^[=+\-@]/.test(burmese)) continue;
+        if (league && /^[=+\-@]/.test(league)) continue;
+        if (name && /^[=+\-@]/.test(name)) continue;
+
+        const outKey = `${(sourceLeague || league).toLocaleLowerCase()}\u0000${(sourceName || burmese).toLocaleLowerCase()}`;
+        if (seenOut.has(outKey)) continue;
+        seenOut.add(outKey);
+
+        const rawAliases = Array.isArray(entry?.aliases)
+          ? entry.aliases
+          : typeof entry?.aliases === "string"
+          ? entry.aliases.split(/[;,]/)
+          : [];
+        const seenAliases = new Set<string>([burmese.toLocaleLowerCase()]);
+        const aliases: string[] = [];
+        for (const candidate of [name, sourceName, ...rawAliases]) {
+          const alias = cleanText(candidate, 120);
+          const aliasKey = alias.toLocaleLowerCase();
+          if (!alias || /^[=+\-@]/.test(alias) || seenAliases.has(aliasKey)) continue;
+          seenAliases.add(aliasKey);
+          aliases.push(alias);
+          if (aliases.length >= 12) break;
+        }
+
+        resolved.push({
+          sourceLeague,
+          sourceName,
+          league,
+          burmese,
+          name,
+          aliases,
+        });
+      }
+
+      if (resolved.length === 0) {
+        return res.status(502).json({ error: "AI မှ မှန်ကန်သော အသင်းအချက်အလက် မရရှိပါ။ ထပ်မံကြိုးစားပါ။" });
+      }
+
+      return res.json({ teams: resolved });
+    } catch (err: any) {
+      console.error("Missing-teams resolve error:", err);
+      try {
+        const apiError = toApiError(err);
+        return res.status(apiError.status).json({ error: apiError.message });
+      } catch (innerErr: any) {
+        return res.status(500).json({ error: innerErr?.message || "မရှိသေးသော အသင်းများကို ရှာဖွေရာတွင် အမှားဖြစ်ပွားသည်။" });
+      }
+    }
+  });
+
   // Approval policy, chosen with TEAM_SHEETS_WRITE_TOKEN:
   //  - "auto": only this app writes to the sheet. The server already checked
   //    every name, so no key is asked for — the user still reviews the list and
