@@ -149,6 +149,7 @@
 | 2098→ | `odds_saved_history_tables_v3` ပြန်ဖတ် |
 | 2113→ | registry cache + legacy migration |
 | 2146–2170→ | scan rows / baseline ပြန်ဖတ် |
+| 2183→ | **555mix poll** — ၆၀ စက္ကန့်တစ်ခါ `MIX555_ENDPOINT` ဆွဲသည်။ `document.visibilityState !== "visible"` ဆိုရင် မခေါ်။ မျက်နှာပြင် ပြန်ပေါ်ရင် (`visibilitychange`) တစ်ခါ ချက်ချင်း ဆွဲသည် |
 
 > **သတိ:** `didInitialTeamSyncRef` / `didInitialSheetStatusRef` — နှစ်ခါ မခေါ်ရန် guard။ ဒါကို ဖျက်ရင် API ကို ထပ်ခါထပ်ခါ ခေါ်မည်။
 
@@ -363,6 +364,7 @@ Greeting ကို 60s တစ်ခါ + `visibilitychange`/`focus` မှာ �
 | `liveFixtureLink.ts` | `linkScannedFixtures`, `buildLiveTeamNameIndex`, `buildLiveLeagueIndex`, `leaguesLikelySame`, `describeLiveFixture`, `isNonSeniorFixture` |
 | `liveTeamFilter.ts` | `buildLiveTeamFilterSets`, `liveMatchMatchesFilter`, `countLiveMatchesForFilter`, `liveNameKey`, `liveNameTokens` |
 | `teamOverridesStore.ts` | `subscribeFirebaseUser`, `loadTeamOverrides`, `saveTeamOverride`, `removeTeamOverride`, `readCachedTeamOverrides`, `handleFirestoreError` |
+| `mix555.ts` | `MIX555_ENDPOINT`, `MIX555_POLL_INTERVAL_MS`, `adaptMix555Matches`, `applyMix555Poll`, `summarizeMix555Change`, `pruneMix555History`, `formatMix555ClockFromMs` — 555mix JSON → `ScannedMatch[]` + ကြေးရွေ့မှတ်တမ်း (server မဖြတ်၊ browser ကနေ တိုက်ရိုက်) |
 
 ## ၈။ `lib/` (server + CLI) — export တစ်ခုချင်း
 

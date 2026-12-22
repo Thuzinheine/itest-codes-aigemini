@@ -230,6 +230,81 @@ type TeamOverride = {
 
 ---
 
+## ၅.၁။ 555mix Odds — `lib/mix555.ts`
+
+Scan tab ရဲ့ **တတိယ ကော်လံ**။ Local (စာရွက်ဓာတ်ပုံ) နဲ့ Online (screenshot) က OCR ကနေ လာတယ်။ 555mix က **JSON** ကနေ တိုက်ရိုက် လာတယ် — ပုံ မရှိ၊ OCR မဖြတ်။
+
+**Upstream:** `https://api.555mix.com/api/collections/last/all`
+
+| | |
+|---|---|
+| Auth | မလို |
+| CORS | `Access-Control-Allow-Origin: *` — browser ကနေ တိုက်ရိုက် ခေါ်လို့ရ |
+| Cache | `no-cache, no-store, must-revalidate` |
+| စာရွက်စာတမ်း | **မရှိ** — undocumented public endpoint |
+
+> Endpoint URL က `MIX555_ENDPOINT` တစ်နေရာတည်းမှာသာ။ ပြောင်းရင် တစ်လိုင်းပဲ။
+
+### Payload
+
+```json
+{ "id": "…", "date": "2026-12-22", "completed": false,
+  "matches": [ { … } ] }
+```
+
+### Match field အဓိပ္ပာယ် (ScannedMatch သို့ ပြောင်းပုံ)
+
+| 555mix field | အနက် | → `ScannedMatch` |
+|---|---|---|
+| `home.name` / `home.engName` | မြန်မာ / English အသင်းနာမည် | `homeTeam` (မြန်မာ) ၊ `homeTeamEn` |
+| `away.name` / `away.engName` | ကွာ | `awayTeam` ၊ `awayTeamEn` |
+| `home.league.name` | ပြိုင်ပွဲ | `league` |
+| `odds` | **Body 0–3** — Home ရဲ့ Body ကြေး | `handicap` |
+| `price` | **Water ±95** — Away ရဲ့ ကြေး (အနုတ်ရော အပေါင်းရော) | `awayOdds` |
+| `homeUpper` | `↑` က ဘယ်ဘက်/ညာဘက် | `homeHasArrow` / `awayHasArrow` |
+| `goalTotal` | **Over လိုင်း** | `goalLine` |
+| `goalTotalPrice` | Over ကြေး | `overOdds` |
+| `highTax` | `true` = ပွဲကြီး (၅%) ၊ `false` = ပွဲသေး (၈%) | `highTax` |
+| `startTime` | ပွဲချိန် | `time` ၊ `startTime` |
+| `id` | 555mix ရဲ့ ကိုယ်ပိုင် id | `mix555Id` — ကြေးရွေ့မှတ်တမ်း key |
+
+> `odds`/`price` ကို **string အဖြစ်** သိမ်းသည် (ကျန်တဲ့ scan row အားလုံးနဲ့ တူအောင်)။ ဂဏန်းပြောင်းခြင်းကို `lib/odds-math.ts` ကသာ။
+
+### ကြေးရွေ့မှတ်တမ်း — `Mix555History`
+
+```ts
+Mix555History = {
+  [mix555Id: string]: {
+    changes: { kind: "body" | "goal", from: string, to: string, at: number }[]
+  }
+}
+```
+
+- Poll တစ်ခါ ဆွဲတိုင်း အရင် ကြေးနဲ့ ယှဉ်၊ မတူရင် `changes` ထဲ ထည့်
+- **ပွဲတစ်ခုလျှင် အများဆုံး ၂၀** (`pruneMix555History`)
+- `summarizeMix555Change()` → `{ count, lastChangedAt }` — badge အတွက်
+- `formatMix555ClockFromMs()` → `"14:32"`
+
+### Poll စည်းမျဉ်း
+
+| | |
+|---|---|
+| ကြာချိန် | **၆၀ စက္ကန့်** (`MIX555_POLL_INTERVAL_MS`) |
+| ဘယ်အခါ | app ဖွင့်ထားရင်း **မျက်နှာပြင် မြင်ရနေသရွေ့** — 555mix tab ရွေးထားမှ မဟုတ် |
+| မျက်နှာပြင် ကွယ် | ရပ်သည်။ `visibilitychange` ပြန်ပေါ်ရင် ချက်ချင်း တစ်ခါ ဆွဲ |
+| Manual | "555mix မှ ဆွဲယူ" ခလုတ် — in-flight guard ပါ |
+
+> Tab ရွေးထားမှ ဆွဲရင် ကြေးရွေ့တာ လွတ်သွားမည်။ ဒီ feature ရဲ့ တန်ဖိုးက "ဘယ်လောက် မကြာခဏ ရွေ့နေလဲ" ဆိုတာမို့ အမြဲ ဆွဲရမည်။
+
+### မဖြစ်မနေ စည်းမျဉ်း
+
+1. **OCR ကို မထိရ** — endpoint ကျိုး/ပြောင်း/ပိတ်ရင် Local နဲ့ Online scan ဆက်အလုပ်လုပ်ရမည်။ Error ကို 555mix tab မှာသာ ပြမည်၊ scan data ကို မဖျက်ရ။
+2. **အသင်းနာမည် မပြင်ရ** — 555mix ရဲ့ မြန်မာ/English ကို အတိုင်း သိမ်း။ alias ဖြေရှင်းတာကို `matchRowsDeterministically` က လုပ်ပြီးသား။
+3. **Badge က 555mix tab မှာသာ** — history key က `mix555Id`၊ Local/Online row မှာ မပါ။
+4. **Endpoint တစ်နေရာတည်း** — `MIX555_ENDPOINT`။
+
+---
+
 ## ၆။ `src/App.tsx` — localStorage Keys
 
 | Key | Value | အသုံး |
@@ -249,6 +324,9 @@ type TeamOverride = {
 | `odds_online_scanned` | JSON — `ScannedMatch[]` | Scan tab |
 | `odds_local_baseline` | JSON — `ScannedMatch[]` | Baseline (မူလကြေး) |
 | `odds_online_baseline` | JSON — `ScannedMatch[]` | Baseline |
+| `odds_mix555_scanned` | JSON — `ScannedMatch[]` | Scan tab — 555mix column |
+| `odds_mix555_baseline` | JSON — `ScannedMatch[]` | Baseline — 555mix column |
+| `odds_mix555_history` | JSON — `Mix555History` (match id → `{ changes[] }`) | ကြေးရွေ့မှတ်တမ်း (ပွဲတစ်ခုလျှင် အများဆုံး ၂၀) |
 
 > **အရေးကြီး:** ကြေးဒေတာ (scan rows, comparison, baseline) က **browser ထဲသာ**။ Server/DB သို့ မပို့။ Firebase ကို **override + auth** အတွက်သာ သုံးသည်။
 

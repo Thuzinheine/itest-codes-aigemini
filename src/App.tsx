@@ -116,6 +116,18 @@ import {
   snapshotBaselineRows,
 } from "../lib/scan-utils";
 import {
+  MIX555_ENDPOINT,
+  MIX555_POLL_INTERVAL_MS,
+  adaptMix555Matches,
+  applyMix555Poll,
+  formatMix555ClockFromMs,
+  pruneMix555History,
+  summarizeMix555Change,
+  type Mix555History,
+  type Mix555Payload,
+  type Mix555Row,
+} from "../lib/mix555";
+import {
   loadTeamOverrides,
   readCachedTeamOverrides,
   removeTeamOverride,
@@ -140,6 +152,12 @@ interface OddsDetail {
   overOdds?: string;
   underOdds?: string;
 }
+
+/**
+ * Which sheet the Scan tab is showing. `mix555` is the live feed pulled from
+ * 555mix; it is a third column, never a replacement for a scanned sheet.
+ */
+type ScanSubTab = "local" | "online" | "mix555";
 
 interface ScannedMatch {
   league?: string;
@@ -183,6 +201,18 @@ interface ScannedMatch {
   /** What the second read saw, kept only when it disagreed. */
   nameAltHome?: string;
   nameAltAway?: string;
+  /**
+   * Set only on rows pulled from the public 555mix feed. The numeric feed id is
+   * the key its change history is stored under; the English pair is what the
+   * bilingual pairing pass looks for after the Burmese names fail to match.
+   */
+  mix555Id?: number;
+  homeTeamEn?: string;
+  awayTeamEn?: string;
+  /** 555mix's tax tier: `true` = ပွဲကြီး (5%), `false` = ပွဲသေး (8%). */
+  highTax?: boolean;
+  /** Raw ISO kick-off from the feed; `time` holds the formatted clock. */
+  startTime?: string;
 }
 
 interface MatchComparison {
@@ -386,6 +416,13 @@ function normalizeRows(rows: any): ScannedMatch[] {
     nameCheck: r?.nameCheck === "ok" || r?.nameCheck === "diff" ? r.nameCheck : "unchecked",
     nameAltHome: r?.nameAltHome || "",
     nameAltAway: r?.nameAltAway || "",
+    // Present only on rows pulled from the 555mix feed. Kept undefined for
+    // scanned rows so their JSON stays exactly as it was.
+    ...(Number.isFinite(r?.mix555Id) ? { mix555Id: Number(r.mix555Id) } : {}),
+    ...(r?.homeTeamEn ? { homeTeamEn: String(r.homeTeamEn) } : {}),
+    ...(r?.awayTeamEn ? { awayTeamEn: String(r.awayTeamEn) } : {}),
+    ...(typeof r?.highTax === "boolean" ? { highTax: r.highTax } : {}),
+    ...(r?.startTime ? { startTime: String(r.startTime) } : {}),
   }));
 }
 
@@ -1612,7 +1649,7 @@ function googleSignInErrorMessage(err: unknown, language: "mm" | "en"): string {
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>("dashboard");
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
-  const [scanSubTab, setScanSubTab] = useState<"local" | "online">("local");
+  const [scanSubTab, setScanSubTab] = useState<ScanSubTab>("local");
   const [isEditMode, setIsEditMode] = useState(false);
   /**
    * The Scan Result sheet has a desktop table (xl and up) and a phone/tablet
@@ -1754,6 +1791,235 @@ export default function App() {
    */
   const [localBaseline, setLocalBaseline] = useState<ScannedMatch[] | null>(null);
   const [onlineBaseline, setOnlineBaseline] = useState<ScannedMatch[] | null>(null);
+  /** The live 555mix column. Kept separate so a scan never overwrites it. */
+  const [mix555Scanned, setMix555Scanned] = useState<ScannedMatch[]>([]);
+  const [mix555Baseline, setMix555Baseline] = useState<ScannedMatch[] | null>(null);
+  /**
+   * How often each fixture has moved and when it last moved. Keyed by the
+   * feed's numeric id, so it survives the list being rebuilt on every poll.
+   */
+  const [mix555History, setMix555History] = useState<Mix555History>({});
+  const [mix555Loading, setMix555Loading] = useState(false);
+  const [mix555Error, setMix555Error] = useState<string | null>(null);
+  /** Local clock of the last successful poll, for the tab's "updated" line. */
+  const [mix555UpdatedAt, setMix555UpdatedAt] = useState<number | null>(null);
+
+  /**
+   * Everything a handler needs to act on "the sheet the user is looking at".
+   *
+   * The Scan tab has three columns now (Local / Online / 555mix). Every editor
+   * — rename, add row, delete row, pick arrow, clear, export — has to reach the
+   * right one. Writing `if (tab === "local") … else …` in each of them meant a
+   * new column silently fell through to Online and edited the wrong sheet, so
+   * the three lists are resolved here once and the handlers stay the same shape.
+   */
+  const scanSide = (subTab: ScanSubTab) => {
+    const write = (
+      setter: (rows: ScannedMatch[]) => void,
+      key: string,
+      rows: ScannedMatch[]
+    ) => {
+      setter(rows);
+      safeSetLocalStorage(key, JSON.stringify(rows));
+    };
+    const writeSoon = (
+      setter: (rows: ScannedMatch[]) => void,
+      key: string,
+      rows: ScannedMatch[]
+    ) => {
+      setter(rows);
+      scheduleLocalStorageWrite(key, JSON.stringify(rows));
+    };
+    const setBaselineOf = (
+      setter: (rows: ScannedMatch[] | null) => void,
+      key: string,
+      rows: ScannedMatch[] | null
+    ) => {
+      setter(rows);
+      if (rows) safeSetLocalStorage(key, JSON.stringify(rows));
+      else safeRemoveLocalStorage(key);
+    };
+
+    if (subTab === "local") {
+      return {
+        list: localScanned,
+        baseline: localBaseline,
+        save: (rows: ScannedMatch[]) => write(setLocalScanned, "odds_local_scanned", rows),
+        saveSoon: (rows: ScannedMatch[]) =>
+          writeSoon(setLocalScanned, "odds_local_scanned", rows),
+        saveBaseline: (rows: ScannedMatch[] | null) =>
+          setBaselineOf(setLocalBaseline, "odds_local_baseline", rows),
+        sideLabel: "Local Baseline",
+      };
+    }
+    if (subTab === "mix555") {
+      return {
+        list: mix555Scanned,
+        baseline: mix555Baseline,
+        save: (rows: ScannedMatch[]) => write(setMix555Scanned, "odds_mix555_scanned", rows),
+        saveSoon: (rows: ScannedMatch[]) =>
+          writeSoon(setMix555Scanned, "odds_mix555_scanned", rows),
+        saveBaseline: (rows: ScannedMatch[] | null) =>
+          setBaselineOf(setMix555Baseline, "odds_mix555_baseline", rows),
+        sideLabel: "555mix",
+      };
+    }
+    return {
+      list: onlineScanned,
+      baseline: onlineBaseline,
+      save: (rows: ScannedMatch[]) => write(setOnlineScanned, "odds_online_scanned", rows),
+      saveSoon: (rows: ScannedMatch[]) =>
+        writeSoon(setOnlineScanned, "odds_online_scanned", rows),
+      saveBaseline: (rows: ScannedMatch[] | null) =>
+        setBaselineOf(setOnlineBaseline, "odds_online_baseline", rows),
+      sideLabel: "Online Website",
+    };
+  };
+
+  /* ---------------------------------------------------------------- *
+   * 555mix live feed
+   * ---------------------------------------------------------------- */
+
+  /** Latest values the poll timer needs, so it never restarts to see them. */
+  const mix555HistoryRef = useRef<Mix555History>({});
+  const mix555ScannedRef = useRef<ScannedMatch[]>([]);
+  const mix555BaselineRef = useRef<ScannedMatch[] | null>(null);
+  /** Guards against a slow reply overlapping the next minute's request. */
+  const mix555InFlightRef = useRef(false);
+  useEffect(() => {
+    mix555HistoryRef.current = mix555History;
+  }, [mix555History]);
+  useEffect(() => {
+    mix555ScannedRef.current = mix555Scanned;
+  }, [mix555Scanned]);
+  useEffect(() => {
+    mix555BaselineRef.current = mix555Baseline;
+  }, [mix555Baseline]);
+
+  /**
+   * Pulls the public 555mix feed once and folds it into the third column.
+   *
+   * The request is a plain browser `fetch`, on purpose. The feed answers with
+   * `access-control-allow-origin: *`, so the call comes from the reader's own
+   * address instead of a server; and it never goes through `/api/*`, because a
+   * dead endpoint must leave the OCR path exactly as it was. The screenshot
+   * scan stays the fallback, never a victim.
+   *
+   * A row the reader renamed by hand keeps its name: only the prices are taken
+   * from the new poll. Otherwise every minute would silently undo an edit.
+   */
+  const pullMix555 = async (): Promise<void> => {
+    if (mix555InFlightRef.current) return;
+    mix555InFlightRef.current = true;
+    setMix555Loading(true);
+    try {
+      const response = await fetch(MIX555_ENDPOINT, {
+        cache: "no-store",
+        headers: { accept: "application/json" },
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const payload = (await response.json()) as Mix555Payload;
+      const fresh = adaptMix555Matches(payload?.matches);
+      if (fresh.length === 0) {
+        // An empty feed means nothing is open right now. Keep the last list
+        // rather than blanking a column the reader may be reading.
+        setMix555Error(
+          language === "mm" ? "555mix တွင် ယခု ဖွင့်ထားသောပွဲ မရှိပါ" : "555mix has no open fixtures right now"
+        );
+        return;
+      }
+
+      const at = Date.now();
+      const { history } = applyMix555Poll(mix555HistoryRef.current, fresh, at);
+      const pruned = pruneMix555History(history, fresh);
+
+      const byId = new Map<string, ScannedMatch>();
+      for (const row of mix555ScannedRef.current) {
+        if (Number.isFinite(row.mix555Id)) byId.set(String(row.mix555Id), row);
+      }
+      const merged = fresh.map((next) => {
+        const existing = byId.get(String(next.mix555Id));
+        if (!existing) return next as ScannedMatch;
+        // Prices come from the feed; everything else — a corrected team name, a
+        // renamed league — stays as the reader left it. The struck-through
+        // `prev*` slots are cleared so the saved baseline can re-stamp them.
+        return {
+          ...existing,
+          handicap: next.handicap,
+          homeOdds: next.homeOdds,
+          awayOdds: next.awayOdds,
+          goalLine: next.goalLine,
+          goalDown: next.goalDown,
+          overOdds: next.overOdds,
+          underOdds: next.underOdds,
+          homeHasArrow: next.homeHasArrow,
+          awayHasArrow: next.awayHasArrow,
+          prevHandicap: "",
+          prevHomeOdds: "",
+          prevAwayOdds: "",
+          prevGoalLine: "",
+          prevGoalDown: "",
+          prevOverOdds: "",
+          prevUnderOdds: "",
+        } as ScannedMatch;
+      });
+      const withBaseline = applyBaselineToScan(
+        mix555BaselineRef.current as any,
+        merged as any
+      ) as ScannedMatch[];
+
+      setMix555Scanned(withBaseline);
+      safeSetLocalStorage("odds_mix555_scanned", JSON.stringify(withBaseline));
+      setMix555History(pruned);
+      scheduleLocalStorageWrite("odds_mix555_history", JSON.stringify(pruned));
+      setMix555UpdatedAt(at);
+      setMix555Error(null);
+    } catch (err) {
+      // The endpoint is undocumented. A failure is reported in its own tab and
+      // never touches the scanned sheets or the comparison.
+      const detail = err instanceof Error ? err.message : String(err);
+      setMix555Error(
+        language === "mm"
+          ? `555mix မှ ဆွဲယူမရပါ (${detail}) — စကန်ဖတ်ထားသော ဒေတာ မထိခိုက်ပါ`
+          : `Could not reach 555mix (${detail}) — scanned data is untouched`
+      );
+    } finally {
+      mix555InFlightRef.current = false;
+      setMix555Loading(false);
+    }
+  };
+  const pullMix555Ref = useRef(pullMix555);
+  useEffect(() => {
+    pullMix555Ref.current = pullMix555;
+  });
+
+  /**
+   * One request a minute for as long as the app is open and on screen.
+   *
+   * Polling only while the 555mix tab is visible would lose exactly what this
+   * feature is for: a price that moved while the reader was on the Home page
+   * would never appear in the history. A hidden window is a different matter —
+   * nothing is being read then, so the timer stands down.
+   */
+  useEffect(() => {
+    let cancelled = false;
+    const tick = () => {
+      if (document.visibilityState !== "visible") return;
+      if (cancelled) return;
+      void pullMix555Ref.current();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void pullMix555Ref.current();
+    };
+    void pullMix555Ref.current();
+    const timer = window.setInterval(tick, MIX555_POLL_INTERVAL_MS);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
 
   /**
    * Today's live fixtures, used to put a score beside each scanned row. One
@@ -2298,6 +2564,27 @@ export default function App() {
     if (savedOnlineBaseline) {
       try {
         setOnlineBaseline(normalizeRows(JSON.parse(savedOnlineBaseline)));
+      } catch {}
+    }
+    const savedMix555Scanned = localStorage.getItem("odds_mix555_scanned");
+    if (savedMix555Scanned) {
+      try {
+        setMix555Scanned(normalizeRows(JSON.parse(savedMix555Scanned)));
+      } catch {}
+    }
+    const savedMix555Baseline = localStorage.getItem("odds_mix555_baseline");
+    if (savedMix555Baseline) {
+      try {
+        setMix555Baseline(normalizeRows(JSON.parse(savedMix555Baseline)));
+      } catch {}
+    }
+    const savedMix555History = localStorage.getItem("odds_mix555_history");
+    if (savedMix555History) {
+      try {
+        const parsedHistory = JSON.parse(savedMix555History);
+        if (parsedHistory && typeof parsedHistory === "object") {
+          setMix555History(parsedHistory as Mix555History);
+        }
       } catch {}
     }
     const savedCompareResult = localStorage.getItem("odds_compare_result");
@@ -3397,28 +3684,22 @@ export default function App() {
   };
 
   const handleMatchFieldChange = (
-    subTab: "local" | "online",
+    subTab: ScanSubTab,
     index: number,
     field: keyof ScannedMatch,
     value: string
   ) => {
-    if (subTab === "local") {
-      const updated = [...localScanned];
-      updated[index] = { ...updated[index], [field]: value };
-      // A manual name edit settles the "read twice, differs" flag.
-      if (field === "homeTeam" || field === "awayTeam") {
-        updated[index].nameCheck = "ok";
-        updated[index].nameAltHome = "";
-        updated[index].nameAltAway = "";
-      }
-      setLocalScanned(updated);
-      scheduleLocalStorageWrite("odds_local_scanned", JSON.stringify(updated));
-    } else {
-      const updated = [...onlineScanned];
-      updated[index] = { ...updated[index], [field]: value };
-      setOnlineScanned(updated);
-      scheduleLocalStorageWrite("odds_online_scanned", JSON.stringify(updated));
+    const side = scanSide(subTab);
+    const updated = [...side.list];
+    if (!updated[index]) return;
+    updated[index] = { ...updated[index], [field]: value };
+    // A manual name edit settles the "read twice, differs" flag.
+    if (field === "homeTeam" || field === "awayTeam") {
+      updated[index].nameCheck = "ok";
+      updated[index].nameAltHome = "";
+      updated[index].nameAltAway = "";
     }
+    side.saveSoon(updated);
   };
 
   /**
@@ -3427,7 +3708,7 @@ export default function App() {
    * A row must never be left behind under the old heading: the league is what
    * the live feed is compared against, so a section is renamed as a whole.
    */
-  const handleLeagueRename = (subTab: "local" | "online", from: string, to: string) => {
+  const handleLeagueRename = (subTab: ScanSubTab, from: string, to: string) => {
     const next = to.trim();
     const previous = from.trim();
     if (!next || next === previous) return;
@@ -3436,21 +3717,13 @@ export default function App() {
     // group label that no row actually carries.
     const isPlaceholder =
       previous === "အထွေထွေလိဂ်" || previous === "General League";
-    const rename = (list: ScannedMatch[]) =>
-      list.map((row) => {
-        const league = (row.league ?? "").trim();
-        const matches = isPlaceholder ? !league : league === previous;
-        return matches ? { ...row, league: next } : row;
-      });
-    if (subTab === "local") {
-      const updated = rename(localScanned);
-      setLocalScanned(updated);
-      scheduleLocalStorageWrite("odds_local_scanned", JSON.stringify(updated));
-    } else {
-      const updated = rename(onlineScanned);
-      setOnlineScanned(updated);
-      scheduleLocalStorageWrite("odds_online_scanned", JSON.stringify(updated));
-    }
+    const side = scanSide(subTab);
+    const updated = side.list.map((row) => {
+      const league = (row.league ?? "").trim();
+      const matches = isPlaceholder ? !league : league === previous;
+      return matches ? { ...row, league: next } : row;
+    });
+    side.saveSoon(updated);
   };
 
   /**
@@ -3458,24 +3731,16 @@ export default function App() {
    * the arrow off so the user has full manual control over Home / Away / None.
    */
   const handlePickArrow = (index: number, onAway: boolean) => {
-    const apply = (list: ScannedMatch[]) =>
-      list.map((row, i) => {
-        if (i !== index) return row;
-        const alreadyActive = isSet(row.arrowPicked) && Boolean(row.awayHasArrow) === onAway;
-        if (alreadyActive) {
-          return { ...row, homeHasArrow: false, awayHasArrow: false, arrowPicked: false };
-        }
-        return { ...row, homeHasArrow: !onAway, awayHasArrow: onAway, arrowPicked: true };
-      });
-    if (scanSubTab === "local") {
-      const updated = apply(localScanned);
-      setLocalScanned(updated);
-      safeSetLocalStorage("odds_local_scanned", JSON.stringify(updated));
-    } else {
-      const updated = apply(onlineScanned);
-      setOnlineScanned(updated);
-      safeSetLocalStorage("odds_online_scanned", JSON.stringify(updated));
-    }
+    const side = scanSide(scanSubTab);
+    const updated = side.list.map((row, i) => {
+      if (i !== index) return row;
+      const alreadyActive = isSet(row.arrowPicked) && Boolean(row.awayHasArrow) === onAway;
+      if (alreadyActive) {
+        return { ...row, homeHasArrow: false, awayHasArrow: false, arrowPicked: false };
+      }
+      return { ...row, homeHasArrow: !onAway, awayHasArrow: onAway, arrowPicked: true };
+    });
+    side.save(updated);
   };
 
   /* ---------------------------------------------------------------- *
@@ -4989,7 +5254,7 @@ export default function App() {
     }
   };
 
-  const handleAddMatchRow = (subTab: "local" | "online") => {
+  const handleAddMatchRow = (subTab: ScanSubTab) => {
     const blankRow: ScannedMatch = {
       league: language === "mm" ? "အထွေထွေလိဂ် (General League)" : "General League",
       time: "",
@@ -5002,33 +5267,25 @@ export default function App() {
       overOdds: "",
       underOdds: "",
     };
-    if (subTab === "local") {
-      const updated = [...localScanned, blankRow];
-      setLocalScanned(updated);
-      safeSetLocalStorage("odds_local_scanned", JSON.stringify(updated));
-    } else {
-      const updated = [...onlineScanned, blankRow];
-      setOnlineScanned(updated);
-      safeSetLocalStorage("odds_online_scanned", JSON.stringify(updated));
-    }
+    const side = scanSide(subTab);
+    side.save([...side.list, blankRow]);
     setIsEditMode(true);
   };
 
-  const handleDeleteMatchRow = (subTab: "local" | "online", index: number) => {
-    if (subTab === "local") {
-      const updated = localScanned.filter((_, i) => i !== index);
-      setLocalScanned(updated);
-      safeSetLocalStorage("odds_local_scanned", JSON.stringify(updated));
-    } else {
-      const updated = onlineScanned.filter((_, i) => i !== index);
-      setOnlineScanned(updated);
-      safeSetLocalStorage("odds_online_scanned", JSON.stringify(updated));
-    }
+  const handleDeleteMatchRow = (subTab: ScanSubTab, index: number) => {
+    const side = scanSide(subTab);
+    side.save(side.list.filter((_, i) => i !== index));
   };
 
-  const clearScannedData = (target: "local" | "online" = scanSubTab) => {
+  const clearScannedData = (target: ScanSubTab = scanSubTab) => {
     const isLocal = target === "local";
-    const sideLabel = isLocal ? "Local Baseline" : "Online Website";
+    const isMix555 = target === "mix555";
+    const sideLabel = scanSide(target).sideLabel;
+    const otherLabels = isLocal
+      ? "Online / 555mix"
+      : isMix555
+      ? "Local / Online"
+      : "Local / 555mix";
     setConfirmRequest({
       title:
         language === "mm"
@@ -5036,19 +5293,19 @@ export default function App() {
           : `Delete ${sideLabel} scan results?`,
       description:
         language === "mm"
-          ? isLocal
-            ? "Local Baseline စကန်ရလဒ်နှင့် တင်ထားသော Local ပုံများကိုသာ ဖျက်မည်ဖြစ်သည်။ Online Website ဒေတာများ မပျက်ပါ။"
-            : "Online Website စကန်ရလဒ်နှင့် တင်ထားသော Online ပုံများကိုသာ ဖျက်မည်ဖြစ်သည်။ Local Baseline ဒေတာများ မပျက်ပါ။"
-          : isLocal
-          ? "Only Local Baseline rows and uploaded Local images will be deleted. Online Website data will stay untouched."
-          : "Only Online Website rows and uploaded Online images will be deleted. Local Baseline data will stay untouched.",
+          ? `ဒီဇယား၏ ရလဒ်များ${isMix555 ? " နှင့် ကြေးရွေ့မှတ်တမ်းများ" : " နှင့် တင်ထားသော ပုံများ"}ကိုသာ ဖျက်မည်ဖြစ်သည်။ ${otherLabels} ဒေတာများ မပျက်ပါ။`
+          : `Only ${sideLabel} rows${isMix555 ? " and their change history" : " and uploaded images"} will be deleted. ${otherLabels} data will stay untouched.`,
       confirmLabel:
         language === "mm"
           ? isLocal
             ? "Local ဖျက်မည်"
+            : isMix555
+            ? "555mix ဖျက်မည်"
             : "Online ဖျက်မည်"
           : isLocal
           ? "Delete Local"
+          : isMix555
+          ? "Delete 555mix"
           : "Delete Online",
       cancelLabel: language === "mm" ? "မဖျက်တော့ပါ" : "Cancel",
       tone: "danger",
@@ -5058,6 +5315,14 @@ export default function App() {
           setLocalImages([]);
           safeRemoveLocalStorage("odds_local_scanned");
           safeRemoveLocalStorage("odds_local_text");
+        } else if (isMix555) {
+          setMix555Scanned([]);
+          // The history is keyed by fixture, so leaving it behind would show
+          // change badges on rows the user just deleted.
+          setMix555History({});
+          safeRemoveLocalStorage("odds_mix555_scanned");
+          safeRemoveLocalStorage("odds_mix555_baseline");
+          safeRemoveLocalStorage("odds_mix555_history");
         } else {
           setOnlineScanned([]);
           setOnlineImages([]);
@@ -5072,10 +5337,20 @@ export default function App() {
   const handleExportScanCsv = () => {
     if (currentScannedList.length === 0) return;
     const dateSlug = new Date().toISOString().slice(0, 10);
-    const headers =
+    const baseHeaders =
       scanSubTab === "local"
         ? ["League", "Time", "Home Team", "Body 1", "Away Team", "Body 2", "G Up", "G Down"]
         : ["League", "Time", "Home Team", "Home Body", "Away Team", "Away Body", "Goal Line", "Over", "Under"];
+    /**
+     * The 555mix column carries two extra facts the scanned sheets have no
+     * equivalent for: how often its price moved and whether the fixture pays
+     * the higher tax. They are appended rather than woven in, so columns 1-9
+     * keep the same positions as an Online export and the two files can be
+     * read side by side. `Last Move` is left blank for a fixture that has not
+     * moved yet — a zero would read as a real midnight timestamp.
+     */
+    const isMix555 = scanSubTab === "mix555";
+    const headers = isMix555 ? [...baseHeaders, "Moves", "Last Move", "High Tax"] : baseHeaders;
     const lines = [
       headers.map(escapeCsvCell).join(","),
       ...currentScannedList.map((r) => {
@@ -5104,6 +5379,14 @@ export default function App() {
                 r.overOdds || "",
                 r.underOdds || "",
               ];
+        if (isMix555) {
+          const move = summarizeMix555Change(mix555History, r);
+          cells.push(
+            move ? String(move.count) : "0",
+            move ? formatMix555ClockFromMs(move.lastChangedAt) : "",
+            r.highTax === false ? "8%" : "5%"
+          );
+        }
         return cells.map(escapeCsvCell).join(",");
       }),
     ];
@@ -5436,7 +5719,12 @@ export default function App() {
     return groups;
   };
 
-  const currentScannedList = scanSubTab === "local" ? localScanned : onlineScanned;
+  const currentScannedList =
+    scanSubTab === "local"
+      ? localScanned
+      : scanSubTab === "mix555"
+      ? mix555Scanned
+      : onlineScanned;
 
   /**
    * The Live column is the expensive part of this table: every row is paired
@@ -5462,9 +5750,46 @@ export default function App() {
   /** True while the scores shown belong to the previous edit. */
   const liveScoresPending = liveSettledList !== currentScannedList;
 
-  const currentReferenceImages = scanSubTab === "local" ? localImages : onlineImages;
+  /**
+   * The screenshots behind the sheet on screen. The 555mix column is pulled as
+   * JSON and has never had a screenshot, so it resolves to an empty list rather
+   * than falling through to Online's — that fallthrough made the 555mix tab
+   * offer a button labelled "Online Website Image", which was simply wrong.
+   * An empty list also switches off the viewer, its thumbnails and its labels.
+   */
+  const currentReferenceImages =
+    scanSubTab === "local" ? localImages : scanSubTab === "online" ? onlineImages : [];
   const safeRefImageIdx = Math.min(refImageIdx, Math.max(0, currentReferenceImages.length - 1));
   const currentReferenceImage = currentReferenceImages[safeRefImageIdx] ?? null;
+
+  /**
+   * "ပြောင်း ၃ ကြိမ် · ၁၄:၃၂" for one 555mix row, or null when it never moved.
+   *
+   * Only the 555mix column carries this: the history is keyed by the feed's own
+   * match id, and a scanned Local / Online row has no such id, so the lookup
+   * would always come back empty there. Rows that never moved show nothing at
+   * all, which keeps the sheet the same height as before for a quiet match.
+   */
+  const mix555ChangeBadge = (row: ScannedMatch): { text: string; title: string } | null => {
+    const summary = summarizeMix555Change(mix555History, row);
+    if (!summary) return null;
+    const clock = formatMix555ClockFromMs(summary.lastChangedAt);
+    const bucket = mix555History[String(row.mix555Id ?? "")];
+    const detail = (bucket?.changes ?? [])
+      .slice(0, 5)
+      .map((change) => {
+        const label = change.kind === "body" ? "Body" : "G";
+        return `${label}: ${change.from || "—"} → ${change.to || "—"}  ${formatMix555ClockFromMs(change.at)}`;
+      })
+      .join("\n");
+    return {
+      text:
+        language === "mm"
+          ? `ပြောင်း ${summary.count} ကြိမ် · ${clock}`
+          : `moved ${summary.count}× · ${clock}`,
+      title: detail || (language === "mm" ? "ကြေးရွေ့မှတ်တမ်း" : "Price move history"),
+    };
+  };
 
   /**
    * Scanned row index → the live fixture carrying the same two clubs.
@@ -5910,34 +6235,19 @@ export default function App() {
    * prices in its `prev*` slots, so a hand edit straight after saving still
    * shows up as a change.
    */
-  const snapshotBaseline = (subTab: "local" | "online") => {
-    const list = subTab === "local" ? localScanned : onlineScanned;
-    const stamped = snapshotBaselineRows(list as any) as ScannedMatch[];
-    if (subTab === "local") {
-      setLocalBaseline(stamped);
-      safeSetLocalStorage("odds_local_baseline", JSON.stringify(stamped));
-      setLocalScanned(stamped);
-      safeSetLocalStorage("odds_local_scanned", JSON.stringify(stamped));
-    } else {
-      setOnlineBaseline(stamped);
-      safeSetLocalStorage("odds_online_baseline", JSON.stringify(stamped));
-      setOnlineScanned(stamped);
-      safeSetLocalStorage("odds_online_scanned", JSON.stringify(stamped));
-    }
+  const snapshotBaseline = (subTab: ScanSubTab) => {
+    const side = scanSide(subTab);
+    const stamped = snapshotBaselineRows(side.list as any) as ScannedMatch[];
+    side.saveBaseline(stamped);
+    side.save(stamped);
     setToastMsg(t("baselineSaved"));
     setTimeout(() => setToastMsg(null), 2600);
   };
 
-  const clearChanges = (subTab: "local" | "online") => {
-    const list = subTab === "local" ? localScanned : onlineScanned;
-    const cleared = list.map(({ prevHandicap, prevHomeOdds, prevAwayOdds, prevGoalLine, prevGoalDown, prevOverOdds, prevUnderOdds, ...rest }) => rest);
-    if (subTab === "local") {
-      setLocalScanned(cleared);
-      safeSetLocalStorage("odds_local_scanned", JSON.stringify(cleared));
-    } else {
-      setOnlineScanned(cleared);
-      safeSetLocalStorage("odds_online_scanned", JSON.stringify(cleared));
-    }
+  const clearChanges = (subTab: ScanSubTab) => {
+    const side = scanSide(subTab);
+    const cleared = side.list.map(({ prevHandicap, prevHomeOdds, prevAwayOdds, prevGoalLine, prevGoalDown, prevOverOdds, prevUnderOdds, ...rest }) => rest);
+    side.save(cleared);
   };
 
   /**
@@ -7281,9 +7591,10 @@ export default function App() {
                     </button>
                   </div>
 
-                  {/* Balanced 50/50 Local / Online segmented toggle */}
+                  {/* Three equal columns. Short labels keep every one of them on
+                      a single line at 360px, where a third column is ~110px. */}
                   <div
-                    className={`grid grid-cols-2 gap-1 p-1 rounded-xl border ${
+                    className={`grid grid-cols-3 gap-1 p-1 rounded-xl border ${
                       isLight ? "bg-slate-100 border-slate-200" : "bg-slate-900 border-slate-800"
                     }`}
                   >
@@ -7319,7 +7630,72 @@ export default function App() {
                     >
                       Online ({onlineScanned.length})
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScanSubTab("mix555");
+                        setRefImageIdx(0);
+                      }}
+                      className={`inline-flex min-h-11 items-center justify-center rounded-lg px-2 text-xs font-bold transition ${
+                        scanSubTab === "mix555"
+                          ? "bg-warn-fill text-on-warn-fill shadow-sm"
+                          : isLight
+                          ? "text-slate-600 hover:text-slate-900"
+                          : "text-slate-300 hover:text-white"
+                      }`}
+                    >
+                      555mix ({mix555Scanned.length})
+                    </button>
                   </div>
+
+                  {/* 555mix has no screenshot to scan, so its own pull control
+                      sits under the toggle and appears on that tab only. A
+                      failed pull reports here and never touches the sheets. */}
+                  {scanSubTab === "mix555" && (
+                    <div
+                      className={`rounded-xl border px-3 py-2.5 space-y-1.5 ${
+                        isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-800"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void pullMix555()}
+                          disabled={mix555Loading}
+                          className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed ${
+                            isLight
+                              ? "bg-amber-100 text-warn hover:bg-amber-200"
+                              : "bg-warn-fill/20 text-warn border border-amber-500/30 hover:bg-warn-fill/30"
+                          }`}
+                        >
+                          <RefreshCw className={`w-4 h-4 shrink-0 ${mix555Loading ? "animate-spin" : ""}`} />
+                          <span>
+                            {mix555Loading
+                              ? language === "mm"
+                                ? "ဆွဲယူနေသည်…"
+                                : "Fetching…"
+                              : language === "mm"
+                              ? "555mix မှ ဆွဲယူ"
+                              : "Pull from 555mix"}
+                          </span>
+                        </button>
+                        <span className={`text-[11px] tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                          {mix555UpdatedAt
+                            ? language === "mm"
+                              ? `နောက်ဆုံး ရယူ ${formatMix555ClockFromMs(mix555UpdatedAt)}`
+                              : `Updated ${formatMix555ClockFromMs(mix555UpdatedAt)}`
+                            : language === "mm"
+                            ? "၆၀ စက္ကန့်တစ်ခါ အလိုအလျောက် ရယူမည်"
+                            : "Auto-refreshes every 60s"}
+                        </span>
+                      </div>
+                      {mix555Error && (
+                        <p className={`text-[11px] leading-tight ${isLight ? "text-bad" : "text-bad"}`}>
+                          {mix555Error}
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   {/* Collapsible secondary toolbar so match cards sit above the fold */}
                   {scanToolsOpen && (
@@ -7534,6 +7910,21 @@ export default function App() {
                         }`}
                       >
                         Online Website ({onlineScanned.length})
+                      </button>
+                      <button
+                        onClick={() => {
+                          setScanSubTab("mix555");
+                          setRefImageIdx(0);
+                        }}
+                        className={`inline-flex items-center justify-center px-4 py-2 rounded-xl text-xs font-bold transition ${
+                          scanSubTab === "mix555"
+                            ? "bg-warn-fill text-on-warn-fill shadow-sm"
+                            : isLight
+                            ? "text-slate-700 hover:bg-slate-100"
+                            : "text-slate-300 hover:bg-slate-800"
+                        }`}
+                      >
+                        555mix ({mix555Scanned.length})
                       </button>
                     </div>
                   </div>
@@ -8077,6 +8468,23 @@ export default function App() {
                                           <span className="truncate">{m.awayTeam || "-"}</span>
                                         </span>
                                       )}
+                                      {/* How often this fixture's price moved, and when
+                                          it last did. Only the 555mix column has a
+                                          price history, so nothing renders elsewhere.
+                                          The tooltip carries the last five moves. */}
+                                      {scanSubTab === "mix555" &&
+                                        (() => {
+                                          const changeBadge = mix555ChangeBadge(m);
+                                          if (!changeBadge) return null;
+                                          return (
+                                            <span
+                                              title={changeBadge.title}
+                                              className={`mt-0.5 block text-[10px] font-semibold leading-tight tabular-nums text-warn`}
+                                            >
+                                              {changeBadge.text}
+                                            </span>
+                                          );
+                                        })()}
                                       {m.nameCheck === "diff" && m.nameAltAway && (
                                         <span
                                           className="block mt-0.5 text-[10px] leading-tight text-warn/90"
@@ -8985,6 +9393,21 @@ export default function App() {
                                                         {m.awayTeam || "-"}
                                                       </span>
                                                     </div>
+                                                    {/* Same compact badge as the table, at the
+                                                        foot of the two team names. */}
+                                                    {scanSubTab === "mix555" &&
+                                                      (() => {
+                                                        const changeBadge = mix555ChangeBadge(m);
+                                                        if (!changeBadge) return null;
+                                                        return (
+                                                          <span
+                                                            title={changeBadge.title}
+                                                            className="block pt-0.5 text-[10px] font-semibold leading-tight tabular-nums text-warn"
+                                                          >
+                                                            {changeBadge.text}
+                                                          </span>
+                                                        );
+                                                      })()}
                                                   </div>
 
                                                   {/* Live / Result score column aligned straight across Home & Away */}

@@ -98,6 +98,15 @@
   --color-on-info-fill: var(--tone-on-info-fill);
   --color-focus: var(--tone-focus);
 
+  /* Filled "555mix" surfaces — the third scan column. A third filled accent
+     was needed once the Scan tab grew from two columns to three: Local reads
+     green, Online reads blue, and a second blue would have made the active
+     tab impossible to find at a glance. Derived from --tone-warn so no new
+     hue enters the palette, and paired with an ink that clears 4.5:1 on both
+     themes (white on #8c6223 ≈ 5.0:1, #0b1320 on #d4b483 ≈ 8.6:1). */
+  --color-warn-fill: var(--tone-warn-fill);
+  --color-on-warn-fill: var(--tone-on-warn-fill);
+
   /* ------------------------------------------------------------------ *
    * App shell scale — 8-point grid
    *
@@ -145,6 +154,9 @@
   --tone-info-ink: #e2e8f0;
   --tone-info-fill: #334155;
   --tone-on-info-fill: #f8fafc;
+  /* Dark shell: sand fill with near-black ink (~8.6:1). */
+  --tone-warn-fill: #d4b483;
+  --tone-on-warn-fill: #0b1320;
   --tone-focus: #94a3b8;
 
   /* Collapse legacy brand/info hues (emerald, teal, sky, blue) into cool
@@ -219,6 +231,9 @@
   --tone-info-ink: #1e293b;
   --tone-info-fill: #334155;
   --tone-on-info-fill: #ffffff;
+  /* Paper: the amber-700 fill with white ink (~5.0:1). */
+  --tone-warn-fill: #8c6223;
+  --tone-on-warn-fill: #ffffff;
   --tone-focus: #334155;
 
   /* The slate scale is the app's neutral shell: page, cards, rules, text. */
