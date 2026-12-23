@@ -3,12 +3,17 @@ import assert from "node:assert/strict";
 import {
   MIX555_ENDPOINT,
   MIX555_MAX_CHANGES_PER_MATCH,
+  MIX555_DEFAULT_ORDER,
   adaptMix555Match,
   adaptMix555Matches,
   applyMix555Poll,
   formatMix555Clock,
   formatMix555Line,
+  isMix555Order,
+  mix555LeagueTier,
   mix555Signature,
+  normalizeMix555League,
+  orderMix555Rows,
   pruneMix555History,
   summarizeMix555Change,
   type Mix555History,
@@ -278,5 +283,149 @@ describe("mix555Signature", () => {
 
   it("trims whitespace so a padded value is not a false change", () => {
     assert.equal(mix555Signature({ handicap: "  2 -50 " }).handicap, "2 -50");
+  });
+});
+
+describe("mix555LeagueTier", () => {
+  it("puts the headline competitions in band 0", () => {
+    assert.equal(mix555LeagueTier("Italian Serie A"), 0);
+    assert.equal(mix555LeagueTier("England Premier League"), 0);
+    assert.equal(mix555LeagueTier("UEFA Champions League"), 0);
+  });
+
+  it("puts the strong second band in band 1", () => {
+    assert.equal(mix555LeagueTier("Turkey Super Lig"), 1);
+    assert.equal(mix555LeagueTier("England Championship"), 1);
+    assert.equal(mix555LeagueTier("Portugal Primera Liga"), 1);
+  });
+
+  it("never lifts a bare Premier League, because Egypt runs one too", () => {
+    assert.equal(mix555LeagueTier("Premier League"), 2);
+    assert.equal(mix555LeagueTier("Egyptian Premier League"), 2);
+  });
+
+  it("drops the small competitions and unknown names to band 2", () => {
+    assert.equal(mix555LeagueTier("Algeria Ligue Professionnelle 1"), 2);
+    assert.equal(mix555LeagueTier("Welsh Premier League"), 2);
+    assert.equal(mix555LeagueTier("England Southern Premier League"), 2);
+    assert.equal(mix555LeagueTier(""), 2);
+  });
+
+  it("is case and punctuation insensitive", () => {
+    assert.equal(mix555LeagueTier("ITALIAN  SERIE-A"), 0);
+    assert.equal(mix555LeagueTier("italy serie a (women)"), 0);
+  });
+
+  it("keeps a longer name out of a band it merely starts with", () => {
+    // "Italy Serie A" must not swallow a different competition that begins
+    // with the same words but names a separate division.
+    assert.equal(mix555LeagueTier("Italy Serie A2"), 2);
+  });
+});
+
+describe("normalizeMix555League", () => {
+  it("lowercases, drops bracket notes and collapses punctuation", () => {
+    assert.equal(normalizeMix555League("  Portugal  Primeira-Liga (A) "), "portugal primeira liga");
+  });
+});
+
+describe("isMix555Order", () => {
+  it("accepts only the two known orders", () => {
+    assert.equal(isMix555Order("time"), true);
+    assert.equal(isMix555Order("headline"), true);
+    assert.equal(isMix555Order(""), false);
+    assert.equal(isMix555Order(null), false);
+    assert.equal(isMix555Order("TIME"), false);
+  });
+
+  it("defaults to chronological", () => {
+    assert.equal(MIX555_DEFAULT_ORDER, "time");
+  });
+});
+
+describe("orderMix555Rows", () => {
+  const rows = [
+    row({ mix555Id: 1, league: "England Southern Premier League", startTime: "2026-12-22T10:00:00Z" }),
+    row({ mix555Id: 2, league: "Italian Serie A", startTime: "2026-12-22T18:00:00Z" }),
+    row({ mix555Id: 3, league: "Turkey Super Lig", startTime: "2026-12-22T09:00:00Z" }),
+    row({ mix555Id: 4, league: "England Premier League", startTime: "2026-12-22T20:00:00Z" }),
+  ];
+
+  it("orders by kick-off and ignores the league in `time` mode", () => {
+    assert.deepEqual(
+      orderMix555Rows(rows, "time").map((entry) => entry.mix555Id),
+      [3, 1, 2, 4]
+    );
+  });
+
+  it("matches the feed order in `time` mode when the feed is already chronological", () => {
+    const feedOrder = [
+      row({ mix555Id: 1, league: "England Southern Premier League", startTime: "2026-12-22T09:00:00Z" }),
+      row({ mix555Id: 2, league: "Italian Serie A", startTime: "2026-12-22T12:00:00Z" }),
+      row({ mix555Id: 3, league: "Turkey Super Lig", startTime: "2026-12-22T18:00:00Z" }),
+    ];
+    assert.deepEqual(
+      orderMix555Rows(feedOrder, "time").map((entry) => entry.mix555Id),
+      [1, 2, 3]
+    );
+  });
+
+  it("lifts tier 0, then 1, then 2 across all leagues in `headline` mode", () => {
+    assert.deepEqual(
+      orderMix555Rows(rows, "headline").map((entry) => entry.mix555Id),
+      [2, 4, 3, 1]
+    );
+  });
+
+  it("puts the earliest kick-off first inside one tier", () => {
+    const sameTier = [
+      row({ mix555Id: 1, league: "Italian Serie A", startTime: "2026-12-22T20:00:00Z" }),
+      row({ mix555Id: 2, league: "England Premier League", startTime: "2026-12-22T18:00:00Z" }),
+    ];
+    assert.deepEqual(
+      orderMix555Rows(sameTier, "headline").map((entry) => entry.mix555Id),
+      [2, 1]
+    );
+  });
+
+  it("keeps the source order when two rows share a kick-off", () => {
+    const tied = [
+      row({ mix555Id: 7, league: "Italian Serie A", startTime: "2026-12-22T18:00:00Z" }),
+      row({ mix555Id: 9, league: "England Premier League", startTime: "2026-12-22T18:00:00Z" }),
+    ];
+    assert.deepEqual(
+      orderMix555Rows(tied, "headline").map((entry) => entry.mix555Id),
+      [7, 9]
+    );
+  });
+
+  it("sorts a row without a start time last", () => {
+    const mixed = [
+      row({ mix555Id: 1, league: "Italian Serie A", startTime: "" }),
+      row({ mix555Id: 2, league: "Italian Serie A", startTime: "2026-12-22T18:00:00Z" }),
+    ];
+    assert.deepEqual(
+      orderMix555Rows(mixed, "headline").map((entry) => entry.mix555Id),
+      [2, 1]
+    );
+  });
+
+  it("never mutates the array it was handed", () => {
+    const source = [...rows];
+    orderMix555Rows(source, "headline");
+    assert.deepEqual(
+      source.map((entry) => entry.mix555Id),
+      [1, 2, 3, 4]
+    );
+    assert.equal(source.length, rows.length);
+  });
+
+  it("returns every row exactly once, so indexes cannot drift", () => {
+    const ordered = orderMix555Rows(rows, "headline");
+    assert.equal(ordered.length, rows.length);
+    assert.deepEqual(
+      ordered.map((entry) => entry.mix555Id).sort((a, b) => (a ?? 0) - (b ?? 0)),
+      [1, 2, 3, 4]
+    );
   });
 });

@@ -290,3 +290,148 @@ export function pruneMix555History(
   }
   return out;
 }
+
+/* ------------------------------------------------------------------ *
+ * Ordering
+ * ------------------------------------------------------------------ */
+
+/**
+ * 555mix's own site prints the headline fixtures first, whatever their
+ * kick-off. That order is not in the JSON — the feed is chronological, and the
+ * priority endpoints (`live`, `hot`, `?sort=priority`) all answer 401 — so the
+ * same idea is rebuilt here from the league name alone.
+ *
+ * Only the league *name* is available: the feed's league object carries no
+ * country. That is why a bare "Premier League" cannot be trusted — Egypt,
+ * Belarus and Kazakhstan each run one — so every entry below is spelled out in
+ * full, and anything unrecognised falls to the bottom band.
+ */
+const TIER_TOP = [
+  "italian serie a",
+  "italy serie a",
+  "england premier league",
+  "spain laliga",
+  "spain la liga",
+  "germany bundesliga",
+  "france ligue 1",
+  "uefa champions league",
+  "uefa europa league",
+  "uefa conference league",
+  "super coppa italiana",
+  "copa italia",
+  "england fa cup",
+  "spain copa del rey",
+  "germany dfb pokal",
+  "france coupe de france",
+];
+
+const TIER_SECOND = [
+  "turkey super lig",
+  "turkiye super lig",
+  "türkiye süper lig",
+  "netherlands eredivisie",
+  "portugal primera liga",
+  "england championship",
+  "italian serie b",
+  "spain laliga 2",
+  "germany 2. bundesliga",
+  "france ligue 2",
+  "belgium pro league",
+  "scotland premiership",
+  "greece super league",
+  "switzerland super league",
+  "austria bundesliga",
+  "denmark superliga",
+  "sweden allsvenskan",
+  "norway eliteserien",
+  "poland ekstraklasa",
+  "russia premier league",
+  "ukraine premier league",
+  "saudi professional league",
+  "usa mls",
+  "brazil serie a",
+  "argentina liga profesional",
+  "mexico liga mx",
+  "japan j1 league",
+  "south korea k league 1",
+  "china super league",
+  "australia a-league",
+];
+
+/** Lowercase, drop bracket notes, collapse punctuation runs. */
+export function normalizeMix555League(value: string): string {
+  return String(value ?? "")
+    .toLowerCase()
+    .replace(/\(.*?\)/g, " ")
+    .replace(/[._\-–—/]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * How prominently a 555mix competition should be listed.
+ *
+ * 0 is the headline set a reader opens the sheet for, 1 is the strong second
+ * band, 2 is everything else. Deliberately coarse, like LiveScores'
+ * `leagueTier`: a hard 1..200 ranking would go stale by next season.
+ */
+export function mix555LeagueTier(leagueName: string): 0 | 1 | 2 {
+  const key = normalizeMix555League(leagueName);
+  if (!key) return 2;
+  if (TIER_TOP.some((name) => key === name || key.startsWith(`${name} `))) return 0;
+  if (TIER_SECOND.some((name) => key === name || key.startsWith(`${name} `))) return 1;
+  return 2;
+}
+
+/** How the 555mix column is ordered. */
+export type Mix555Order = "time" | "headline";
+
+export const MIX555_DEFAULT_ORDER: Mix555Order = "time";
+
+export function isMix555Order(value: unknown): value is Mix555Order {
+  return value === "time" || value === "headline";
+}
+
+/** Epoch ms of a fixture's kick-off, or `NaN` when the feed sent nothing usable. */
+function kickoffMs(row: Partial<ScannedMatchRow>): number {
+  const raw = String((row as { startTime?: string }).startTime ?? "").trim();
+  if (!raw) return NaN;
+  const ms = Date.parse(raw);
+  return Number.isFinite(ms) ? ms : NaN;
+}
+
+/**
+ * Reorders the 555mix column without adding, dropping or copying a row.
+ *
+ * `time` keeps the sheet's normal layout: earliest kick-off first, which is the
+ * order the feed already sends. `headline` lifts the big competitions to the
+ * top across all leagues, so the list reads the way the 555mix site reads; the
+ * earliest kick-off still comes first inside one tier.
+ *
+ * Both orders are a pure sort of the same array, so switching back and forth is
+ * lossless — and because the array itself is what gets sorted, the row indexes
+ * that editing and CSV export depend on stay aligned with what is on screen.
+ */
+export function orderMix555Rows<T extends Partial<ScannedMatchRow>>(
+  rows: T[],
+  order: Mix555Order
+): T[] {
+  const decorated = rows.map((row, index) => ({
+    row,
+    index,
+    tier: order === "headline" ? mix555LeagueTier(String(row.league ?? "")) : 0,
+    kickoff: kickoffMs(row),
+  }));
+  decorated.sort((a, b) => {
+    if (a.tier !== b.tier) return a.tier - b.tier;
+    const aOk = Number.isFinite(a.kickoff);
+    const bOk = Number.isFinite(b.kickoff);
+    // A row the feed sent without a start time sorts last instead of first.
+    if (aOk && bOk && a.kickoff !== b.kickoff) return a.kickoff - b.kickoff;
+    if (aOk !== bOk) return aOk ? -1 : 1;
+    // Fixtures at the same minute keep the feed's own order, so a poll never
+    // shuffles two rows that are still equal.
+    return a.index - b.index;
+  });
+  return decorated.map((entry) => entry.row);
+}

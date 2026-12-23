@@ -43,7 +43,9 @@ import {
   FileSpreadsheet,
   ClipboardPaste,
   LayoutDashboard,
-  Radio
+  Radio,
+  Clock3,
+  Trophy
 } from "lucide-react";
 import { Sidebar, type AppTab } from "./components/Sidebar";
 import { LiveScores } from "./components/LiveScores";
@@ -116,14 +118,18 @@ import {
   snapshotBaselineRows,
 } from "../lib/scan-utils";
 import {
+  MIX555_DEFAULT_ORDER,
   MIX555_ENDPOINT,
   MIX555_POLL_INTERVAL_MS,
   adaptMix555Matches,
   applyMix555Poll,
   formatMix555ClockFromMs,
+  isMix555Order,
+  orderMix555Rows,
   pruneMix555History,
   summarizeMix555Change,
   type Mix555History,
+  type Mix555Order,
   type Mix555Payload,
   type Mix555Row,
 } from "../lib/mix555";
@@ -957,6 +963,8 @@ function readInitialTheme(): "dark" | "light" {
 const TEAM_UNLOCK_KEY = "odds_team_sheet_unlock_v1";
 /** Remembers whether approved saves ask for the secret key or an unlock token. */
 const TEAM_SAVE_MODE_KEY = "odds_team_save_mode";
+/** 555mix column order: `time` (earliest kick-off) or `headline` (big leagues first). */
+const MIX555_ORDER_KEY = "odds_mix555_order";
 /** Optional client-side Apps Script Web App URL when not configured on server. */
 const TEAM_WEB_APP_URL_KEY = "odds_team_sheet_web_app_url";
 /** Optional remembered Google Sheet URL/ID (access tokens stay strictly in memory). */
@@ -1801,6 +1809,12 @@ export default function App() {
   const [mix555History, setMix555History] = useState<Mix555History>({});
   const [mix555Loading, setMix555Loading] = useState(false);
   const [mix555Error, setMix555Error] = useState<string | null>(null);
+  /**
+   * `time` lists the earliest kick-off first, `headline` lifts the big
+   * competitions to the top the way the 555mix site itself prints them.
+   */
+  const [mix555Order, setMix555Order] = useState<Mix555Order>(MIX555_DEFAULT_ORDER);
+  const mix555OrderRef = useRef<Mix555Order>(MIX555_DEFAULT_ORDER);
   /** Local clock of the last successful poll, for the tab's "updated" line. */
   const [mix555UpdatedAt, setMix555UpdatedAt] = useState<number | null>(null);
 
@@ -1919,7 +1933,9 @@ export default function App() {
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const payload = (await response.json()) as Mix555Payload;
-      const fresh = adaptMix555Matches(payload?.matches);
+      // Ordered before anything else reads it, so the merge, the baseline pass,
+      // the saved list and the on-screen list all share one order.
+      const fresh = orderMix555Rows(adaptMix555Matches(payload?.matches), mix555OrderRef.current);
       if (fresh.length === 0) {
         // An empty feed means nothing is open right now. Keep the last list
         // rather than blanking a column the reader may be reading.
@@ -2020,6 +2036,21 @@ export default function App() {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
+
+  /**
+   * Switches the 555mix column between chronological and headline order.
+   *
+   * The stored list itself is re-sorted rather than the output, because row
+   * indexes are what editing, arrow-picking and CSV export point at — a
+   * render-time sort alone would leave those pointing at the old positions.
+   * Neither this nor the saved key touches the other two columns.
+   */
+  const changeMix555Order = (next: Mix555Order) => {
+    setMix555Order(next);
+    mix555OrderRef.current = next;
+    safeSetLocalStorage(MIX555_ORDER_KEY, next);
+    setMix555Scanned((prev) => orderMix555Rows(prev, next));
+  };
 
   /**
    * Today's live fixtures, used to put a score beside each scanned row. One
@@ -2566,10 +2597,20 @@ export default function App() {
         setOnlineBaseline(normalizeRows(JSON.parse(savedOnlineBaseline)));
       } catch {}
     }
+    const savedMix555Order = localStorage.getItem(MIX555_ORDER_KEY);
+    if (isMix555Order(savedMix555Order)) {
+      setMix555Order(savedMix555Order);
+      mix555OrderRef.current = savedMix555Order;
+    }
     const savedMix555Scanned = localStorage.getItem("odds_mix555_scanned");
     if (savedMix555Scanned) {
       try {
-        setMix555Scanned(normalizeRows(JSON.parse(savedMix555Scanned)));
+        setMix555Scanned(
+          orderMix555Rows(
+            normalizeRows(JSON.parse(savedMix555Scanned)),
+            isMix555Order(savedMix555Order) ? savedMix555Order : MIX555_DEFAULT_ORDER
+          )
+        );
       } catch {}
     }
     const savedMix555Baseline = localStorage.getItem("odds_mix555_baseline");
@@ -5727,6 +5768,28 @@ export default function App() {
       : onlineScanned;
 
   /**
+   * How the scan list is split into boxes.
+   *
+   * Every column groups rows under their league header. The 555mix column can
+   * also be read as one flat list ("လိဂ်အကြီး အရင်"), and that mode must not
+   * keep the header rows at all — the whole point is that the big competitions
+   * lift to the top *across* leagues. So the flat case returns a single unnamed
+   * group holding the already-sorted list, and the render paths skip the header
+   * when the key is empty.
+   *
+   * Indexes are the positions in `currentScannedList` either way, so editing,
+   * arrow-picking and CSV export keep hitting the row they point at.
+   */
+  const scanLeagueGroups = (matches: ScannedMatch[]) => {
+    if (scanSubTab === "mix555" && mix555Order === "headline") {
+      return [["", matches.map((match, globalIndex) => ({ match, globalIndex }))]] as Array<
+        [string, Array<{ match: ScannedMatch; globalIndex: number }>]
+      >;
+    }
+    return Object.entries(groupByDefaultLeague(matches));
+  };
+
+  /**
    * The Live column is the expensive part of this table: every row is paired
    * against the whole matchday, and the pairing used to re-run on *every*
    * keystroke while a team name was being edited. Backspacing one character
@@ -7688,6 +7751,47 @@ export default function App() {
                             ? "၆၀ စက္ကန့်တစ်ခါ အလိုအလျောက် ရယူမည်"
                             : "Auto-refreshes every 60s"}
                         </span>
+                        {/* Order switch. Chronological is the feed's own order;
+                            headline lifts the big competitions to the top. It
+                            only re-sorts what is already on screen. */}
+                        <div
+                          role="group"
+                          aria-label={language === "mm" ? "အစီအစဉ်" : "Order"}
+                          className={`flex w-full items-center gap-1 rounded-lg p-0.5 sm:w-auto ${
+                            isLight ? "bg-slate-100" : "bg-slate-800/70"
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => changeMix555Order("time")}
+                            aria-pressed={mix555Order === "time"}
+                            className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-md px-2 text-[11px] font-semibold transition sm:flex-none ${
+                              mix555Order === "time"
+                                ? "bg-warn-fill text-on-warn-fill shadow-sm"
+                                : isLight
+                                ? "text-slate-600 hover:bg-white"
+                                : "text-slate-300 hover:bg-slate-700"
+                            }`}
+                          >
+                            <Clock3 className="h-3.5 w-3.5 shrink-0" />
+                            <span>{language === "mm" ? "အချိန်အရ" : "By time"}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => changeMix555Order("headline")}
+                            aria-pressed={mix555Order === "headline"}
+                            className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-md px-2 text-[11px] font-semibold transition sm:flex-none ${
+                              mix555Order === "headline"
+                                ? "bg-warn-fill text-on-warn-fill shadow-sm"
+                                : isLight
+                                ? "text-slate-600 hover:bg-white"
+                                : "text-slate-300 hover:bg-slate-700"
+                            }`}
+                          >
+                            <Trophy className="h-3.5 w-3.5 shrink-0" />
+                            <span>{language === "mm" ? "လိဂ်အကြီး အရင်" : "Big leagues"}</span>
+                          </button>
+                        </div>
                       </div>
                       {mix555Error && (
                         <p className={`text-[11px] leading-tight ${isLight ? "text-bad" : "text-bad"}`}>
@@ -7929,6 +8033,52 @@ export default function App() {
                     </div>
                   </div>
                 </div>
+
+                {/* Desktop keeps the order switch on its own line, right under
+                    the tab toggle: the pull row above is phone-only. */}
+                {scanSubTab === "mix555" && (
+                  <div
+                    className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 ${
+                      isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-800"
+                    }`}
+                  >
+                    <span className={`text-[11px] font-semibold ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                      {language === "mm" ? "အစီအစဉ်" : "Order"}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => changeMix555Order("time")}
+                        aria-pressed={mix555Order === "time"}
+                        className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
+                          mix555Order === "time"
+                            ? "bg-warn-fill text-on-warn-fill shadow-sm"
+                            : isLight
+                            ? "text-slate-600 hover:bg-slate-100"
+                            : "text-slate-300 hover:bg-slate-800"
+                        }`}
+                      >
+                        <Clock3 className="h-3.5 w-3.5 shrink-0" />
+                        <span>{language === "mm" ? "အချိန်အရ" : "By time"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => changeMix555Order("headline")}
+                        aria-pressed={mix555Order === "headline"}
+                        className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
+                          mix555Order === "headline"
+                            ? "bg-warn-fill text-on-warn-fill shadow-sm"
+                            : isLight
+                            ? "text-slate-600 hover:bg-slate-100"
+                            : "text-slate-300 hover:bg-slate-800"
+                        }`}
+                      >
+                        <Trophy className="h-3.5 w-3.5 shrink-0" />
+                        <span>{language === "mm" ? "လိဂ်အကြီး အရင်" : "Big leagues"}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {missingTeams.length > 0 && (
@@ -8233,11 +8383,15 @@ export default function App() {
                           </tr>
                         </thead>
                         <tbody>
-                          {Object.entries(groupByDefaultLeague(currentScannedList)).map(([leagueName, entries]) => (
-                            <React.Fragment key={leagueName}>
+                          {scanLeagueGroups(currentScannedList).map(([leagueName, entries]) => (
+                            <React.Fragment key={leagueName || "__flat"}>
                               {/* League header spans the whole grid. The column
                                   tracks are identical in both modes, so
-                                  toggling edit mode never shifts a column. */}
+                                  toggling edit mode never shifts a column.
+                                  The headline order has no header at all: the
+                                  fixtures are one list, and each row names its
+                                  own league instead. */}
+                              {leagueName && (
                               <tr
                                 className={`font-bold text-center ${
                                   isLight ? "bg-slate-200 text-slate-900" : "bg-slate-800 text-good"
@@ -8272,6 +8426,7 @@ export default function App() {
                                   </div>
                                 </td>
                               </tr>
+                              )}
                               {entries.map(({ match: m, globalIndex }) => {
                                 const inputClass = `w-full bg-transparent text-sm focus:outline-none focus:ring-1 focus:ring-focus rounded px-1 ${
                                   isLight ? "text-slate-900" : "text-slate-100"
@@ -8399,6 +8554,23 @@ export default function App() {
                                           <span className="truncate">{m.homeTeam || "-"}</span>
                                         </span>
                                       )}
+                                      {/* Headline order dropped the league
+                                          header, so each row carries its own
+                                          league name. Not editable here —
+                                          rename still happens in the
+                                          "အချိန်အရ" layout. */}
+                                      {scanSubTab === "mix555" &&
+                                        mix555Order === "headline" &&
+                                        m.league && (
+                                          <span
+                                            className={`block mt-0.5 text-[10px] leading-tight truncate ${
+                                              isLight ? "text-slate-500" : "text-slate-400"
+                                            }`}
+                                            title={m.league}
+                                          >
+                                            {m.league}
+                                          </span>
+                                        )}
                                       {m.nameCheck === "diff" && m.nameAltHome && (
                                         <span
                                           className="block mt-0.5 text-[10px] leading-tight text-warn/90"
@@ -8756,7 +8928,8 @@ export default function App() {
                         left rail and Live/Result scores align right alongside
                         the Home & Away team names. */}
                     {!isWideLayout && (() => {
-                      const leagueGroups = Object.entries(groupByDefaultLeague(currentScannedList));
+                      const leagueGroups = scanLeagueGroups(currentScannedList);
+                      const flatGroups = leagueGroups.length === 1 && leagueGroups[0][0] === "";
                       const allCollapsed =
                         leagueGroups.length > 0 &&
                         leagueGroups.every(([name]) => collapsedLeagues.has(name));
@@ -8778,47 +8951,56 @@ export default function App() {
 
                       return (
                         <div className="xl:hidden space-y-2.5 pb-20">
-                          {leagueGroups.length >= 2 && (
+                          {/* The headline order is one flat list in one box,
+                              so there is nothing to collapse and no league
+                              count to quote — only the match total stays. */}
+                          {(flatGroups || leagueGroups.length >= 2) && (
                             <div className="flex items-center justify-between gap-2 px-1">
                               <span
                                 className={`text-[11px] font-medium tabular-nums ${
                                   isLight ? "text-slate-500" : "text-slate-400"
                                 }`}
                               >
-                                {language === "mm"
+                                {flatGroups
+                                  ? language === "mm"
+                                    ? `${currentScannedList.length} ပွဲ`
+                                    : `${currentScannedList.length} matches`
+                                  : language === "mm"
                                   ? `${leagueGroups.length} လိဂ် · ${currentScannedList.length} ပွဲ`
                                   : `${leagueGroups.length} leagues · ${currentScannedList.length} matches`}
                               </span>
-                              <button
-                                type="button"
-                                onClick={toggleAllLeagues}
-                                className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition ${
-                                  isLight
-                                    ? "text-slate-600 hover:bg-slate-200/70"
-                                    : "text-slate-300 hover:bg-slate-800/80"
-                                }`}
-                              >
-                                <ChevronDown
-                                  className={`w-3.5 h-3.5 transition-transform ${
-                                    allCollapsed ? "-rotate-90" : ""
+                              {!flatGroups && (
+                                <button
+                                  type="button"
+                                  onClick={toggleAllLeagues}
+                                  className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition ${
+                                    isLight
+                                      ? "text-slate-600 hover:bg-slate-200/70"
+                                      : "text-slate-300 hover:bg-slate-800/80"
                                   }`}
-                                />
-                                <span>
-                                  {allCollapsed
-                                    ? language === "mm"
-                                      ? "အားလုံးဖွင့်"
-                                      : "Expand all"
-                                    : language === "mm"
-                                    ? "အားလုံးခေါက်"
-                                    : "Collapse all"}
-                                </span>
-                              </button>
+                                >
+                                  <ChevronDown
+                                    className={`w-3.5 h-3.5 transition-transform ${
+                                      allCollapsed ? "-rotate-90" : ""
+                                    }`}
+                                  />
+                                  <span>
+                                    {allCollapsed
+                                      ? language === "mm"
+                                        ? "အားလုံးဖွင့်"
+                                        : "Expand all"
+                                      : language === "mm"
+                                      ? "အားလုံးခေါက်"
+                                      : "Collapse all"}
+                                  </span>
+                                </button>
+                              )}
                             </div>
                           )}
 
                           {leagueGroups.map(([leagueName, entries]) => {
                             const badgeInfo = resolveScanLeagueBadge(leagueName, entries);
-                            const isCollapsed = collapsedLeagues.has(leagueName);
+                            const isCollapsed = !flatGroups && collapsedLeagues.has(leagueName);
                             const liveCount = entries.reduce(
                               (acc, { globalIndex }) =>
                                 acc + (liveHits.hits.get(globalIndex)?.fixture.status === "live" ? 1 : 0),
@@ -8837,7 +9019,11 @@ export default function App() {
                                     : "bg-slate-900/80 border-slate-800"
                                 }`}
                               >
-                                {/* Collapsible league header inside the same box */}
+                                {/* Collapsible league header inside the same
+                                    box. The headline order keeps no header at
+                                    all — one box, one flat list, each row
+                                    naming its own league instead. */}
+                                {leagueName && (
                                 <div
                                   className={`flex items-center justify-between gap-2 select-none ${
                                     !isCollapsed ? "border-b" : ""
@@ -8931,6 +9117,7 @@ export default function App() {
                                     </button>
                                   )}
                                 </div>
+                                )}
 
                                 {/* Matches packed directly inside the league card */}
                                 {!isCollapsed && (
@@ -9376,6 +9563,24 @@ export default function App() {
                                                         {m.homeTeam || "-"}
                                                       </span>
                                                     </div>
+                                                    {/* Flat mode has no league
+                                                        header, so the league
+                                                        rides under the home
+                                                        side. Not editable
+                                                        here — rename happens
+                                                        in the "အချိန်အရ" list. */}
+                                                    {scanSubTab === "mix555" &&
+                                                      mix555Order === "headline" &&
+                                                      m.league && (
+                                                        <p
+                                                          className={`pl-4 text-[10px] leading-tight truncate ${
+                                                            isLight ? "text-slate-500" : "text-slate-400"
+                                                          }`}
+                                                          title={m.league}
+                                                        >
+                                                          {m.league}
+                                                        </p>
+                                                      )}
                                                     <div className="flex items-baseline gap-1">
                                                       <span
                                                         title={isSet(m.awayHasArrow) ? "ကြေးရှိသော အပေါ်အသင်း" : undefined}

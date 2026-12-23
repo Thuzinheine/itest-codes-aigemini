@@ -296,6 +296,49 @@ Mix555History = {
 
 > Tab ရွေးထားမှ ဆွဲရင် ကြေးရွေ့တာ လွတ်သွားမည်။ ဒီ feature ရဲ့ တန်ဖိုးက "ဘယ်လောက် မကြာခဏ ရွေ့နေလဲ" ဆိုတာမို့ အမြဲ ဆွဲရမည်။
 
+### အစီအစဉ် (sort)
+
+555mix ကော်လံကို နည်းနှစ်မျိုးနဲ့ ဖတ်နိုင်တယ်။ Local/Online ကော်လံကို ဒီခလုတ်က မထိပါ။
+
+| Order | အနက် |
+|---|---|
+| `time` (default) | kick-off အစောဆုံး အရင် — feed ရဲ့ သဘာဝ အစီအစဉ် |
+| `headline` | လိဂ်အကြီးတွေ အပေါ်ကို တင်၊ တူတဲ့ band ထဲမှာ kick-off အရ |
+
+**Tier — `mix555LeagueTier(leagueName)`**
+
+`0` = ခေါင်းကြီး (Serie A, England Premier League, UCL, …)၊ `1` = ဒုတိယ band (Turkey Super Lig, England Championship, Portugal Primera Liga, …)၊ `2` = ကျန်။
+
+> Feed ရဲ့ league object မှာ **`country` မပါ**၊ `name` တစ်ခုတည်း။ ဒါကြောင့် tier ကို English အမည် အပြည့်နဲ့ တိုက်တယ် — `"Premier League"` ကို မယုံပါ (Egypt, Belarus, Kazakhstan တို့မှာလည်း ရှိ)၊ `"Egyptian Premier League"` က tier `2`။
+
+**စီပုံ — `orderMix555Rows(rows, order)`**
+
+1. tier အတိုးအလှန် (0 → 1 → 2)
+2. tier တူရင် kick-off အစောဆုံး အရင်
+3. kick-off မပါတဲ့ row နောက်ဆုံး
+4. အားလုံး တူရင် feed ရဲ့ မူလ အစီအစဉ် (stable)
+
+> Array ကို မပြောင်း (immutable)၊ row အရေအတွက် မပြောင်း — ဒါကြောင့် editing/arrow-pick/CSV က ညွှန်းတဲ့ index က မျက်နှာပြင်နဲ့ အမြဲ ကိုက်နေတယ်။
+
+**ဘယ်နေရာမှာ စီသလဲ**
+
+| အချိန် | နေရာ |
+|---|---|
+| Pull/restore | fetch ပြီးချင်း၊ merge/baseline/save မတိုင်မီ (`pullMix555`) |
+| App ပြန်ဖွင့် | `odds_mix555_scanned` ကို restore လုပ်တဲ့ block |
+| ခလုတ်နှိပ် | `changeMix555Order()` — state + ref + key + list ကို ချက်ချင်း re-sort (refetch မလို) |
+
+**မျက်နှာပြင် (`headline`)**
+
+League header row ကို လုံးဝ မပြတော့ဘူး — ပွဲအားလုံး သေတ္တာတစ်ခုတည်း (flat)။ ဒါကြောင့် row တစ်ခုချင်းစီမှာ လိဂ်နာမည်ကို ကိုယ်တိုင် ပြရတယ် (`text-[10px]`၊ Home team အောက်၊ edit လုပ်၍ မရ)။ ဖုန်း/tablet မှာ "အားလုံးခေါက်" နှင့် လိဂ်အရေအတွက် ကို ဖျောက်ထားတယ် — "N ပွဲ" သာ ကျန်။
+
+**ခလုတ်**
+
+| မျက်နှာပြင် | နေရာ |
+|---|---|
+| ဖုန်း/tablet | pull row ထဲ၊ pull ခလုတ်ဘေး |
+| Desktop | tab toggle အောက် ကိုယ်ပိုင် row |
+
 ### မဖြစ်မနေ စည်းမျဉ်း
 
 1. **OCR ကို မထိရ** — endpoint ကျိုး/ပြောင်း/ပိတ်ရင် Local နဲ့ Online scan ဆက်အလုပ်လုပ်ရမည်။ Error ကို 555mix tab မှာသာ ပြမည်၊ scan data ကို မဖျက်ရ။
@@ -327,6 +370,7 @@ Mix555History = {
 | `odds_mix555_scanned` | JSON — `ScannedMatch[]` | Scan tab — 555mix column |
 | `odds_mix555_baseline` | JSON — `ScannedMatch[]` | Baseline — 555mix column |
 | `odds_mix555_history` | JSON — `Mix555History` (match id → `{ changes[] }`) | ကြေးရွေ့မှတ်တမ်း (ပွဲတစ်ခုလျှင် အများဆုံး ၂၀) |
+| `odds_mix555_order` | `"time"` \| `"headline"` (default `"time"`) | 555mix ကော်လံ အစီအစဉ် |
 
 > **အရေးကြီး:** ကြေးဒေတာ (scan rows, comparison, baseline) က **browser ထဲသာ**။ Server/DB သို့ မပို့။ Firebase ကို **override + auth** အတွက်သာ သုံးသည်။
 
