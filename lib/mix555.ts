@@ -106,6 +106,11 @@ export function formatMix555ClockFromMs(ms: number): string {
 /** One feed match → one sheet row. Missing markets fall back to `""`. */
 export function adaptMix555Match(match: Mix555Match): Mix555Row {
   const upperHome = match.homeUpper !== false;
+  // 555mix sends a single Body line and it belongs to the Upper team (the side
+  // carrying the ↑), not to the home column. Printing it in Body 1 always put
+  // the price under the wrong team whenever the away side was Upper. The line
+  // therefore lands in Body 1 when home is Upper and in Body 2 when away is.
+  const body = formatMix555Line(match.odds, match.price);
   return {
     mix555Id: Number(match.id),
     homeTeamEn: String(match.home?.engName ?? "").trim(),
@@ -116,10 +121,9 @@ export function adaptMix555Match(match: Mix555Match): Mix555Row {
     time: formatMix555Clock(match.startTime),
     homeTeam: String(match.home?.name ?? "").trim(),
     awayTeam: String(match.away?.name ?? "").trim(),
-    // 555mix sends one Body line; it always sits on the upper side.
-    handicap: formatMix555Line(match.odds, match.price),
+    handicap: upperHome ? body : "",
     homeOdds: "",
-    awayOdds: "",
+    awayOdds: upperHome ? "" : body,
     homeHasArrow: upperHome,
     awayHasArrow: !upperHome,
     arrowPicked: true,
@@ -160,8 +164,12 @@ export interface Mix555PriceSignature {
 }
 
 export function mix555Signature(row: Partial<ScannedMatchRow>): Mix555PriceSignature {
+  // The feed's single Body line lives in Body 1 or Body 2 depending on which
+  // side is Upper, so the signature reads whichever cell holds it. Reading only
+  // `handicap` would report a change every time the Upper side flipped.
+  const body = String(row.handicap ?? "").trim() || String(row.awayOdds ?? "").trim();
   return {
-    handicap: String(row.handicap ?? "").trim(),
+    handicap: body,
     goalLine: String(row.goalLine ?? "").trim(),
   };
 }
