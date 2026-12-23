@@ -2051,30 +2051,15 @@ export default function App() {
           ? nextHistory
           : pruneMix555History(applyMix555Poll(mix555HistoryRef.current, fresh, now).history, fresh);
 
-      const byId = new Map<string, ScannedMatch>();
-      for (const row of mix555ScannedRef.current) {
-        if (Number.isFinite(row.mix555Id)) byId.set(String(row.mix555Id), row);
-      }
       const merged = fresh.map((next) => {
-        const existing = byId.get(String(next.mix555Id));
-        if (!existing) return next as ScannedMatch;
-        // Prices come from the feed; everything else — a corrected team name, a
-        // renamed league — stays as the reader left it. The struck-through
-        // `prev*` slots are cleared so the saved baseline can re-stamp them.
+        // 555mix rows are never edited by hand, so the feed is the only truth:
+        // team names, league, kick-off, tax tier and prices are all replaced on
+        // every pull. Keeping the old row here meant a renamed team or league
+        // in the feed never reached the screen, no matter how often it pulled.
+        // The struck-through `prev*` slots are cleared so the saved baseline
+        // can re-stamp them.
         return {
-          ...existing,
-          homeTeamEn: next.homeTeamEn || existing.homeTeamEn,
-          awayTeamEn: next.awayTeamEn || existing.awayTeamEn,
-          leagueEn: next.leagueEn || existing.leagueEn,
-          handicap: next.handicap,
-          homeOdds: next.homeOdds,
-          awayOdds: next.awayOdds,
-          goalLine: next.goalLine,
-          goalDown: next.goalDown,
-          overOdds: next.overOdds,
-          underOdds: next.underOdds,
-          homeHasArrow: next.homeHasArrow,
-          awayHasArrow: next.awayHasArrow,
+          ...next,
           prevHandicap: "",
           prevHomeOdds: "",
           prevAwayOdds: "",
