@@ -330,7 +330,8 @@ describe("normalizeMix555League", () => {
 });
 
 describe("isMix555Order", () => {
-  it("accepts only the two known orders", () => {
+  it("accepts only the three known orders", () => {
+    assert.equal(isMix555Order("default"), true);
     assert.equal(isMix555Order("time"), true);
     assert.equal(isMix555Order("headline"), true);
     assert.equal(isMix555Order(""), false);
@@ -355,6 +356,31 @@ describe("orderMix555Rows", () => {
     assert.deepEqual(
       orderMix555Rows(rows, "time").map((entry) => entry.mix555Id),
       [3, 1, 2, 4]
+    );
+  });
+
+  it("returns the feed order untouched in `default` mode", () => {
+    // Deliberately not chronological and not tier-sorted: `default` must not
+    // reorder anything, so a reader can compare the column against the site.
+    const feedOrder = [
+      row({ mix555Id: 4, league: "England Premier League", startTime: "2026-12-22T20:00:00Z" }),
+      row({ mix555Id: 2, league: "Italian Serie A", startTime: "2026-12-22T18:00:00Z" }),
+      row({ mix555Id: 1, league: "England Southern Premier League", startTime: "2026-12-22T10:00:00Z" }),
+      row({ mix555Id: 3, league: "Turkey Super Lig", startTime: "2026-12-22T09:00:00Z" }),
+    ];
+    assert.deepEqual(
+      orderMix555Rows(feedOrder, "default").map((entry) => entry.mix555Id),
+      [4, 2, 1, 3]
+    );
+  });
+
+  it("does not mutate the source array in `default` mode", () => {
+    const source = [...rows];
+    const out = orderMix555Rows(source, "default");
+    assert.notEqual(out, source);
+    assert.deepEqual(
+      source.map((entry) => entry.mix555Id),
+      [1, 2, 3, 4]
     );
   });
 

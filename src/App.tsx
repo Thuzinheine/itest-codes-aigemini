@@ -5682,9 +5682,10 @@ export default function App() {
             ? "၆၀ စက္ကန့်တစ်ခါ အလိုအလျောက် ရယူမည်"
             : "Auto-refreshes every 60s"}
         </span>
-        {/* Order switch. Chronological is the feed's own order; headline lifts
-            the big competitions to the top. It only re-sorts what is already
-            on screen. */}
+        {/* Order switch. `default` shows the feed exactly as it arrives, `time`
+            sorts by kick-off and `headline` lifts the big competitions to the
+            top. Only `default` leaves the feed's own order alone; the other two
+            re-sort what is already on screen. */}
         <div
           role="group"
           aria-label={language === "mm" ? "အစီအစဉ်" : "Order"}
@@ -5692,6 +5693,21 @@ export default function App() {
             isLight ? "bg-slate-100" : "bg-slate-800/70"
           }`}
         >
+          <button
+            type="button"
+            onClick={() => changeMix555Order("default")}
+            aria-pressed={mix555Order === "default"}
+            className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-md px-2 text-[11px] font-semibold transition sm:flex-none ${
+              mix555Order === "default"
+                ? "bg-warn-fill text-on-warn-fill shadow-sm"
+                : isLight
+                ? "text-slate-600 hover:bg-white"
+                : "text-slate-300 hover:bg-slate-700"
+            }`}
+          >
+            <List className="h-3.5 w-3.5 shrink-0" />
+            <span>{language === "mm" ? "မူရင်း" : "Feed order"}</span>
+          </button>
           <button
             type="button"
             onClick={() => changeMix555Order("time")}

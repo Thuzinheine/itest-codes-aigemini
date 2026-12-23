@@ -392,12 +392,12 @@ export function mix555LeagueTier(leagueName: string): 0 | 1 | 2 {
 }
 
 /** How the 555mix column is ordered. */
-export type Mix555Order = "time" | "headline";
+export type Mix555Order = "default" | "time" | "headline";
 
 export const MIX555_DEFAULT_ORDER: Mix555Order = "time";
 
 export function isMix555Order(value: unknown): value is Mix555Order {
-  return value === "time" || value === "headline";
+  return value === "default" || value === "time" || value === "headline";
 }
 
 /** Epoch ms of a fixture's kick-off, or `NaN` when the feed sent nothing usable. */
@@ -411,12 +411,17 @@ function kickoffMs(row: Partial<ScannedMatchRow>): number {
 /**
  * Reorders the 555mix column without adding, dropping or copying a row.
  *
- * `time` keeps the sheet's normal layout: earliest kick-off first, which is the
- * order the feed already sends. `headline` lifts the big competitions to the
- * top across all leagues, so the list reads the way the 555mix site reads; the
- * earliest kick-off still comes first inside one tier.
+ * `default` is the feed's own order, untouched: the column is shown exactly the
+ * way 555mix sends it, so a reader can compare the app against the site without
+ * the app's sorting standing in between. Today the feed happens to arrive
+ * chronological, but that is the feed's business, not ours to assume.
  *
- * Both orders are a pure sort of the same array, so switching back and forth is
+ * `time` keeps the sheet's normal layout: earliest kick-off first. `headline`
+ * lifts the big competitions to the top across all leagues, so the list reads
+ * the way the 555mix site reads; the earliest kick-off still comes first
+ * inside one tier.
+ *
+ * Every order is a pure sort of the same array, so switching back and forth is
  * lossless — and because the array itself is what gets sorted, the row indexes
  * that editing and CSV export depend on stay aligned with what is on screen.
  */
@@ -424,6 +429,8 @@ export function orderMix555Rows<T extends Partial<ScannedMatchRow>>(
   rows: T[],
   order: Mix555Order
 ): T[] {
+  // The feed order is returned as-is (a copy, so callers still own their array).
+  if (order === "default") return [...rows];
   const decorated = rows.map((row, index) => ({
     row,
     index,
