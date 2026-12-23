@@ -1339,9 +1339,10 @@ Mix555History = {
 | App ပြန်ဖွင့် | `odds_mix555_scanned` ကို restore လုပ်တဲ့ block |
 | ခလုတ်နှိပ် | `changeMix555Order()` — state + ref + key + list ကို ချက်ချင်း re-sort (refetch မလို) |
 
-**မျက်နှာပြင် (`headline`)**
+**မျက်နှာပြင် (`default` / `time` vs `headline`)**
 
-`default`, `time`, `headline` သုံးမျိုးလုံးမှာ League header အလိုက် စုပြပေးပါတယ်။ `headline` (`လိဂ်အကြီး အရင်`) က tier မြင့်တဲ့ လိဂ်တွေကို အပေါ်ဆုံးကို စီပေးတာ ဖြစ်ပြီး league header တွေအတိုင်း ကြည့်/ခေါက်နိုင်ပါတယ်။
+- `default` (မူရင်း — default ရွေးထား) နဲ့ `time` (အချိန်အရ) မှာ league header မပြဘဲ **flat list** တစ်ခုတည်းပြပြီး row တစ်ခုချင်းစီမှာ လိဂ်အမည်နဲ့ badge သေးသေးလေးပြပေးပါတယ်။ ဒါကြောင့် 555mix API / kick-off အချိန်အစီအစဉ်အတိုင်း တစ်ထပ်တည်း မြင်ရပါတယ်။
+- `headline` (`လိဂ်အကြီး အရင်`) မှာတော့ tier မြင့်တဲ့ လိဂ်တွေကို အပေါ်ဆုံးတင်ပြီး league header အလိုက် စုပြပေးပါတယ်။
 
 **ခလုတ်**
 
@@ -1391,7 +1392,7 @@ Mix555History = {
 | `odds_mix555_scanned` | JSON — `ScannedMatch[]` | Scan tab — 555mix column |
 | `odds_mix555_baseline` | JSON — `ScannedMatch[]` | Baseline — 555mix column |
 | `odds_mix555_history` | JSON — `Mix555History` (match id → `{ changes[] }`) | ကြေးရွေ့မှတ်တမ်း (ပွဲတစ်ခုလျှင် အများဆုံး ၂၀) |
-| `odds_mix555_order` | `"default"` \| `"time"` \| `"headline"` | 555mix ကော်လံ အစီအစဉ် |
+| `odds_mix555_order` | `"default"` \| `"time"` \| `"headline"` (default `"default"`) | 555mix ကော်လံ အစီအစဉ် |
 
 > **အရေးကြီး:** ကြေးဒေတာ (scan rows, comparison, baseline) က **browser ထဲသာ**။ Server/DB သို့ မပို့။ Firebase ကို **override + auth** အတွက်သာ သုံးသည်။
 

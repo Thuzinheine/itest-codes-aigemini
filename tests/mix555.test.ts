@@ -13,8 +13,10 @@ import {
   mix555LeagueTier,
   mix555Signature,
   normalizeMix555League,
+  normalizeMix555SyncBase,
   orderMix555Rows,
   pruneMix555History,
+  resolveMix555SlateId,
   summarizeMix555Change,
   type Mix555History,
   type Mix555Match,
@@ -258,6 +260,82 @@ describe("applyMix555Poll", () => {
     assert.equal(second.history["1"].count, 1);
     assert.equal(second.history["2"].count, 0);
   });
+
+  it("locks the opening odds on first sighting and never overwrites it", () => {
+    const first = applyMix555Poll(null, [row()], 1000);
+    assert.deepEqual(first.history["1001"].opening, {
+      handicap: "2 -50",
+      goalLine: "4 +95",
+      homeUpper: true,
+      recordedAt: 1000,
+    });
+    const second = applyMix555Poll(
+      first.history,
+      [row({ handicap: "2 -80", goalLine: "3 +90", homeHasArrow: false, awayHasArrow: true })],
+      2000
+    );
+    assert.deepEqual(second.history["1001"].opening, {
+      handicap: "2 -50",
+      goalLine: "4 +95",
+      homeUpper: true,
+      recordedAt: 1000,
+    });
+    const third = applyMix555Poll(
+      second.history,
+      [row({ handicap: "2 -90", goalLine: "3 +80", homeHasArrow: false, awayHasArrow: true })],
+      3000
+    );
+    assert.equal(third.history["1001"].opening?.recordedAt, 1000);
+    assert.equal(third.history["1001"].opening?.handicap, "2 -50");
+  });
+
+  it("records a side flip when the Upper team swaps", () => {
+    const first = applyMix555Poll(null, [row()], 1000);
+    const second = applyMix555Poll(
+      first.history,
+      [row({ handicap: "", awayOdds: "2 -50", homeHasArrow: false, awayHasArrow: true })],
+      2000
+    );
+    assert.equal(second.history["1001"].count, 1);
+    assert.equal(second.history["1001"].changes[0].kind, "side");
+    assert.equal(second.history["1001"].changes[0].from, "home");
+    assert.equal(second.history["1001"].changes[0].to, "away");
+  });
+
+  it("backfills opening once for legacy history records missing it", () => {
+    const legacy: Mix555History = {
+      "1001": {
+        count: 1,
+        lastChangedAt: 1500,
+        changes: [{ at: 1500, kind: "body", from: "2 -40", to: "2 -50" }],
+        last: { handicap: "2 -50", goalLine: "4 +95" },
+      },
+    };
+    const next = applyMix555Poll(legacy, [row({ handicap: "2 -60" })], 2000);
+    assert.equal(next.history["1001"].opening?.handicap, "2 -50");
+    assert.equal(next.history["1001"].opening?.recordedAt, 1500);
+  });
+});
+
+describe("resolveMix555SlateId", () => {
+  it("uses payload.id when present", () => {
+    assert.equal(resolveMix555SlateId({ id: 552, date: "2026-12-23" }), 552);
+  });
+
+  it("falls back to Myanmar YYYYMMDD date when id is absent", () => {
+    assert.equal(resolveMix555SlateId({ date: "2026-12-22T18:00:00Z" }), 20261223);
+  });
+});
+
+describe("normalizeMix555SyncBase", () => {
+  it("trims trailing slashes and rejects non-http URLs", () => {
+    assert.equal(
+      normalizeMix555SyncBase("https://mix555.example.workers.dev///"),
+      "https://mix555.example.workers.dev"
+    );
+    assert.equal(normalizeMix555SyncBase("javascript:alert(1)"), "");
+    assert.equal(normalizeMix555SyncBase(""), "");
+  });
 });
 
 describe("summarizeMix555Change", () => {
@@ -360,8 +438,8 @@ describe("isMix555Order", () => {
     assert.equal(isMix555Order("TIME"), false);
   });
 
-  it("defaults to chronological", () => {
-    assert.equal(MIX555_DEFAULT_ORDER, "time");
+  it("defaults to feed order", () => {
+    assert.equal(MIX555_DEFAULT_ORDER, "default");
   });
 });
 

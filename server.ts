@@ -3912,7 +3912,7 @@ Return ONLY valid JSON: { "pairs": [ { "localIndex": number, "onlineIndex": numb
             // The 555mix odds column pulls its public feed straight from the
             // browser, so that origin has to be reachable from the page. The
             // wildcard keeps a future endpoint move from needing a second edit.
-            "https://*.555mix.com; " +
+            "https://*.555mix.com https://*.workers.dev; " +
             "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://content-sheets.googleapis.com; " +
             "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
         );

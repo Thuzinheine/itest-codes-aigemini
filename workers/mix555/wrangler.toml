@@ -1,0 +1,19 @@
+name = "mix555-odds-tracker"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[triggers]
+# Poll every minute, 24/7, so newly opened slates are locked within <= 60 seconds.
+crons = ["* * * * *"]
+
+[vars]
+MIX555_ENDPOINT = "https://api.555mix.com/api/collections/last/all"
+# Restrict to comma-separated origins in production if desired, e.g.
+# "https://your-app.vercel.app,http://localhost:3000"
+ALLOWED_ORIGINS = "*"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mix555-odds"
+# Replace with the ID printed by: npx wrangler d1 create mix555-odds
+database_id = "REPLACE_WITH_D1_DATABASE_ID"

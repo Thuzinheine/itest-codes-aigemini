@@ -180,10 +180,18 @@ export function mix555Signature(row: Partial<ScannedMatchRow>): Mix555PriceSigna
   };
 }
 
+export interface Mix555Opening {
+  handicap: string;
+  goalLine: string;
+  homeUpper: boolean;
+  /** Epoch ms when this fixture's opening price was first locked. */
+  recordedAt: number;
+}
+
 export interface Mix555Change {
   /** Epoch ms of the poll that first saw the new price. */
   at: number;
-  kind: "body" | "goal";
+  kind: "body" | "goal" | "side";
   from: string;
   to: string;
 }
@@ -195,12 +203,59 @@ export interface Mix555MatchHistory {
   lastChangedAt: number;
   /** Newest first, capped at MIX555_MAX_CHANGES_PER_MATCH. */
   changes: Mix555Change[];
+  /** Locked opening odds recorded the first time the fixture appeared. Never overwritten. */
+  opening?: Mix555Opening;
   /** The prices the next poll is compared against. */
-  last: Mix555PriceSignature;
+  last: Mix555PriceSignature & { homeUpper?: boolean };
 }
 
 /** Keyed by the feed's numeric match id, stringified. */
 export type Mix555History = Record<string, Mix555MatchHistory>;
+
+/** Response payload returned by the shared Cloudflare Worker `/api/mix555/snapshot`. */
+export interface Mix555SnapshotPayload {
+  collectionId: number | null;
+  date: string;
+  updatedAt: number;
+  matches: Mix555Match[];
+  history: Mix555History;
+}
+
+/** Strips trailing slashes and rejects non-http(s) URLs. */
+export function normalizeMix555SyncBase(raw: unknown): string {
+  const trimmed = String(raw ?? "").trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return "";
+    return trimmed;
+  } catch {
+    return "";
+  }
+}
+
+/** Stable numeric slate key for grouping a day's 555mix collection. */
+export function resolveMix555SlateId(
+  payload: Mix555Payload | null | undefined,
+  fallbackNowMs: number = Date.now()
+): number {
+  const rawId = Number(payload?.id);
+  if (Number.isFinite(rawId) && rawId > 0) return Math.trunc(rawId);
+  const dateStr = String(payload?.date ?? "").trim();
+  const parsedMs = dateStr ? Date.parse(dateStr) : NaN;
+  const baseMs = Number.isFinite(parsedMs) ? parsedMs : fallbackNowMs;
+  const shifted = new Date(baseMs + MIX555_OFFSET_MINUTES * 60_000);
+  const y = shifted.getUTCFullYear();
+  const m = shifted.getUTCMonth() + 1;
+  const d = shifted.getUTCDate();
+  return y * 10000 + m * 100 + d;
+}
+
+function rowHomeUpper(row: Partial<ScannedMatchRow>): boolean | undefined {
+  if (typeof row.homeHasArrow === "boolean") return row.homeHasArrow;
+  if (typeof row.awayHasArrow === "boolean") return !row.awayHasArrow;
+  return undefined;
+}
 
 function historyKey(row: Partial<ScannedMatchRow>): string {
   const id = (row as Partial<Mix555Row>).mix555Id;
@@ -228,29 +283,62 @@ export function applyMix555Poll(
     const key = historyKey(row);
     if (!key) continue;
     const next = mix555Signature(row);
+    const nextUpper = rowHomeUpper(row);
+    const nextState =
+      typeof nextUpper === "boolean" ? { ...next, homeUpper: nextUpper } : next;
     const bucket = history[key];
 
     if (!bucket) {
-      history[key] = { count: 0, lastChangedAt: 0, changes: [], last: next };
+      history[key] = {
+        count: 0,
+        lastChangedAt: 0,
+        changes: [],
+        opening: {
+          handicap: next.handicap,
+          goalLine: next.goalLine,
+          homeUpper: nextUpper !== false,
+          recordedAt: at,
+        },
+        last: nextState,
+      };
       continue;
     }
 
-    const before = bucket.last ?? next;
+    const before = bucket.last ?? nextState;
+    // Never overwrite an existing opening price; backfill once only for legacy localStorage records.
+    const opening: Mix555Opening = bucket.opening ?? {
+      handicap: before.handicap,
+      goalLine: before.goalLine,
+      homeUpper: typeof before.homeUpper === "boolean" ? before.homeUpper : nextUpper !== false,
+      recordedAt: bucket.lastChangedAt > 0 ? bucket.lastChangedAt : at,
+    };
     const bodyMoved = before.handicap !== next.handicap;
     const goalMoved = before.goalLine !== next.goalLine;
-    if (!bodyMoved && !goalMoved) {
-      history[key] = { ...bucket, last: next };
+    const sideMoved =
+      typeof before.homeUpper === "boolean" &&
+      typeof nextUpper === "boolean" &&
+      before.homeUpper !== nextUpper;
+
+    if (!bodyMoved && !goalMoved && !sideMoved) {
+      history[key] = { ...bucket, opening, last: nextState };
       continue;
     }
 
-    let updated: Mix555MatchHistory = { ...bucket };
+    let updated: Mix555MatchHistory = { ...bucket, opening };
     if (bodyMoved) {
       updated = bumpChange(updated, { at, kind: "body", from: before.handicap, to: next.handicap }, cap);
     }
     if (goalMoved) {
       updated = bumpChange(updated, { at, kind: "goal", from: before.goalLine, to: next.goalLine }, cap);
     }
-    history[key] = { ...updated, last: next };
+    if (sideMoved) {
+      updated = bumpChange(
+        updated,
+        { at, kind: "side", from: before.homeUpper ? "home" : "away", to: nextUpper ? "home" : "away" },
+        cap
+      );
+    }
+    history[key] = { ...updated, last: nextState };
     changedIds.push(key);
   }
 
@@ -400,7 +488,7 @@ export function mix555LeagueTier(leagueName: string): 0 | 1 | 2 {
 /** How the 555mix column is ordered. */
 export type Mix555Order = "default" | "time" | "headline";
 
-export const MIX555_DEFAULT_ORDER: Mix555Order = "time";
+export const MIX555_DEFAULT_ORDER: Mix555Order = "default";
 
 export function isMix555Order(value: unknown): value is Mix555Order {
   return value === "default" || value === "time" || value === "headline";

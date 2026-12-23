@@ -45,7 +45,8 @@ import {
   LayoutDashboard,
   Radio,
   Clock3,
-  Trophy
+  Trophy,
+  SlidersHorizontal
 } from "lucide-react";
 import { Sidebar, type AppTab } from "./components/Sidebar";
 import { LiveScores } from "./components/LiveScores";
@@ -125,6 +126,7 @@ import {
   applyMix555Poll,
   formatMix555ClockFromMs,
   isMix555Order,
+  normalizeMix555SyncBase,
   orderMix555Rows,
   pruneMix555History,
   summarizeMix555Change,
@@ -132,6 +134,7 @@ import {
   type Mix555Order,
   type Mix555Payload,
   type Mix555Row,
+  type Mix555SnapshotPayload,
 } from "../lib/mix555";
 import {
   loadTeamOverrides,
@@ -965,6 +968,7 @@ const TEAM_UNLOCK_KEY = "odds_team_sheet_unlock_v1";
 const TEAM_SAVE_MODE_KEY = "odds_team_save_mode";
 /** 555mix column order: `time` (earliest kick-off) or `headline` (big leagues first). */
 const MIX555_ORDER_KEY = "odds_mix555_order";
+const MIX555_SYNC_URL = normalizeMix555SyncBase(import.meta.env.VITE_MIX555_SYNC_URL);
 /** Optional client-side Apps Script Web App URL when not configured on server. */
 const TEAM_WEB_APP_URL_KEY = "odds_team_sheet_web_app_url";
 /** Optional remembered Google Sheet URL/ID (access tokens stay strictly in memory). */
@@ -1817,6 +1821,7 @@ export default function App() {
   const mix555OrderRef = useRef<Mix555Order>(MIX555_DEFAULT_ORDER);
   /** Local clock of the last successful poll, for the tab's "updated" line. */
   const [mix555UpdatedAt, setMix555UpdatedAt] = useState<number | null>(null);
+  const [mix555SyncSource, setMix555SyncSource] = useState<"cloud" | "direct" | null>(null);
   /** Fixture whose 555mix price-move history modal is currently open (tap-friendly on touch devices). */
   const [mix555MoveTarget, setMix555MoveTarget] = useState<{
     id: string;
@@ -1824,6 +1829,16 @@ export default function App() {
     awayTeam: string;
     league: string;
   } | null>(null);
+  const [mix555OrderMenuOpen, setMix555OrderMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mix555OrderMenuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMix555OrderMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [mix555OrderMenuOpen]);
 
   /**
    * Everything a handler needs to act on "the sheet the user is looking at".
@@ -1934,15 +1949,48 @@ export default function App() {
     mix555InFlightRef.current = true;
     setMix555Loading(true);
     try {
-      const response = await fetch(MIX555_ENDPOINT, {
-        cache: "no-store",
-        headers: { accept: "application/json" },
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const payload = (await response.json()) as Mix555Payload;
+      const now = Date.now();
+      let rawMatches: Mix555Payload["matches"] = undefined;
+      let nextHistory: Mix555History | null = null;
+      let source: "cloud" | "direct" = "direct";
+      let updatedAt = now;
+
+      // Prefer the shared Cloudflare Worker + D1 snapshot so all devices share
+      // the exact same locked opening odds and price-move history.
+      if (MIX555_SYNC_URL) {
+        try {
+          const syncRes = await fetch(`${MIX555_SYNC_URL}/api/mix555/snapshot`, {
+            cache: "no-store",
+            headers: { accept: "application/json" },
+          });
+          if (syncRes.ok) {
+            const snap = (await syncRes.json()) as Mix555SnapshotPayload;
+            if (Array.isArray(snap?.matches) && snap.matches.length > 0) {
+              rawMatches = snap.matches;
+              nextHistory = snap.history && typeof snap.history === "object" ? snap.history : {};
+              updatedAt = Number.isFinite(snap.updatedAt) && snap.updatedAt > 0 ? snap.updatedAt : now;
+              source = "cloud";
+            }
+          }
+        } catch {
+          // Fall back silently to direct browser fetch when the worker is unreachable.
+        }
+      }
+
+      if (!rawMatches) {
+        const response = await fetch(MIX555_ENDPOINT, {
+          cache: "no-store",
+          headers: { accept: "application/json" },
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const payload = (await response.json()) as Mix555Payload;
+        rawMatches = payload?.matches;
+        source = "direct";
+      }
+
       // Ordered before anything else reads it, so the merge, the baseline pass,
       // the saved list and the on-screen list all share one order.
-      const fresh = orderMix555Rows(adaptMix555Matches(payload?.matches), mix555OrderRef.current);
+      const fresh = orderMix555Rows(adaptMix555Matches(rawMatches), mix555OrderRef.current);
       if (fresh.length === 0) {
         // An empty feed means nothing is open right now. Keep the last list
         // rather than blanking a column the reader may be reading.
@@ -1952,9 +2000,10 @@ export default function App() {
         return;
       }
 
-      const at = Date.now();
-      const { history } = applyMix555Poll(mix555HistoryRef.current, fresh, at);
-      const pruned = pruneMix555History(history, fresh);
+      const persistedHistory =
+        source === "cloud" && nextHistory
+          ? nextHistory
+          : pruneMix555History(applyMix555Poll(mix555HistoryRef.current, fresh, now).history, fresh);
 
       const byId = new Map<string, ScannedMatch>();
       for (const row of mix555ScannedRef.current) {
@@ -1993,9 +2042,10 @@ export default function App() {
 
       setMix555Scanned(withBaseline);
       safeSetLocalStorage("odds_mix555_scanned", JSON.stringify(withBaseline));
-      setMix555History(pruned);
-      scheduleLocalStorageWrite("odds_mix555_history", JSON.stringify(pruned));
-      setMix555UpdatedAt(at);
+      setMix555History(persistedHistory);
+      scheduleLocalStorageWrite("odds_mix555_history", JSON.stringify(persistedHistory));
+      setMix555UpdatedAt(updatedAt);
+      setMix555SyncSource(source);
       setMix555Error(null);
     } catch (err) {
       // The endpoint is undocumented. A failure is reported in its own tab and
@@ -5670,99 +5720,159 @@ export default function App() {
    * block, so on a desktop the 555mix tab looked like it had no filter at all.
    * One block, rendered in both places, keeps them from drifting apart again.
    */
+  const mix555OrderOptions: Array<{
+    id: Mix555Order;
+    label: string;
+    short: string;
+    icon: typeof List;
+  }> = [
+    {
+      id: "default",
+      label: language === "mm" ? "မူရင်း (Flat · Default)" : "Feed order (Flat)",
+      short: language === "mm" ? "မူရင်း" : "Default",
+      icon: List,
+    },
+    {
+      id: "time",
+      label: language === "mm" ? "အချိန်အရ (Flat)" : "By time (Flat)",
+      short: language === "mm" ? "အချိန်" : "Time",
+      icon: Clock3,
+    },
+    {
+      id: "headline",
+      label: language === "mm" ? "လိဂ်အကြီး အရင် (Big leagues)" : "Big leagues",
+      short: language === "mm" ? "လိဂ်အကြီး" : "Big",
+      icon: Trophy,
+    },
+  ];
+  const activeMix555Order =
+    mix555OrderOptions.find((opt) => opt.id === mix555Order) ?? mix555OrderOptions[1];
+
   const mix555PullBlock = (
     <div
-      className={`rounded-xl border px-3 py-2.5 space-y-1.5 ${
+      className={`rounded-xl border px-3 py-2 space-y-1.5 ${
         isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-800"
       }`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => void pullMix555()}
-          disabled={mix555Loading}
-          className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed ${
-            isLight
-              ? "bg-amber-100 text-warn hover:bg-amber-200"
-              : "bg-warn-fill/20 text-warn border border-amber-500/30 hover:bg-warn-fill/30"
-          }`}
-        >
-          <RefreshCw className={`w-4 h-4 shrink-0 ${mix555Loading ? "animate-spin" : ""}`} />
-          <span>
-            {mix555Loading
-              ? language === "mm"
-                ? "ဆွဲယူနေသည်…"
-                : "Fetching…"
-              : language === "mm"
-              ? "555mix မှ ဆွဲယူ"
-              : "Pull from 555mix"}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void pullMix555()}
+            disabled={mix555Loading}
+            className={`inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed ${
+              isLight
+                ? "bg-amber-100 text-warn hover:bg-amber-200"
+                : "bg-warn-fill/20 text-warn border border-amber-500/30 hover:bg-warn-fill/30"
+            }`}
+          >
+            <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${mix555Loading ? "animate-spin" : ""}`} />
+            <span className="whitespace-nowrap">
+              {mix555Loading
+                ? language === "mm"
+                  ? "ဆွဲယူနေသည်…"
+                  : "Fetching…"
+                : language === "mm"
+                ? "555mix ဆွဲယူ"
+                : "Pull 555mix"}
+            </span>
+          </button>
+          <span
+            className={`min-w-0 truncate text-[11px] tabular-nums ${
+              isLight ? "text-slate-500" : "text-slate-400"
+            }`}
+          >
+            {mix555UpdatedAt
+              ? `${language === "mm" ? "ရယူချိန်" : "Updated"} ${formatMix555ClockFromMs(mix555UpdatedAt)}${
+                  mix555SyncSource === "cloud" ? " · Cloud" : ""
+                }`
+              : "60s auto"}
           </span>
-        </button>
-        <span className={`text-[11px] tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-          {mix555UpdatedAt
-            ? language === "mm"
-              ? `နောက်ဆုံး ရယူ ${formatMix555ClockFromMs(mix555UpdatedAt)}`
-              : `Updated ${formatMix555ClockFromMs(mix555UpdatedAt)}`
-            : language === "mm"
-            ? "၆၀ စက္ကန့်တစ်ခါ အလိုအလျောက် ရယူမည်"
-            : "Auto-refreshes every 60s"}
-        </span>
-        {/* Order switch. `default` shows the feed exactly as it arrives, `time`
-            sorts by kick-off and `headline` lifts the big competitions to the
-            top. Only `default` leaves the feed's own order alone; the other two
-            re-sort what is already on screen. */}
-        <div
-          role="group"
-          aria-label={language === "mm" ? "အစီအစဉ်" : "Order"}
-          className={`flex w-full items-center gap-1 rounded-lg p-0.5 sm:w-auto ${
-            isLight ? "bg-slate-100" : "bg-slate-800/70"
-          }`}
-        >
+        </div>
+
+        {/* Compact sort/filter dropdown replacing the wide 3-button toggle. */}
+        <div className="relative shrink-0">
           <button
             type="button"
-            onClick={() => changeMix555Order("default")}
-            aria-pressed={mix555Order === "default"}
-            className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-md px-2 text-[11px] font-semibold transition sm:flex-none ${
-              mix555Order === "default"
-                ? "bg-warn-fill text-on-warn-fill shadow-sm"
+            onClick={() => setMix555OrderMenuOpen((open) => !open)}
+            aria-haspopup="menu"
+            aria-expanded={mix555OrderMenuOpen}
+            aria-label={language === "mm" ? `အစီအစဉ်: ${activeMix555Order.label}` : `Order: ${activeMix555Order.label}`}
+            title={activeMix555Order.label}
+            className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition ${
+              mix555OrderMenuOpen
+                ? "bg-warn-fill text-on-warn-fill border-transparent shadow-sm"
                 : isLight
-                ? "text-slate-600 hover:bg-white"
-                : "text-slate-300 hover:bg-slate-700"
+                ? "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+                : "bg-slate-800/80 border-slate-700 text-slate-200 hover:bg-slate-700"
             }`}
           >
-            <List className="h-3.5 w-3.5 shrink-0" />
-            <span>{language === "mm" ? "မူရင်း" : "Feed order"}</span>
+            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden sm:inline whitespace-nowrap">{activeMix555Order.short}</span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+                mix555OrderMenuOpen ? "rotate-180" : ""
+              }`}
+            />
           </button>
-          <button
-            type="button"
-            onClick={() => changeMix555Order("time")}
-            aria-pressed={mix555Order === "time"}
-            className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-md px-2 text-[11px] font-semibold transition sm:flex-none ${
-              mix555Order === "time"
-                ? "bg-warn-fill text-on-warn-fill shadow-sm"
-                : isLight
-                ? "text-slate-600 hover:bg-white"
-                : "text-slate-300 hover:bg-slate-700"
-            }`}
-          >
-            <Clock3 className="h-3.5 w-3.5 shrink-0" />
-            <span>{language === "mm" ? "အချိန်အရ" : "By time"}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => changeMix555Order("headline")}
-            aria-pressed={mix555Order === "headline"}
-            className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-md px-2 text-[11px] font-semibold transition sm:flex-none ${
-              mix555Order === "headline"
-                ? "bg-warn-fill text-on-warn-fill shadow-sm"
-                : isLight
-                ? "text-slate-600 hover:bg-white"
-                : "text-slate-300 hover:bg-slate-700"
-            }`}
-          >
-            <Trophy className="h-3.5 w-3.5 shrink-0" />
-            <span>{language === "mm" ? "လိဂ်အကြီး အရင်" : "Big leagues"}</span>
-          </button>
+
+          {mix555OrderMenuOpen && (
+            <>
+              <div
+                role="presentation"
+                onClick={() => setMix555OrderMenuOpen(false)}
+                className="fixed inset-0 z-30"
+              />
+              <div
+                role="menu"
+                aria-label={language === "mm" ? "အစီအစဉ် ရွေးရန်" : "Select order"}
+                className={`absolute right-0 top-[calc(100%+0.375rem)] z-40 w-56 rounded-xl border p-1.5 shadow-xl ${
+                  isLight
+                    ? "bg-white border-slate-200 text-slate-800 shadow-slate-900/10"
+                    : "bg-slate-900 border-slate-700 text-slate-100 shadow-black/50"
+                }`}
+              >
+                <div
+                  className={`px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wide ${
+                    isLight ? "text-slate-400" : "text-slate-500"
+                  }`}
+                >
+                  {language === "mm" ? "စီစဉ်မှု ပုံစံ" : "Sort order"}
+                </div>
+                {mix555OrderOptions.map((opt) => {
+                  const Icon = opt.icon;
+                  const active = mix555Order === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      onClick={() => {
+                        changeMix555Order(opt.id);
+                        setMix555OrderMenuOpen(false);
+                      }}
+                      className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition ${
+                        active
+                          ? isLight
+                            ? "bg-amber-50 text-warn"
+                            : "bg-amber-500/15 text-warn"
+                          : isLight
+                          ? "text-slate-700 hover:bg-slate-100"
+                          : "text-slate-200 hover:bg-slate-800"
+                      }`}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{opt.label}</span>
+                      </span>
+                      {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
         </div>
       </div>
       {mix555Error && (
@@ -5915,8 +6025,17 @@ export default function App() {
    * Indexes are the positions in `currentScannedList`, so editing, arrow-picking
    * and CSV export keep hitting the row they point at.
    */
-  const scanLeagueGroups = (matches: ScannedMatch[]) =>
-    Object.entries(groupByDefaultLeague(matches));
+  const scanLeagueGroups = (matches: ScannedMatch[]) => {
+    if (scanSubTab === "mix555" && (mix555Order === "default" || mix555Order === "time")) {
+      return [
+        ["", matches.map((match, globalIndex) => ({ match, globalIndex }))] as [
+          string,
+          Array<{ match: ScannedMatch; globalIndex: number }>
+        ],
+      ];
+    }
+    return Object.entries(groupByDefaultLeague(matches));
+  };
 
   /**
    * The Live column is the expensive part of this table: every row is paired
@@ -5967,19 +6086,35 @@ export default function App() {
     if (!summary) return null;
     const clock = formatMix555ClockFromMs(summary.lastChangedAt);
     const bucket = mix555History[String(row.mix555Id ?? "")];
+    const openingLine = bucket?.opening
+      ? `${language === "mm" ? "အထိုင်" : "Open"}: B ${bucket.opening.handicap || "—"} · G ${bucket.opening.goalLine || "—"} (${formatMix555ClockFromMs(bucket.opening.recordedAt)})`
+      : "";
     const detail = (bucket?.changes ?? [])
       .slice(0, 5)
       .map((change) => {
-        const label = change.kind === "body" ? "Body" : "G";
-        return `${label}: ${change.from || "—"} → ${change.to || "—"}  ${formatMix555ClockFromMs(change.at)}`;
+        const label = change.kind === "body" ? "Body" : change.kind === "goal" ? "G" : "Side";
+        const fromText =
+          change.kind === "side"
+            ? change.from === "home"
+              ? "Home ↑"
+              : "Away ↑"
+            : change.from || "—";
+        const toText =
+          change.kind === "side"
+            ? change.to === "home"
+              ? "Home ↑"
+              : "Away ↑"
+            : change.to || "—";
+        return `${label}: ${fromText} → ${toText}  ${formatMix555ClockFromMs(change.at)}`;
       })
       .join("\n");
+    const tooltip = [openingLine, detail].filter(Boolean).join("\n");
     return {
       text:
         language === "mm"
           ? `ပြောင်း ${summary.count} ကြိမ် · ${clock}`
           : `moved ${summary.count}× · ${clock}`,
-      title: detail || (language === "mm" ? "ကြေးရွေ့မှတ်တမ်း" : "Price move history"),
+      title: tooltip || (language === "mm" ? "ကြေးရွေ့မှတ်တမ်း" : "Price move history"),
     };
   };
 
@@ -8596,6 +8731,22 @@ export default function App() {
                                           <span className="truncate">{m.homeTeam || "-"}</span>
                                         </span>
                                       )}
+                                      {!leagueName && m.league && (
+                                        <span
+                                          title={m.league}
+                                          className={`mt-0.5 flex min-w-0 items-center gap-1 text-[10px] font-normal leading-tight ${
+                                            isLight ? "text-slate-500" : "text-slate-400"
+                                          }`}
+                                        >
+                                          <LeagueBadge
+                                            league={m.league}
+                                            file={findLeagueBadgeFile(m.league)}
+                                            size={12}
+                                            isLight={isLight}
+                                          />
+                                          <span className="truncate">{m.league}</span>
+                                        </span>
+                                      )}
                                       {m.nameCheck === "diff" && m.nameAltHome && (
                                         <span
                                           className="block mt-0.5 text-[10px] leading-tight text-warn/90"
@@ -9514,6 +9665,21 @@ export default function App() {
                                             </>
                                           ) : (
                                             <>
+                                              {flatGroups && m.league && (
+                                                <div
+                                                  className={`flex min-w-0 items-center gap-1.5 text-[10px] font-medium leading-tight ${
+                                                    isLight ? "text-slate-500" : "text-slate-400"
+                                                  }`}
+                                                >
+                                                  <LeagueBadge
+                                                    league={m.league}
+                                                    file={findLeagueBadgeFile(m.league)}
+                                                    size={14}
+                                                    isLight={isLight}
+                                                  />
+                                                  <span className="truncate">{m.league}</span>
+                                                </div>
+                                              )}
                                               {/* View Mode: Left Time+Status rail | Center Teams | Right Live/Result Scores (same rows!) */}
                                               <div className="flex items-center gap-2.5">
                                                 <div
@@ -13118,7 +13284,17 @@ export default function App() {
       />
 
       {mix555MoveTarget && (() => {
-        const changes = mix555History[mix555MoveTarget.id]?.changes ?? [];
+        const bucket = mix555History[mix555MoveTarget.id];
+        const opening = bucket?.opening;
+        const changes = bucket?.changes ?? [];
+        const formatSide = (val: string) =>
+          val === "home"
+            ? language === "mm"
+              ? "အိမ် ↑"
+              : "Home ↑"
+            : language === "mm"
+            ? "ဧည့် ↑"
+            : "Away ↑";
         return (
           <div
             role="presentation"
@@ -13163,7 +13339,34 @@ export default function App() {
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3 space-y-3">
+                {opening && (
+                  <div
+                    className={`rounded-xl border px-3.5 py-2.5 text-xs ${
+                      isLight ? "border-amber-200 bg-amber-50/70" : "border-amber-500/30 bg-amber-500/10"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-warn">
+                        {language === "mm" ? "အထိုင်ကြေး (Opening Locked)" : "Opening Odds (Locked)"}
+                      </span>
+                      <span className={`font-mono text-[11px] tabular-nums ${isLight ? "text-slate-600" : "text-slate-300"}`}>
+                        {formatMix555ClockFromMs(opening.recordedAt)}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono tabular-nums">
+                      <span>
+                        <span className="opacity-60">Body:</span>{" "}
+                        <span className="font-bold">{opening.handicap || "—"}</span>{" "}
+                        <span className="opacity-70">({opening.homeUpper ? (language === "mm" ? "အိမ် ↑" : "Home ↑") : (language === "mm" ? "ဧည့် ↑" : "Away ↑")})</span>
+                      </span>
+                      <span>
+                        <span className="opacity-60">Goal:</span>{" "}
+                        <span className="font-bold">{opening.goalLine || "—"}</span>
+                      </span>
+                    </div>
+                  </div>
+                )}
                 {changes.length === 0 ? (
                   <p className={`py-6 text-center text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                     {language === "mm" ? "ကြေးရွေ့မှတ်တမ်း မရှိသေးပါ။" : "No price moves recorded yet."}
@@ -13175,15 +13378,31 @@ export default function App() {
                         <div className="flex min-w-0 items-center gap-2">
                           <span
                             className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                              isLight ? "bg-slate-100 text-slate-700" : "bg-slate-800 text-slate-200"
+                              change.kind === "side"
+                                ? isLight
+                                  ? "bg-amber-100 text-warn"
+                                  : "bg-amber-500/20 text-warn"
+                                : isLight
+                                ? "bg-slate-100 text-slate-700"
+                                : "bg-slate-800 text-slate-200"
                             }`}
                           >
-                            {change.kind === "body" ? "Body" : "Goal"}
+                            {change.kind === "body"
+                              ? "Body"
+                              : change.kind === "goal"
+                              ? "Goal"
+                              : language === "mm"
+                              ? "ဘက်"
+                              : "Side"}
                           </span>
                           <span className="truncate font-mono tabular-nums">
-                            <span className="opacity-60 line-through">{change.from || "—"}</span>
+                            <span className="opacity-60 line-through">
+                              {change.kind === "side" ? formatSide(change.from) : change.from || "—"}
+                            </span>
                             <span className="mx-1.5 opacity-40">→</span>
-                            <span className="font-bold text-bad">{change.to || "—"}</span>
+                            <span className="font-bold text-bad">
+                              {change.kind === "side" ? formatSide(change.to) : change.to || "—"}
+                            </span>
                           </span>
                         </div>
                         <span className={`shrink-0 font-mono text-[11px] tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
