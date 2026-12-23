@@ -5728,13 +5728,13 @@ export default function App() {
   }> = [
     {
       id: "default",
-      label: language === "mm" ? "မူရင်း (Flat · Default)" : "Feed order (Flat)",
+      label: language === "mm" ? "မူရင်း (Default)" : "Feed order",
       short: language === "mm" ? "မူရင်း" : "Default",
       icon: List,
     },
     {
       id: "time",
-      label: language === "mm" ? "အချိန်အရ (Flat)" : "By time (Flat)",
+      label: language === "mm" ? "အချိန်အရ (Time)" : "By time",
       short: language === "mm" ? "အချိန်" : "Time",
       icon: Clock3,
     },
@@ -6026,14 +6026,6 @@ export default function App() {
    * and CSV export keep hitting the row they point at.
    */
   const scanLeagueGroups = (matches: ScannedMatch[]) => {
-    if (scanSubTab === "mix555" && (mix555Order === "default" || mix555Order === "time")) {
-      return [
-        ["", matches.map((match, globalIndex) => ({ match, globalIndex }))] as [
-          string,
-          Array<{ match: ScannedMatch; globalIndex: number }>
-        ],
-      ];
-    }
     return Object.entries(groupByDefaultLeague(matches));
   };
 
@@ -8397,11 +8389,15 @@ export default function App() {
                     >
                       <h3
                         className={`font-bold text-base md:text-sm flex items-center gap-2.5 ${
-                          scanSubTab === "local" ? goodText : "text-info"
+                          scanSubTab === "local" ? goodText : scanSubTab === "mix555" ? warnText : "text-info"
                         }`}
                       >
                         <FileText className="w-4 h-4" />
-                        {scanSubTab === "local" ? "Local Baseline Odds Sheet" : "Online Website Odds Sheet"}
+                        {scanSubTab === "local"
+                          ? "Local Baseline Odds Sheet"
+                          : scanSubTab === "mix555"
+                          ? "555mix Odds Sheet"
+                          : "Online Website Odds Sheet"}
                       </h3>
                       {/* The mode label belongs beside the switch that changes
                           it. As a third flex child of a justify-between row it
@@ -8644,26 +8640,6 @@ export default function App() {
                                         />
                                       ) : (
                                         <span className="truncate">{localTimeOnly(m.time)}</span>
-                                      )}
-                                      {scanSubTab === "mix555" && (
-                                        <span
-                                          title={
-                                            m.highTax === false
-                                              ? language === "mm"
-                                                ? "ပွဲသေး (ကော်မရှင် 8%)"
-                                                : "Low-tier tax (8%)"
-                                              : language === "mm"
-                                              ? "ပွဲကြီး (ကော်မရှင် 5%)"
-                                              : "High-tier tax (5%)"
-                                          }
-                                          className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-sans font-semibold leading-none tabular-nums ${
-                                            isLight
-                                              ? "bg-slate-200/80 text-slate-600"
-                                              : "bg-slate-800 text-slate-400"
-                                          }`}
-                                        >
-                                          {m.highTax === false ? "8%" : "5%"}
-                                        </span>
                                       )}
                                       {rowWarnings.length > 0 && (
                                         <span
@@ -9694,17 +9670,6 @@ export default function App() {
                                                   >
                                                     {localTimeOnly(m.time) || "—"}
                                                   </span>
-                                                  {scanSubTab === "mix555" && (
-                                                    <span
-                                                      className={`rounded px-1 py-0.5 text-[10px] font-semibold leading-none tabular-nums ${
-                                                        isLight
-                                                          ? "bg-slate-200/80 text-slate-600"
-                                                          : "bg-slate-800 text-slate-400"
-                                                      }`}
-                                                    >
-                                                      {m.highTax === false ? "8%" : "5%"}
-                                                    </span>
-                                                  )}
                                                   {isLiveNow ? (
                                                     <span className="inline-flex items-center gap-1 text-[10px] font-bold leading-none text-bad">
                                                       <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
@@ -13306,7 +13271,7 @@ export default function App() {
               aria-modal="true"
               aria-label={language === "mm" ? "ကြေးရွေ့မှတ်တမ်း" : "Price move history"}
               onClick={(e) => e.stopPropagation()}
-              className={`flex max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] w-full max-w-md flex-col overflow-hidden rounded-2xl border shadow-xl ${
+              className={`flex max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] w-full max-w-lg flex-col overflow-hidden rounded-2xl border shadow-xl ${
                 isLight ? "bg-white border-slate-200 text-slate-900" : "bg-slate-900 border-slate-700 text-slate-100"
               }`}
             >
@@ -13316,14 +13281,14 @@ export default function App() {
                 }`}
               >
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold leading-snug">
+                  <h3 className="text-base font-bold leading-snug">
                     {language === "mm" ? "555mix ကြေးရွေ့မှတ်တမ်း" : "555mix price move history"}
                   </h3>
-                  <p className={`mt-0.5 text-xs font-medium truncate ${isLight ? "text-slate-700" : "text-slate-300"}`}>
+                  <p className={`mt-1 text-sm font-medium truncate ${isLight ? "text-slate-700" : "text-slate-200"}`}>
                     {mix555MoveTarget.homeTeam} <span className="opacity-50">v</span> {mix555MoveTarget.awayTeam}
                   </p>
                   {mix555MoveTarget.league && (
-                    <p className={`text-[11px] truncate ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                    <p className={`mt-0.5 text-xs truncate ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                       {mix555MoveTarget.league}
                     </p>
                   )}
@@ -13336,13 +13301,13 @@ export default function App() {
                     isLight ? "text-slate-500 hover:bg-slate-100" : "text-slate-400 hover:bg-slate-800"
                   }`}
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-5 h-5" />
                 </button>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3 space-y-3">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-3.5">
                 {opening && (
                   <div
-                    className={`rounded-xl border px-3.5 py-2.5 text-xs ${
+                    className={`rounded-xl border px-4 py-3 text-sm ${
                       isLight ? "border-amber-200 bg-amber-50/70" : "border-amber-500/30 bg-amber-500/10"
                     }`}
                   >
@@ -13350,15 +13315,15 @@ export default function App() {
                       <span className="font-bold text-warn">
                         {language === "mm" ? "အထိုင်ကြေး (Opening Locked)" : "Opening Odds (Locked)"}
                       </span>
-                      <span className={`font-mono text-[11px] tabular-nums ${isLight ? "text-slate-600" : "text-slate-300"}`}>
+                      <span className={`font-mono text-xs tabular-nums ${isLight ? "text-slate-600" : "text-slate-300"}`}>
                         {formatMix555ClockFromMs(opening.recordedAt)}
                       </span>
                     </div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono tabular-nums">
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-sm tabular-nums">
                       <span>
                         <span className="opacity-60">Body:</span>{" "}
                         <span className="font-bold">{opening.handicap || "—"}</span>{" "}
-                        <span className="opacity-70">({opening.homeUpper ? (language === "mm" ? "အိမ် ↑" : "Home ↑") : (language === "mm" ? "ဧည့် ↑" : "Away ↑")})</span>
+                        <span className="opacity-75 text-xs font-sans">({opening.homeUpper ? (language === "mm" ? "အိမ် ↑" : "Home ↑") : (language === "mm" ? "ဧည့် ↑" : "Away ↑")})</span>
                       </span>
                       <span>
                         <span className="opacity-60">Goal:</span>{" "}
@@ -13368,16 +13333,16 @@ export default function App() {
                   </div>
                 )}
                 {changes.length === 0 ? (
-                  <p className={`py-6 text-center text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                  <p className={`py-8 text-center text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                     {language === "mm" ? "ကြေးရွေ့မှတ်တမ်း မရှိသေးပါ။" : "No price moves recorded yet."}
                   </p>
                 ) : (
                   <ul className={`divide-y ${isLight ? "divide-slate-100" : "divide-slate-800"}`}>
                     {changes.map((change, idx) => (
-                      <li key={`${change.at}-${change.kind}-${idx}`} className="flex items-center justify-between gap-3 py-2.5 text-xs">
-                        <div className="flex min-w-0 items-center gap-2">
+                      <li key={`${change.at}-${change.kind}-${idx}`} className="flex items-center justify-between gap-3 py-3 text-sm">
+                        <div className="flex min-w-0 items-center gap-2.5">
                           <span
-                            className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                            className={`shrink-0 rounded px-2 py-0.5 text-xs font-bold ${
                               change.kind === "side"
                                 ? isLight
                                   ? "bg-amber-100 text-warn"
@@ -13396,16 +13361,16 @@ export default function App() {
                               : "Side"}
                           </span>
                           <span className="truncate font-mono tabular-nums">
-                            <span className="opacity-60 line-through">
+                            <span className="opacity-65 line-through">
                               {change.kind === "side" ? formatSide(change.from) : change.from || "—"}
                             </span>
-                            <span className="mx-1.5 opacity-40">→</span>
+                            <span className="mx-2 opacity-40">→</span>
                             <span className="font-bold text-bad">
                               {change.kind === "side" ? formatSide(change.to) : change.to || "—"}
                             </span>
                           </span>
                         </div>
-                        <span className={`shrink-0 font-mono text-[11px] tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                        <span className={`shrink-0 font-mono text-xs tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                           {formatMix555ClockFromMs(change.at)}
                         </span>
                       </li>
@@ -13421,7 +13386,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setMix555MoveTarget(null)}
-                  className={`inline-flex h-9 items-center rounded-btn border px-4 text-xs font-semibold transition ${
+                  className={`inline-flex h-10 items-center rounded-btn border px-5 text-sm font-semibold transition ${
                     isLight
                       ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
                       : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
