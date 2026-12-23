@@ -5790,7 +5790,6 @@ export default function App() {
             </span>
           </button>
           <span
-            title={mix555SyncNote || undefined}
             className={`min-w-0 truncate text-[11px] tabular-nums ${
               isLight ? "text-slate-500" : "text-slate-400"
             }`}
@@ -5799,9 +5798,9 @@ export default function App() {
               <>
                 {language === "mm" ? "ရယူချိန်" : "Updated"} {formatMix555ClockFromMs(mix555UpdatedAt)}
                 {mix555SyncSource === "cloud" ? (
-                  <span className="ml-1 font-semibold text-good">· Cloud</span>
+                  <span className="ml-1.5 font-semibold text-good">· Cloud</span>
                 ) : mix555SyncSource === "direct" ? (
-                  <span className="ml-1 opacity-75">· Direct</span>
+                  <span className="ml-1.5 opacity-75">· Direct</span>
                 ) : null}
               </>
             ) : (
@@ -5895,6 +5894,11 @@ export default function App() {
           )}
         </div>
       </div>
+      {mix555SyncSource === "direct" && mix555SyncNote && (
+        <p className={`text-[11px] leading-tight font-mono break-all ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+          {mix555SyncNote}
+        </p>
+      )}
       {mix555Error && (
         <p className="text-[11px] leading-tight text-bad">{mix555Error}</p>
       )}
