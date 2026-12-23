@@ -8034,51 +8034,6 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Desktop keeps the order switch on its own line, right under
-                    the tab toggle: the pull row above is phone-only. */}
-                {scanSubTab === "mix555" && (
-                  <div
-                    className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 ${
-                      isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-800"
-                    }`}
-                  >
-                    <span className={`text-[11px] font-semibold ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                      {language === "mm" ? "အစီအစဉ်" : "Order"}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => changeMix555Order("time")}
-                        aria-pressed={mix555Order === "time"}
-                        className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
-                          mix555Order === "time"
-                            ? "bg-warn-fill text-on-warn-fill shadow-sm"
-                            : isLight
-                            ? "text-slate-600 hover:bg-slate-100"
-                            : "text-slate-300 hover:bg-slate-800"
-                        }`}
-                      >
-                        <Clock3 className="h-3.5 w-3.5 shrink-0" />
-                        <span>{language === "mm" ? "အချိန်အရ" : "By time"}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => changeMix555Order("headline")}
-                        aria-pressed={mix555Order === "headline"}
-                        className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition ${
-                          mix555Order === "headline"
-                            ? "bg-warn-fill text-on-warn-fill shadow-sm"
-                            : isLight
-                            ? "text-slate-600 hover:bg-slate-100"
-                            : "text-slate-300 hover:bg-slate-800"
-                        }`}
-                      >
-                        <Trophy className="h-3.5 w-3.5 shrink-0" />
-                        <span>{language === "mm" ? "လိဂ်အကြီး အရင်" : "Big leagues"}</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
               </div>
 
               {missingTeams.length > 0 && (
