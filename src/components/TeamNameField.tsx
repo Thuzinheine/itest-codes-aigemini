@@ -166,7 +166,9 @@ export function TeamNameField({
       return;
     }
     const below = window.innerHeight - rect.bottom;
-    const height = Math.min(280, Math.max(1, suggestions.length) * 44 + 64);
+    const footerAllowance = 96;
+    const maxAllowed = Math.min(340, Math.max(160, window.innerHeight - 24));
+    const height = Math.min(maxAllowed, Math.max(1, suggestions.length) * 44 + 32 + footerAllowance);
     const top = below < height + 12 ? Math.max(8, rect.top - height - 6) : rect.bottom + 4;
     // On a phone the field can sit near the right edge, and a fixed-width panel
     // would hang off-screen with no way to reach it.
@@ -310,14 +312,14 @@ export function TeamNameField({
           <div
             ref={listRef}
             style={{ top: box.top, left: box.left, width: box.width, maxHeight: box.maxHeight }}
-            className={`fixed z-[70] overflow-hidden rounded-xl border ${panelClass}`}
+            className={`fixed z-[70] flex flex-col overflow-hidden rounded-xl border ${panelClass}`}
           >
             {suggestions.length > 0 && (
               <>
-                <div className={`px-2.5 pb-1 pt-2 text-[10px] font-semibold ${hintClass}`}>
+                <div className={`shrink-0 px-2.5 pb-1 pt-2 text-[10px] font-semibold ${hintClass}`}>
                   {language === "mm" ? "Registry က ဒီလို ရေးထားတယ်" : "Registry spelling"}
                 </div>
-                <div className="max-h-56 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {suggestions.map((s, index) => {
                     const scanned = scannedRef.current.trim();
                     const canQuickAlias =
@@ -387,7 +389,7 @@ export function TeamNameField({
                   setOpen(false);
                   onEditTeam(target);
                 }}
-                className={`flex min-h-10 w-full items-center justify-between gap-2 border-t px-2.5 py-2 text-left text-[11px] font-semibold transition-colors ${
+                className={`flex shrink-0 min-h-10 w-full items-center justify-between gap-2 border-t px-2.5 py-2 text-left text-[11px] font-semibold transition-colors ${
                   isLight
                     ? "border-slate-200 text-slate-700 hover:bg-slate-50"
                     : "border-slate-700 text-slate-200 hover:bg-slate-800"
@@ -421,7 +423,7 @@ export function TeamNameField({
                     await onSaveAlias(scanned, target.team.name);
                     setOpen(false);
                   }}
-                  className={`flex min-h-11 w-full flex-col items-start justify-center gap-0.5 border-t px-2.5 py-2 text-left text-[11px] font-semibold transition-colors disabled:opacity-60 ${
+                  className={`flex shrink-0 min-h-11 w-full flex-col items-start justify-center gap-0.5 border-t px-2.5 py-2 text-left text-[11px] font-semibold transition-colors disabled:opacity-60 ${
                     isLight
                       ? "border-slate-200 text-slate-700 hover:bg-slate-50"
                       : "border-slate-700 text-slate-300 hover:bg-slate-800"
@@ -446,7 +448,7 @@ export function TeamNameField({
                   setOpen(false);
                   onLinkOther(scanned);
                 }}
-                className={`flex min-h-10 w-full items-center justify-between gap-2 border-t px-2.5 py-2 text-left text-[11px] font-semibold transition-colors ${
+                className={`flex shrink-0 min-h-10 w-full items-center justify-between gap-2 border-t px-2.5 py-2 text-left text-[11px] font-semibold transition-colors ${
                   isLight
                     ? "border-slate-200 text-slate-700 hover:bg-slate-50"
                     : "border-slate-700 text-slate-200 hover:bg-slate-800"

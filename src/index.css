@@ -410,11 +410,11 @@ body {
      detail. Earlier values (0.58 tint over 26px blur) averaged the background
      down to flat grey, which is why it read as milky plastic. */
   --glass-tint: 12 18 30;
-  --glass-tint-alpha: 0.3;
+  --glass-tint-alpha: 0.56;
   --glass-edge-top: rgba(255, 255, 255, 0.42);
-  --glass-edge-mid: rgba(255, 255, 255, 0.1);
+  --glass-edge-mid: rgba(255, 255, 255, 0.12);
   --glass-sheen: rgba(255, 255, 255, 0.13);
-  --glass-rim: rgba(255, 255, 255, 0.16);
+  --glass-rim: rgba(255, 255, 255, 0.18);
   --glass-lift: 0 18px 44px -16px rgba(0, 0, 0, 0.72),
     0 6px 16px -8px rgba(0, 0, 0, 0.48);
 
@@ -425,12 +425,11 @@ body {
      the header and un-fix the toast. */
   isolation: isolate;
   background-color: rgb(var(--glass-tint) / var(--glass-tint-alpha));
-  /* One filter pass. 20px is enough to dissolve text behind the bar without
-     turning the scene into a single tone, which is where 26px landed. */
-  -webkit-backdrop-filter: blur(20px) saturate(170%) brightness(1.05);
-  backdrop-filter: blur(20px) saturate(170%) brightness(1.05);
+  /* Single filter pass with stronger blur and tint so text stays readable over dense tables. */
+  -webkit-backdrop-filter: blur(24px) saturate(165%) brightness(1.04);
+  backdrop-filter: blur(24px) saturate(165%) brightness(1.04);
   box-shadow: var(--glass-lift), inset 0 1px 0 var(--glass-rim),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
 }
 
 /* Top-face sheen: bright at the rim, gone by the middle so the lower half
@@ -478,7 +477,7 @@ body {
 :root[data-theme="light"] .liquid-glass,
 :root[data-theme="light"] .liquid-glass-bar {
   --glass-tint: 255 255 255;
-  --glass-tint-alpha: 0.34;
+  --glass-tint-alpha: 0.66;
   --glass-edge-top: rgba(255, 255, 255, 0.95);
   --glass-edge-mid: rgba(15, 23, 42, 0.08);
   --glass-sheen: rgba(255, 255, 255, 0.55);
@@ -522,7 +521,7 @@ body {
  * that actually meets content.
  * ------------------------------------------------------------------ */
 .liquid-glass-bar {
-  --glass-tint-alpha: 0.34;
+  --glass-tint-alpha: 0.62;
   --glass-lift: 0 1px 0 rgba(255, 255, 255, 0.04),
     0 10px 28px -20px rgba(0, 0, 0, 0.7);
 }
@@ -552,7 +551,7 @@ body {
 }
 
 :root[data-theme="light"] .liquid-glass-bar {
-  --glass-tint-alpha: 0.4;
+  --glass-tint-alpha: 0.74;
   --glass-lift: 0 1px 0 rgba(255, 255, 255, 0.6),
     0 10px 26px -20px rgba(15, 23, 42, 0.35);
 }

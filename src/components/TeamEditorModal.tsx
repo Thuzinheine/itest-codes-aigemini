@@ -166,12 +166,16 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`flex max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] w-full max-w-md flex-col overflow-y-auto overscroll-contain rounded-2xl border p-5 shadow-xl space-y-4 ${
+        className={`flex max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] w-full max-w-md flex-col overflow-hidden rounded-2xl border shadow-xl ${
           isLight ? "bg-white border-slate-200 text-slate-900" : "bg-slate-900 border-slate-700 text-slate-100"
         }`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-2">
+        <div
+          className={`flex shrink-0 items-center justify-between gap-2 border-b px-5 py-4 ${
+            isLight ? "border-slate-200" : "border-slate-700/80"
+          }`}
+        >
           <h3 id={titleId} className="text-base font-bold">
             {draft.mode === "add"
               ? language === "mm"
@@ -193,30 +197,31 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
           </button>
         </div>
 
-        {!signedIn && (
-          <div
-            className={`rounded-xl border p-3 text-xs space-y-2 ${
-              isLight
-                ? "border-amber-200 bg-amber-50 text-amber-900"
-                : "border-amber-500/30 bg-amber-500/10 text-warn"
-            }`}
-          >
-            <p>
-              {language === "mm"
-                ? "ဖုန်းနဲ့ ကွန်ပျူတာ အကုန် sync ဖြစ်အောင် သိမ်းဖို့ Google Account ဝင်ပေးပါ။"
-                : "Sign in with Google to save team changes across all your devices."}
-            </p>
-            <button
-              type="button"
-              onClick={props.onSignIn}
-              className="rounded-lg bg-fill px-3 py-1.5 text-xs font-bold text-on-fill hover:opacity-90 transition"
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-3">
+          {!signedIn && (
+            <div
+              className={`rounded-xl border p-3 text-xs space-y-2 ${
+                isLight
+                  ? "border-amber-200 bg-amber-50 text-amber-900"
+                  : "border-amber-500/30 bg-amber-500/10 text-warn"
+              }`}
             >
-              {language === "mm" ? "Google နဲ့ ဝင်မည်" : "Sign in with Google"}
-            </button>
-          </div>
-        )}
+              <p>
+                {language === "mm"
+                  ? "ဖုန်းနဲ့ ကွန်ပျူတာ အကုန် sync ဖြစ်အောင် သိမ်းဖို့ Google Account ဝင်ပေးပါ။"
+                  : "Sign in with Google to save team changes across all your devices."}
+              </p>
+              <button
+                type="button"
+                onClick={props.onSignIn}
+                className="rounded-lg bg-fill px-3 py-1.5 text-xs font-bold text-on-fill hover:opacity-90 transition"
+              >
+                {language === "mm" ? "Google နဲ့ ဝင်မည်" : "Sign in with Google"}
+              </button>
+            </div>
+          )}
 
-        <form onSubmit={handleSubmit} className="space-y-3">
           <label className="block space-y-1">
             <div className="flex items-center justify-between gap-2">
               <span className={`text-xs font-semibold ${isLight ? "text-slate-700" : "text-slate-300"}`}>
@@ -323,8 +328,13 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
           {error && (
             <p className="text-xs text-bad break-words">{error}</p>
           )}
+          </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-500/20">
+          <div
+            className={`flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-5 py-3.5 ${
+              isLight ? "border-slate-200 bg-slate-50/70" : "border-slate-700/80 bg-slate-900/95"
+            }`}
+          >
             <div className="flex items-center gap-2">
               {draft.mode === "edit" && signedIn && (
                 confirmDelete ? (

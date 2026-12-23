@@ -1341,7 +1341,7 @@ Mix555History = {
 
 **မျက်နှာပြင် (`headline`)**
 
-League header row ကို လုံးဝ မပြတော့ဘူး — ပွဲအားလုံး သေတ္တာတစ်ခုတည်း (flat)။ ဒါကြောင့် row တစ်ခုချင်းစီမှာ လိဂ်နာမည်ကို ကိုယ်တိုင် ပြရတယ် (`text-[10px]`၊ Home team အောက်၊ edit လုပ်၍ မရ)။ ဖုန်း/tablet မှာ "အားလုံးခေါက်" နှင့် လိဂ်အရေအတွက် ကို ဖျောက်ထားတယ် — "N ပွဲ" သာ ကျန်။
+`default`, `time`, `headline` သုံးမျိုးလုံးမှာ League header အလိုက် စုပြပေးပါတယ်။ `headline` (`လိဂ်အကြီး အရင်`) က tier မြင့်တဲ့ လိဂ်တွေကို အပေါ်ဆုံးကို စီပေးတာ ဖြစ်ပြီး league header တွေအတိုင်း ကြည့်/ခေါက်နိုင်ပါတယ်။
 
 **ခလုတ်**
 
@@ -1356,7 +1356,7 @@ League header row ကို လုံးဝ မပြတော့ဘူး — �
 |---|---|
 | Scan tab toggle (ဖုန်း + desktop) | သုံးကော်လံ — Local (အစိမ်း) / **555mix (အဝါ `warn-fill`)** / Online (အပြာ၊ အရန်) |
 | Pull row (555mix tab မှာသာ) | ဆွဲယူ ခလုတ် + "နောက်ဆုံး ရယူ ၁၄:၃၂" + error စာကြောင်း |
-| ပွဲတန်း (table + ဖုန်း card) | badge **"ပြောင်း ၃ ကြိမ် · ၁၄:၃၂"** — အသင်းနာမည် အောက်၊ ကြေးမရွေ့သော ပွဲတွင် မပေါ်။ `title` တွင် နောက်ဆုံး ရွေ့ ၅ ခု |
+| ပွဲတန်း (table + ဖုန်း card) | badge **"ပြောင်း ၃ ကြိမ် · ၁၄:၃၂"** — အသင်းနာမည် အောက်၊ ကြေးမရွေ့သော ပွဲတွင် မပေါ်။ နှိပ်ရင် ကြေးရွေ့မှတ်တမ်း popover/modal ပွင့် (ဖုန်း/desktop နှစ်မျိုးလုံး သုံးနိုင်) |
 | CSV | ကော်လံ ၁–၉ အတူ၊ အဆုံးတွင် **Moves / Last Move / High Tax** ထပ် |
 
 ### မဖြစ်မနေ စည်းမျဉ်း
@@ -1391,7 +1391,7 @@ League header row ကို လုံးဝ မပြတော့ဘူး — �
 | `odds_mix555_scanned` | JSON — `ScannedMatch[]` | Scan tab — 555mix column |
 | `odds_mix555_baseline` | JSON — `ScannedMatch[]` | Baseline — 555mix column |
 | `odds_mix555_history` | JSON — `Mix555History` (match id → `{ changes[] }`) | ကြေးရွေ့မှတ်တမ်း (ပွဲတစ်ခုလျှင် အများဆုံး ၂၀) |
-| `odds_mix555_order` | `"time"` \| `"headline"` (default `"time"`) | 555mix ကော်လံ အစီအစဉ် |
+| `odds_mix555_order` | `"default"` \| `"time"` \| `"headline"` | 555mix ကော်လံ အစီအစဉ် |
 
 > **အရေးကြီး:** ကြေးဒေတာ (scan rows, comparison, baseline) က **browser ထဲသာ**။ Server/DB သို့ မပို့။ Firebase ကို **override + auth** အတွက်သာ သုံးသည်။
 

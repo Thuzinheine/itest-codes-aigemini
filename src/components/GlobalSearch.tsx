@@ -35,7 +35,7 @@ export interface SearchHit {
   /** Applied to the destination page when it has a filter box. */
   query?: string;
   /** Scanned rows remember which of the two tables they came from. */
-  scanSource?: "local" | "online";
+  scanSource?: "local" | "mix555" | "online";
 }
 
 interface GlobalSearchProps {

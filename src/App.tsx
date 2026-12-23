@@ -1817,6 +1817,13 @@ export default function App() {
   const mix555OrderRef = useRef<Mix555Order>(MIX555_DEFAULT_ORDER);
   /** Local clock of the last successful poll, for the tab's "updated" line. */
   const [mix555UpdatedAt, setMix555UpdatedAt] = useState<number | null>(null);
+  /** Fixture whose 555mix price-move history modal is currently open (tap-friendly on touch devices). */
+  const [mix555MoveTarget, setMix555MoveTarget] = useState<{
+    id: string;
+    homeTeam: string;
+    awayTeam: string;
+    league: string;
+  } | null>(null);
 
   /**
    * Everything a handler needs to act on "the sheet the user is looking at".
@@ -3979,8 +3986,8 @@ export default function App() {
     name: string;
     /** How many rows printed this spelling. */
     count: number;
-    sources: { local: boolean; online: boolean };
-    sampleMatches: Array<{ source: "local" | "online"; homeTeam: string; awayTeam: string }>;
+    sources: { local: boolean; online: boolean; mix555: boolean };
+    sampleMatches: Array<{ source: "local" | "online" | "mix555"; homeTeam: string; awayTeam: string }>;
     /** Closest existing canonical club in the same league when likely a typo/alias. */
     suggestedAliasTarget?: string;
   };
@@ -4065,9 +4072,10 @@ export default function App() {
       return null;
     };
 
-    const scanSources: Array<{ source: "local" | "online"; rows: ScannedMatch[] }> = [
+    const scanSources: Array<{ source: "local" | "online" | "mix555"; rows: ScannedMatch[] }> = [
       { source: "local", rows: localScanned },
       { source: "online", rows: onlineScanned },
+      { source: "mix555", rows: mix555Scanned },
     ];
     scanSources.forEach(({ source, rows }) => {
       rows.forEach((row) => {
@@ -4129,7 +4137,11 @@ export default function App() {
             leagueKnown: Boolean(matchedLeague),
             name,
             count: 1,
-            sources: { local: source === "local", online: source === "online" },
+            sources: {
+              local: source === "local",
+              online: source === "online",
+              mix555: source === "mix555",
+            },
             sampleMatches: [{ source, homeTeam: homeClean, awayTeam: awayClean }],
             suggestedAliasTarget,
           });
@@ -4151,7 +4163,7 @@ export default function App() {
       else visible.push(entry);
     }
     return { missingTeams: visible, dismissedMissingCount: hiddenCount };
-  }, [localScanned, onlineScanned, leagueTeams, leagueAliasesMap, dismissedMissingSet]);
+  }, [localScanned, onlineScanned, mix555Scanned, leagueTeams, leagueAliasesMap, dismissedMissingSet]);
 
   const missingByLeague = useMemo(() => {
     const groups = new Map<string, { league: string; leagueKnown: boolean; teams: MissingTeamEntry[] }>();
@@ -4273,8 +4285,10 @@ export default function App() {
 
     const nextLocal = rewriteList(localScanned);
     const nextOnline = rewriteList(onlineScanned);
+    const nextMix555 = rewriteList(mix555Scanned);
     const localDirty = nextLocal.some((row, i) => row !== localScanned[i]);
     const onlineDirty = nextOnline.some((row, i) => row !== onlineScanned[i]);
+    const mix555Dirty = nextMix555.some((row, i) => row !== mix555Scanned[i]);
 
     if (localDirty) {
       setLocalScanned(nextLocal);
@@ -4283,6 +4297,10 @@ export default function App() {
     if (onlineDirty) {
       setOnlineScanned(nextOnline);
       scheduleLocalStorageWrite("odds_online_scanned", JSON.stringify(nextOnline));
+    }
+    if (mix555Dirty) {
+      setMix555Scanned(nextMix555);
+      scheduleLocalStorageWrite("odds_mix555_scanned", JSON.stringify(nextMix555));
     }
 
     if (localBaseline) {
@@ -4297,6 +4315,13 @@ export default function App() {
       if (nextBase.some((row, i) => row !== onlineBaseline[i])) {
         setOnlineBaseline(nextBase);
         safeSetLocalStorage("odds_online_baseline", JSON.stringify(nextBase));
+      }
+    }
+    if (mix555Baseline) {
+      const nextBase = rewriteList(mix555Baseline);
+      if (nextBase.some((row, i) => row !== mix555Baseline[i])) {
+        setMix555Baseline(nextBase);
+        safeSetLocalStorage("odds_mix555_baseline", JSON.stringify(nextBase));
       }
     }
 
@@ -5741,7 +5766,7 @@ export default function App() {
         </div>
       </div>
       {mix555Error && (
-        <p className={`text-[11px] leading-tight ${isLight ? "text-bad" : "text-bad"}`}>{mix555Error}</p>
+        <p className="text-[11px] leading-tight text-bad">{mix555Error}</p>
       )}
     </div>
   );
@@ -5800,23 +5825,25 @@ export default function App() {
       )
     );
 
-    const addScanRows = (rows: ScannedMatch[], source: "local" | "online") =>
+    const addScanRows = (rows: ScannedMatch[], source: "local" | "mix555" | "online") => {
+      const sourceLabel =
+        source === "local" ? "Local Baseline" : source === "mix555" ? "555mix" : "Online Website";
+      const sourceTerms =
+        source === "local" ? "local baseline" : source === "mix555" ? "555mix live feed" : "online website";
       rows.forEach((row, index) =>
         hits.push({
           id: `scan-${source}-${index}`,
           kind: "scan",
           tab: "scan",
           label: `${row.homeTeam} vs ${row.awayTeam}`,
-          sub: [row.league, row.time, source === "local" ? "Local Baseline" : "Online Website"]
-            .filter(Boolean)
-            .join(" · "),
-          terms: `${row.homeTeam} ${row.awayTeam} ${row.league || ""} ${row.time || ""} ${
-            source === "local" ? "local baseline" : "online website"
-          }`,
+          sub: [row.league, row.time, sourceLabel].filter(Boolean).join(" · "),
+          terms: `${row.homeTeam} ${row.awayTeam} ${row.league || ""} ${row.time || ""} ${sourceTerms}`,
           scanSource: source,
         })
       );
+    };
     addScanRows(localScanned, "local");
+    addScanRows(mix555Scanned, "mix555");
     addScanRows(onlineScanned, "online");
 
     history.forEach((item) =>
@@ -5834,7 +5861,7 @@ export default function App() {
     );
 
     return hits;
-  }, [leagueTeams, localScanned, onlineScanned, history, language]);
+  }, [leagueTeams, localScanned, mix555Scanned, onlineScanned, history, language]);
 
   /** Jump to a result's page and pre-fill that page's filter when it has one.
    *  Scan rows deliberately do not filter the table: editing and deleting use
@@ -6831,7 +6858,7 @@ export default function App() {
           setMobileMenuOpen(false);
         }}
         t={t}
-        scanCount={localScanned.length + onlineScanned.length}
+        scanCount={localScanned.length + mix555Scanned.length + onlineScanned.length}
         compareCount={result?.matches?.filter((m) => m.hasDiscrepancy).length || 0}
         historyCount={history.length}
         teamCount={leagueTeams.reduce((sum, g) => sum + g.teams.length, 0)}
@@ -6916,7 +6943,7 @@ export default function App() {
         {/* Content Body: the scan tab spans the full width on desktop so the
             odds table fits; below md the sheet renders as stacked cards. */}
         <main
-          className={`flex-1 min-w-0 px-shell pt-4 pb-12 pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] md:p-shell-lg w-full mx-auto space-y-8 ${
+          className={`flex-1 min-w-0 px-shell pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] md:p-shell-lg w-full mx-auto space-y-8 ${
             activeTab === "scan" ? "max-w-none" : "max-w-7xl"
           }`}
         >
@@ -7769,7 +7796,7 @@ export default function App() {
                         setScanSubTab("local");
                         setRefImageIdx(0);
                       }}
-                      className={`inline-flex min-h-11 items-center justify-center rounded-lg px-2 text-xs font-bold transition ${
+                      className={`inline-flex min-w-0 min-h-11 items-center justify-center whitespace-nowrap rounded-lg px-1 text-[11px] sm:text-xs font-bold transition ${
                         scanSubTab === "local"
                           ? "bg-fill text-on-fill shadow-sm"
                           : isLight
@@ -7777,7 +7804,7 @@ export default function App() {
                           : "text-slate-300 hover:text-white"
                       }`}
                     >
-                      Local ({localScanned.length})
+                      <span className="truncate tabular-nums">Local ({localScanned.length})</span>
                     </button>
                     <button
                       type="button"
@@ -7785,7 +7812,7 @@ export default function App() {
                         setScanSubTab("mix555");
                         setRefImageIdx(0);
                       }}
-                      className={`inline-flex min-h-11 items-center justify-center rounded-lg px-2 text-xs font-bold transition ${
+                      className={`inline-flex min-w-0 min-h-11 items-center justify-center whitespace-nowrap rounded-lg px-1 text-[11px] sm:text-xs font-bold transition ${
                         scanSubTab === "mix555"
                           ? "bg-warn-fill text-on-warn-fill shadow-sm"
                           : isLight
@@ -7793,7 +7820,7 @@ export default function App() {
                           : "text-slate-300 hover:text-white"
                       }`}
                     >
-                      555mix ({mix555Scanned.length})
+                      <span className="truncate tabular-nums">555mix ({mix555Scanned.length})</span>
                     </button>
                     <button
                       type="button"
@@ -7801,7 +7828,7 @@ export default function App() {
                         setScanSubTab("online");
                         setRefImageIdx(0);
                       }}
-                      className={`inline-flex min-h-11 items-center justify-center rounded-lg px-2 text-xs font-bold transition ${
+                      className={`inline-flex min-w-0 min-h-11 items-center justify-center whitespace-nowrap rounded-lg px-1 text-[11px] sm:text-xs font-bold transition ${
                         scanSubTab === "online"
                           ? "bg-info-fill text-on-info-fill shadow-sm"
                           : isLight
@@ -7809,7 +7836,7 @@ export default function App() {
                           : "text-slate-300 hover:text-white"
                       }`}
                     >
-                      Online ({onlineScanned.length})
+                      <span className="truncate tabular-nums">Online ({onlineScanned.length})</span>
                     </button>
                   </div>
 
@@ -7877,6 +7904,8 @@ export default function App() {
                         disabled={
                           scanSubTab === "local"
                             ? localScanned.length === 0 && localImages.length === 0
+                            : scanSubTab === "mix555"
+                            ? mix555Scanned.length === 0 && Object.keys(mix555History).length === 0
                             : onlineScanned.length === 0 && onlineImages.length === 0
                         }
                         title={
@@ -7884,6 +7913,10 @@ export default function App() {
                             ? language === "mm"
                               ? "Local Baseline ဖျက်မည်"
                               : "Clear Local Baseline"
+                            : scanSubTab === "mix555"
+                            ? language === "mm"
+                              ? "555mix ဖျက်မည်"
+                              : "Clear 555mix"
                             : language === "mm"
                             ? "Online Website ဖျက်မည်"
                             : "Clear Online Website"
@@ -7900,6 +7933,10 @@ export default function App() {
                             ? language === "mm"
                               ? "Local ဖျက်"
                               : "Clear Local"
+                            : scanSubTab === "mix555"
+                            ? language === "mm"
+                              ? "555mix ဖျက်"
+                              : "Clear 555mix"
                             : language === "mm"
                             ? "Online ဖျက်"
                             : "Clear Online"}
@@ -7970,6 +8007,8 @@ export default function App() {
                       disabled={
                         scanSubTab === "local"
                           ? localScanned.length === 0 && localImages.length === 0
+                          : scanSubTab === "mix555"
+                          ? mix555Scanned.length === 0 && Object.keys(mix555History).length === 0
                           : onlineScanned.length === 0 && onlineImages.length === 0
                       }
                       title={
@@ -7977,6 +8016,10 @@ export default function App() {
                           ? language === "mm"
                             ? "Local Baseline ဖျက်မည်"
                             : "Clear Local Baseline"
+                          : scanSubTab === "mix555"
+                          ? language === "mm"
+                            ? "555mix ဖျက်မည်"
+                            : "Clear 555mix"
                           : language === "mm"
                           ? "Online Website ဖျက်မည်"
                           : "Clear Online Website"
@@ -7993,6 +8036,10 @@ export default function App() {
                           ? language === "mm"
                             ? "Local ဖျက်မည်"
                             : "Clear Local"
+                          : scanSubTab === "mix555"
+                          ? language === "mm"
+                            ? "555mix ဖျက်မည်"
+                            : "Clear 555mix"
                           : language === "mm"
                           ? "Online ဖျက်မည်"
                           : "Clear Online"}
@@ -8363,12 +8410,9 @@ export default function App() {
                         <tbody>
                           {scanLeagueGroups(currentScannedList).map(([leagueName, entries]) => (
                             <React.Fragment key={leagueName || "__flat"}>
-                              {/* League header spans the whole grid. The column
-                                  tracks are identical in both modes, so
-                                  toggling edit mode never shifts a column.
-                                  The headline order has no header at all: the
-                                  fixtures are one list, and each row names its
-                                  own league instead. */}
+                              {/* League header spans the whole 8-column grid.
+                                  All scan tabs (including 555mix orders) stay
+                                  grouped under their league headers. */}
                               {leagueName && (
                               <tr
                                 className={`font-bold text-center ${
@@ -8465,6 +8509,26 @@ export default function App() {
                                         />
                                       ) : (
                                         <span className="truncate">{localTimeOnly(m.time)}</span>
+                                      )}
+                                      {scanSubTab === "mix555" && (
+                                        <span
+                                          title={
+                                            m.highTax === false
+                                              ? language === "mm"
+                                                ? "ပွဲသေး (ကော်မရှင် 8%)"
+                                                : "Low-tier tax (8%)"
+                                              : language === "mm"
+                                              ? "ပွဲကြီး (ကော်မရှင် 5%)"
+                                              : "High-tier tax (5%)"
+                                          }
+                                          className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-sans font-semibold leading-none tabular-nums ${
+                                            isLight
+                                              ? "bg-slate-200/80 text-slate-600"
+                                              : "bg-slate-800 text-slate-400"
+                                          }`}
+                                        >
+                                          {m.highTax === false ? "8%" : "5%"}
+                                        </span>
                                       )}
                                       {rowWarnings.length > 0 && (
                                         <span
@@ -8601,21 +8665,27 @@ export default function App() {
                                           <span className="truncate">{m.awayTeam || "-"}</span>
                                         </span>
                                       )}
-                                      {/* How often this fixture's price moved, and when
-                                          it last did. Only the 555mix column has a
-                                          price history, so nothing renders elsewhere.
-                                          The tooltip carries the last five moves. */}
+                                      {/* Tap-to-view price-move badge for 555mix rows. */}
                                       {scanSubTab === "mix555" &&
                                         (() => {
                                           const changeBadge = mix555ChangeBadge(m);
                                           if (!changeBadge) return null;
                                           return (
-                                            <span
+                                            <button
+                                              type="button"
                                               title={changeBadge.title}
-                                              className={`mt-0.5 block text-[10px] font-semibold leading-tight tabular-nums text-warn`}
+                                              onClick={() =>
+                                                setMix555MoveTarget({
+                                                  id: String(m.mix555Id ?? ""),
+                                                  homeTeam: m.homeTeam || "—",
+                                                  awayTeam: m.awayTeam || "—",
+                                                  league: m.league || "",
+                                                })
+                                              }
+                                              className="mt-0.5 inline-flex items-center gap-1 rounded px-1 py-0.5 -ml-1 text-[10px] font-semibold leading-tight tabular-nums text-warn hover:bg-amber-500/10 transition"
                                             >
                                               {changeBadge.text}
-                                            </span>
+                                            </button>
                                           );
                                         })()}
                                       {m.nameCheck === "diff" && m.nameAltAway && (
@@ -8830,7 +8900,7 @@ export default function App() {
                                         the eye finds it without the score
                                         shouting over a changed price. */}
                                     <td
-                                      className={`w-[12%] py-1.5 px-1 border border-slate-700/20 text-center align-middle ${
+                                      className={`relative w-[12%] py-1.5 px-1 border border-slate-700/20 text-center align-middle ${
                                         isEditMode ? "pr-9" : ""
                                       } ${
                                         isLight ? "text-slate-900" : "text-slate-100"
@@ -8854,24 +8924,18 @@ export default function App() {
                                           emptyReason={liveEmptyReason(globalIndex)}
                                         />
                                       </div>
-                                    </td>
-                                    {/* The delete action floats over the last
-                                        cell instead of owning a column of its
-                                        own, so the grid stays fixed. The cell
-                                        must be positioned itself — `absolute`
-                                        would otherwise resolve against the
-                                        table and stack every button. */}
-                                    {isEditMode && (
-                                      <td className="relative w-0 p-0 border-0">
+                                      {isEditMode && (
                                         <button
+                                          type="button"
                                           onClick={() => handleDeleteMatchRow(scanSubTab, globalIndex)}
                                           className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-bad hover:bg-red-500/15"
                                           title="Delete row"
+                                          aria-label="Delete row"
                                         >
                                           <Trash2 className="w-4 h-4" />
                                         </button>
-                                      </td>
-                                    )}
+                                      )}
+                                    </td>
                                   </tr>
                                 );
                               })}
@@ -8911,10 +8975,8 @@ export default function App() {
                       };
 
                       return (
-                        <div className="xl:hidden space-y-2.5 pb-20">
-                          {/* The headline order is one flat list in one box,
-                              so there is nothing to collapse and no league
-                              count to quote — only the match total stays. */}
+                        <div className="xl:hidden space-y-2.5 pb-24">
+                          {/* League count + expand/collapse controls for grouped scan lists. */}
                           {(flatGroups || leagueGroups.length >= 2) && (
                             <div className="flex items-center justify-between gap-2 px-1">
                               <span
@@ -8980,10 +9042,7 @@ export default function App() {
                                     : "bg-slate-900/80 border-slate-800"
                                 }`}
                               >
-                                {/* Collapsible league header inside the same
-                                    box. The headline order keeps no header at
-                                    all — one box, one flat list, each row
-                                    naming its own league instead. */}
+                                {/* Collapsible league header inside the same box. */}
                                 {leagueName && (
                                 <div
                                   className={`flex items-center justify-between gap-2 select-none ${
@@ -9469,6 +9528,17 @@ export default function App() {
                                                   >
                                                     {localTimeOnly(m.time) || "—"}
                                                   </span>
+                                                  {scanSubTab === "mix555" && (
+                                                    <span
+                                                      className={`rounded px-1 py-0.5 text-[10px] font-semibold leading-none tabular-nums ${
+                                                        isLight
+                                                          ? "bg-slate-200/80 text-slate-600"
+                                                          : "bg-slate-800 text-slate-400"
+                                                      }`}
+                                                    >
+                                                      {m.highTax === false ? "8%" : "5%"}
+                                                    </span>
+                                                  )}
                                                   {isLiveNow ? (
                                                     <span className="inline-flex items-center gap-1 text-[10px] font-bold leading-none text-bad">
                                                       <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
@@ -9541,19 +9611,27 @@ export default function App() {
                                                         {m.awayTeam || "-"}
                                                       </span>
                                                     </div>
-                                                    {/* Same compact badge as the table, at the
-                                                        foot of the two team names. */}
+                                                    {/* Tap-friendly badge: opens the move history dialog on phones. */}
                                                     {scanSubTab === "mix555" &&
                                                       (() => {
                                                         const changeBadge = mix555ChangeBadge(m);
                                                         if (!changeBadge) return null;
                                                         return (
-                                                          <span
+                                                          <button
+                                                            type="button"
                                                             title={changeBadge.title}
-                                                            className="block pt-0.5 text-[10px] font-semibold leading-tight tabular-nums text-warn"
+                                                            onClick={() =>
+                                                              setMix555MoveTarget({
+                                                                id: String(m.mix555Id ?? ""),
+                                                                homeTeam: m.homeTeam || "—",
+                                                                awayTeam: m.awayTeam || "—",
+                                                                league: m.league || "",
+                                                              })
+                                                            }
+                                                            className="mt-0.5 inline-flex items-center rounded px-1.5 py-0.5 -ml-1.5 text-[10px] font-semibold leading-tight tabular-nums text-warn active:bg-amber-500/15 hover:bg-amber-500/10 transition"
                                                           >
                                                             {changeBadge.text}
-                                                          </span>
+                                                          </button>
                                                         );
                                                       })()}
                                                   </div>
@@ -9683,7 +9761,7 @@ export default function App() {
                             ? "ပြင်မည်"
                             : "Edit"
                         }
-                        className={`xl:hidden fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] md:bottom-5 right-4 md:right-5 z-30 inline-flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition active:scale-95 ${
+                        className={`xl:hidden fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-5 right-4 md:right-5 z-30 inline-flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition active:scale-95 ${
                           isEditMode
                             ? "bg-amber-500 text-slate-950 shadow-amber-500/25"
                             : "bg-fill text-on-fill shadow-black/25"
@@ -11271,12 +11349,13 @@ export default function App() {
                               const addKey = `${teamKey(group.league)}::${teamKey(team.name)}`;
                               const busy = quickAddingKey === addKey;
                               const isExpanded = expandedMissingKey === team.key;
-                              const sourceTag =
-                                team.sources.local && team.sources.online
-                                  ? "L·O"
-                                  : team.sources.local
-                                  ? "L"
-                                  : "O";
+                              const sourceTag = [
+                                team.sources.local ? "L" : "",
+                                team.sources.mix555 ? "M" : "",
+                                team.sources.online ? "O" : "",
+                              ]
+                                .filter(Boolean)
+                                .join("·");
                               return (
                                 <div
                                   key={team.key}
@@ -11447,7 +11526,13 @@ export default function App() {
                                           : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
                                       }`}
                                     >
-                                      <span>{sample.source === "local" ? "Local" : "Online"}</span>
+                                      <span>
+                                        {sample.source === "local"
+                                          ? "Local"
+                                          : sample.source === "mix555"
+                                          ? "555mix"
+                                          : "Online"}
+                                      </span>
                                       <ChevronRight className="w-3 h-3" />
                                     </button>
                                   </li>
@@ -11719,7 +11804,7 @@ export default function App() {
                       isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"
                     }`}
                   >
-                    <div className="flex items-center gap-8.5 flex-wrap">
+                    <div className="flex items-center gap-3 sm:gap-5 flex-wrap">
                       <button
                         type="button"
                         onClick={() => setActiveTeamLeague("")}
@@ -12847,7 +12932,7 @@ export default function App() {
           <span aria-hidden="true" className="liquid-pill-indicator" />
           {[
             { id: "dashboard" as const, icon: LayoutDashboard, label: "Home", badge: 0, badgeTone: "" },
-            { id: "scan" as const, icon: ScanText, label: "Scan", badge: localScanned.length + onlineScanned.length, badgeTone: "bg-fill text-on-fill" },
+            { id: "scan" as const, icon: ScanText, label: "Scan", badge: localScanned.length + mix555Scanned.length + onlineScanned.length, badgeTone: "bg-fill text-on-fill" },
             { id: "compare" as const, icon: Scale, label: "Compare", badge: compareDiffCount, badgeTone: "bg-amber-500 text-slate-950" },
             { id: "liveScores" as const, icon: Radio, label: "Live", badge: 0, badgeTone: "" },
           ].map((item) => {
@@ -13031,6 +13116,105 @@ export default function App() {
           openEditTeamModal(league, team);
         }}
       />
+
+      {mix555MoveTarget && (() => {
+        const changes = mix555History[mix555MoveTarget.id]?.changes ?? [];
+        return (
+          <div
+            role="presentation"
+            onClick={() => setMix555MoveTarget(null)}
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 px-3 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-[2px] sm:p-4"
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={language === "mm" ? "ကြေးရွေ့မှတ်တမ်း" : "Price move history"}
+              onClick={(e) => e.stopPropagation()}
+              className={`flex max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] w-full max-w-md flex-col overflow-hidden rounded-2xl border shadow-xl ${
+                isLight ? "bg-white border-slate-200 text-slate-900" : "bg-slate-900 border-slate-700 text-slate-100"
+              }`}
+            >
+              <div
+                className={`flex shrink-0 items-start justify-between gap-3 border-b px-5 py-4 ${
+                  isLight ? "border-slate-200" : "border-slate-700/80"
+                }`}
+              >
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold leading-snug">
+                    {language === "mm" ? "555mix ကြေးရွေ့မှတ်တမ်း" : "555mix price move history"}
+                  </h3>
+                  <p className={`mt-0.5 text-xs font-medium truncate ${isLight ? "text-slate-700" : "text-slate-300"}`}>
+                    {mix555MoveTarget.homeTeam} <span className="opacity-50">v</span> {mix555MoveTarget.awayTeam}
+                  </p>
+                  {mix555MoveTarget.league && (
+                    <p className={`text-[11px] truncate ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                      {mix555MoveTarget.league}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMix555MoveTarget(null)}
+                  aria-label={language === "mm" ? "ပိတ်ရန်" : "Close"}
+                  className={`shrink-0 rounded-lg p-1.5 transition ${
+                    isLight ? "text-slate-500 hover:bg-slate-100" : "text-slate-400 hover:bg-slate-800"
+                  }`}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3">
+                {changes.length === 0 ? (
+                  <p className={`py-6 text-center text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                    {language === "mm" ? "ကြေးရွေ့မှတ်တမ်း မရှိသေးပါ။" : "No price moves recorded yet."}
+                  </p>
+                ) : (
+                  <ul className={`divide-y ${isLight ? "divide-slate-100" : "divide-slate-800"}`}>
+                    {changes.map((change, idx) => (
+                      <li key={`${change.at}-${change.kind}-${idx}`} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                              isLight ? "bg-slate-100 text-slate-700" : "bg-slate-800 text-slate-200"
+                            }`}
+                          >
+                            {change.kind === "body" ? "Body" : "Goal"}
+                          </span>
+                          <span className="truncate font-mono tabular-nums">
+                            <span className="opacity-60 line-through">{change.from || "—"}</span>
+                            <span className="mx-1.5 opacity-40">→</span>
+                            <span className="font-bold text-bad">{change.to || "—"}</span>
+                          </span>
+                        </div>
+                        <span className={`shrink-0 font-mono text-[11px] tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                          {formatMix555ClockFromMs(change.at)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div
+                className={`flex shrink-0 justify-end border-t px-5 py-3 ${
+                  isLight ? "border-slate-200 bg-slate-50/70" : "border-slate-700/80 bg-slate-900/95"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setMix555MoveTarget(null)}
+                  className={`inline-flex h-9 items-center rounded-btn border px-4 text-xs font-semibold transition ${
+                    isLight
+                      ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                      : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
+                  }`}
+                >
+                  {language === "mm" ? "ပိတ်မည်" : "Close"}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
     </>
   );
