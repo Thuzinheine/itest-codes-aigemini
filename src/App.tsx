@@ -1822,6 +1822,7 @@ export default function App() {
   /** Local clock of the last successful poll, for the tab's "updated" line. */
   const [mix555UpdatedAt, setMix555UpdatedAt] = useState<number | null>(null);
   const [mix555SyncSource, setMix555SyncSource] = useState<"cloud" | "direct" | null>(null);
+  const [mix555SyncNote, setMix555SyncNote] = useState<string | null>(null);
   /** Fixture whose 555mix price-move history modal is currently open (tap-friendly on touch devices). */
   const [mix555MoveTarget, setMix555MoveTarget] = useState<{
     id: string;
@@ -1953,6 +1954,7 @@ export default function App() {
       let rawMatches: Mix555Payload["matches"] = undefined;
       let nextHistory: Mix555History | null = null;
       let source: "cloud" | "direct" = "direct";
+      let syncNote: string | null = null;
       let updatedAt = now;
 
       // Prefer the shared Cloudflare Worker + D1 snapshot so all devices share
@@ -1970,11 +1972,20 @@ export default function App() {
               nextHistory = snap.history && typeof snap.history === "object" ? snap.history : {};
               updatedAt = Number.isFinite(snap.updatedAt) && snap.updatedAt > 0 ? snap.updatedAt : now;
               source = "cloud";
+            } else {
+              syncNote = "Cloud snapshot returned 0 matches";
             }
+          } else {
+            syncNote = `Cloud HTTP ${syncRes.status}`;
           }
-        } catch {
-          // Fall back silently to direct browser fetch when the worker is unreachable.
+        } catch (syncErr) {
+          syncNote = `Cloud unreachable (${syncErr instanceof Error ? syncErr.message : String(syncErr)})`;
         }
+        if (source !== "cloud" && syncNote) {
+          console.warn("[mix555] Falling back to direct feed:", syncNote);
+        }
+      } else {
+        syncNote = "VITE_MIX555_SYNC_URL is not set in this build";
       }
 
       if (!rawMatches) {
@@ -2046,6 +2057,7 @@ export default function App() {
       scheduleLocalStorageWrite("odds_mix555_history", JSON.stringify(persistedHistory));
       setMix555UpdatedAt(updatedAt);
       setMix555SyncSource(source);
+      setMix555SyncNote(source === "cloud" ? null : syncNote);
       setMix555Error(null);
     } catch (err) {
       // The endpoint is undocumented. A failure is reported in its own tab and
@@ -5778,15 +5790,23 @@ export default function App() {
             </span>
           </button>
           <span
+            title={mix555SyncNote || undefined}
             className={`min-w-0 truncate text-[11px] tabular-nums ${
               isLight ? "text-slate-500" : "text-slate-400"
             }`}
           >
-            {mix555UpdatedAt
-              ? `${language === "mm" ? "ရယူချိန်" : "Updated"} ${formatMix555ClockFromMs(mix555UpdatedAt)}${
-                  mix555SyncSource === "cloud" ? " · Cloud" : ""
-                }`
-              : "60s auto"}
+            {mix555UpdatedAt ? (
+              <>
+                {language === "mm" ? "ရယူချိန်" : "Updated"} {formatMix555ClockFromMs(mix555UpdatedAt)}
+                {mix555SyncSource === "cloud" ? (
+                  <span className="ml-1 font-semibold text-good">· Cloud</span>
+                ) : mix555SyncSource === "direct" ? (
+                  <span className="ml-1 opacity-75">· Direct</span>
+                ) : null}
+              </>
+            ) : (
+              "60s auto"
+            )}
           </span>
         </div>
 
