@@ -5638,6 +5638,100 @@ export default function App() {
   const isLight = theme === "light";
 
   /**
+   * The 555mix pull button, its "last pulled" line and the order switch.
+   *
+   * Phone/tablet and desktop are two separate headers, but they must show the
+   * *same* controls — the first version of the switch lived only in the phone
+   * block, so on a desktop the 555mix tab looked like it had no filter at all.
+   * One block, rendered in both places, keeps them from drifting apart again.
+   */
+  const mix555PullBlock = (
+    <div
+      className={`rounded-xl border px-3 py-2.5 space-y-1.5 ${
+        isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-800"
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => void pullMix555()}
+          disabled={mix555Loading}
+          className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed ${
+            isLight
+              ? "bg-amber-100 text-warn hover:bg-amber-200"
+              : "bg-warn-fill/20 text-warn border border-amber-500/30 hover:bg-warn-fill/30"
+          }`}
+        >
+          <RefreshCw className={`w-4 h-4 shrink-0 ${mix555Loading ? "animate-spin" : ""}`} />
+          <span>
+            {mix555Loading
+              ? language === "mm"
+                ? "ဆွဲယူနေသည်…"
+                : "Fetching…"
+              : language === "mm"
+              ? "555mix မှ ဆွဲယူ"
+              : "Pull from 555mix"}
+          </span>
+        </button>
+        <span className={`text-[11px] tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+          {mix555UpdatedAt
+            ? language === "mm"
+              ? `နောက်ဆုံး ရယူ ${formatMix555ClockFromMs(mix555UpdatedAt)}`
+              : `Updated ${formatMix555ClockFromMs(mix555UpdatedAt)}`
+            : language === "mm"
+            ? "၆၀ စက္ကန့်တစ်ခါ အလိုအလျောက် ရယူမည်"
+            : "Auto-refreshes every 60s"}
+        </span>
+        {/* Order switch. Chronological is the feed's own order; headline lifts
+            the big competitions to the top. It only re-sorts what is already
+            on screen. */}
+        <div
+          role="group"
+          aria-label={language === "mm" ? "အစီအစဉ်" : "Order"}
+          className={`flex w-full items-center gap-1 rounded-lg p-0.5 sm:w-auto ${
+            isLight ? "bg-slate-100" : "bg-slate-800/70"
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => changeMix555Order("time")}
+            aria-pressed={mix555Order === "time"}
+            className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-md px-2 text-[11px] font-semibold transition sm:flex-none ${
+              mix555Order === "time"
+                ? "bg-warn-fill text-on-warn-fill shadow-sm"
+                : isLight
+                ? "text-slate-600 hover:bg-white"
+                : "text-slate-300 hover:bg-slate-700"
+            }`}
+          >
+            <Clock3 className="h-3.5 w-3.5 shrink-0" />
+            <span>{language === "mm" ? "အချိန်အရ" : "By time"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => changeMix555Order("headline")}
+            aria-pressed={mix555Order === "headline"}
+            className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-md px-2 text-[11px] font-semibold transition sm:flex-none ${
+              mix555Order === "headline"
+                ? "bg-warn-fill text-on-warn-fill shadow-sm"
+                : isLight
+                ? "text-slate-600 hover:bg-white"
+                : "text-slate-300 hover:bg-slate-700"
+            }`}
+          >
+            <Trophy className="h-3.5 w-3.5 shrink-0" />
+            <span>{language === "mm" ? "လိဂ်အကြီး အရင်" : "Big leagues"}</span>
+          </button>
+        </div>
+      </div>
+      {mix555Error && (
+        <p className={`text-[11px] leading-tight ${isLight ? "text-bad" : "text-bad"}`}>{mix555Error}</p>
+      )}
+    </div>
+  );
+
+
+  /**
    * Paint the browser chrome to match the app.
    *
    * iOS colours the status bar from the page background and the `theme-color`
@@ -5770,24 +5864,16 @@ export default function App() {
   /**
    * How the scan list is split into boxes.
    *
-   * Every column groups rows under their league header. The 555mix column can
-   * also be read as one flat list ("လိဂ်အကြီး အရင်"), and that mode must not
-   * keep the header rows at all — the whole point is that the big competitions
-   * lift to the top *across* leagues. So the flat case returns a single unnamed
-   * group holding the already-sorted list, and the render paths skip the header
-   * when the key is empty.
+   * Every column groups rows under their league header, including the 555mix
+   * column in both orders. "လိဂ်အကြီး အရင်" changes which leagues come first —
+   * the list itself is already sorted by tier before it reaches here, so the
+   * headers simply appear in that order — never how the rows are drawn.
    *
-   * Indexes are the positions in `currentScannedList` either way, so editing,
-   * arrow-picking and CSV export keep hitting the row they point at.
+   * Indexes are the positions in `currentScannedList`, so editing, arrow-picking
+   * and CSV export keep hitting the row they point at.
    */
-  const scanLeagueGroups = (matches: ScannedMatch[]) => {
-    if (scanSubTab === "mix555" && mix555Order === "headline") {
-      return [["", matches.map((match, globalIndex) => ({ match, globalIndex }))]] as Array<
-        [string, Array<{ match: ScannedMatch; globalIndex: number }>]
-      >;
-    }
-    return Object.entries(groupByDefaultLeague(matches));
-  };
+  const scanLeagueGroups = (matches: ScannedMatch[]) =>
+    Object.entries(groupByDefaultLeague(matches));
 
   /**
    * The Live column is the expensive part of this table: every row is paired
@@ -7713,93 +7799,10 @@ export default function App() {
 
                   {/* 555mix has no screenshot to scan, so its own pull control
                       sits under the toggle and appears on that tab only. A
-                      failed pull reports here and never touches the sheets. */}
-                  {scanSubTab === "mix555" && (
-                    <div
-                      className={`rounded-xl border px-3 py-2.5 space-y-1.5 ${
-                        isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-800"
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => void pullMix555()}
-                          disabled={mix555Loading}
-                          className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed ${
-                            isLight
-                              ? "bg-amber-100 text-warn hover:bg-amber-200"
-                              : "bg-warn-fill/20 text-warn border border-amber-500/30 hover:bg-warn-fill/30"
-                          }`}
-                        >
-                          <RefreshCw className={`w-4 h-4 shrink-0 ${mix555Loading ? "animate-spin" : ""}`} />
-                          <span>
-                            {mix555Loading
-                              ? language === "mm"
-                                ? "ဆွဲယူနေသည်…"
-                                : "Fetching…"
-                              : language === "mm"
-                              ? "555mix မှ ဆွဲယူ"
-                              : "Pull from 555mix"}
-                          </span>
-                        </button>
-                        <span className={`text-[11px] tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                          {mix555UpdatedAt
-                            ? language === "mm"
-                              ? `နောက်ဆုံး ရယူ ${formatMix555ClockFromMs(mix555UpdatedAt)}`
-                              : `Updated ${formatMix555ClockFromMs(mix555UpdatedAt)}`
-                            : language === "mm"
-                            ? "၆၀ စက္ကန့်တစ်ခါ အလိုအလျောက် ရယူမည်"
-                            : "Auto-refreshes every 60s"}
-                        </span>
-                        {/* Order switch. Chronological is the feed's own order;
-                            headline lifts the big competitions to the top. It
-                            only re-sorts what is already on screen. */}
-                        <div
-                          role="group"
-                          aria-label={language === "mm" ? "အစီအစဉ်" : "Order"}
-                          className={`flex w-full items-center gap-1 rounded-lg p-0.5 sm:w-auto ${
-                            isLight ? "bg-slate-100" : "bg-slate-800/70"
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => changeMix555Order("time")}
-                            aria-pressed={mix555Order === "time"}
-                            className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-md px-2 text-[11px] font-semibold transition sm:flex-none ${
-                              mix555Order === "time"
-                                ? "bg-warn-fill text-on-warn-fill shadow-sm"
-                                : isLight
-                                ? "text-slate-600 hover:bg-white"
-                                : "text-slate-300 hover:bg-slate-700"
-                            }`}
-                          >
-                            <Clock3 className="h-3.5 w-3.5 shrink-0" />
-                            <span>{language === "mm" ? "အချိန်အရ" : "By time"}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => changeMix555Order("headline")}
-                            aria-pressed={mix555Order === "headline"}
-                            className={`inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-md px-2 text-[11px] font-semibold transition sm:flex-none ${
-                              mix555Order === "headline"
-                                ? "bg-warn-fill text-on-warn-fill shadow-sm"
-                                : isLight
-                                ? "text-slate-600 hover:bg-white"
-                                : "text-slate-300 hover:bg-slate-700"
-                            }`}
-                          >
-                            <Trophy className="h-3.5 w-3.5 shrink-0" />
-                            <span>{language === "mm" ? "လိဂ်အကြီး အရင်" : "Big leagues"}</span>
-                          </button>
-                        </div>
-                      </div>
-                      {mix555Error && (
-                        <p className={`text-[11px] leading-tight ${isLight ? "text-bad" : "text-bad"}`}>
-                          {mix555Error}
-                        </p>
-                      )}
-                    </div>
-                  )}
+                      failed pull reports here and never touches the sheets.
+                      The block is shared with the desktop header so the two
+                      never drift apart. */}
+                  {scanSubTab === "mix555" && mix555PullBlock}
 
                   {/* Collapsible secondary toolbar so match cards sit above the fold */}
                   {scanToolsOpen && (
@@ -8033,6 +8036,10 @@ export default function App() {
                     </div>
                   </div>
                 </div>
+
+                {/* Same 555mix pull row and order switch as the phone header —
+                    without it the 555mix tab had no controls at all on desktop. */}
+                {scanSubTab === "mix555" && <div className="hidden xl:block">{mix555PullBlock}</div>}
 
               </div>
 
@@ -8509,23 +8516,6 @@ export default function App() {
                                           <span className="truncate">{m.homeTeam || "-"}</span>
                                         </span>
                                       )}
-                                      {/* Headline order dropped the league
-                                          header, so each row carries its own
-                                          league name. Not editable here —
-                                          rename still happens in the
-                                          "အချိန်အရ" layout. */}
-                                      {scanSubTab === "mix555" &&
-                                        mix555Order === "headline" &&
-                                        m.league && (
-                                          <span
-                                            className={`block mt-0.5 text-[10px] leading-tight truncate ${
-                                              isLight ? "text-slate-500" : "text-slate-400"
-                                            }`}
-                                            title={m.league}
-                                          >
-                                            {m.league}
-                                          </span>
-                                        )}
                                       {m.nameCheck === "diff" && m.nameAltHome && (
                                         <span
                                           className="block mt-0.5 text-[10px] leading-tight text-warn/90"
@@ -9518,24 +9508,6 @@ export default function App() {
                                                         {m.homeTeam || "-"}
                                                       </span>
                                                     </div>
-                                                    {/* Flat mode has no league
-                                                        header, so the league
-                                                        rides under the home
-                                                        side. Not editable
-                                                        here — rename happens
-                                                        in the "အချိန်အရ" list. */}
-                                                    {scanSubTab === "mix555" &&
-                                                      mix555Order === "headline" &&
-                                                      m.league && (
-                                                        <p
-                                                          className={`pl-4 text-[10px] leading-tight truncate ${
-                                                            isLight ? "text-slate-500" : "text-slate-400"
-                                                          }`}
-                                                          title={m.league}
-                                                        >
-                                                          {m.league}
-                                                        </p>
-                                                      )}
                                                     <div className="flex items-baseline gap-1">
                                                       <span
                                                         title={isSet(m.awayHasArrow) ? "ကြေးရှိသော အပေါ်အသင်း" : undefined}
