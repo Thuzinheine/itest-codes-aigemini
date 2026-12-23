@@ -8832,21 +8832,23 @@ export default function App() {
                                           const changeBadge = mix555ChangeBadge(m);
                                           if (!changeBadge) return null;
                                           return (
-                                            <button
-                                              type="button"
-                                              title={changeBadge.title}
-                                              onClick={() =>
-                                                setMix555MoveTarget({
-                                                  id: String(m.mix555Id ?? ""),
-                                                  homeTeam: m.homeTeam || "—",
-                                                  awayTeam: m.awayTeam || "—",
-                                                  league: m.league || "",
-                                                })
-                                              }
-                                              className="mt-0.5 inline-flex items-center gap-1 rounded px-1 py-0.5 -ml-1 text-[10px] font-semibold leading-tight tabular-nums text-warn hover:bg-amber-500/10 transition"
-                                            >
-                                              {changeBadge.text}
-                                            </button>
+                                            <div className="mt-0.5">
+                                              <button
+                                                type="button"
+                                                title={changeBadge.title}
+                                                onClick={() =>
+                                                  setMix555MoveTarget({
+                                                    id: String(m.mix555Id ?? ""),
+                                                    homeTeam: m.homeTeam || "—",
+                                                    awayTeam: m.awayTeam || "—",
+                                                    league: m.league || "",
+                                                  })
+                                                }
+                                                className="inline-flex items-center gap-1 rounded px-1 py-0.5 -ml-1 text-[10px] font-semibold leading-tight tabular-nums text-warn hover:bg-amber-500/10 transition"
+                                              >
+                                                {changeBadge.text}
+                                              </button>
+                                            </div>
                                           );
                                         })()}
                                       {m.nameCheck === "diff" && m.nameAltAway && (
