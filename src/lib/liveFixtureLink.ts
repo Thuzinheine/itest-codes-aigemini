@@ -18,8 +18,11 @@ import { myanmarSimilarity } from "../../lib/myanmar-ocr-fix.ts";
 
 export interface ScannedFixtureLike {
   league?: string;
+  leagueEn?: string;
   homeTeam?: string;
+  homeTeamEn?: string;
   awayTeam?: string;
+  awayTeamEn?: string;
 }
 
 export interface LiveTeamLike {
@@ -624,13 +627,40 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
     return resolved;
   };
 
+  const resolveSide = (burmese?: string, english?: string): TeamNameIndex | undefined => {
+    const byPrimary = nameIndex.get(liveNameKey(burmese));
+    if (byPrimary) return byPrimary;
+    const en = String(english ?? "").trim();
+    if (!en) return undefined;
+    const byEn = nameIndex.get(liveNameKey(en));
+    if (byEn) return byEn;
+    // Synthetic entry from a bilingual feed (e.g. 555mix API `engName`).
+    // Keep `league` empty so a minor wording mismatch between feeds never
+    // vetoes an exact English club pairing.
+    return {
+      burmese: String(burmese ?? en).trim() || en,
+      english: [en],
+      spellings: burmese ? [burmese] : [],
+      league: "",
+    };
+  };
+
+  const resolveRowLeagueBest = (row: ScannedFixtureLike) => {
+    const primary = resolveLeagueOnce(row.league);
+    if (primary.confident || !row.leagueEn) return primary;
+    const secondary = resolveLeagueOnce(row.leagueEn);
+    if (secondary.confident) return secondary;
+    if (secondary.signature && !primary.signature) return secondary;
+    return primary;
+  };
+
   const hits = new Map<number, LiveFixtureHit<T>>();
   const unresolved: number[] = [];
   const reasons: Map<number, "registry" | "no-fixture" | "ambiguous" | "duplicate"> = new Map();
 
   rows.forEach((row, index) => {
-    const home = nameIndex.get(liveNameKey(row.homeTeam));
-    const away = nameIndex.get(liveNameKey(row.awayTeam));
+    const home = resolveSide(row.homeTeam, row.homeTeamEn);
+    const away = resolveSide(row.awayTeam, row.awayTeamEn);
     if (!home || !away) {
       unresolved.push(index);
       reasons.set(index, "registry");
@@ -650,7 +680,7 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
     // "အော်တလံ စီးရီးအေ" (Italy) looks nothing like its true name to a string
     // compare while the two clubs are unambiguous. A guess also earns no bonus:
     // it must not be the reason a near-tie is decided in favour of one fixture.
-    const resolved = resolveLeagueOnce(row.league);
+    const resolved = resolveRowLeagueBest(row);
     const rowLeague = resolved.signature;
 
     let best: { fixture: T; score: number } | null = null;
@@ -742,15 +772,15 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
    */
   rows.forEach((row, index) => {
     if (reasons.get(index) !== "registry") return;
-    const home = nameIndex.get(liveNameKey(row.homeTeam));
-    const away = nameIndex.get(liveNameKey(row.awayTeam));
+    const home = resolveSide(row.homeTeam, row.homeTeamEn);
+    const away = resolveSide(row.awayTeam, row.awayTeamEn);
     // Both unknown means nothing to anchor on, and both known means the exact
     // pass already had its chance.
     if (!!home === !!away) return;
 
     const known = home ?? away;
     if (!known) return;
-    const rowLeague = resolveLeagueOnce(row.league).signature;
+    const rowLeague = resolveRowLeagueBest(row).signature;
     /**
      * The anchor only has to *contain* the known club, so only the fixtures
      * carrying one of its registry spellings can qualify — the day's other

@@ -64,6 +64,7 @@ export interface Mix555Row extends ScannedMatchRow {
   mix555Id: number;
   homeTeamEn: string;
   awayTeamEn: string;
+  leagueEn: string;
   /** `highTax` = ပွဲကြီး (5%), otherwise ပွဲသေး (8%). */
   highTax: boolean;
   startTime: string;
@@ -124,6 +125,7 @@ export function adaptMix555Match(match: Mix555Match): Mix555Row {
     // match itself, so it is read first and the team's own league is kept as a
     // last resort for a payload that omits it.
     league: String(match.league?.name ?? match.home?.league?.name ?? "").trim(),
+    leagueEn: String(match.league?.engName ?? match.home?.league?.engName ?? "").trim(),
     time: formatMix555Clock(match.startTime),
     homeTeam: String(match.home?.name ?? "").trim(),
     awayTeam: String(match.away?.name ?? "").trim(),
@@ -543,4 +545,316 @@ export function orderMix555Rows<T extends Partial<ScannedMatchRow>>(
     return a.index - b.index;
   });
   return decorated.map((entry) => entry.row);
+}
+
+/* -------------------------------------------------------------------------- *
+ * 555mix API League / Team Catalog
+ *
+ * 555mix sends both Burmese (`name`) and English (`engName`) names on every
+ * match. Collecting them into a separate catalog lets the Team Names page keep
+ * the OCR/Local registry untouched while automatically discovering new leagues
+ * and clubs arriving from 555mix each day.
+ * -------------------------------------------------------------------------- */
+
+export interface Mix555CatalogTeam {
+  /** Canonical Burmese name (or English fallback if Burmese is empty). */
+  name: string;
+  /** English name from 555mix API (`engName`). */
+  engName: string;
+  /** Extra spelling variants seen across polls/dates (excluding name/engName). */
+  aliases: string[];
+  firstSeenAt: number;
+  lastSeenAt: number;
+  matchCount: number;
+}
+
+export interface Mix555CatalogLeague {
+  /** Canonical league name (`match.league.name`). */
+  league: string;
+  /** English league name (`match.league.engName`). */
+  engName: string;
+  aliases: string[];
+  firstSeenAt: number;
+  lastSeenAt: number;
+  teams: Mix555CatalogTeam[];
+}
+
+export interface Mix555CatalogPayload {
+  updatedAt: number;
+  totalMatchesScanned: number;
+  leagues: Mix555CatalogLeague[];
+}
+
+export interface Mix555CatalogSourceEntry {
+  raw: Mix555Match;
+  firstSeenAt?: number;
+  lastSeenAt?: number;
+}
+
+/** User-added custom aliases for 555mix teams, keyed by `mix555TeamAliasKey`. */
+export type Mix555CustomAliasMap = Record<string, string[]>;
+
+function normalizeCatalogKey(value: string): string {
+  return String(value ?? "")
+    .normalize("NFKC")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+/** Stable lookup key for attaching user-added aliases to a 555mix catalog team. */
+export function mix555TeamAliasKey(league: string, name: string, engName = ""): string {
+  const leagueKey = normalizeCatalogKey(league);
+  const teamKey = normalizeCatalogKey(engName || name);
+  return `${leagueKey}::${teamKey}`;
+}
+
+function pushUniqueAlias(list: string[], candidate: string, excludeKeys: Set<string>): void {
+  const clean = String(candidate ?? "").trim();
+  if (!clean) return;
+  const key = normalizeCatalogKey(clean);
+  if (!key || excludeKeys.has(key)) return;
+  if (list.some((item) => normalizeCatalogKey(item) === key)) return;
+  list.push(clean);
+}
+
+/**
+ * Aggregates raw 555mix match rows (e.g. from Cloudflare D1 `mix555_matches`)
+ * into a deduplicated, bilingual league → team catalog.
+ */
+export function buildMix555Catalog(
+  entries: Mix555CatalogSourceEntry[],
+  updatedAtMs: number = Date.now()
+): Mix555CatalogPayload {
+  type TeamAcc = {
+    name: string;
+    engName: string;
+    aliases: string[];
+    firstSeenAt: number;
+    lastSeenAt: number;
+    matchCount: number;
+  };
+  type LeagueAcc = {
+    league: string;
+    engName: string;
+    aliases: string[];
+    firstSeenAt: number;
+    lastSeenAt: number;
+    teams: Map<string, TeamAcc>;
+  };
+
+  const leagueMap = new Map<string, LeagueAcc>();
+  let scanned = 0;
+
+  for (const entry of entries ?? []) {
+    const match = entry?.raw;
+    if (!match || typeof match !== "object") continue;
+    const rawLeague = String(match.league?.name ?? match.home?.league?.name ?? "").trim();
+    const rawLeagueEn = String(match.league?.engName ?? match.home?.league?.engName ?? "").trim();
+    const leagueLabel = rawLeague || rawLeagueEn;
+    if (!leagueLabel) continue;
+
+    const leagueKey = normalizeCatalogKey(rawLeagueEn || rawLeague);
+    const seenFirst =
+      Number.isFinite(entry.firstSeenAt) && Number(entry.firstSeenAt) > 0
+        ? Number(entry.firstSeenAt)
+        : updatedAtMs;
+    const seenLast =
+      Number.isFinite(entry.lastSeenAt) && Number(entry.lastSeenAt) > 0
+        ? Number(entry.lastSeenAt)
+        : seenFirst;
+
+    let leagueAcc = leagueMap.get(leagueKey);
+    if (!leagueAcc) {
+      leagueAcc = {
+        league: leagueLabel,
+        engName: rawLeagueEn,
+        aliases: [],
+        firstSeenAt: seenFirst,
+        lastSeenAt: seenLast,
+        teams: new Map(),
+      };
+      leagueMap.set(leagueKey, leagueAcc);
+    } else {
+      leagueAcc.firstSeenAt = Math.min(leagueAcc.firstSeenAt, seenFirst);
+      leagueAcc.lastSeenAt = Math.max(leagueAcc.lastSeenAt, seenLast);
+      if (!leagueAcc.engName && rawLeagueEn) leagueAcc.engName = rawLeagueEn;
+      const excl = new Set([normalizeCatalogKey(leagueAcc.league), normalizeCatalogKey(leagueAcc.engName)]);
+      pushUniqueAlias(leagueAcc.aliases, rawLeague, excl);
+      pushUniqueAlias(leagueAcc.aliases, rawLeagueEn, excl);
+    }
+
+    const sides = [match.home, match.away];
+    let addedSide = false;
+    for (const side of sides) {
+      const mmName = String(side?.name ?? "").trim();
+      const enName = String(side?.engName ?? "").trim();
+      const primary = mmName || enName;
+      if (!primary) continue;
+      addedSide = true;
+
+      const teamKey = normalizeCatalogKey(enName || mmName);
+      const existing = leagueAcc.teams.get(teamKey);
+      if (!existing) {
+        leagueAcc.teams.set(teamKey, {
+          name: primary,
+          engName: enName,
+          aliases: [],
+          firstSeenAt: seenFirst,
+          lastSeenAt: seenLast,
+          matchCount: 1,
+        });
+      } else {
+        existing.firstSeenAt = Math.min(existing.firstSeenAt, seenFirst);
+        existing.lastSeenAt = Math.max(existing.lastSeenAt, seenLast);
+        existing.matchCount += 1;
+        if (!existing.engName && enName) existing.engName = enName;
+        if (existing.name === existing.engName && mmName && mmName !== enName) {
+          const oldName = existing.name;
+          existing.name = mmName;
+          const excl = new Set([normalizeCatalogKey(existing.name), normalizeCatalogKey(existing.engName)]);
+          pushUniqueAlias(existing.aliases, oldName, excl);
+        }
+        const excl = new Set([normalizeCatalogKey(existing.name), normalizeCatalogKey(existing.engName)]);
+        pushUniqueAlias(existing.aliases, mmName, excl);
+        pushUniqueAlias(existing.aliases, enName, excl);
+      }
+    }
+    if (addedSide) scanned += 1;
+  }
+
+  const leagues: Mix555CatalogLeague[] = Array.from(leagueMap.values())
+    .map((l) => ({
+      league: l.league,
+      engName: l.engName,
+      aliases: l.aliases,
+      firstSeenAt: l.firstSeenAt,
+      lastSeenAt: l.lastSeenAt,
+      teams: Array.from(l.teams.values()).sort((a, b) =>
+        (a.engName || a.name).localeCompare(b.engName || b.name)
+      ),
+    }))
+    .sort((a, b) => {
+      const tierDiff = mix555LeagueTier(a.engName || a.league) - mix555LeagueTier(b.engName || b.league);
+      if (tierDiff !== 0) return tierDiff;
+      return (a.engName || a.league).localeCompare(b.engName || b.league);
+    });
+
+  return {
+    updatedAt: updatedAtMs,
+    totalMatchesScanned: scanned,
+    leagues,
+  };
+}
+
+/**
+ * Merges two 555mix catalogs (e.g. D1 cloud catalog + live browser rows)
+ * without duplicating leagues or clubs.
+ */
+export function mergeMix555Catalogs(
+  base: Mix555CatalogLeague[],
+  extra: Mix555CatalogLeague[]
+): Mix555CatalogLeague[] {
+  const leagueMap = new Map<string, Mix555CatalogLeague>();
+  const mergeLeague = (incoming: Mix555CatalogLeague, isExtra: boolean) => {
+    const key = normalizeCatalogKey(incoming.engName || incoming.league);
+    if (!key) return;
+    let target = leagueMap.get(key);
+    if (!target) {
+      target = {
+        league: incoming.league,
+        engName: incoming.engName,
+        aliases: [...(incoming.aliases ?? [])],
+        firstSeenAt: incoming.firstSeenAt || 0,
+        lastSeenAt: incoming.lastSeenAt || 0,
+        teams: incoming.teams.map((t) => ({ ...t, aliases: [...(t.aliases ?? [])] })),
+      };
+      leagueMap.set(key, target);
+      return;
+    }
+    if (incoming.firstSeenAt > 0) {
+      target.firstSeenAt =
+        target.firstSeenAt > 0 ? Math.min(target.firstSeenAt, incoming.firstSeenAt) : incoming.firstSeenAt;
+    }
+    target.lastSeenAt = Math.max(target.lastSeenAt, incoming.lastSeenAt || 0);
+    if (!target.engName && incoming.engName) target.engName = incoming.engName;
+    const leagueExcl = new Set([normalizeCatalogKey(target.league), normalizeCatalogKey(target.engName)]);
+    pushUniqueAlias(target.aliases, incoming.league, leagueExcl);
+    pushUniqueAlias(target.aliases, incoming.engName, leagueExcl);
+    for (const a of incoming.aliases ?? []) pushUniqueAlias(target.aliases, a, leagueExcl);
+
+    const teamMap = new Map<string, Mix555CatalogTeam>();
+    for (const t of target.teams) teamMap.set(normalizeCatalogKey(t.engName || t.name), t);
+    for (const t of incoming.teams ?? []) {
+      const tk = normalizeCatalogKey(t.engName || t.name);
+      if (!tk) continue;
+      const existing = teamMap.get(tk);
+      if (!existing) {
+        teamMap.set(tk, { ...t, aliases: [...(t.aliases ?? [])] });
+      } else {
+        if (t.firstSeenAt > 0) {
+          existing.firstSeenAt =
+            existing.firstSeenAt > 0 ? Math.min(existing.firstSeenAt, t.firstSeenAt) : t.firstSeenAt;
+        }
+        existing.lastSeenAt = Math.max(existing.lastSeenAt, t.lastSeenAt || 0);
+        if (!isExtra) existing.matchCount = Math.max(existing.matchCount, t.matchCount || 0);
+        if (!existing.engName && t.engName) existing.engName = t.engName;
+        const excl = new Set([normalizeCatalogKey(existing.name), normalizeCatalogKey(existing.engName)]);
+        pushUniqueAlias(existing.aliases, t.name, excl);
+        pushUniqueAlias(existing.aliases, t.engName, excl);
+        for (const a of t.aliases ?? []) pushUniqueAlias(existing.aliases, a, excl);
+      }
+    }
+    target.teams = Array.from(teamMap.values()).sort((a, b) =>
+      (a.engName || a.name).localeCompare(b.engName || b.name)
+    );
+  };
+
+  for (const l of base ?? []) mergeLeague(l, false);
+  for (const l of extra ?? []) mergeLeague(l, true);
+
+  return Array.from(leagueMap.values()).sort((a, b) => {
+    const tierDiff = mix555LeagueTier(a.engName || a.league) - mix555LeagueTier(b.engName || b.league);
+    if (tierDiff !== 0) return tierDiff;
+    return (a.engName || a.league).localeCompare(b.engName || b.league);
+  });
+}
+
+/**
+ * Converts the 555mix catalog (plus user-added aliases) into the standard
+ * `league -> teams` registry shape consumed by `linkScannedFixtures`.
+ */
+export function mix555CatalogToRegistry(
+  leagues: Mix555CatalogLeague[],
+  customAliases: Mix555CustomAliasMap = {}
+): Array<{
+  league: string;
+  leagueAliases: string[];
+  teams: Array<{ name: string; aliases: string[] }>;
+}> {
+  return (leagues ?? []).map((l) => {
+    const leagueExcl = new Set([normalizeCatalogKey(l.league)]);
+    const leagueAliases: string[] = [];
+    if (l.engName) pushUniqueAlias(leagueAliases, l.engName, leagueExcl);
+    for (const a of l.aliases ?? []) pushUniqueAlias(leagueAliases, a, leagueExcl);
+
+    const teams = (l.teams ?? []).map((t) => {
+      const excl = new Set([normalizeCatalogKey(t.name)]);
+      const aliases: string[] = [];
+      if (t.engName) pushUniqueAlias(aliases, t.engName, excl);
+      for (const a of t.aliases ?? []) pushUniqueAlias(aliases, a, excl);
+      const custom =
+        customAliases[mix555TeamAliasKey(l.league, t.name, t.engName)] ??
+        customAliases[mix555TeamAliasKey(l.engName || l.league, t.name, t.engName)] ??
+        [];
+      for (const a of custom) pushUniqueAlias(aliases, a, excl);
+      return { name: t.name, aliases };
+    });
+
+    return {
+      league: l.league,
+      leagueAliases,
+      teams,
+    };
+  });
 }

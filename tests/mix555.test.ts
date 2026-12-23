@@ -7,11 +7,15 @@ import {
   adaptMix555Match,
   adaptMix555Matches,
   applyMix555Poll,
+  buildMix555Catalog,
   formatMix555Clock,
   formatMix555Line,
   isMix555Order,
+  mergeMix555Catalogs,
+  mix555CatalogToRegistry,
   mix555LeagueTier,
   mix555Signature,
+  mix555TeamAliasKey,
   normalizeMix555League,
   normalizeMix555SyncBase,
   orderMix555Rows,
@@ -552,5 +556,85 @@ describe("orderMix555Rows", () => {
       ordered.map((entry) => entry.mix555Id).sort((a, b) => (a ?? 0) - (b ?? 0)),
       [1, 2, 3, 4]
     );
+  });
+});
+
+describe("555mix bilingual catalog", () => {
+  it("keeps leagueEn on adapted rows", () => {
+    const out = adaptMix555Match(
+      match({ league: { name: "ဂရိ စူပါလိဂ်", engName: "Greece Super League A" } })
+    );
+    assert.equal(out.league, "ဂရိ စူပါလိဂ်");
+    assert.equal(out.leagueEn, "Greece Super League A");
+  });
+
+  it("deduplicates leagues and teams across matches while tracking earliest firstSeenAt", () => {
+    const catalog = buildMix555Catalog([
+      {
+        raw: match({
+          id: 1,
+          league: { name: "England Premier League", engName: "England Premier League" },
+          home: { name: "အာဆင်နယ်", engName: "Arsenal" },
+          away: { name: "ချဲလ်ဆီး", engName: "Chelsea" },
+        }),
+        firstSeenAt: 2000,
+        lastSeenAt: 3000,
+      },
+      {
+        raw: match({
+          id: 2,
+          league: { name: "England Premier League", engName: "England Premier League" },
+          home: { name: "အာဆင်နယ် FC", engName: "Arsenal" },
+          away: { name: "လီဗာပူး", engName: "Liverpool" },
+        }),
+        firstSeenAt: 1000,
+        lastSeenAt: 4000,
+      },
+    ]);
+
+    assert.equal(catalog.leagues.length, 1);
+    const epl = catalog.leagues[0];
+    assert.equal(epl.teams.length, 3);
+    assert.equal(epl.firstSeenAt, 1000);
+    assert.equal(epl.lastSeenAt, 4000);
+    const arsenal = epl.teams.find((t) => t.engName === "Arsenal");
+    assert.ok(arsenal);
+    assert.equal(arsenal.matchCount, 2);
+    assert.equal(arsenal.firstSeenAt, 1000);
+    assert.deepEqual(arsenal.aliases, ["အာဆင်နယ် FC"]);
+  });
+
+  it("merges cloud and live catalogs without duplicates and converts with custom aliases", () => {
+    const base = buildMix555Catalog([
+      {
+        raw: match({
+          id: 10,
+          league: { name: "Greece Super League A", engName: "Greece Super League A" },
+          home: { name: "အိုလံပီယာကို့", engName: "Olympiakos" },
+          away: { name: "AEKအေသင်", engName: "AEK Athens" },
+        }),
+        firstSeenAt: 1000,
+      },
+    ]).leagues;
+    const extra = buildMix555Catalog([
+      {
+        raw: match({
+          id: 11,
+          league: { name: "Greece Super League A", engName: "Greece Super League A" },
+          home: { name: "အိုလံပီယာကို့", engName: "Olympiakos" },
+          away: { name: "PAOK", engName: "PAOK Thessaloniki" },
+        }),
+        firstSeenAt: 5000,
+      },
+    ]).leagues;
+    const merged = mergeMix555Catalogs(base, extra);
+    assert.equal(merged.length, 1);
+    assert.equal(merged[0].teams.length, 3);
+
+    const aliasKey = mix555TeamAliasKey("Greece Super League A", "အိုလံပီယာကို့", "Olympiakos");
+    const registry = mix555CatalogToRegistry(merged, { [aliasKey]: ["Olympiacos"] });
+    const olympiakos = registry[0].teams.find((t) => t.name === "အိုလံပီယာကို့");
+    assert.ok(olympiakos);
+    assert.deepEqual(olympiakos.aliases, ["Olympiakos", "Olympiacos"]);
   });
 });

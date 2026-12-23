@@ -84,6 +84,7 @@ import {
 import { TeamEditorModal, type TeamEditorDraft } from "./components/TeamEditorModal";
 import { MissingTeamsModal, type MissingTeamReviewRow } from "./components/MissingTeamsModal";
 import { ScanAliasModal } from "./components/ScanAliasModal";
+import { Mix555TeamsPanel } from "./components/Mix555TeamsPanel";
 import { TeamNameField } from "./components/TeamNameField";
 import { buildAliasSaveInput } from "../lib/team-name-suggest";
 import {
@@ -124,12 +125,18 @@ import {
   MIX555_POLL_INTERVAL_MS,
   adaptMix555Matches,
   applyMix555Poll,
+  buildMix555Catalog,
   formatMix555ClockFromMs,
   isMix555Order,
+  mergeMix555Catalogs,
+  mix555CatalogToRegistry,
   normalizeMix555SyncBase,
   orderMix555Rows,
   pruneMix555History,
   summarizeMix555Change,
+  type Mix555CatalogLeague,
+  type Mix555CatalogPayload,
+  type Mix555CustomAliasMap,
   type Mix555History,
   type Mix555Order,
   type Mix555Payload,
@@ -218,6 +225,7 @@ interface ScannedMatch {
   mix555Id?: number;
   homeTeamEn?: string;
   awayTeamEn?: string;
+  leagueEn?: string;
   /** 555mix's tax tier: `true` = ပွဲကြီး (5%), `false` = ပွဲသေး (8%). */
   highTax?: boolean;
   /** Raw ISO kick-off from the feed; `time` holds the formatted clock. */
@@ -430,6 +438,7 @@ function normalizeRows(rows: any): ScannedMatch[] {
     ...(Number.isFinite(r?.mix555Id) ? { mix555Id: Number(r.mix555Id) } : {}),
     ...(r?.homeTeamEn ? { homeTeamEn: String(r.homeTeamEn) } : {}),
     ...(r?.awayTeamEn ? { awayTeamEn: String(r.awayTeamEn) } : {}),
+    ...(r?.leagueEn ? { leagueEn: String(r.leagueEn) } : {}),
     ...(typeof r?.highTax === "boolean" ? { highTax: r.highTax } : {}),
     ...(r?.startTime ? { startTime: String(r.startTime) } : {}),
   }));
@@ -1823,6 +1832,22 @@ export default function App() {
   const [mix555UpdatedAt, setMix555UpdatedAt] = useState<number | null>(null);
   const [mix555SyncSource, setMix555SyncSource] = useState<"cloud" | "direct" | null>(null);
   const [mix555SyncNote, setMix555SyncNote] = useState<string | null>(null);
+  const [teamNamesSubTab, setTeamNamesSubTab] = useState<"local" | "mix555">("local");
+  const [mix555CloudCatalog, setMix555CloudCatalog] = useState<Mix555CatalogLeague[]>([]);
+  const [mix555CatalogSource, setMix555CatalogSource] = useState<"cloud" | "local" | null>(null);
+  const [mix555CatalogUpdatedAt, setMix555CatalogUpdatedAt] = useState<number>(0);
+  const [mix555CatalogLoading, setMix555CatalogLoading] = useState(false);
+  const [mix555CatalogError, setMix555CatalogError] = useState<string | null>(null);
+  const [mix555CustomAliases, setMix555CustomAliases] = useState<Mix555CustomAliasMap>(() => {
+    try {
+      const raw = window.localStorage.getItem("odds_mix555_team_aliases_v1");
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? (parsed as Mix555CustomAliasMap) : {};
+    } catch {
+      return {};
+    }
+  });
   /** Fixture whose 555mix price-move history modal is currently open (tap-friendly on touch devices). */
   const [mix555MoveTarget, setMix555MoveTarget] = useState<{
     id: string;
@@ -2038,6 +2063,9 @@ export default function App() {
         // `prev*` slots are cleared so the saved baseline can re-stamp them.
         return {
           ...existing,
+          homeTeamEn: next.homeTeamEn || existing.homeTeamEn,
+          awayTeamEn: next.awayTeamEn || existing.awayTeamEn,
+          leagueEn: next.leagueEn || existing.leagueEn,
           handicap: next.handicap,
           homeOdds: next.homeOdds,
           awayOdds: next.awayOdds,
@@ -2115,6 +2143,79 @@ export default function App() {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
+
+  const fetchMix555Catalog = async (forceRefresh = false): Promise<void> => {
+    setMix555CatalogLoading(true);
+    setMix555CatalogError(null);
+    try {
+      const url = forceRefresh ? "/api/mix555/teams?refresh=1" : "/api/mix555/teams";
+      const response = await fetch(url, { cache: "no-store" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const payload = (await response.json()) as Mix555CatalogPayload & { ok?: boolean };
+      if (!Array.isArray(payload?.leagues)) throw new Error("Invalid catalog payload");
+      setMix555CloudCatalog(payload.leagues);
+      setMix555CatalogUpdatedAt(Number(payload.updatedAt) || Date.now());
+      setMix555CatalogSource("cloud");
+    } catch {
+      setMix555CatalogSource("local");
+      setMix555CatalogError(
+        language === "mm"
+          ? "Cloudflare D1 မှ 555mix စာရင်း မဆွဲနိုင်သေးပါ — လက်ရှိ 555mix feed ဒေတာဖြင့်သာ ပြထားပါသည်။"
+          : "Could not load the D1 555mix catalog — showing clubs from the current live feed."
+      );
+    } finally {
+      setMix555CatalogLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void fetchMix555Catalog(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const mix555CatalogLeagues = useMemo(() => {
+    const liveEntries = mix555Scanned.map((row) => ({
+      raw: {
+        id: Number(row.mix555Id) || 0,
+        home: { name: row.homeTeam || "", engName: row.homeTeamEn || "" },
+        away: { name: row.awayTeam || "", engName: row.awayTeamEn || "" },
+        league: { name: row.league || "", engName: row.leagueEn || "" },
+      },
+      firstSeenAt: mix555UpdatedAt || Date.now(),
+      lastSeenAt: mix555UpdatedAt || Date.now(),
+    }));
+    const liveCatalog = buildMix555Catalog(liveEntries, mix555UpdatedAt || Date.now()).leagues;
+    return mergeMix555Catalogs(mix555CloudCatalog, liveCatalog);
+  }, [mix555CloudCatalog, mix555Scanned, mix555UpdatedAt]);
+
+  const mix555Registry = useMemo(
+    () => mix555CatalogToRegistry(mix555CatalogLeagues, mix555CustomAliases),
+    [mix555CatalogLeagues, mix555CustomAliases]
+  );
+
+  const addMix555CustomAlias = (aliasKey: string, alias: string) => {
+    const clean = alias.trim();
+    if (!clean) return;
+    setMix555CustomAliases((prev) => {
+      const existing = prev[aliasKey] ?? [];
+      if (existing.some((item) => item.toLowerCase() === clean.toLowerCase())) return prev;
+      const next = { ...prev, [aliasKey]: [...existing, clean] };
+      safeSetLocalStorage("odds_mix555_team_aliases_v1", JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const removeMix555CustomAlias = (aliasKey: string, alias: string) => {
+    setMix555CustomAliases((prev) => {
+      const existing = prev[aliasKey] ?? [];
+      const filtered = existing.filter((item) => item !== alias);
+      const next = { ...prev };
+      if (filtered.length > 0) next[aliasKey] = filtered;
+      else delete next[aliasKey];
+      safeSetLocalStorage("odds_mix555_team_aliases_v1", JSON.stringify(next));
+      return next;
+    });
+  };
 
   /**
    * Switches the 555mix column between chronological and headline order.
@@ -6152,6 +6253,11 @@ export default function App() {
    * registry stay unlinked rather than guessed, and the Today card lists them
    * so a short spelling can be taught once and fix every later sheet.
    */
+  const activeLiveRegistry = useMemo(
+    () => (scanSubTab === "mix555" ? [...mix555Registry, ...leagueTeams] : leagueTeams),
+    [scanSubTab, mix555Registry, leagueTeams]
+  );
+
   const liveHits = useMemo(() => {
     if (!liveDay)
       return {
@@ -6161,11 +6267,11 @@ export default function App() {
       };
     return linkScannedFixtures({
       rows: liveSettledList,
-      registry: leagueTeams,
+      registry: activeLiveRegistry,
       fixtures: liveDay.matches,
       leagues: liveDay.leagues,
     });
-  }, [liveDay, liveSettledList, leagueTeams]);
+  }, [liveDay, liveSettledList, activeLiveRegistry]);
 
   /**
    * A dash in the Live column is honest but silent. When the reader asks it why,
@@ -6277,15 +6383,20 @@ export default function App() {
     if (!liveDay || liveHits.reasons.size === 0) {
       return { missingByRowIndex: byRow, missingRegistryEntries: unique };
     }
-    const index = buildLiveTeamNameIndex(leagueTeams);
+    const index = buildLiveTeamNameIndex(activeLiveRegistry);
     liveSettledList.forEach((row, idx) => {
       if (liveHits.reasons.get(idx) !== "registry") return;
       const league = String(row.league || "").trim();
       const home = String(row.homeTeam || "").trim();
       const away = String(row.awayTeam || "").trim();
       const missing: string[] = [];
-      if (home && !index.has(liveNameKey(home))) missing.push(home);
-      if (away && !index.has(liveNameKey(away)) && liveNameKey(away) !== liveNameKey(home)) {
+      if (home && !index.has(liveNameKey(home)) && !row.homeTeamEn) missing.push(home);
+      if (
+        away &&
+        !index.has(liveNameKey(away)) &&
+        !row.awayTeamEn &&
+        liveNameKey(away) !== liveNameKey(home)
+      ) {
         missing.push(away);
       }
       // Fallback if the linker flagged the row but both names exist in index
@@ -6304,7 +6415,7 @@ export default function App() {
       }
     });
     return { missingByRowIndex: byRow, missingRegistryEntries: unique };
-  }, [liveDay, liveHits, liveSettledList, leagueTeams]);
+  }, [liveDay, liveHits, liveSettledList, activeLiveRegistry]);
 
   const handleResolveMissingTeams = async (
     providerOverride?: "gemini" | "openrouter",
@@ -10680,6 +10791,72 @@ export default function App() {
                 </div>
               </div>
 
+              {/* Separate Local OCR registry from daily auto-collected 555mix API teams */}
+              <div
+                className={`inline-flex flex-wrap items-center gap-1 rounded-xl border p-1 ${
+                  isLight ? "border-slate-200 bg-slate-100" : "border-slate-800 bg-slate-900/70"
+                }`}
+                role="tablist"
+                aria-label={language === "mm" ? "အသင်းနာမည် ရင်းမြစ်" : "Team names source"}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={teamNamesSubTab === "local"}
+                  onClick={() => setTeamNamesSubTab("local")}
+                  className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+                    teamNamesSubTab === "local"
+                      ? "bg-fill text-on-fill shadow-sm"
+                      : isLight
+                      ? "text-slate-600 hover:bg-white/70"
+                      : "text-slate-300 hover:bg-slate-800/80"
+                  }`}
+                >
+                  <span>{language === "mm" ? "Local (Scan / OCR)" : "Local (Scan / OCR)"}</span>
+                  <span className="font-mono text-[11px] opacity-80">{leagueTeams.length}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={teamNamesSubTab === "mix555"}
+                  onClick={() => {
+                    setTeamNamesSubTab("mix555");
+                    if (mix555CloudCatalog.length === 0 && !mix555CatalogLoading) {
+                      void fetchMix555Catalog(false);
+                    }
+                  }}
+                  className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+                    teamNamesSubTab === "mix555"
+                      ? "bg-warn-fill text-on-warn-fill shadow-sm"
+                      : isLight
+                      ? "text-slate-600 hover:bg-white/70"
+                      : "text-slate-300 hover:bg-slate-800/80"
+                  }`}
+                >
+                  <span>{language === "mm" ? "555mix API" : "555mix API"}</span>
+                  <span className="font-mono text-[11px] opacity-80">{mix555CatalogLeagues.length}</span>
+                </button>
+              </div>
+
+              {teamNamesSubTab === "mix555" ? (
+                <Mix555TeamsPanel
+                  leagues={mix555CatalogLeagues}
+                  source={mix555CatalogSource}
+                  updatedAt={mix555CatalogUpdatedAt || mix555UpdatedAt || 0}
+                  loading={mix555CatalogLoading}
+                  error={mix555CatalogError}
+                  customAliases={mix555CustomAliases}
+                  isLight={isLight}
+                  language={language}
+                  viewMode={teamViewMode}
+                  onChangeViewMode={changeTeamView}
+                  onRefresh={() => void fetchMix555Catalog(true)}
+                  onAddAlias={addMix555CustomAlias}
+                  onRemoveAlias={removeMix555CustomAlias}
+                  findLeagueBadgeFile={findLeagueBadgeFile}
+                />
+              ) : (
+                <>
               <section
                 className={`border rounded-2xl p-4 shadow-md space-y-4 ${
                   isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"
@@ -12071,6 +12248,8 @@ export default function App() {
                     )}
                   </div>
                 </div>
+              )}
+                </>
               )}
             </div>
           )}

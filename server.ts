@@ -34,6 +34,8 @@ import { ApiKeyPool, keyFingerprint, parseApiKeyList } from "./lib/api-keys.ts";
 import { AuthTokenError, verifyFirebaseIdToken } from "./lib/firebase-verify.ts";
 import {
   MIX555_MAX_CHANGES_PER_MATCH,
+  buildMix555Catalog,
+  type Mix555CatalogPayload,
   type Mix555History,
   type Mix555Match,
   type Mix555MatchHistory,
@@ -1728,6 +1730,8 @@ export async function createApp(
   // continues writing locked opening odds and moves into D1.
   const MIX555_SNAPSHOT_TTL_MS = 15_000;
   const mix555SnapshotCache = new Map<string, { fetchedAt: number; payload: Mix555SnapshotPayload }>();
+  const MIX555_TEAMS_TTL_MS = 60_000;
+  let mix555TeamsCache: { fetchedAt: number; payload: Mix555CatalogPayload } | null = null;
   const CF_ID_RE = /^[a-f0-9-]{8,64}$/i;
 
   const queryCloudflareD1 = async <T = Record<string, unknown>>(
@@ -1949,6 +1953,71 @@ export async function createApp(
       mix555SnapshotCache.set(cacheKey, { fetchedAt: Date.now(), payload });
       res.setHeader("Cache-Control", "public, max-age=15, s-maxage=15");
       res.json(payload);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to read Cloudflare D1";
+      res.status(502).json({ ok: false, error: message });
+    }
+  }));
+
+  app.get("/api/mix555/teams", liveScoresLimiter, asyncRoute(async (req, res) => {
+    const accountId = String(process.env.CF_ACCOUNT_ID || "").trim();
+    const databaseId = String(process.env.CF_D1_DATABASE_ID || "").trim();
+    const apiToken = String(process.env.CF_API_TOKEN || "").trim();
+    if (!accountId || !databaseId || !apiToken) {
+      res.status(503).json({
+        ok: false,
+        configured: false,
+        error: "CF_ACCOUNT_ID, CF_D1_DATABASE_ID, or CF_API_TOKEN is not set on server.",
+      });
+      return;
+    }
+    if (!CF_ID_RE.test(accountId) || !CF_ID_RE.test(databaseId)) {
+      res.status(500).json({ ok: false, error: "Invalid Cloudflare account/database identifier." });
+      return;
+    }
+
+    const forceRefresh = req.query.refresh === "1";
+    if (!forceRefresh && mix555TeamsCache && Date.now() - mix555TeamsCache.fetchedAt < MIX555_TEAMS_TTL_MS) {
+      res.setHeader("Cache-Control", "public, max-age=60, s-maxage=60");
+      res.json({ ok: true, ...mix555TeamsCache.payload });
+      return;
+    }
+
+    try {
+      const rows = await queryCloudflareD1<{
+        raw_json: string;
+        opening_at: number;
+        last_updated_at: number;
+      }>(
+        accountId,
+        databaseId,
+        apiToken,
+        `SELECT raw_json, opening_at, last_updated_at
+         FROM mix555_matches
+         ORDER BY last_updated_at DESC
+         LIMIT 5000`
+      );
+
+      const entries: Array<{ raw: Mix555Match; firstSeenAt: number; lastSeenAt: number }> = [];
+      let newestAt = 0;
+      for (const row of rows) {
+        if (!row?.raw_json) continue;
+        try {
+          const parsed = JSON.parse(row.raw_json) as Mix555Match;
+          if (!parsed || typeof parsed !== "object") continue;
+          const firstSeenAt = Number(row.opening_at) || 0;
+          const lastSeenAt = Number(row.last_updated_at) || firstSeenAt;
+          if (lastSeenAt > newestAt) newestAt = lastSeenAt;
+          entries.push({ raw: parsed, firstSeenAt, lastSeenAt });
+        } catch {
+          // Skip malformed raw rows rather than failing the whole catalog.
+        }
+      }
+
+      const payload = buildMix555Catalog(entries, newestAt || Date.now());
+      mix555TeamsCache = { fetchedAt: Date.now(), payload };
+      res.setHeader("Cache-Control", "public, max-age=60, s-maxage=60");
+      res.json({ ok: true, ...payload });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to read Cloudflare D1";
       res.status(502).json({ ok: false, error: message });

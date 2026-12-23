@@ -480,4 +480,32 @@ describe("describeLiveFixture", () => {
       winner: null,
     });
   });
+
+  it("links bilingual 555mix rows using homeTeamEn/awayTeamEn even when absent from Local registry", () => {
+    const res = linkScannedFixtures({
+      rows: [
+        {
+          league: "ဂရိ စူပါလိဂ်",
+          leagueEn: "Greece Super League A",
+          homeTeam: "အိုလံပီယာကို့",
+          homeTeamEn: "Olympiakos",
+          awayTeam: "AEKအေသင်",
+          awayTeamEn: "AEK Athens",
+        },
+      ],
+      registry: [],
+      fixtures: [
+        fixture({
+          id: "gr-1",
+          leagueId: "greece-sl",
+          status: "live",
+          home: { name: "Olympiakos", score: 2 },
+          away: { name: "AEK Athens", score: 1 },
+        }),
+      ],
+      leagues: [{ id: "greece-sl", name: "Super League", country: "Greece" }],
+    });
+    assert.equal(res.hits.get(0)?.fixture.id, "gr-1");
+    assert.equal(res.reasons.size, 0);
+  });
 });
