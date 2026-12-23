@@ -1957,11 +1957,15 @@ export default function App() {
       let syncNote: string | null = null;
       let updatedAt = now;
 
-      // Prefer the shared Cloudflare Worker + D1 snapshot so all devices share
-      // the exact same locked opening odds and price-move history.
-      if (MIX555_SYNC_URL) {
+      // Prefer same-origin `/api/mix555/snapshot` (reads Cloudflare D1 directly via REST API,
+      // avoiding *.workers.dev routing issues), then optional external Worker URL.
+      const syncCandidates = [
+        "/api/mix555/snapshot",
+        ...(MIX555_SYNC_URL ? [`${MIX555_SYNC_URL}/api/mix555/snapshot`] : []),
+      ];
+      for (const syncEndpoint of syncCandidates) {
         try {
-          const syncRes = await fetch(`${MIX555_SYNC_URL}/api/mix555/snapshot`, {
+          const syncRes = await fetch(syncEndpoint, {
             cache: "no-store",
             headers: { accept: "application/json" },
           });
@@ -1972,20 +1976,26 @@ export default function App() {
               nextHistory = snap.history && typeof snap.history === "object" ? snap.history : {};
               updatedAt = Number.isFinite(snap.updatedAt) && snap.updatedAt > 0 ? snap.updatedAt : now;
               source = "cloud";
-            } else {
-              syncNote = "Cloud snapshot returned 0 matches";
+              syncNote = null;
+              break;
             }
+            syncNote = "Cloud snapshot returned 0 matches";
           } else {
-            syncNote = `Cloud HTTP ${syncRes.status}`;
+            let serverError = "";
+            try {
+              const errBody = (await syncRes.json()) as { error?: string };
+              if (errBody?.error) serverError = errBody.error;
+            } catch {
+              // ignore non-JSON error bodies
+            }
+            syncNote = serverError || `Cloud HTTP ${syncRes.status}`;
           }
         } catch (syncErr) {
           syncNote = `Cloud unreachable (${syncErr instanceof Error ? syncErr.message : String(syncErr)})`;
         }
-        if (source !== "cloud" && syncNote) {
-          console.warn("[mix555] Falling back to direct feed:", syncNote);
-        }
-      } else {
-        syncNote = "VITE_MIX555_SYNC_URL is not set in this build";
+      }
+      if (source !== "cloud" && syncNote) {
+        console.warn("[mix555] Falling back to direct feed:", syncNote);
       }
 
       if (!rawMatches) {

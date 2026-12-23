@@ -454,7 +454,7 @@ async function readSnapshot(env, requestedCollectionId) {
     history
   };
 }
-var index_default = {
+export default {
   async scheduled(_event, env, ctx) {
     if (!env?.DB) {
       console.error("Missing D1 binding 'DB'. Bind mix555-odds as DB in Worker Settings -> Bindings.");
@@ -551,7 +551,4 @@ var index_default = {
       );
     }
   }
-};
-export {
-  index_default as default
 };

@@ -32,6 +32,13 @@ import {
 } from "./lib/runtime-store.ts";
 import { ApiKeyPool, keyFingerprint, parseApiKeyList } from "./lib/api-keys.ts";
 import { AuthTokenError, verifyFirebaseIdToken } from "./lib/firebase-verify.ts";
+import {
+  MIX555_MAX_CHANGES_PER_MATCH,
+  type Mix555History,
+  type Mix555Match,
+  type Mix555MatchHistory,
+  type Mix555SnapshotPayload,
+} from "./lib/mix555.ts";
 // Free variants, image support and unusable-model detection live in one place
 // so the scan route and the Settings model list cannot drift apart.
 import {
@@ -1715,6 +1722,238 @@ export async function createApp(
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true, sharedStore: Boolean(resolveKvConfig()) });
   });
+
+  // Shared read-only 555mix snapshot backed by Cloudflare D1 REST API.
+  // Bypasses *.workers.dev routing issues while the Worker's 1-minute Cron
+  // continues writing locked opening odds and moves into D1.
+  const MIX555_SNAPSHOT_TTL_MS = 15_000;
+  const mix555SnapshotCache = new Map<string, { fetchedAt: number; payload: Mix555SnapshotPayload }>();
+  const CF_ID_RE = /^[a-f0-9-]{8,64}$/i;
+
+  const queryCloudflareD1 = async <T = Record<string, unknown>>(
+    accountId: string,
+    databaseId: string,
+    apiToken: string,
+    sql: string,
+    params: unknown[] = []
+  ): Promise<T[]> => {
+    const response = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/query`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ sql, params }),
+        signal: AbortSignal.timeout(10_000),
+      }
+    );
+    if (!response.ok) {
+      throw new Error(`D1 HTTP ${response.status}`);
+    }
+    const json = (await response.json()) as {
+      success?: boolean;
+      errors?: Array<{ message?: string }>;
+      result?: Array<{ results?: T[] }>;
+    };
+    if (!json?.success) {
+      const msg = json?.errors?.[0]?.message || "D1 query failed";
+      throw new Error(msg);
+    }
+    return Array.isArray(json.result?.[0]?.results) ? json.result[0].results : [];
+  };
+
+  app.get("/api/mix555/snapshot", liveScoresLimiter, asyncRoute(async (req, res) => {
+    const accountId = String(process.env.CF_ACCOUNT_ID || "").trim();
+    const databaseId = String(process.env.CF_D1_DATABASE_ID || "").trim();
+    const apiToken = String(process.env.CF_API_TOKEN || "").trim();
+    if (!accountId || !databaseId || !apiToken) {
+      res.status(503).json({
+        ok: false,
+        configured: false,
+        error: "CF_ACCOUNT_ID, CF_D1_DATABASE_ID, or CF_API_TOKEN is not set on server.",
+      });
+      return;
+    }
+    if (!CF_ID_RE.test(accountId) || !CF_ID_RE.test(databaseId)) {
+      res.status(500).json({ ok: false, error: "Invalid Cloudflare account/database identifier." });
+      return;
+    }
+
+    const rawId = Number(req.query.collectionId);
+    const requestedId = Number.isFinite(rawId) && rawId > 0 ? Math.trunc(rawId) : null;
+    const cacheKey = requestedId ? String(requestedId) : "latest";
+    const cached = mix555SnapshotCache.get(cacheKey);
+    if (cached && Date.now() - cached.fetchedAt < MIX555_SNAPSHOT_TTL_MS) {
+      res.setHeader("Cache-Control", "public, max-age=15, s-maxage=15");
+      res.json(cached.payload);
+      return;
+    }
+
+    try {
+      let targetId = requestedId;
+      if (!targetId) {
+        const metaRows = await queryCloudflareD1<{ value: string }>(
+          accountId,
+          databaseId,
+          apiToken,
+          "SELECT value FROM mix555_meta WHERE key = ?",
+          ["latest_collection_id"]
+        );
+        const parsed = metaRows[0] ? Number(metaRows[0].value) : NaN;
+        if (Number.isFinite(parsed) && parsed > 0) targetId = Math.trunc(parsed);
+      }
+
+      type D1Slate = {
+        collection_id: number;
+        slate_date: string;
+        last_seen_at: number;
+        last_payload_json: string;
+      };
+      let slates: D1Slate[] = [];
+      if (targetId) {
+        slates = await queryCloudflareD1<D1Slate>(
+          accountId,
+          databaseId,
+          apiToken,
+          `SELECT collection_id, slate_date, last_seen_at, last_payload_json
+           FROM mix555_slates WHERE collection_id = ? LIMIT 1`,
+          [targetId]
+        );
+      }
+      if (slates.length === 0) {
+        slates = await queryCloudflareD1<D1Slate>(
+          accountId,
+          databaseId,
+          apiToken,
+          `SELECT collection_id, slate_date, last_seen_at, last_payload_json
+           FROM mix555_slates ORDER BY last_seen_at DESC LIMIT 1`
+        );
+      }
+
+      const pollRows = await queryCloudflareD1<{ value: string }>(
+        accountId,
+        databaseId,
+        apiToken,
+        "SELECT value FROM mix555_meta WHERE key = ?",
+        ["last_poll_at"]
+      );
+      const lastPollAt = pollRows[0] ? Number(pollRows[0].value) || 0 : 0;
+
+      const slate = slates[0];
+      if (!slate) {
+        const emptyPayload: Mix555SnapshotPayload = {
+          collectionId: null,
+          date: "",
+          updatedAt: lastPollAt,
+          matches: [],
+          history: {},
+        };
+        mix555SnapshotCache.set(cacheKey, { fetchedAt: Date.now(), payload: emptyPayload });
+        res.setHeader("Cache-Control", "public, max-age=15, s-maxage=15");
+        res.json(emptyPayload);
+        return;
+      }
+
+      const [matchRows, changeRows] = await Promise.all([
+        queryCloudflareD1<{
+          mix555_id: number;
+          opening_body: string;
+          opening_goal: string;
+          opening_home_upper: number;
+          opening_at: number;
+          last_body: string;
+          last_goal: string;
+          last_home_upper: number;
+          change_count: number;
+        }>(
+          accountId,
+          databaseId,
+          apiToken,
+          `SELECT mix555_id, opening_body, opening_goal, opening_home_upper, opening_at,
+                  last_body, last_goal, last_home_upper, change_count
+           FROM mix555_matches WHERE collection_id = ?`,
+          [slate.collection_id]
+        ),
+        queryCloudflareD1<{
+          mix555_id: number;
+          at_ms: number;
+          kind: "body" | "goal" | "side";
+          from_val: string;
+          to_val: string;
+        }>(
+          accountId,
+          databaseId,
+          apiToken,
+          `SELECT mix555_id, at_ms, kind, from_val, to_val
+           FROM mix555_changes
+           WHERE collection_id = ?
+           ORDER BY at_ms DESC, id DESC`,
+          [slate.collection_id]
+        ),
+      ]);
+
+      const changesByMatch = new Map<number, Mix555MatchHistory["changes"]>();
+      for (const ch of changeRows) {
+        const key = Number(ch.mix555_id);
+        const list = changesByMatch.get(key) ?? [];
+        if (list.length < MIX555_MAX_CHANGES_PER_MATCH) {
+          list.push({
+            at: Number(ch.at_ms),
+            kind: ch.kind,
+            from: ch.from_val,
+            to: ch.to_val,
+          });
+          changesByMatch.set(key, list);
+        }
+      }
+
+      const history: Mix555History = {};
+      for (const row of matchRows) {
+        const idNum = Number(row.mix555_id);
+        const changes = changesByMatch.get(idNum) ?? [];
+        history[String(idNum)] = {
+          count: Number(row.change_count) || 0,
+          lastChangedAt: changes.length > 0 ? changes[0].at : 0,
+          changes,
+          opening: {
+            handicap: row.opening_body,
+            goalLine: row.opening_goal,
+            homeUpper: Number(row.opening_home_upper) === 1,
+            recordedAt: Number(row.opening_at) || 0,
+          },
+          last: {
+            handicap: row.last_body,
+            goalLine: row.last_goal,
+            homeUpper: Number(row.last_home_upper) === 1,
+          },
+        };
+      }
+
+      let matches: Mix555Match[] = [];
+      try {
+        const parsed = JSON.parse(slate.last_payload_json);
+        if (Array.isArray(parsed)) matches = parsed as Mix555Match[];
+      } catch {
+        matches = [];
+      }
+
+      const payload: Mix555SnapshotPayload = {
+        collectionId: Number(slate.collection_id),
+        date: slate.slate_date,
+        updatedAt: Math.max(Number(slate.last_seen_at) || 0, lastPollAt),
+        matches,
+        history,
+      };
+      mix555SnapshotCache.set(cacheKey, { fetchedAt: Date.now(), payload });
+      res.setHeader("Cache-Control", "public, max-age=15, s-maxage=15");
+      res.json(payload);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to read Cloudflare D1";
+      res.status(502).json({ ok: false, error: message });
+    }
+  }));
 
   // Crest proxy — kept as a same-origin fallback, not the primary path.
   //
