@@ -117,7 +117,13 @@ export function adaptMix555Match(match: Mix555Match): Mix555Row {
     awayTeamEn: String(match.away?.engName ?? "").trim(),
     highTax: match.highTax !== false,
     startTime: String(match.startTime ?? ""),
-    league: String(match.home?.league?.name ?? match.league?.name ?? "").trim(),
+    // The competition, not the club's domestic league. 555mix sends three
+    // league objects per fixture and they disagree very often — Olympiakos vs
+    // AEK arrives with home.league "UEFA Champions League" while the fixture
+    // is actually "Greece Super League A". Only `match.league` describes the
+    // match itself, so it is read first and the team's own league is kept as a
+    // last resort for a payload that omits it.
+    league: String(match.league?.name ?? match.home?.league?.name ?? "").trim(),
     time: formatMix555Clock(match.startTime),
     homeTeam: String(match.home?.name ?? "").trim(),
     awayTeam: String(match.away?.name ?? "").trim(),

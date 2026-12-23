@@ -131,6 +131,27 @@ describe("adaptMix555Match", () => {
     assert.equal(out.league, "Liga Next Gen U23");
   });
 
+  it("takes the competition from the match, not the club's domestic league", () => {
+    // The real payload for Olympiakos vs AEK: home.league is the club's
+    // European competition, match.league is what the fixture is played in.
+    const out = adaptMix555Match(
+      match({
+        home: {
+          name: "အိုလံပီယာကို",
+          engName: "Olympiakos Piraeus",
+          league: { name: "UEFA Champions League" },
+        },
+        away: {
+          name: "AEKအေသင်",
+          engName: "AEK Athens",
+          league: { name: "Greece National A" },
+        },
+        league: { name: "Greece Super League A" },
+      })
+    );
+    assert.equal(out.league, "Greece Super League A");
+  });
+
   it("records the tax tier", () => {
     assert.equal(adaptMix555Match(match({ highTax: true })).highTax, true);
     assert.equal(adaptMix555Match(match({ highTax: false })).highTax, false);
