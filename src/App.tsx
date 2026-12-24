@@ -84,6 +84,7 @@ import {
 import { TeamEditorModal, type TeamEditorDraft } from "./components/TeamEditorModal";
 import { MissingTeamsModal, type MissingTeamReviewRow } from "./components/MissingTeamsModal";
 import { ScanAliasModal } from "./components/ScanAliasModal";
+import { LocalScanReviewModal } from "./components/LocalScanReviewModal";
 import { Mix555TeamsPanel } from "./components/Mix555TeamsPanel";
 import { TeamNameField } from "./components/TeamNameField";
 import { buildAliasSaveInput } from "../lib/team-name-suggest";
@@ -119,6 +120,11 @@ import {
   applyBaselineToScan,
   snapshotBaselineRows,
 } from "../lib/scan-utils";
+import {
+  applyApprovedLocalMix555Matches,
+  enrichLocalScanWithMix555,
+  type LocalMix555ReviewItem,
+} from "../lib/local-mix555-match";
 import {
   MIX555_DEFAULT_ORDER,
   MIX555_ENDPOINT,
@@ -1844,6 +1850,11 @@ export default function App() {
   const [mix555CatalogUpdatedAt, setMix555CatalogUpdatedAt] = useState<number>(0);
   const [mix555CatalogLoading, setMix555CatalogLoading] = useState(false);
   const [mix555CatalogError, setMix555CatalogError] = useState<string | null>(null);
+  const [localScanReviewOpen, setLocalScanReviewOpen] = useState(false);
+  const [localScanReviewItems, setLocalScanReviewItems] = useState<LocalMix555ReviewItem[]>([]);
+  const [localScanReviewAutoPairs, setLocalScanReviewAutoPairs] = useState(0);
+  const [localScanReviewSaving, setLocalScanReviewSaving] = useState(false);
+  const mix555CatalogLeaguesRef = useRef<Mix555CatalogLeague[]>([]);
   const [mix555CustomAliases, setMix555CustomAliases] = useState<Mix555CustomAliasMap>(() => {
     try {
       const raw = window.localStorage.getItem(MIX555_ALIASES_KEY);
@@ -2257,6 +2268,9 @@ export default function App() {
     const liveCatalog = buildMix555Catalog(liveEntries, liveUpdatedAt).leagues;
     return mergeMix555Catalogs(mix555CloudCatalog, liveCatalog);
   }, [mix555CloudCatalog, mix555Scanned, mix555UpdatedAt, mix555LocalFirstSeen]);
+  useEffect(() => {
+    mix555CatalogLeaguesRef.current = mix555CatalogLeagues;
+  }, [mix555CatalogLeagues]);
 
   const mix555NewToday = useMemo(() => countMix555NewToday(mix555CatalogLeagues), [mix555CatalogLeagues]);
 
@@ -3899,17 +3913,160 @@ export default function App() {
       const matches = await executeBatchScan(localImages, "", "local", (current, total) => {
         if (total > 1) setLocalBatchStatus({ current, total });
       });
-      const compared = applyBaselineToScan(localBaseline, matches);
+      const enriched = enrichLocalScanWithMix555({
+        rows: matches,
+        mix555Rows: mix555ScannedRef.current,
+        mix555Catalog: mix555CatalogLeaguesRef.current,
+        localRegistry: { schemaVersion: 1, updatedAt: "", leagues: leagueTeamsRef.current },
+        userOverrides: teamOverridesRef.current,
+      });
+      const compared = applyBaselineToScan(localBaseline, enriched.rows);
       setLocalScanned(compared);
       safeSetLocalStorage("odds_local_scanned", JSON.stringify(compared));
       setScanSubTab("local");
       setRefImageIdx(0);
       setActiveTab("scan");
+      if (enriched.stats.autoLinkedPairs > 0) {
+        flashToast(
+          language === "mm"
+            ? `555mix နှင့် ${enriched.stats.autoLinkedPairs} ပွဲ အလိုအလျောက် ချိတ်ပြီးပါပြီ`
+            : `Auto-linked ${enriched.stats.autoLinkedPairs} match${enriched.stats.autoLinkedPairs === 1 ? "" : "es"} with 555mix`,
+          4000
+        );
+      }
+      if (enriched.suggestions.length > 0) {
+        setLocalScanReviewItems(enriched.suggestions);
+        setLocalScanReviewAutoPairs(enriched.stats.autoLinkedPairs);
+        setLocalScanReviewOpen(true);
+      }
     } catch (err: any) {
       setError(err.message || "Local Scan error");
     } finally {
       setLoadingLocal(false);
       setLocalBatchStatus(null);
+    }
+  };
+
+  const handleApproveLocalScanReview = async (selectedItems: LocalMix555ReviewItem[]) => {
+    if (selectedItems.length === 0) {
+      setLocalScanReviewOpen(false);
+      return;
+    }
+
+    const updated = applyApprovedLocalMix555Matches(localScanned, selectedItems);
+    const compared = applyBaselineToScan(localBaseline, updated);
+    setLocalScanned(compared);
+    safeSetLocalStorage("odds_local_scanned", JSON.stringify(compared));
+
+    if (!firebaseUid) {
+      setLocalScanReviewOpen(false);
+      setLocalScanReviewItems([]);
+      flashToast(
+        language === "mm"
+          ? `${selectedItems.length} ခုကို ဒီ Scan Result ထဲ ပြောင်းပြီးပါပြီ (Alias သိမ်းရန် Sign-in ဝင်ပါ)`
+          : `Applied ${selectedItems.length} match${selectedItems.length === 1 ? "" : "es"} locally (sign in to save aliases)`,
+        4200
+      );
+      return;
+    }
+
+    setLocalScanReviewSaving(true);
+    try {
+      // Group approved items by canonical (league, team) so multiple OCR
+      // spellings of the same club merge into one override write.
+      const grouped = new Map<
+        string,
+        {
+          targetLeague: string;
+          canonicalTeam: string;
+          rawAliases: string[];
+        }
+      >();
+      for (const item of selectedItems) {
+        const canonicalTeam = item.canonicalTeam.trim();
+        const canonicalLeague = item.canonicalLeague.trim();
+        if (!canonicalTeam || !canonicalLeague) continue;
+        const targetLeague =
+          findMatchingLeague(canonicalLeague, leagueTeamsRef.current)?.league || canonicalLeague;
+        const groupKey = `${teamKey(targetLeague)}::${teamKey(canonicalTeam)}`;
+        const existing = grouped.get(groupKey);
+        const candidates = [item.scannedName, item.engName].map((s) => s.trim()).filter(Boolean);
+        if (existing) {
+          existing.rawAliases.push(...candidates);
+        } else {
+          grouped.set(groupKey, {
+            targetLeague,
+            canonicalTeam,
+            rawAliases: candidates,
+          });
+        }
+      }
+
+      const targets = Array.from(grouped.values());
+      const currentOverrides = teamOverridesRef.current;
+      const results = await Promise.allSettled(
+        targets.map((entry) => {
+          const lk = teamKey(entry.targetLeague);
+          const tk = teamKey(entry.canonicalTeam);
+          const existingOv = currentOverrides.find(
+            (ov) =>
+              ov.action === "upsert" &&
+              teamKey(ov.league) === lk &&
+              teamKey(ov.teamName) === tk
+          );
+          const mergedAliases = parseAliasesInput(
+            [...(existingOv?.aliases ?? []), ...entry.rawAliases].filter(Boolean).join(", "),
+            entry.canonicalTeam
+          ).slice(0, 32);
+          return saveTeamOverride(
+            firebaseUid,
+            {
+              action: "upsert",
+              league: entry.targetLeague,
+              teamName: entry.canonicalTeam,
+              originalName: existingOv?.originalName || "",
+              aliases: mergedAliases,
+            },
+            existingOv?.id
+          );
+        })
+      );
+
+      const savedOverrides: TeamOverride[] = [];
+      let failedCount = 0;
+      results.forEach((outcome) => {
+        if (outcome.status === "fulfilled") savedOverrides.push(outcome.value);
+        else failedCount += 1;
+      });
+
+      if (savedOverrides.length > 0) {
+        const savedIds = new Set(savedOverrides.map((ov) => ov.id));
+        applyLocalOverride([
+          ...teamOverridesRef.current.filter((item) => !savedIds.has(item.id)),
+          ...savedOverrides,
+        ]);
+      }
+
+      setLocalScanReviewOpen(false);
+      setLocalScanReviewItems([]);
+
+      if (failedCount > 0) {
+        flashToast(
+          language === "mm"
+            ? `Local ထဲ ${savedOverrides.length} ခု သိမ်းပြီး ${failedCount} ခု မအောင်မြင်ပါ`
+            : `Saved ${savedOverrides.length} to Local; ${failedCount} failed`,
+          4500
+        );
+      } else {
+        flashToast(
+          language === "mm"
+            ? `Team Names → Local ထဲ Alias ${savedOverrides.length} ခု သိမ်းပြီး ချိတ်ပြီးပါပြီ`
+            : `Saved ${savedOverrides.length} alias${savedOverrides.length === 1 ? "" : "es"} to Team Names → Local`,
+          4000
+        );
+      }
+    } finally {
+      setLocalScanReviewSaving(false);
     }
   };
 
@@ -13700,6 +13857,23 @@ export default function App() {
           setScanAliasTarget(null);
           openEditTeamModal(league, team);
         }}
+      />
+
+      <LocalScanReviewModal
+        open={localScanReviewOpen}
+        items={localScanReviewItems}
+        autoLinkedPairs={localScanReviewAutoPairs}
+        saving={localScanReviewSaving}
+        signedIn={Boolean(firebaseUid)}
+        isLight={isLight}
+        language={language}
+        onSkip={() => {
+          if (!localScanReviewSaving) {
+            setLocalScanReviewOpen(false);
+            setLocalScanReviewItems([]);
+          }
+        }}
+        onApprove={(selected) => void handleApproveLocalScanReview(selected)}
       />
 
       {mix555MoveTarget && (() => {

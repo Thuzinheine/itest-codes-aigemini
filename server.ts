@@ -4472,3 +4472,28 @@ export async function startServer() {
     server.on("error", reject);
   });
 }
+
+// Start the HTTP server when `server.ts` / compiled `server.js` is run directly
+// (e.g. Cloud Run container entrypoint), while staying side-effect-free when
+// imported by `api/index.js`, `dev-server.ts`, or `index.server.js`.
+function isDirectEntry(): boolean {
+  try {
+    const entry = process.argv[1];
+    if (!entry) return false;
+    const url = typeof import.meta !== "undefined" ? import.meta.url : undefined;
+    if (!url) return false;
+    const currentFile = path.resolve(fileURLToPath(url));
+    const entryFile = path.resolve(entry);
+    if (currentFile === entryFile) return true;
+    return fs.realpathSync(currentFile) === fs.realpathSync(entryFile);
+  } catch {
+    return false;
+  }
+}
+
+if (isDirectEntry() && !process.env.VERCEL) {
+  startServer().catch((err) => {
+    console.error("Failed to start server:", err);
+    process.exitCode = 1;
+  });
+}

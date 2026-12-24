@@ -1,0 +1,293 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  applyApprovedLocalMix555Matches,
+  enrichLocalScanWithMix555,
+  type LocalMix555RowLike,
+} from "../lib/local-mix555-match.ts";
+import type { Mix555CatalogLeague } from "../lib/mix555.ts";
+import type { TeamNamesRegistry } from "../lib/team-names-types.ts";
+import type { TeamOverride } from "../lib/team-overrides.ts";
+
+const makeOverride = (partial: Partial<TeamOverride> & { teamName: string; league: string }): TeamOverride => ({
+  id: `ov-${partial.league}-${partial.teamName}`,
+  ownerId: "user-1",
+  action: "upsert",
+  originalName: "",
+  aliases: [],
+  ...partial,
+});
+
+const emptyRegistry: TeamNamesRegistry = {
+  schemaVersion: 1,
+  updatedAt: "",
+  leagues: [],
+};
+
+test("precedence: existing user override beats 555mix live and catalog without creating suggestions", () => {
+  const rows: LocalMix555RowLike[] = [
+    {
+      league: "အင်္ဂလန် ပရီးမီးယား",
+      time: "9:30 PM",
+      homeTeam: "မန်စီး",
+      awayTeam: "အာဆင်နယ်",
+    },
+  ];
+  const mix555Rows: LocalMix555RowLike[] = [
+    {
+      league: "England Premier League",
+      leagueEn: "England Premier League",
+      time: "9:30 PM",
+      homeTeam: "မန်စီးတီး",
+      homeTeamEn: "Manchester City",
+      awayTeam: "အာဆင်နယ်",
+      awayTeamEn: "Arsenal",
+    },
+  ];
+  const userOverrides: TeamOverride[] = [
+    makeOverride({
+      league: "အင်္ဂလန် ပရီးမီးယား",
+      teamName: "မန်စီးတီး (Custom)",
+      aliases: ["မန်စီး", "Man City"],
+    }),
+  ];
+
+  const result = enrichLocalScanWithMix555({
+    rows,
+    mix555Rows,
+    mix555Catalog: [],
+    localRegistry: emptyRegistry,
+    userOverrides,
+  });
+
+  assert.equal(result.stats.keptLocalOverrides, 1);
+  assert.equal(result.suggestions.length, 0);
+  // Override's English alias is stamped onto homeTeam; awayTeam gets 555mix English.
+  assert.equal(result.rows[0].homeTeamEn, "Man City");
+  assert.equal(result.rows[0].awayTeamEn, "Arsenal");
+  assert.equal(result.rows[0].leagueEn, "England Premier League");
+});
+
+test("exact/skeleton match-pair auto-links and stamps English names with zero suggestions", () => {
+  const rows: LocalMix555RowLike[] = [
+    {
+      league: "Spain La Liga",
+      time: "11:00 PM",
+      homeTeam: "ရီးရဲလ်မက်ဒရစ်",
+      awayTeam: "ဘာစီလိုနာ",
+    },
+  ];
+  const mix555Rows: LocalMix555RowLike[] = [
+    {
+      league: "Spain La Liga",
+      leagueEn: "Spain La Liga",
+      time: "11:00 PM",
+      homeTeam: "ရီးရဲလ်မက်ဒရစ်",
+      homeTeamEn: "Real Madrid",
+      awayTeam: "ဘာစီလိုနာ",
+      awayTeamEn: "Barcelona",
+    },
+  ];
+
+  const result = enrichLocalScanWithMix555({
+    rows,
+    mix555Rows,
+    mix555Catalog: [],
+    localRegistry: emptyRegistry,
+    userOverrides: [],
+  });
+
+  assert.equal(result.stats.autoLinkedPairs, 1);
+  assert.equal(result.stats.autoLinkedTeams, 2);
+  assert.equal(result.suggestions.length, 0);
+  assert.equal(result.rows[0].homeTeamEn, "Real Madrid");
+  assert.equal(result.rows[0].awayTeamEn, "Barcelona");
+  assert.equal(result.rows[0].leagueEn, "Spain La Liga");
+});
+
+test("unique anchor rescue emits a mix555-pair review suggestion with engName and clock autoSelect", () => {
+  const rows: LocalMix555RowLike[] = [
+    {
+      league: "England Premier League",
+      time: "8:00 PM",
+      homeTeam: "လီဗာပူး",
+      awayTeam: "ဘရိုက်", // shortened/nickname spelling
+    },
+  ];
+  const mix555Rows: LocalMix555RowLike[] = [
+    {
+      league: "England Premier League",
+      leagueEn: "England Premier League",
+      time: "20:00",
+      homeTeam: "လီဗာပူး",
+      homeTeamEn: "Liverpool",
+      awayTeam: "ဘရိုက်တန်",
+      awayTeamEn: "Brighton",
+    },
+  ];
+
+  const result = enrichLocalScanWithMix555({
+    rows,
+    mix555Rows,
+    mix555Catalog: [],
+    localRegistry: emptyRegistry,
+    userOverrides: [],
+  });
+
+  assert.equal(result.stats.autoLinkedPairs, 1);
+  assert.equal(result.rows[0].homeTeamEn, "Liverpool");
+  assert.equal(result.rows[0].awayTeamEn, "Brighton");
+  assert.equal(result.suggestions.length, 1);
+  const suggestion = result.suggestions[0];
+  assert.equal(suggestion.source, "mix555-pair");
+  assert.equal(suggestion.scannedName, "ဘရိုက်");
+  assert.equal(suggestion.canonicalTeam, "ဘရိုက်တန်");
+  assert.equal(suggestion.engName, "Brighton");
+  assert.equal(suggestion.selected, true);
+  assert.equal(suggestion.leagueInLocal, false);
+});
+
+test("ambiguous anchor (same club in two 555mix fixtures) does not guess", () => {
+  const rows: LocalMix555RowLike[] = [
+    {
+      league: "Cup",
+      time: "7:00 PM",
+      homeTeam: "အာဆင်နယ်",
+      awayTeam: "ထူးခြားသစ်", // completely unrelated name
+    },
+  ];
+  const mix555Rows: LocalMix555RowLike[] = [
+    {
+      league: "Cup A",
+      leagueEn: "Cup A",
+      time: "7:00 PM",
+      homeTeam: "အာဆင်နယ်",
+      homeTeamEn: "Arsenal",
+      awayTeam: "ဘရန့်ဖို့ဒ်",
+      awayTeamEn: "Brentford",
+    },
+    {
+      league: "Cup B",
+      leagueEn: "Cup B",
+      time: "9:00 PM",
+      homeTeam: "အာဆင်နယ်",
+      homeTeamEn: "Arsenal",
+      awayTeam: "ဖူလ်ဟမ်",
+      awayTeamEn: "Fulham",
+    },
+  ];
+
+  const result = enrichLocalScanWithMix555({
+    rows,
+    mix555Rows,
+    mix555Catalog: [],
+    localRegistry: emptyRegistry,
+    userOverrides: [],
+  });
+
+  assert.equal(result.stats.autoLinkedPairs, 0);
+  assert.equal(result.suggestions.length, 0);
+  assert.equal(result.rows[0].awayTeamEn, undefined);
+});
+
+test("multi-day 555mix catalog auto-links exact matches and suggests close matches within league scope", () => {
+  const catalog: Mix555CatalogLeague[] = [
+    {
+      league: "Italy Serie A",
+      engName: "Italy Serie A",
+      aliases: ["Serie A"],
+      firstSeenAt: 1,
+      lastSeenAt: 2,
+      teams: [
+        {
+          name: "ဂျူဗင်တပ်",
+          engName: "Juventus",
+          aliases: [],
+          firstSeenAt: 1,
+          lastSeenAt: 2,
+          matchCount: 5,
+        },
+        {
+          name: "အင်တာမီလန်",
+          engName: "Inter Milan",
+          aliases: [],
+          firstSeenAt: 1,
+          lastSeenAt: 2,
+          matchCount: 5,
+        },
+      ],
+    },
+  ];
+  const localRegistry: TeamNamesRegistry = {
+    schemaVersion: 1,
+    updatedAt: "",
+    leagues: [
+      {
+        league: "Italy Serie A",
+        leagueAliases: [],
+        teams: [{ name: "အခြားအသင်း", aliases: [] }],
+      },
+    ],
+  };
+
+  const rows: LocalMix555RowLike[] = [
+    {
+      league: "Serie A",
+      homeTeam: "ဂျူဗင်တပ်", // exact match in catalog
+      awayTeam: "အင်တာမီလ", // slight OCR drop -> catalog review suggestion
+    },
+  ];
+
+  const result = enrichLocalScanWithMix555({
+    rows,
+    mix555Rows: [],
+    mix555Catalog: catalog,
+    localRegistry,
+    userOverrides: [],
+  });
+
+  assert.equal(result.stats.autoLinkedTeams, 1);
+  assert.equal(result.rows[0].homeTeamEn, "Juventus");
+  assert.equal(result.rows[0].leagueEn, "Italy Serie A");
+  assert.equal(result.suggestions.length, 1);
+  assert.equal(result.suggestions[0].source, "mix555-catalog");
+  assert.equal(result.suggestions[0].canonicalTeam, "အင်တာမီလန်");
+  assert.equal(result.suggestions[0].engName, "Inter Milan");
+  assert.equal(result.suggestions[0].leagueInLocal, true);
+});
+
+test("applyApprovedLocalMix555Matches updates names and English fields without mutating originals", () => {
+  const original: LocalMix555RowLike[] = [
+    {
+      league: "England Premier League",
+      homeTeam: "လီဗာပူး",
+      awayTeam: "ဘရိုက်",
+    },
+  ];
+  const enriched = enrichLocalScanWithMix555({
+    rows: original,
+    mix555Rows: [
+      {
+        league: "England Premier League",
+        leagueEn: "England Premier League",
+        time: "8:00 PM",
+        homeTeam: "လီဗာပူး",
+        homeTeamEn: "Liverpool",
+        awayTeam: "ဘရိုက်တန်",
+        awayTeamEn: "Brighton",
+      },
+    ],
+    mix555Catalog: [],
+    localRegistry: emptyRegistry,
+    userOverrides: [],
+  });
+
+  const applied = applyApprovedLocalMix555Matches(enriched.rows, enriched.suggestions);
+
+  assert.equal(original[0].awayTeam, "ဘရိုက်");
+  assert.equal(enriched.rows[0].awayTeam, "ဘရိုက်");
+  assert.equal(applied[0].awayTeam, "ဘရိုက်တန်");
+  assert.equal(applied[0].awayTeamEn, "Brighton");
+  assert.equal(applied[0].homeTeamEn, "Liverpool");
+  assert.equal(applied[0].leagueEn, "England Premier League");
+});
