@@ -142,14 +142,19 @@ import {
   normalizeMix555SyncBase,
   orderMix555Rows,
   pruneMix555History,
+  mix555MoveDirection,
   summarizeMix555Change,
+  summarizeMix555Moves,
   type Mix555CatalogLeague,
   type Mix555CatalogPayload,
   type Mix555CustomAliasMap,
   type Mix555History,
+  type Mix555MarketMove,
+  type Mix555MoveDirection,
   type Mix555Order,
   type Mix555Payload,
   type Mix555Row,
+  type Mix555RowMoves,
   type Mix555SnapshotPayload,
 } from "../lib/mix555";
 import {
@@ -5913,7 +5918,7 @@ export default function App() {
           : `Delete ${sideLabel} scan results?`,
       description:
         language === "mm"
-          ? `ဒီဇယား၏ ရလဒ်များ${isMix555 ? " နှင့် ကြေးရွေ့မှတ်တမ်းများ" : " နှင့် တင်ထားသော ပုံများ"}ကိုသာ ဖျက်မည်ဖြစ်သည်။ ${otherLabels} ဒေတာများ မပျက်ပါ။`
+          ? `ဒီဇယား၏ ရလဒ်များ${isMix555 ? " နှင့် ကြေးပြောင်းမှတ်တမ်းများ" : " နှင့် တင်ထားသော ပုံများ"}ကိုသာ ဖျက်မည်ဖြစ်သည်။ ${otherLabels} ဒေတာများ မပျက်ပါ။`
           : `Only ${sideLabel} rows${isMix555 ? " and their change history" : " and uploaded images"} will be deleted. ${otherLabels} data will stay untouched.`,
       confirmLabel:
         language === "mm"
@@ -6589,18 +6594,35 @@ export default function App() {
    * would always come back empty there. Rows that never moved show nothing at
    * all, which keeps the sheet the same height as before for a quiet match.
    */
-  const mix555ChangeBadge = (row: ScannedMatch): { text: string; title: string } | null => {
-    const summary = summarizeMix555Change(mix555History, row);
-    if (!summary) return null;
-    const clock = formatMix555ClockFromMs(summary.lastChangedAt);
+  const mix555MoveColorClass = (dir: Mix555MoveDirection): string =>
+    dir === "up"
+      ? isLight
+        ? "text-green-600"
+        : "text-green-500"
+      : dir === "down"
+      ? isLight
+        ? "text-[#DC2626]"
+        : "text-[#EF4444]"
+      : "text-warn";
+
+  const mix555MoveArrow = (dir: Mix555MoveDirection): string =>
+    dir === "up" ? "▲" : dir === "down" ? "▼" : "•";
+
+  const mix555ChangeBadge = (
+    row: ScannedMatch
+  ): { moves: Mix555RowMoves; clock: string; title: string } | null => {
+    const moves = summarizeMix555Moves(mix555History, row);
+    if (!moves) return null;
+    const clock = formatMix555ClockFromMs(moves.lastChangedAt);
     const bucket = mix555History[String(row.mix555Id ?? "")];
     const openingLine = bucket?.opening
       ? `${language === "mm" ? "အထိုင်" : "Open"}: B ${bucket.opening.handicap || "—"} · G ${bucket.opening.goalLine || "—"} (${formatMix555ClockFromMs(bucket.opening.recordedAt)})`
       : "";
     const detail = (bucket?.changes ?? [])
-      .slice(0, 5)
+      .slice(0, 6)
       .map((change) => {
-        const label = change.kind === "body" ? "Body" : change.kind === "goal" ? "G" : "Side";
+        const label = change.kind === "body" ? "Body" : change.kind === "goal" ? "Goal" : "Side";
+        const dir = change.kind === "side" ? "" : `${mix555MoveArrow(mix555MoveDirection(change.from, change.to))} `;
         const fromText =
           change.kind === "side"
             ? change.from === "home"
@@ -6613,17 +6635,85 @@ export default function App() {
               ? "Home ↑"
               : "Away ↑"
             : change.to || "—";
-        return `${label}: ${fromText} → ${toText}  ${formatMix555ClockFromMs(change.at)}`;
+        return `${label}: ${dir}${fromText} → ${toText}  ${formatMix555ClockFromMs(change.at)}`;
       })
       .join("\n");
     const tooltip = [openingLine, detail].filter(Boolean).join("\n");
     return {
-      text:
-        language === "mm"
-          ? `ပြောင်း ${summary.count} ကြိမ် · ${clock}`
-          : `moved ${summary.count}× · ${clock}`,
-      title: tooltip || (language === "mm" ? "ကြေးရွေ့မှတ်တမ်း" : "Price move history"),
+      moves,
+      clock,
+      title: tooltip || (language === "mm" ? "555mix ကြေးပြောင်းမှတ်တမ်း" : "555mix odds change history"),
     };
+  };
+
+  const openMix555MoveModal = (row: ScannedMatch) => {
+    setMix555MoveTarget({
+      id: String(row.mix555Id ?? ""),
+      homeTeam: row.homeTeam || "—",
+      awayTeam: row.awayTeam || "—",
+      league: row.league || "",
+    });
+  };
+
+  const renderMix555MoveBadgeContent = (badge: { moves: Mix555RowMoves; clock: string }) => {
+    const { totalCount } = badge.moves;
+    return (
+      <span className="font-semibold text-warn">
+        {language === "mm"
+          ? `ပြောင်း ${totalCount} ကြိမ် · ${badge.clock}`
+          : `moved ${totalCount}× · ${badge.clock}`}
+      </span>
+    );
+  };
+
+  const renderMix555CellValue = (
+    row: ScannedMatch,
+    value: string,
+    move: Mix555MarketMove | null,
+    compact = false
+  ) => {
+    if (!value) return <span>-</span>;
+    if (!move) {
+      return (
+        <span
+          className={
+            compact
+              ? `font-mono text-[13px] tabular-nums leading-none ${
+                  isLight ? "text-slate-900 font-medium" : "text-slate-100 font-medium"
+                }`
+              : ""
+          }
+        >
+          {value}
+        </span>
+      );
+    }
+    const arrow = mix555MoveArrow(move.direction);
+    const colorClass = mix555MoveColorClass(move.direction);
+    const label = move.kind === "body" ? "Body" : "Goal";
+    const bgHover =
+      move.direction === "up"
+        ? "hover:bg-green-500/15"
+        : move.direction === "down"
+        ? isLight
+          ? "hover:bg-[#DC2626]/15"
+          : "hover:bg-[#EF4444]/15"
+        : "hover:bg-amber-500/10";
+    return (
+      <button
+        type="button"
+        onClick={() => openMix555MoveModal(row)}
+        title={`${label}: ${move.from || "—"} → ${move.to || "—"} · ${formatMix555ClockFromMs(move.at)}`}
+        className={`inline-flex items-center justify-center gap-1 rounded px-1 py-0.5 font-mono font-bold tabular-nums transition ${colorClass} ${bgHover} ${
+          compact ? "text-[13px] leading-none" : ""
+        }`}
+      >
+        <span>{value}</span>
+        <span aria-hidden="true" className={compact ? "text-[10px]" : "text-[11px]"}>
+          {arrow}
+        </span>
+      </button>
+    );
   };
 
   /**
@@ -9298,7 +9388,7 @@ export default function App() {
                                           <span className="truncate">{m.awayTeam || "-"}</span>
                                         </span>
                                       )}
-                                      {/* Tap-to-view price-move badge for 555mix rows. */}
+                                      {/* Tap-to-view odds-change badge for 555mix rows. */}
                                       {scanSubTab === "mix555" &&
                                         (() => {
                                           const changeBadge = mix555ChangeBadge(m);
@@ -9308,17 +9398,10 @@ export default function App() {
                                               <button
                                                 type="button"
                                                 title={changeBadge.title}
-                                                onClick={() =>
-                                                  setMix555MoveTarget({
-                                                    id: String(m.mix555Id ?? ""),
-                                                    homeTeam: m.homeTeam || "—",
-                                                    awayTeam: m.awayTeam || "—",
-                                                    league: m.league || "",
-                                                  })
-                                                }
-                                                className="inline-flex items-center gap-1 rounded px-1 py-0.5 -ml-1 text-[10px] font-semibold leading-tight tabular-nums text-warn hover:bg-amber-500/10 transition"
+                                                onClick={() => openMix555MoveModal(m)}
+                                                className="inline-flex flex-wrap items-center gap-1 rounded px-0.5 py-0.5 -ml-0.5 text-[10px] leading-tight tabular-nums hover:bg-slate-500/10 transition"
                                               >
-                                                {changeBadge.text}
+                                                {renderMix555MoveBadgeContent(changeBadge)}
                                               </button>
                                             </div>
                                           );
@@ -9379,6 +9462,12 @@ export default function App() {
                                           current={m.handicap || ""}
                                           isLight={isLight}
                                         />
+                                      ) : scanSubTab === "mix555" && m.handicap ? (
+                                        renderMix555CellValue(
+                                          m,
+                                          m.handicap,
+                                          summarizeMix555Moves(mix555History, m)?.body ?? null
+                                        )
                                       ) : (
                                         <span>{m.handicap || "-"}</span>
                                       )}
@@ -9426,6 +9515,12 @@ export default function App() {
                                           current={m.awayOdds || ""}
                                           isLight={isLight}
                                         />
+                                      ) : scanSubTab === "mix555" && m.awayOdds ? (
+                                        renderMix555CellValue(
+                                          m,
+                                          m.awayOdds,
+                                          summarizeMix555Moves(mix555History, m)?.body ?? null
+                                        )
                                       ) : (
                                         <span>{m.awayOdds || "-"}</span>
                                       )}
@@ -9475,6 +9570,12 @@ export default function App() {
                                           current={m.goalLine || ""}
                                           isLight={isLight}
                                         />
+                                      ) : scanSubTab === "mix555" && m.goalLine ? (
+                                        renderMix555CellValue(
+                                          m,
+                                          m.goalLine,
+                                          summarizeMix555Moves(mix555History, m)?.goal ?? null
+                                        )
                                       ) : (
                                         <span>{m.goalLine || "-"}</span>
                                       )}
@@ -10250,7 +10351,7 @@ export default function App() {
                                                         {m.awayTeam || "-"}
                                                       </span>
                                                     </div>
-                                                    {/* Tap-friendly badge: opens the move history dialog on phones. */}
+                                                    {/* Tap-friendly badge: opens the odds change history modal on phones. */}
                                                     {scanSubTab === "mix555" &&
                                                       (() => {
                                                         const changeBadge = mix555ChangeBadge(m);
@@ -10259,17 +10360,10 @@ export default function App() {
                                                           <button
                                                             type="button"
                                                             title={changeBadge.title}
-                                                            onClick={() =>
-                                                              setMix555MoveTarget({
-                                                                id: String(m.mix555Id ?? ""),
-                                                                homeTeam: m.homeTeam || "—",
-                                                                awayTeam: m.awayTeam || "—",
-                                                                league: m.league || "",
-                                                              })
-                                                            }
-                                                            className="mt-0.5 inline-flex items-center rounded px-1.5 py-0.5 -ml-1.5 text-[10px] font-semibold leading-tight tabular-nums text-warn active:bg-amber-500/15 hover:bg-amber-500/10 transition"
+                                                            onClick={() => openMix555MoveModal(m)}
+                                                            className="mt-0.5 inline-flex flex-wrap items-center gap-1 rounded px-0.5 py-0.5 -ml-0.5 text-[10px] leading-tight tabular-nums active:bg-slate-500/15 hover:bg-slate-500/10 transition"
                                                           >
-                                                            {changeBadge.text}
+                                                            {renderMix555MoveBadgeContent(changeBadge)}
                                                           </button>
                                                         );
                                                       })()}
@@ -10345,6 +10439,19 @@ export default function App() {
                                                           bold
                                                           stacked
                                                         />
+                                                      ) : scanSubTab === "mix555" &&
+                                                        val &&
+                                                        (field === "handicap" ||
+                                                          field === "awayOdds" ||
+                                                          field === "goalLine") ? (
+                                                        (() => {
+                                                          const rowMoves = summarizeMix555Moves(mix555History, m);
+                                                          const mv =
+                                                            field === "goalLine"
+                                                              ? rowMoves?.goal ?? null
+                                                              : rowMoves?.body ?? null;
+                                                          return renderMix555CellValue(m, val, mv, true);
+                                                        })()
                                                       ) : (
                                                         <span
                                                           className={`font-mono text-[13px] tabular-nums leading-none ${
@@ -13860,6 +13967,11 @@ export default function App() {
         const bucket = mix555History[mix555MoveTarget.id];
         const opening = bucket?.opening;
         const changes = bucket?.changes ?? [];
+        const bodyChanges = changes.filter((c) => c.kind === "body");
+        const goalChanges = changes.filter((c) => c.kind === "goal");
+        const sideChanges = changes.filter((c) => c.kind === "side");
+        const currentBody = bucket?.last?.handicap || "";
+        const currentGoal = bucket?.last?.goalLine || "";
         const formatSide = (val: string) =>
           val === "home"
             ? language === "mm"
@@ -13868,6 +13980,153 @@ export default function App() {
             : language === "mm"
             ? "ဧည့် ↑"
             : "Away ↑";
+
+        const renderMarketSection = (
+          market: "body" | "goal",
+          title: string,
+          subtitle: string,
+          openValue: string,
+          currValue: string,
+          items: typeof bodyChanges
+        ) => {
+          const latestItem = items[0];
+          const latestDir = latestItem
+            ? mix555MoveDirection(latestItem.from, latestItem.to)
+            : null;
+          const latestColor = latestDir ? mix555MoveColorClass(latestDir) : "";
+          const badgeCls =
+            market === "body"
+              ? isLight
+                ? "bg-sky-50 text-sky-700 border-sky-200"
+                : "bg-sky-500/10 text-sky-300 border-sky-500/30"
+              : isLight
+              ? "bg-violet-50 text-violet-700 border-violet-200"
+              : "bg-violet-500/10 text-violet-300 border-violet-500/30";
+          return (
+            <section
+              className={`rounded-xl border overflow-hidden flex flex-col ${
+                isLight ? "border-slate-200 bg-white" : "border-slate-700/80 bg-slate-950/40"
+              }`}
+            >
+              <div
+                className={`flex items-center justify-between gap-2 px-3.5 py-2.5 border-b ${
+                  isLight ? "border-slate-200 bg-slate-50/90" : "border-slate-800 bg-slate-900/70"
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-bold ${badgeCls}`}>
+                    {title}
+                  </span>
+                  <span className={`text-xs truncate ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                    {subtitle}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span
+                    className={`rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums ${
+                      isLight ? "bg-slate-200/80 text-slate-600" : "bg-slate-800 text-slate-300"
+                    }`}
+                  >
+                    {items.length}
+                    {language === "mm" ? " ကြိမ်" : "×"}
+                  </span>
+                </div>
+              </div>
+
+              {items.length === 0 ? (
+                <p className={`px-3.5 py-6 text-center text-xs ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                  {language === "mm"
+                    ? `${title} ကြေးမပြောင်းသေးပါ။`
+                    : `No ${title} changes recorded yet.`}
+                </p>
+              ) : (
+                <ul className={`divide-y ${isLight ? "divide-slate-100" : "divide-slate-800/80"}`}>
+                  {items.map((change, idx) => {
+                    const dir = mix555MoveDirection(change.from, change.to);
+                    const colorClass = mix555MoveColorClass(dir);
+                    const arrow = mix555MoveArrow(dir);
+                    return (
+                      <li
+                        key={`${market}-${change.at}-${idx}`}
+                        className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm"
+                      >
+                        <div className="flex items-center gap-2 min-w-0 font-mono tabular-nums">
+                          <span
+                            className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-[11px] font-bold ${
+                              dir === "up"
+                                ? isLight
+                                  ? "bg-green-100 text-green-700"
+                                  : "bg-green-500/20 text-green-500"
+                                : dir === "down"
+                                ? isLight
+                                  ? "bg-red-100 text-[#DC2626]"
+                                  : "bg-[#EF4444]/20 text-[#EF4444]"
+                                : isLight
+                                ? "bg-slate-100 text-slate-600"
+                                : "bg-slate-800 text-slate-300"
+                            }`}
+                          >
+                            {arrow}
+                          </span>
+                          <span className="opacity-60 line-through text-xs">
+                            {change.from || "—"}
+                          </span>
+                          <span className="opacity-40 text-xs">→</span>
+                          <span className={`font-bold ${colorClass}`}>
+                            {change.to || "—"}
+                          </span>
+                        </div>
+                        <span
+                          className={`shrink-0 font-mono text-[11px] tabular-nums ${
+                            isLight ? "text-slate-500" : "text-slate-400"
+                          }`}
+                        >
+                          {formatMix555ClockFromMs(change.at)}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {opening && (
+                <div
+                  className={`flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs border-t ${
+                    isLight
+                      ? "border-slate-100 bg-amber-50/50 text-slate-700"
+                      : "border-slate-800/70 bg-amber-500/5 text-slate-300"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 font-mono tabular-nums">
+                    <span className="font-sans text-[11px] font-semibold text-warn">
+                      {language === "mm" ? "အထိုင်" : "Open"}
+                    </span>
+                    <span className={openValue !== currValue && currValue ? "line-through opacity-70" : "font-bold"}>
+                      {openValue || "—"}
+                    </span>
+                    {market === "body" && (
+                      <span className="font-sans text-[10px] opacity-70">
+                        ({opening.homeUpper ? (language === "mm" ? "အိမ် ↑" : "H ↑") : (language === "mm" ? "ဧည့် ↑" : "A ↑")})
+                      </span>
+                    )}
+                    {currValue && currValue !== openValue && (
+                      <>
+                        <span className="opacity-40">→</span>
+                        <span className={`font-bold ${latestColor}`}>
+                          {currValue} {latestDir ? mix555MoveArrow(latestDir) : ""}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <span className={`font-mono text-[11px] tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                    {formatMix555ClockFromMs(opening.recordedAt)}
+                  </span>
+                </div>
+              )}
+            </section>
+          );
+        };
+
         return (
           <div
             role="presentation"
@@ -13877,9 +14136,9 @@ export default function App() {
             <div
               role="dialog"
               aria-modal="true"
-              aria-label={language === "mm" ? "ကြေးရွေ့မှတ်တမ်း" : "Price move history"}
+              aria-label={language === "mm" ? "555mix ကြေးပြောင်းမှတ်တမ်း" : "555mix odds change history"}
               onClick={(e) => e.stopPropagation()}
-              className={`flex max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] w-full max-w-lg flex-col overflow-hidden rounded-2xl border shadow-xl ${
+              className={`flex max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border shadow-xl ${
                 isLight ? "bg-white border-slate-200 text-slate-900" : "bg-slate-900 border-slate-700 text-slate-100"
               }`}
             >
@@ -13890,13 +14149,13 @@ export default function App() {
               >
                 <div className="min-w-0">
                   <h3 className="text-base font-bold leading-snug">
-                    {language === "mm" ? "555mix ကြေးရွေ့မှတ်တမ်း" : "555mix price move history"}
+                    {language === "mm" ? "555mix ကြေးပြောင်းမှတ်တမ်း" : "555mix odds change history"}
                   </h3>
                   <p className={`mt-1 text-sm font-medium truncate ${isLight ? "text-slate-700" : "text-slate-200"}`}>
                     {mix555MoveTarget.homeTeam} <span className="opacity-50">v</span> {mix555MoveTarget.awayTeam}
                   </p>
                   {mix555MoveTarget.league && (
-                    <p className={`mt-0.5 text-xs truncate ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                    <p className={`mt-1 text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                       {mix555MoveTarget.league}
                     </p>
                   )}
@@ -13912,78 +14171,71 @@ export default function App() {
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-3.5">
-                {opening && (
-                  <div
-                    className={`rounded-xl border px-4 py-3 text-sm ${
-                      isLight ? "border-amber-200 bg-amber-50/70" : "border-amber-500/30 bg-amber-500/10"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-warn">
-                        {language === "mm" ? "အထိုင်ကြေး (Opening Locked)" : "Opening Odds (Locked)"}
-                      </span>
-                      <span className={`font-mono text-xs tabular-nums ${isLight ? "text-slate-600" : "text-slate-300"}`}>
-                        {formatMix555ClockFromMs(opening.recordedAt)}
-                      </span>
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-sm tabular-nums">
-                      <span>
-                        <span className="opacity-60">Body:</span>{" "}
-                        <span className="font-bold">{opening.handicap || "—"}</span>{" "}
-                        <span className="opacity-75 text-xs font-sans">({opening.homeUpper ? (language === "mm" ? "အိမ် ↑" : "Home ↑") : (language === "mm" ? "ဧည့် ↑" : "Away ↑")})</span>
-                      </span>
-                      <span>
-                        <span className="opacity-60">Goal:</span>{" "}
-                        <span className="font-bold">{opening.goalLine || "—"}</span>
-                      </span>
-                    </div>
-                  </div>
-                )}
-                {changes.length === 0 ? (
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 space-y-3.5">
+                {changes.length === 0 && !opening ? (
                   <p className={`py-8 text-center text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                    {language === "mm" ? "ကြေးရွေ့မှတ်တမ်း မရှိသေးပါ။" : "No price moves recorded yet."}
+                    {language === "mm" ? "ကြေးပြောင်းမှတ်တမ်း မရှိသေးပါ။" : "No odds changes recorded yet."}
                   </p>
                 ) : (
-                  <ul className={`divide-y ${isLight ? "divide-slate-100" : "divide-slate-800"}`}>
-                    {changes.map((change, idx) => (
-                      <li key={`${change.at}-${change.kind}-${idx}`} className="flex items-center justify-between gap-3 py-3 text-sm">
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <span
-                            className={`shrink-0 rounded px-2 py-0.5 text-xs font-bold ${
-                              change.kind === "side"
-                                ? isLight
-                                  ? "bg-amber-100 text-warn"
-                                  : "bg-amber-500/20 text-warn"
-                                : isLight
-                                ? "bg-slate-100 text-slate-700"
-                                : "bg-slate-800 text-slate-200"
-                            }`}
-                          >
-                            {change.kind === "body"
-                              ? "Body"
-                              : change.kind === "goal"
-                              ? "Goal"
-                              : language === "mm"
-                              ? "ဘက်"
-                              : "Side"}
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {renderMarketSection(
+                        "body",
+                        "Body",
+                        language === "mm" ? "ဘော်ဒီ" : "Handicap",
+                        opening?.handicap || "",
+                        currentBody,
+                        bodyChanges
+                      )}
+                      {renderMarketSection(
+                        "goal",
+                        "Goal",
+                        language === "mm" ? "ဂိုးပေါင်း" : "Total",
+                        opening?.goalLine || "",
+                        currentGoal,
+                        goalChanges
+                      )}
+                    </div>
+
+                    {sideChanges.length > 0 && (
+                      <section
+                        className={`rounded-xl border overflow-hidden ${
+                          isLight ? "border-amber-200 bg-amber-50/40" : "border-amber-500/30 bg-amber-500/5"
+                        }`}
+                      >
+                        <div
+                          className={`flex items-center justify-between gap-2 px-3.5 py-2 border-b ${
+                            isLight ? "border-amber-200/70 bg-amber-50" : "border-amber-500/20 bg-amber-500/10"
+                          }`}
+                        >
+                          <span className="text-xs font-bold text-warn">
+                            {language === "mm" ? "ဘက်ပြောင်းမှတ်တမ်း (Side Flip)" : "Side Flip History"}
                           </span>
-                          <span className="truncate font-mono tabular-nums">
-                            <span className="opacity-65 line-through">
-                              {change.kind === "side" ? formatSide(change.from) : change.from || "—"}
-                            </span>
-                            <span className="mx-2 opacity-40">→</span>
-                            <span className="font-bold text-bad">
-                              {change.kind === "side" ? formatSide(change.to) : change.to || "—"}
-                            </span>
+                          <span className="font-mono text-[11px] tabular-nums text-warn">
+                            {sideChanges.length}
+                            {language === "mm" ? " ကြိမ်" : "×"}
                           </span>
                         </div>
-                        <span className={`shrink-0 font-mono text-xs tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                          {formatMix555ClockFromMs(change.at)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                        <ul className={`divide-y ${isLight ? "divide-amber-100" : "divide-amber-500/10"}`}>
+                          {sideChanges.map((change, idx) => (
+                            <li
+                              key={`side-${change.at}-${idx}`}
+                              className="flex items-center justify-between gap-2 px-3.5 py-2 text-sm"
+                            >
+                              <span className="font-medium">
+                                <span className="opacity-65 line-through">{formatSide(change.from)}</span>
+                                <span className="mx-2 opacity-40">→</span>
+                                <span className="font-bold text-warn">{formatSide(change.to)}</span>
+                              </span>
+                              <span className={`font-mono text-[11px] tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                                {formatMix555ClockFromMs(change.at)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    )}
+                  </>
                 )}
               </div>
               <div

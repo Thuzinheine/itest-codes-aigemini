@@ -25,7 +25,9 @@ import {
   orderMix555Rows,
   pruneMix555History,
   resolveMix555SlateId,
+  mix555MoveDirection,
   summarizeMix555Change,
+  summarizeMix555Moves,
   type Mix555History,
   type Mix555Match,
   type Mix555Row,
@@ -854,5 +856,56 @@ describe("555mix bilingual catalog", () => {
       mix555TeamSeenKey("England Premier League", "အာဆင်နယ်", "Arsenal F.C."),
       mix555TeamSeenKey("England Premier-League", "အာဆင်နယ်", "Arsenal FC")
     );
+  });
+});
+
+describe("mix555MoveDirection", () => {
+  it("reports up when the signed printed value rises (e.g. 2-5→2+15, 2+50→2+60, 50→60)", () => {
+    assert.equal(mix555MoveDirection("2 -5", "2 +15"), "up");
+    assert.equal(mix555MoveDirection("2 +5", "2 +15"), "up");
+    assert.equal(mix555MoveDirection("2 -30", "2 +15"), "up");
+    assert.equal(mix555MoveDirection("2 +50", "2 +60"), "up");
+    assert.equal(mix555MoveDirection("1 +90", "2 -90"), "up");
+    assert.equal(mix555MoveDirection("50", "60"), "up");
+  });
+
+  it("reports down when the signed printed value drops (e.g. 2+10→2+5, 2+15→2+5, 2+10→2-5)", () => {
+    assert.equal(mix555MoveDirection("2 +10", "2 +5"), "down");
+    assert.equal(mix555MoveDirection("2 +15", "2 +5"), "down");
+    assert.equal(mix555MoveDirection("2 +10", "2 -5"), "down");
+    assert.equal(mix555MoveDirection("2 +15", "2 -30"), "down");
+    assert.equal(mix555MoveDirection("2 +60", "2 +50"), "down");
+    assert.equal(mix555MoveDirection("60", "50"), "down");
+  });
+
+  it("returns flat when unchanged or unparseable", () => {
+    assert.equal(mix555MoveDirection("2 +10", "2 +10"), "flat");
+    assert.equal(mix555MoveDirection("", "2 +10"), "flat");
+    assert.equal(mix555MoveDirection("—", "abc"), "flat");
+  });
+});
+
+describe("summarizeMix555Moves", () => {
+  it("separates latest Body and Goal moves with independent signed directions and counts", () => {
+    const row1 = adaptMix555Match(match({ id: 901, odds: 2, price: 10, goalTotal: 2, goalTotalPrice: 50 }));
+    const row2 = adaptMix555Match(match({ id: 901, odds: 2, price: -5, goalTotal: 2, goalTotalPrice: 60 }));
+    const row3 = adaptMix555Match(match({ id: 901, odds: 2, price: 15, goalTotal: 2, goalTotalPrice: 40 }));
+
+    let history: Mix555History = {};
+    history = applyMix555Poll(history, [row1], 1000).history;
+    history = applyMix555Poll(history, [row2], 2000).history;
+    history = applyMix555Poll(history, [row3], 3000).history;
+
+    const moves = summarizeMix555Moves(history, row3);
+    assert.ok(moves);
+    assert.equal(moves.body?.direction, "up"); // 2 -5 → 2 +15
+    assert.equal(moves.body?.from, "2 -5");
+    assert.equal(moves.body?.to, "2 +15");
+    assert.equal(moves.body?.count, 2);
+
+    assert.equal(moves.goal?.direction, "down"); // 2 +60 → 2 +40
+    assert.equal(moves.goal?.count, 2);
+    assert.equal(moves.sideCount, 0);
+    assert.equal(moves.totalCount, 4);
   });
 });

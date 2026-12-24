@@ -11,6 +11,7 @@
  * is a one-line fix.
  */
 import type { ScannedMatchRow } from "./scan-utils.ts";
+import { parseOddsLine } from "./odds-math.ts";
 
 /** Single source of truth for the feed address. */
 export const MIX555_ENDPOINT = "https://api.555mix.com/api/collections/last/all";
@@ -386,6 +387,112 @@ export function summarizeMix555Change(
   const bucket = history[key];
   if (!bucket || bucket.count === 0) return null;
   return { count: bucket.count, lastChangedAt: bucket.lastChangedAt };
+}
+
+export type Mix555MoveDirection = "up" | "down" | "flat";
+
+/**
+ * Compares two Myanmar/Asian odds tokens for the 555mix move indicator using
+ * the signed printed value (`baseGoals * 200 + water`, where `+15` is higher
+ * than `+5` and `+5` is higher than `-5`).
+ *
+ * Examples from the live sheet:
+ *   - `2 +10` → `2 +5`  ⇒ `"down"` (red ▼)
+ *   - `2 +15` → `2 +5`  ⇒ `"down"` (red ▼)
+ *   - `2 -5`  → `2 +15` ⇒ `"up"`   (green ▲)
+ *   - `2 +10` → `2 -5`  ⇒ `"down"` (red ▼)
+ *
+ * Note: This differs intentionally from `parseOddsLine().score200` (which
+ * subtracts water for Local-vs-Online handicap-advantage math).
+ */
+export function mix555MoveDirection(from: string, to: string): Mix555MoveDirection {
+  const a = parseOddsLine(from);
+  const b = parseOddsLine(to);
+  if (!a || !b) return "flat";
+  const signedValue = (p: typeof a) =>
+    p.format === "myanmar" ? Math.round(p.baseGoals * 200 + p.water) : p.score200;
+  const av = signedValue(a);
+  const bv = signedValue(b);
+  if (bv > av) return "up";
+  if (bv < av) return "down";
+  return "flat";
+}
+
+export interface Mix555MarketMove {
+  kind: "body" | "goal";
+  from: string;
+  to: string;
+  at: number;
+  count: number;
+  direction: Mix555MoveDirection;
+}
+
+export interface Mix555RowMoves {
+  body: Mix555MarketMove | null;
+  goal: Mix555MarketMove | null;
+  sideCount: number;
+  lastChangedAt: number;
+  totalCount: number;
+}
+
+/**
+ * Separates a fixture's recorded moves into Body and Goal markets with each
+ * market's latest step, direction (`up`/`down`/`flat`), and count.
+ */
+export function summarizeMix555Moves(
+  history: Mix555History | null,
+  row: Partial<ScannedMatchRow>
+): Mix555RowMoves | null {
+  const key = historyKey(row);
+  if (!key || !history) return null;
+  const bucket = history[key];
+  if (!bucket || bucket.count === 0) return null;
+
+  let body: Mix555MarketMove | null = null;
+  let goal: Mix555MarketMove | null = null;
+  let sideCount = 0;
+
+  // `bucket.changes` is stored newest-first, so the first hit per market is
+  // the most recent change.
+  for (const ch of bucket.changes ?? []) {
+    if (ch.kind === "body") {
+      if (!body) {
+        body = {
+          kind: "body",
+          from: ch.from,
+          to: ch.to,
+          at: ch.at,
+          count: 1,
+          direction: mix555MoveDirection(ch.from, ch.to),
+        };
+      } else {
+        body.count += 1;
+      }
+    } else if (ch.kind === "goal") {
+      if (!goal) {
+        goal = {
+          kind: "goal",
+          from: ch.from,
+          to: ch.to,
+          at: ch.at,
+          count: 1,
+          direction: mix555MoveDirection(ch.from, ch.to),
+        };
+      } else {
+        goal.count += 1;
+      }
+    } else if (ch.kind === "side") {
+      sideCount += 1;
+    }
+  }
+
+  return {
+    body,
+    goal,
+    sideCount,
+    lastChangedAt: bucket.lastChangedAt,
+    totalCount: bucket.count,
+  };
 }
 
 /** Trims history to fixtures still in the feed so storage cannot grow forever. */
