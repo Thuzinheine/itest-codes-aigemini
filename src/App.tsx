@@ -2326,7 +2326,7 @@ export default function App() {
           });
           if (!res.ok) continue;
           const json = await res.json();
-          const list = normalizeMix555Slates(json);
+          const list = normalizeMix555Slates(json).slice(0, 2);
           if (list.length > 0) {
             setMix555Slates(list);
             return;
@@ -6674,11 +6674,9 @@ export default function App() {
               <Calendar className="h-3.5 w-3.5 shrink-0" />
               <span className="whitespace-nowrap">
                 {mix555IsArchive
-                  ? mix555ArchiveDate
-                    ? mix555ArchiveDate.slice(5)
-                    : language === "mm"
-                    ? "မှတ်တမ်း"
-                    : "History"
+                  ? language === "mm"
+                    ? "မနေ့က"
+                    : "Yesterday"
                   : language === "mm"
                   ? "ဒီနေ့"
                   : "Today"}
@@ -6738,11 +6736,11 @@ export default function App() {
                     </p>
                   ) : mix555Slates.length <= 1 ? (
                     <p className={`px-2.5 py-3 text-center text-[11px] ${isLight ? "text-slate-400" : "text-slate-500"}`}>
-                      {language === "mm" ? "ယခင်နေ့ မှတ်တမ်း မရှိသေးပါ။" : "No archived days yet."}
+                      {language === "mm" ? "မနေ့က မှတ်တမ်း မရှိသေးပါ။" : "No record for yesterday yet."}
                     </p>
                   ) : (
                     <div className={`mt-1 border-t pt-1 space-y-0.5 ${isLight ? "border-slate-100" : "border-slate-800"}`}>
-                      {mix555Slates.slice(1).map((slate, idx) => {
+                      {mix555Slates.slice(1, 2).map((slate, idx) => {
                         const active = mix555SelectedSlateId === slate.collectionId;
                         return (
                           <button
@@ -6899,7 +6897,7 @@ export default function App() {
           <span className="flex items-center gap-1.5 min-w-0">
             <History className="h-3.5 w-3.5 shrink-0 text-warn" />
             <span className="font-semibold text-warn truncate">
-              {language === "mm" ? "ယခင်နေ့ Result မှတ်တမ်း" : "Archived Result History"}
+              {language === "mm" ? "မနေ့က Result မှတ်တမ်း" : "Yesterday's Result History"}
             </span>
             <span className="font-mono tabular-nums opacity-80">
               · {mix555ArchiveDate || mix555SelectedSlate?.slateDate || `#${mix555SelectedSlateId}`} ·{" "}

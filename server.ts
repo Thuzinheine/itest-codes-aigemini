@@ -2006,7 +2006,7 @@ export async function createApp(
         `SELECT collection_id, slate_date, first_seen_at, last_seen_at, match_count
          FROM mix555_slates
          ORDER BY last_seen_at DESC
-         LIMIT 30`
+         LIMIT 2`
       );
       const payload = { slates: rows };
       mix555SlatesCache = { fetchedAt: Date.now(), payload };
