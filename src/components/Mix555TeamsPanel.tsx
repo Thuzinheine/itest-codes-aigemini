@@ -27,6 +27,11 @@ import {
 } from "../lib/liveFixtureLink";
 import { liveNameKey, liveTeamMatchesKeys } from "../lib/liveTeamFilter";
 import { LeagueBadge } from "./LeagueBadge";
+import {
+  resolveLeagueBadgeFile,
+  resolveLeagueCountryFlag,
+  sanitizeLeagueBadgeFile,
+} from "../lib/leagueBadges";
 
 const MM_OFFSET_MS = (6 * 60 + 30) * 60_000;
 
@@ -65,7 +70,7 @@ export interface Mix555TeamsPanelProps {
   error: string | null;
   customAliases: Mix555CustomAliasMap;
   liveMatches?: LiveFixtureLike[];
-  liveLeagues?: LiveLeagueLike[];
+  liveLeagues?: Array<LiveLeagueLike & { badgeUrl?: string | null }>;
   isLight: boolean;
   language: "mm" | "en";
   viewMode: "list" | "grid";
@@ -220,8 +225,165 @@ export function Mix555TeamsPanel({
     [filteredGroups]
   );
 
-  const resolveBadgeFile = (league: Mix555CatalogLeague): string | null =>
-    findLeagueBadgeFile(league.engName || "") || findLeagueBadgeFile(league.league);
+  const userAliasesFor = (league: Mix555CatalogLeague, team: Mix555CatalogTeam): string[] => {
+    const key = mix555TeamAliasKey(league.league, team.name, team.engName);
+    const altKey = mix555TeamAliasKey(league.engName || league.league, team.name, team.engName);
+    return customAliases[key] ?? customAliases[altKey] ?? [];
+  };
+
+  /**
+   * Resolve the best competition badge/flag for each 555mix catalog league:
+   *  1. Live feed badgeUrl matched by league name/alias/mix555LiveLeagueName
+   *  2. Live feed badgeUrl inferred from today's fixtures featuring this league's clubs
+   *  3. Static competition artwork table (with mix555LiveLeagueName translation)
+   *  4. Country flag fallback (using the best translated label)
+   */
+  const leagueBadgeInfoMap = useMemo(() => {
+    const map = new Map<string, { label: string; file: string | null }>();
+    const liveLeagueById = new Map<string, LiveLeagueLike & { badgeUrl?: string | null }>();
+    for (const liveLg of liveLeagues ?? []) {
+      if (liveLg?.id) liveLeagueById.set(liveLg.id, liveLg);
+    }
+
+    // Index senior live fixture leagueIds by normalized club name so even
+    // differently-named 555mix leagues pick up the real LiveScores badge.
+    const clubToLeagueIds = new Map<string, string[]>();
+    if ((liveMatches?.length ?? 0) > 0 && liveLeagueById.size > 0) {
+      for (const fixture of liveMatches ?? []) {
+        if (!fixture || isNonSeniorFixture(fixture) || !fixture.leagueId) continue;
+        for (const rawName of [fixture.home?.name, fixture.away?.name]) {
+          const k = liveNameKey(String(rawName ?? ""));
+          if (!k) continue;
+          const list = clubToLeagueIds.get(k);
+          if (list) {
+            if (!list.includes(fixture.leagueId)) list.push(fixture.leagueId);
+          } else {
+            clubToLeagueIds.set(k, [fixture.leagueId]);
+          }
+        }
+      }
+    }
+
+    for (const league of leagues) {
+      const key = (league.engName || league.league).toLowerCase();
+      const seen = new Set<string>();
+      const candidates: string[] = [];
+      const push = (val: string | undefined) => {
+        const clean = String(val ?? "").trim();
+        if (!clean) return;
+        const lower = clean.toLowerCase();
+        if (seen.has(lower)) return;
+        seen.add(lower);
+        candidates.push(clean);
+      };
+
+      push(mix555LiveLeagueName(league.engName || ""));
+      push(mix555LiveLeagueName(league.league));
+      push(league.engName);
+      push(league.league);
+      for (const alias of league.aliases ?? []) push(alias);
+
+      let matchedFile: string | null = null;
+      let matchedLabel = "";
+
+      // 1. Live feed badge (or cached live badge) via findLeagueBadgeFile
+      for (const cand of candidates) {
+        const found = findLeagueBadgeFile(cand);
+        if (found) {
+          matchedFile = found;
+          matchedLabel = cand;
+          break;
+        }
+      }
+
+      // 1b. Direct liveLeagues match to pick up label + badge even if cache missed
+      if (!matchedFile && (liveLeagues?.length ?? 0) > 0) {
+        for (const liveLg of liveLeagues ?? []) {
+          const full = `${liveLg?.country ?? ""} ${liveLg?.name ?? ""}`.trim();
+          if (!full) continue;
+          if (candidates.some((cand) => leaguesLikelySame(cand, full))) {
+            matchedLabel = full;
+            matchedFile = sanitizeLeagueBadgeFile(liveLg?.badgeUrl);
+            if (matchedFile) break;
+          }
+        }
+      }
+
+      // 2. Infer LiveScores league from this catalog league's clubs
+      if (!matchedFile && clubToLeagueIds.size > 0) {
+        const counts = new Map<string, number>();
+        for (const team of league.teams) {
+          const spellings = [
+            team.engName,
+            team.name,
+            ...(team.aliases ?? []),
+            ...userAliasesFor(league, team),
+          ];
+          for (const raw of spellings) {
+            const k = liveNameKey(String(raw ?? ""));
+            if (!k) continue;
+            const lids = clubToLeagueIds.get(k);
+            if (!lids) continue;
+            for (const lid of lids) {
+              counts.set(lid, (counts.get(lid) ?? 0) + 1);
+            }
+          }
+        }
+        let bestId = "";
+        let bestCount = 0;
+        for (const [lid, count] of counts.entries()) {
+          if (count > bestCount) {
+            bestId = lid;
+            bestCount = count;
+          }
+        }
+        if (bestId) {
+          const liveLg = liveLeagueById.get(bestId);
+          if (liveLg) {
+            const full = `${liveLg.country ?? ""} ${liveLg.name ?? ""}`.trim();
+            if (full && !matchedLabel) matchedLabel = full;
+            matchedFile = sanitizeLeagueBadgeFile(liveLg.badgeUrl) || (full ? findLeagueBadgeFile(full) : null);
+          }
+        }
+      }
+
+      // 3 & 4. Static competition artwork or country flag fallback
+      if (!matchedFile) {
+        for (const cand of candidates) {
+          const staticFile = resolveLeagueBadgeFile(cand);
+          if (staticFile) {
+            matchedFile = staticFile;
+            if (!matchedLabel) matchedLabel = cand;
+            break;
+          }
+        }
+      }
+      if (!matchedLabel) {
+        for (const cand of candidates) {
+          if (resolveLeagueCountryFlag(cand)) {
+            matchedLabel = cand;
+            break;
+          }
+        }
+      }
+
+      map.set(key, {
+        label: matchedLabel || league.engName || league.league,
+        file: matchedFile,
+      });
+    }
+    return map;
+  }, [leagues, liveLeagues, liveMatches, customAliases, findLeagueBadgeFile]);
+
+  const resolveBadgeInfo = (league: Mix555CatalogLeague): { label: string; file: string | null } => {
+    const key = (league.engName || league.league).toLowerCase();
+    return (
+      leagueBadgeInfoMap.get(key) ?? {
+        label: league.engName || league.league,
+        file: findLeagueBadgeFile(league.engName || "") || findLeagueBadgeFile(league.league),
+      }
+    );
+  };
 
   /** Every senior club name appearing in today's LiveScores fixtures. */
   const liveTeamNames = useMemo(() => {
@@ -240,12 +402,6 @@ export function Mix555TeamsPanel({
 
   const liveNames = useMemo(() => [...liveTeamNames.values()], [liveTeamNames]);
   const liveNameKeys = useMemo(() => [...liveTeamNames.keys()], [liveTeamNames]);
-
-  const userAliasesFor = (league: Mix555CatalogLeague, team: Mix555CatalogTeam): string[] => {
-    const key = mix555TeamAliasKey(league.league, team.name, team.engName);
-    const altKey = mix555TeamAliasKey(league.engName || league.league, team.name, team.engName);
-    return customAliases[key] ?? customAliases[altKey] ?? [];
-  };
 
   const spellingsFor = (league: Mix555CatalogLeague, team: Mix555CatalogTeam): string[] =>
     [team.name, team.engName, ...(team.aliases ?? []), ...userAliasesFor(league, team)]
@@ -765,12 +921,17 @@ export function Mix555TeamsPanel({
                       viewMode === "grid" ? "flex-col gap-1.5" : "min-w-0"
                     }`}
                   >
-                    <LeagueBadge
-                      league={league.engName || league.league}
-                      file={resolveBadgeFile(league)}
-                      size={viewMode === "grid" ? 32 : 22}
-                      isLight={isLight}
-                    />
+                    {(() => {
+                      const badge = resolveBadgeInfo(league);
+                      return (
+                        <LeagueBadge
+                          league={badge.label}
+                          file={badge.file}
+                          size={viewMode === "grid" ? 32 : 22}
+                          isLight={isLight}
+                        />
+                      );
+                    })()}
                     <span className={`min-w-0 ${viewMode === "grid" ? "text-center" : "text-left"}`}>
                       <span className={viewMode === "grid" ? "block break-words" : "block truncate"}>
                         {league.league}
@@ -836,12 +997,17 @@ export function Mix555TeamsPanel({
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <LeagueBadge
-                      league={league.engName || league.league}
-                      file={resolveBadgeFile(league)}
-                      size={22}
-                      isLight={isLight}
-                    />
+                    {(() => {
+                      const badge = resolveBadgeInfo(league);
+                      return (
+                        <LeagueBadge
+                          league={badge.label}
+                          file={badge.file}
+                          size={22}
+                          isLight={isLight}
+                        />
+                      );
+                    })()}
                     <div className="min-w-0">
                       <span className={`block truncate text-sm font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
                         {league.league}
@@ -894,12 +1060,17 @@ export function Mix555TeamsPanel({
                 {language === "mm" ? "League များ" : "Leagues"}
               </button>
               <span className={`flex items-center gap-2 text-sm font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
-                <LeagueBadge
-                  league={activeLeague.engName || activeLeague.league}
-                  file={resolveBadgeFile(activeLeague)}
-                  size={22}
-                  isLight={isLight}
-                />
+                {(() => {
+                  const badge = resolveBadgeInfo(activeLeague);
+                  return (
+                    <LeagueBadge
+                      league={badge.label}
+                      file={badge.file}
+                      size={22}
+                      isLight={isLight}
+                    />
+                  );
+                })()}
                 <span>{activeLeague.league}</span>
               </span>
               {activeLeague.engName && activeLeague.engName !== activeLeague.league && (

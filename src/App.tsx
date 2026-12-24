@@ -8553,12 +8553,10 @@ export default function App() {
 
                       <button
                         type="button"
-                        onClick={() => clearScannedData(scanSubTab)}
+                        onClick={() => clearScannedData(scanSubTab === "local" ? "local" : "online")}
                         disabled={
                           scanSubTab === "local"
                             ? localScanned.length === 0 && localImages.length === 0
-                            : scanSubTab === "mix555"
-                            ? mix555Scanned.length === 0 && Object.keys(mix555History).length === 0
                             : onlineScanned.length === 0 && onlineImages.length === 0
                         }
                         title={
@@ -8566,10 +8564,6 @@ export default function App() {
                             ? language === "mm"
                               ? "Local Baseline ဖျက်မည်"
                               : "Clear Local Baseline"
-                            : scanSubTab === "mix555"
-                            ? language === "mm"
-                              ? "555mix ဖျက်မည်"
-                              : "Clear 555mix"
                             : language === "mm"
                             ? "Online Website ဖျက်မည်"
                             : "Clear Online Website"
@@ -8586,10 +8580,6 @@ export default function App() {
                             ? language === "mm"
                               ? "Local ဖျက်"
                               : "Clear Local"
-                            : scanSubTab === "mix555"
-                            ? language === "mm"
-                              ? "555mix ဖျက်"
-                              : "Clear 555mix"
                             : language === "mm"
                             ? "Online ဖျက်"
                             : "Clear Online"}
@@ -8656,12 +8646,10 @@ export default function App() {
 
                     <button
                       type="button"
-                      onClick={() => clearScannedData(scanSubTab)}
+                      onClick={() => clearScannedData(scanSubTab === "local" ? "local" : "online")}
                       disabled={
                         scanSubTab === "local"
                           ? localScanned.length === 0 && localImages.length === 0
-                          : scanSubTab === "mix555"
-                          ? mix555Scanned.length === 0 && Object.keys(mix555History).length === 0
                           : onlineScanned.length === 0 && onlineImages.length === 0
                       }
                       title={
@@ -8669,10 +8657,6 @@ export default function App() {
                           ? language === "mm"
                             ? "Local Baseline ဖျက်မည်"
                             : "Clear Local Baseline"
-                          : scanSubTab === "mix555"
-                          ? language === "mm"
-                            ? "555mix ဖျက်မည်"
-                            : "Clear 555mix"
                           : language === "mm"
                           ? "Online Website ဖျက်မည်"
                           : "Clear Online Website"
@@ -8689,10 +8673,6 @@ export default function App() {
                           ? language === "mm"
                             ? "Local ဖျက်မည်"
                             : "Clear Local"
-                          : scanSubTab === "mix555"
-                          ? language === "mm"
-                            ? "555mix ဖျက်မည်"
-                            : "Clear 555mix"
                           : language === "mm"
                           ? "Online ဖျက်မည်"
                           : "Clear Online"}

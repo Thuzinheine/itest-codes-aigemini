@@ -330,6 +330,21 @@ const LABEL_ALIASES: Record<string, string> = {
   "czech republic|chance liga": "czech republic|1st league",
   "australia|a league men": "australia|a league",
   "japan|j league": "japan|j1 league",
+  // Common 555mix competition spellings
+  "greece|super league a": "greece|super league",
+  "greece|super league 1": "greece|super league",
+  "turkey|super league": "turkiye|super lig",
+  "turkiye|super league": "turkiye|super lig",
+  "indonesia|liga 1": "indonesia|super league",
+  "portugal|liga portugal": "portugal|primeira liga",
+  "portugal|liga portugal 1": "portugal|primeira liga",
+  "turkey|turkey cup": "turkiye|turkiye cup",
+  "turkiye|cup": "turkiye|turkiye cup",
+  "italy|italy cup": "italy|coppa italia",
+  "spain|spain cup": "spain|copa del rey",
+  "germany|germany cup": "germany|dfb cup",
+  "france|france cup": "france|coupe de france",
+  "england|england fa cup": "england|fa cup",
 };
 
 /** Folded comparison key: no case, no accents, no punctuation. */
@@ -708,6 +723,48 @@ wales=gb-wls
 yemen=ye
 zambia=zm
 zimbabwe=zw
+albanian=al
+argentine=ar
+australian=au
+austrian=at
+belgian=be
+brazilian=br
+bulgarian=bg
+chinese=cn
+croatian=hr
+czech=cz
+danish=dk
+dutch=nl
+egyptian=eg
+english=gb-eng
+french=fr
+german=de
+greek=gr
+hungarian=hu
+indian=in
+indonesian=id
+iranian=ir
+italian=it
+japanese=jp
+korean=kr
+malaysian=my
+mexican=mx
+moroccan=ma
+norwegian=no
+polish=pl
+portuguese=pt
+romanian=ro
+russian=ru
+scottish=gb-sct
+serbian=rs
+spanish=es
+swedish=se
+swiss=ch
+thai=th
+tunisian=tn
+turkish=tr
+ukrainian=ua
+vietnamese=vn
 `;
 
 let countryIsoMap: Map<string, string> | null = null;
