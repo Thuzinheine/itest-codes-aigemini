@@ -243,6 +243,8 @@ Scan tab ရဲ့ **တတိယ ကော်လံ**။ Local (စာရွက
 | Cache | `no-cache, no-store, must-revalidate` |
 | စာရွက်စာတမ်း | **မရှိ** — undocumented public endpoint |
 
+**Sync:** pull က `/api/mix555/snapshot` (Cloudflare D1 ⭢ REST) ကို အရင်စမ်းသည်။ မရ/ပွဲ ၀ ဖြစ်ရင် `MIX555_ENDPOINT` ကို browser ကနေ တိုက်ရိုက်ခေါ်သည်။ Screen မှာ `· Cloud` / `· Direct` ပြသည်။ Worker/D1 code က `workers/mix555/` မှာ။
+
 > Endpoint URL က `MIX555_ENDPOINT` တစ်နေရာတည်းမှာသာ။ ပြောင်းရင် တစ်လိုင်းပဲ။
 
 ### Payload
@@ -258,9 +260,8 @@ Scan tab ရဲ့ **တတိယ ကော်လံ**။ Local (စာရွက
 |---|---|---|
 | `home.name` / `home.engName` | မြန်မာ / English အသင်းနာမည် | `homeTeam` (မြန်မာ) ၊ `homeTeamEn` |
 | `away.name` / `away.engName` | ကွာ | `awayTeam` ၊ `awayTeamEn` |
-| `home.league.name` | ပြိုင်ပွဲ | `league` |
-| `odds` | **Body 0–3** — Home ရဲ့ Body ကြေး | `handicap` |
-| `price` | **Water ±95** — Away ရဲ့ ကြေး (အနုတ်ရော အပေါင်းရော) | `awayOdds` |
+| `match.league.name` / `.engName` | ပွဲရဲ့ ပြိုင်ပွဲ (fallback `home.league`) | `league` / `leagueEn` |
+| `odds` + `price` | **Body line** (ဥပမာ `2 -50`) — `formatMix555Line` | ↑ (Upper) ရှိတဲ့အသင်းရဲ့ ကော်လံ — home Upper ဆို `handicap`၊ away Upper ဆို `awayOdds` |
 | `homeUpper` | `↑` က ဘယ်ဘက်/ညာဘက် | `homeHasArrow` / `awayHasArrow` |
 | `goalTotal` | **Over လိုင်း** | `goalLine` |
 | `goalTotalPrice` | Over ကြေး | `overOdds` |
@@ -275,13 +276,18 @@ Scan tab ရဲ့ **တတိယ ကော်လံ**။ Local (စာရွက
 ```ts
 Mix555History = {
   [mix555Id: string]: {
-    changes: { kind: "body" | "goal", from: string, to: string, at: number }[]
+    count: number;              // total moves ever seen
+    lastChangedAt: number;
+    changes: { kind: "body" | "goal" | "side"; from: string; to: string; at: number }[];
+    opening?: { handicap: string; goalLine: string; homeUpper: boolean; recordedAt: number };
+    last: { handicap: string; goalLine: string; homeUpper?: boolean };
   }
 }
 ```
 
 - Poll တစ်ခါ ဆွဲတိုင်း အရင် ကြေးနဲ့ ယှဉ်၊ မတူရင် `changes` ထဲ ထည့်
-- **ပွဲတစ်ခုလျှင် အများဆုံး ၂၀** (`pruneMix555History`)
+- `body` = Body line၊ `goal` = goal line၊ `side` = ↑ ဘက်ပြောင်း
+- `opening` က ပွဲကို ပထမဆုံးတွေ့ချိန်မှာ lock; **ပွဲတစ်ခုလျှင် အများဆုံး ၂၀** (`pruneMix555History`)
 - `summarizeMix555Change()` → `{ count, lastChangedAt }` — badge အတွက်
 - `formatMix555ClockFromMs()` → `"14:32"`
 
@@ -298,11 +304,12 @@ Mix555History = {
 
 ### အစီအစဉ် (sort)
 
-555mix ကော်လံကို နည်းနှစ်မျိုးနဲ့ ဖတ်နိုင်တယ်။ Local/Online ကော်လံကို ဒီခလုတ်က မထိပါ။
+555mix ကော်လံကို နည်းသုံးမျိုးနဲ့ ဖတ်နိုင်တယ်။ Local/Online ကော်လံကို ဒီခလုတ်က မထိပါ။
 
 | Order | အနက် |
 |---|---|
-| `time` (default) | kick-off အစောဆုံး အရင် — feed ရဲ့ သဘာဝ အစီအစဉ် |
+| `default` (default) | **မူရင်း** — 555mix feed ပေးပို့တဲ့ အစီအစဉ်အတိုင်း (မစီ) |
+| `time` | kick-off အစောဆုံး အရင် — start time မပါတဲ့ row နောက်ဆုံး |
 | `headline` | လိဂ်အကြီးတွေ အပေါ်ကို တင်၊ တူတဲ့ band ထဲမှာ kick-off အရ |
 
 **Tier — `mix555LeagueTier(leagueName)`**
@@ -313,10 +320,12 @@ Mix555History = {
 
 **စီပုံ — `orderMix555Rows(rows, order)`**
 
-1. tier အတိုးအလှန် (0 → 1 → 2)
-2. tier တူရင် kick-off အစောဆုံး အရင်
-3. kick-off မပါတဲ့ row နောက်ဆုံး
-4. အားလုံး တူရင် feed ရဲ့ မူလ အစီအစဉ် (stable)
+- `default` → feed order အတိုင်း copy တစ်ခုပြန် (မစီ)
+- `time` / `headline` →
+  1. tier အတိုးအလှန် (0 → 1 → 2 — `headline` သာ tier စစ်သည်)
+  2. tier တူရင် kick-off အစောဆုံး အရင်
+  3. kick-off မပါတဲ့ row နောက်ဆုံး
+  4. အားလုံး တူရင် feed ရဲ့ မူလ အစီအစဉ် (stable)
 
 > Array ကို မပြောင်း (immutable)၊ row အရေအတွက် မပြောင်း — ဒါကြောင့် editing/arrow-pick/CSV က ညွှန်းတဲ့ index က မျက်နှာပြင်နဲ့ အမြဲ ကိုက်နေတယ်။
 
@@ -328,12 +337,15 @@ Mix555History = {
 | App ပြန်ဖွင့် | `odds_mix555_scanned` ကို restore လုပ်တဲ့ block |
 | ခလုတ်နှိပ် | `changeMix555Order()` — state + ref + key + list ကို ချက်ချင်း re-sort (refetch မလို) |
 
-**မျက်နှာပြင် (`default` / `time` vs `headline`)**
+**မျက်နှာပြင်**
 
-- `default` (မူရင်း — default ရွေးထား) နဲ့ `time` (အချိန်အရ) မှာ league header မပြဘဲ **flat list** တစ်ခုတည်းပြပြီး row တစ်ခုချင်းစီမှာ လိဂ်အမည်နဲ့ badge သေးသေးလေးပြပေးပါတယ်။ ဒါကြောင့် 555mix API / kick-off အချိန်အစီအစဉ်အတိုင်း တစ်ထပ်တည်း မြင်ရပါတယ်။
-- `headline` (`လိဂ်အကြီး အရင်`) မှာတော့ tier မြင့်တဲ့ လိဂ်တွေကို အပေါ်ဆုံးတင်ပြီး league header အလိုက် စုပြပေးပါတယ်။
+- `default`, `time`, `headline` သုံးမျိုးလုံးမှာ league header အလိုက် စုပြသည် — header အစီအစဉ်က sort order အတိုင်း။
+- league မရှိတဲ့ row က `အထွေထွေလိဂ်` / `General League` အောက်မှာ။
+- Row ရဲ့ league badge/flag ကို `resolveScanLeagueBadge()` က LiveScores/registry ကနေ ရှာသည်။
 
 **ခလုတ်**
+
+Dropdown menu (၃ ရွေးချယ်စရာ) — ဖုန်း/desktop နှစ်ခုလုံး `mix555PullBlock` တူတူ။
 
 | မျက်နှာပြင် | နေရာ |
 |---|---|
@@ -346,6 +358,8 @@ Mix555History = {
 2. **အသင်းနာမည် မပြင်ရ** — 555mix ရဲ့ မြန်မာ/English ကို အတိုင်း သိမ်း။ alias ဖြေရှင်းတာကို `matchRowsDeterministically` က လုပ်ပြီးသား။
 3. **Badge က 555mix tab မှာသာ** — history key က `mix555Id`၊ Local/Online row မှာ မပါ။
 4. **Endpoint တစ်နေရာတည်း** — `MIX555_ENDPOINT`။
+5. **LiveScores နာမည်ကွဲမှု** — `mix555CatalogToRegistry()` က `MIX555_LIVE_LEAGUE_NAMES` / `MIX555_LIVE_TEAM_NAMES` ကနေ လိဂ်/အသင်းနာမည်ကို LiveScores နာမည်ပြောင်းပြီး **link registry** ထဲမှာသာ ထည့်သည်။ Row ပေါ်မှာ 555mix နာမည်အတိုင်း ပြသည်။
+6. **555mix Catalog** — `/api/mix555/teams` (D1) က cloud catalog နဲ့ `mix555Scanned` ကနေ `buildMix555Catalog` တည်ဆောက်တဲ့ live catalog ကို `mergeMix555Catalogs` ဖြင့် ပေါင်းသည်။ Custom alias ကို `odds_mix555_team_aliases_v1` မှာ သိမ်းသည်။
 
 ---
 
@@ -372,6 +386,7 @@ Mix555History = {
 | `odds_mix555_baseline` | JSON — `ScannedMatch[]` | Baseline — 555mix column |
 | `odds_mix555_history` | JSON — `Mix555History` (match id → `{ changes[] }`) | ကြေးရွေ့မှတ်တမ်း (ပွဲတစ်ခုလျှင် အများဆုံး ၂၀) |
 | `odds_mix555_order` | `"default"` \| `"time"` \| `"headline"` (default `"default"`) | 555mix ကော်လံ အစီအစဉ် |
+| `odds_mix555_team_aliases_v1` | JSON — `Record<aliasKey, string[]>` | 555mix Team Names custom aliases |
 
 > **အရေးကြီး:** ကြေးဒေတာ (scan rows, comparison, baseline) က **browser ထဲသာ**။ Server/DB သို့ မပို့။ Firebase ကို **override + auth** အတွက်သာ သုံးသည်။
 
