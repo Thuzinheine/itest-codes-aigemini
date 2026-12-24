@@ -52,6 +52,16 @@ import {
 } from "lucide-react";
 import { Sidebar, type AppTab } from "./components/Sidebar";
 import { Mix555NoticePanel } from "./components/Mix555NoticePanel";
+import { UsersAccessPanel } from "./components/UsersAccessPanel";
+import {
+  cloneDefaultRolePermissions,
+  loadManagedMembers,
+  loadRolePermissions,
+  saveManagedMembers,
+  saveRolePermissions,
+  type ManagedMember,
+  type RolePermissionMatrix,
+} from "./lib/userAccessStore";
 import { LiveScores } from "./components/LiveScores";
 import { GlobalSearch, type SearchHit } from "./components/GlobalSearch";
 import { HomeSearchOverlay } from "./components/HomeSearchOverlay";
@@ -1939,6 +1949,31 @@ export default function App() {
     leagues: any[];
   } | null>(null);
   const [mix555DateMenuOpen, setMix555DateMenuOpen] = useState(false);
+
+  // Admin Users & Permissions UI draft state (persisted locally in browser)
+  const [managedMembers, setManagedMembers] = useState<ManagedMember[]>(() =>
+    loadManagedMembers()
+  );
+  const [rolePermissions, setRolePermissions] = useState<RolePermissionMatrix>(() =>
+    loadRolePermissions()
+  );
+  const pendingUsersCount = useMemo(
+    () => managedMembers.reduce((sum, m) => sum + (m.status === "pending" ? 1 : 0), 0),
+    [managedMembers]
+  );
+  const handleSaveMembers = (next: ManagedMember[]) => {
+    setManagedMembers(next);
+    saveManagedMembers(next);
+  };
+  const handleSavePermissions = (next: RolePermissionMatrix) => {
+    setRolePermissions(next);
+    saveRolePermissions(next);
+  };
+  const handleResetPermissions = () => {
+    const fresh = cloneDefaultRolePermissions();
+    setRolePermissions(fresh);
+    saveRolePermissions(fresh);
+  };
 
   // In-app odds change notices (persisted locally)
   const [mix555Notices, setMix555Notices] = useState<Mix555NoticeItem[]>(() => {
@@ -6964,6 +6999,7 @@ export default function App() {
       ["compare", t("compare")],
       ["history", t("history")],
       ["teamNames", language === "mm" ? "အသင်းနာမည်များ" : "Team Names"],
+      ["users", language === "mm" ? "Users & ခွင့်ပြုချက်" : "Users & Access"],
       ["settings", t("settings")],
     ];
     pages.forEach(([tab, label]) => hits.push({ id: `page-${tab}`, kind: "page", tab, label }));
@@ -7766,6 +7802,10 @@ export default function App() {
       ? language === "mm"
         ? "Live ရလဒ်"
         : "Live Scores"
+      : activeTab === "users"
+      ? language === "mm"
+        ? "Users & ခွင့်ပြုချက်"
+        : "Users & Access"
       : t("settings");
 
   const compareDiffCount = result?.matches?.filter((m) => m.hasDiscrepancy).length || 0;
@@ -7810,6 +7850,10 @@ export default function App() {
         : `${result?.matches?.length || 0} matched · ${compareDiffCount} diff`
       : activeTab === "teamNames"
       ? `${leagueTeams.length}L · ${totalTeamCount}T`
+      : activeTab === "users"
+      ? language === "mm"
+        ? `အဖွဲ့ဝင် ${managedMembers.length} ဦး · စောင့်ဆိုင်း ${pendingUsersCount}`
+        : `${managedMembers.length} members · ${pendingUsersCount} pending`
       : activeTab === "history" && history.length > 0
       ? language === "mm"
         ? `သိမ်းထားသော ဇယား ${history.length} ခု`
@@ -8136,6 +8180,8 @@ export default function App() {
         compareCount={result?.matches?.filter((m) => m.hasDiscrepancy).length || 0}
         historyCount={history.length}
         teamCount={leagueTeams.reduce((sum, g) => sum + g.teams.length, 0)}
+        usersCount={managedMembers.length}
+        usersPendingCount={pendingUsersCount}
         apiProvider={apiProvider}
         keyActive={keyActive}
         maskedKey={maskedKey}
@@ -8330,7 +8376,9 @@ export default function App() {
                         ? language === "mm" ? "မှတ်တမ်း" : "History"
                         : activeTab === "teamNames"
                           ? language === "mm" ? "အသင်းနာမည်များ" : "Team names"
-                          : language === "mm" ? "ဆက်တင်" : "Settings"
+                          : activeTab === "users"
+                            ? language === "mm" ? "Users & ခွင့်ပြုချက်" : "Users & Access"
+                            : language === "mm" ? "ဆက်တင်" : "Settings"
             }
             language={language}
             isLight={isLight}
@@ -13312,6 +13360,19 @@ export default function App() {
             </div>
           )}
 
+          {activeTab === "users" && (
+            <UsersAccessPanel
+              isLight={isLight}
+              language={language}
+              members={managedMembers}
+              permissions={rolePermissions}
+              currentAdminEmail={googleAuthUser?.email ?? null}
+              onSaveMembers={handleSaveMembers}
+              onSavePermissions={handleSavePermissions}
+              onResetPermissions={handleResetPermissions}
+            />
+          )}
+
           {activeTab === "settings" && (
             <div className="space-y-5 animate-fadeIn max-w-5xl mx-auto">
               {/* On md+ the sticky top header already shows "Settings" and its subtitle. */}
@@ -14364,7 +14425,11 @@ export default function App() {
           })}
           {(() => {
             const menuActive =
-              mobileMenuOpen || activeTab === "history" || activeTab === "teamNames" || activeTab === "settings";
+              mobileMenuOpen ||
+              activeTab === "history" ||
+              activeTab === "teamNames" ||
+              activeTab === "users" ||
+              activeTab === "settings";
             return (
               <button
                 type="button"

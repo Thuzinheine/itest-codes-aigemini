@@ -30,6 +30,7 @@ import {
   Scale,
   ScanText,
   Settings as SettingsIcon,
+  ShieldCheck,
   Users,
   X,
 } from "lucide-react";
@@ -43,6 +44,7 @@ export type AppTab =
   | "history"
   | "teamNames"
   | "liveScores"
+  | "users"
   | "settings";
 
 type BadgeTone = "emerald" | "amber" | "neutral";
@@ -77,6 +79,8 @@ export interface SidebarProps {
   compareCount: number;
   historyCount: number;
   teamCount: number;
+  usersCount?: number;
+  usersPendingCount?: number;
   apiProvider: "gemini" | "openrouter";
   keyActive: boolean;
   maskedKey: string;
@@ -114,6 +118,8 @@ export function Sidebar({
   compareCount,
   historyCount,
   teamCount,
+  usersCount = 0,
+  usersPendingCount = 0,
   apiProvider,
   keyActive,
   maskedKey,
@@ -135,6 +141,14 @@ export function Sidebar({
       icon: Radio,
       labelText: language === "mm" ? "Live ရလဒ်" : "Live Scores",
       chevron: true,
+    },
+    {
+      id: "users",
+      icon: ShieldCheck,
+      labelText: language === "mm" ? "Users & ခွင့်ပြုချက်" : "Users & Access",
+      count: usersPendingCount > 0 ? usersPendingCount : usersCount > 0 ? usersCount : undefined,
+      tone: usersPendingCount > 0 ? "amber" : "neutral",
+      chevron: usersPendingCount === 0 && usersCount === 0,
     },
     { id: "settings", icon: SettingsIcon, labelKey: "settings", chevron: true },
   ];
