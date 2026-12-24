@@ -203,7 +203,18 @@ function leagueSignature(text?: string): string {
 
 function liveLeagueSignature(league?: LiveLeagueLike): string {
   if (!league) return "";
-  return leagueSignature(`${league.country ?? ""} ${league.name ?? ""}`);
+  const country = String(league.country ?? "").trim();
+  const name = String(league.name ?? "").trim();
+  // Some competitions already carry their country in the name — the feed
+  // labels the Turkish cup "Turkiye / Turkiye Cup: Qualification". Repeating
+  // the country in the signature stopped it matching the same competition
+  // written once ("Turkiye Cup: Qualification"), so it is folded away.
+  const countryKey = liveNameKey(country);
+  const combined =
+    countryKey && liveNameKey(name).startsWith(`${countryKey} `)
+      ? name
+      : `${country} ${name}`;
+  return leagueSignature(combined);
 }
 
 /** The division numbers a signature carries, e.g. "germany bundesliga 2" → "2". */

@@ -821,6 +821,57 @@ export function mergeMix555Catalogs(
 }
 
 /**
+ * 555mix and LiveScores print the same competition under different names.
+ *
+ * The linker refuses a fixture whose competition the registry contradicts, so
+ * a 555mix league the live feed calls something else left the whole column
+ * without scores even when both clubs matched exactly: "UAE Pro-League" vs
+ * "United Arab Emirates Pro League", "Greece Cup" vs "Greece Cup Final Stage".
+ *
+ * Keyed by `normalizeCatalogKey(555mix league name)`, valued with the name the
+ * live feed prints. The 555mix spelling still shows on screen — this table is
+ * only fed into the link registry, never into a row.
+ */
+const MIX555_LIVE_LEAGUE_NAMES: Record<string, string> = {
+  "uae pro-league": "United Arab Emirates Pro League",
+  "albania super league": "Albania Kategoria Superiore",
+  "thai league 1": "Thailand Thai League",
+  "professional tunisian league 1": "Tunisia Ligue I",
+  "jordan premier league": "Jordan Pro League",
+  "botola pro 1": "Morocco Botola Pro",
+  "liga portugal 2": "Portugal Liga Portugal 2",
+  "greece cup": "Greece Cup Final Stage",
+  "saudi super cup": "Saudi Arabia Super Cup",
+  "turkey cup": "Turkiye Cup: Qualification",
+};
+
+/** The live feed's spelling of a 555mix league, or `""` when they already agree. */
+export function mix555LiveLeagueName(leagueName: string): string {
+  return MIX555_LIVE_LEAGUE_NAMES[normalizeCatalogKey(leagueName)] ?? "";
+}
+
+/**
+ * 555mix and LiveScores print a few of the same clubs under different names.
+ *
+ * These are feeding the link registry only, never a displayed row, so the
+ * sheet stays exactly as 555mix sends it. Keyed by the 555mix spelling (the
+ * English `engName`, falling back to the Burmese name), valued with the name
+ * LiveScores prints.
+ */
+const MIX555_LIVE_TEAM_NAMES: Record<string, string> = {
+  "khor fakkan": "Khorfakkan",
+  "sebat genclikspor": "Sebat Genclik Spor",
+  sifakesi: "CS Sfaxien",
+  "ks dinamo tirana": "FC Dinamo City",
+  "raja club athletic": "Raja Casablanca",
+};
+
+/** The live feed's spelling of a 555mix club, or `""` when they already agree. */
+export function mix555LiveTeamName(teamName: string): string {
+  return MIX555_LIVE_TEAM_NAMES[normalizeCatalogKey(teamName)] ?? "";
+}
+
+/**
  * Converts the 555mix catalog (plus user-added aliases) into the standard
  * `league -> teams` registry shape consumed by `linkScannedFixtures`.
  */
@@ -833,8 +884,14 @@ export function mix555CatalogToRegistry(
   teams: Array<{ name: string; aliases: string[] }>;
 }> {
   return (leagues ?? []).map((l) => {
-    const leagueExcl = new Set([normalizeCatalogKey(l.league)]);
+    // The registry exists for linking, so its league name must be one the live
+    // feed also uses. When the two feeds disagree, translate it here and keep
+    // the 555mix spelling as an alias so the row still resolves confidently.
+    const liveLeague = mix555LiveLeagueName(l.league) || mix555LiveLeagueName(l.engName);
+    const canonicalLeague = liveLeague || l.league;
+    const leagueExcl = new Set([normalizeCatalogKey(canonicalLeague)]);
     const leagueAliases: string[] = [];
+    if (liveLeague) pushUniqueAlias(leagueAliases, l.league, leagueExcl);
     if (l.engName) pushUniqueAlias(leagueAliases, l.engName, leagueExcl);
     for (const a of l.aliases ?? []) pushUniqueAlias(leagueAliases, a, leagueExcl);
 
@@ -842,6 +899,8 @@ export function mix555CatalogToRegistry(
       const excl = new Set([normalizeCatalogKey(t.name)]);
       const aliases: string[] = [];
       if (t.engName) pushUniqueAlias(aliases, t.engName, excl);
+      const liveName = mix555LiveTeamName(t.engName) || mix555LiveTeamName(t.name);
+      if (liveName) pushUniqueAlias(aliases, liveName, excl);
       for (const a of t.aliases ?? []) pushUniqueAlias(aliases, a, excl);
       const custom =
         customAliases[mix555TeamAliasKey(l.league, t.name, t.engName)] ??
@@ -852,7 +911,7 @@ export function mix555CatalogToRegistry(
     });
 
     return {
-      league: l.league,
+      league: canonicalLeague,
       leagueAliases,
       teams,
     };

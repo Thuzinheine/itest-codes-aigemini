@@ -508,4 +508,80 @@ describe("describeLiveFixture", () => {
     assert.equal(res.hits.get(0)?.fixture.id, "gr-1");
     assert.equal(res.reasons.size, 0);
   });
+
+  it("links a 555mix row once the registry carries the live feed's league name", () => {
+    // 555mix prints "UAE Pro-League"; LiveScores prints "United Arab Emirates
+    // Pro League". Both clubs match exactly, so the old league veto must not
+    // leave the row without a score.
+    const res = linkScannedFixtures({
+      rows: [
+        {
+          league: "UAE Pro-League",
+          homeTeam: "ဟက်တာ",
+          homeTeamEn: "Hatta",
+          awayTeam: "ယူနိုက်တက်ဒူဘိုင်း",
+          awayTeamEn: "United FC",
+        },
+      ],
+      registry: [
+        {
+          league: "United Arab Emirates Pro League",
+          leagueAliases: ["UAE Pro-League"],
+          teams: [
+            { name: "ဟက်တာ", aliases: ["Hatta"] },
+            { name: "ယူနိုက်တက်ဒူဘိုင်း", aliases: ["United FC"] },
+          ],
+        },
+      ],
+      fixtures: [
+        fixture({
+          id: "uae-1",
+          leagueId: "uae",
+          home: { name: "Hatta", score: 1 },
+          away: { name: "United FC", score: 0 },
+        }),
+      ],
+      leagues: [{ id: "uae", name: "Pro League", country: "United Arab Emirates" }],
+    });
+    assert.equal(res.hits.get(0)?.fixture.id, "uae-1");
+    assert.equal(res.reasons.size, 0);
+  });
+
+  it("does not double a country the live league name already starts with", () => {
+    // LiveScores sends country "Turkiye" and name "Turkiye Cup: Qualification";
+    // concatenating both made "turkiye turkiye cup qualification", which never
+    // matched the registry's "Turkiye Cup: Qualification".
+    const res = linkScannedFixtures({
+      rows: [
+        {
+          league: "Turkey Cup",
+          homeTeam: "ကီဆိုင်ရိုရမ်ဂူကူ",
+          homeTeamEn: "Keciorengucu",
+          awayTeam: "ကော့ကဲလီစပေါ",
+          awayTeamEn: "Kocaelispor",
+        },
+      ],
+      registry: [
+        {
+          league: "Turkiye Cup: Qualification",
+          leagueAliases: ["Turkey Cup"],
+          teams: [
+            { name: "ကီဆိုင်ရိုရမ်ဂူကူ", aliases: ["Keciorengucu"] },
+            { name: "ကော့ကဲလီစပေါ", aliases: ["Kocaelispor"] },
+          ],
+        },
+      ],
+      fixtures: [
+        fixture({
+          id: "tr-1",
+          leagueId: "trcup",
+          home: { name: "Keciorengucu", score: null },
+          away: { name: "Kocaelispor", score: null },
+        }),
+      ],
+      leagues: [{ id: "trcup", name: "Turkiye Cup: Qualification", country: "Turkiye" }],
+    });
+    assert.equal(res.hits.get(0)?.fixture.id, "tr-1");
+    assert.equal(res.reasons.size, 0);
+  });
 });

@@ -637,4 +637,48 @@ describe("555mix bilingual catalog", () => {
     assert.ok(olympiakos);
     assert.deepEqual(olympiakos.aliases, ["Olympiakos", "Olympiacos"]);
   });
+
+  it("translates the 555mix league name to the live feed's name for linking only", () => {
+    const catalog = buildMix555Catalog([
+      {
+        raw: match({
+          id: 20,
+          league: { name: "UAE Pro-League" },
+          home: { name: "ဟက်တာ", engName: "Hatta" },
+          away: { name: "ယူနိုက်တက်ဒူဘိုင်း", engName: "United FC" },
+        }),
+        firstSeenAt: 1000,
+      },
+    ]).leagues;
+    const registry = mix555CatalogToRegistry(catalog, {});
+    // The registry uses the name LiveScores prints, so the linker's league check
+    // agrees; the 555mix spelling stays behind as an alias.
+    assert.equal(registry[0].league, "United Arab Emirates Pro League");
+    assert.ok(registry[0].leagueAliases.includes("UAE Pro-League"));
+    // The displayed catalog itself is untouched.
+    assert.equal(catalog[0].league, "UAE Pro-League");
+  });
+
+  it("adds the live feed's club spelling as a link alias without touching the row", () => {
+    const catalog = buildMix555Catalog([
+      {
+        raw: match({
+          id: 21,
+          league: { name: "Turkey Cup" },
+          home: { name: "အိုလံပစ်ဒီဘီဂျာ", engName: "Olympique de Beja" },
+          away: { name: "CS Sဖာစင်", engName: "Sifakesi" },
+        }),
+        firstSeenAt: 1000,
+      },
+    ]).leagues;
+    const registry = mix555CatalogToRegistry(catalog, {});
+    // "Turkey Cup" is named "Turkiye Cup: Qualification" in LiveScores.
+    assert.equal(registry[0].league, "Turkiye Cup: Qualification");
+    const away = registry[0].teams.find((t) => t.aliases.includes("Sifakesi"));
+    assert.ok(away);
+    // The link registry also knows the name LiveScores prints for the club.
+    assert.ok(away.aliases.includes("CS Sfaxien"));
+    // The displayed row still shows exactly what 555mix sent.
+    assert.equal(catalog[0].teams.find((t) => t.engName === "Sifakesi")?.engName, "Sifakesi");
+  });
 });
