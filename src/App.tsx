@@ -14280,7 +14280,48 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3.5 pb-4 sm:px-5 sm:py-4 space-y-3">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-5 sm:pt-4 lg:pb-5 space-y-3">
+                {opening && (
+                  <div
+                    className={`rounded-2xl border px-4 py-2.5 ${
+                      isLight
+                        ? "border-amber-200/70 bg-amber-50/75 text-slate-800"
+                        : "border-amber-500/20 bg-amber-500/[0.08] text-slate-200"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-warn">
+                        <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                        {language === "mm" ? "အထိုင်ကြေး (Opening)" : "Opening Odds"}
+                      </span>
+                      <span className={`font-mono tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                        {formatMix555ClockFromMs(opening.recordedAt)}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className={`font-sans text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                          Body:
+                        </span>
+                        <span className={`font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
+                          {opening.handicap || "—"}
+                        </span>
+                        <span className={`font-sans text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                          ({opening.homeUpper ? (language === "mm" ? "အိမ် ↑" : "Home ↑") : (language === "mm" ? "ဧည့် ↑" : "Away ↑")})
+                        </span>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className={`font-sans text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                          Goal:
+                        </span>
+                        <span className={`font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
+                          {opening.goalLine || "—"}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                )}
+
                 {changes.length === 0 && !opening ? (
                   <p className={`py-10 text-center text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                     {language === "mm" ? "ကြေးပြောင်းမှတ်တမ်း မရှိသေးပါ။" : "No odds changes recorded yet."}
@@ -14351,24 +14392,6 @@ export default function App() {
                     )}
                   </>
                 )}
-              </div>
-
-              <div
-                className={`flex shrink-0 justify-end border-t px-4 pt-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] sm:px-5 lg:py-3 ${
-                  isLight ? "border-slate-200/80 bg-white" : "border-slate-800/80 bg-slate-900/95"
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => setMix555MoveTarget(null)}
-                  className={`inline-flex h-11 sm:h-9 w-full sm:w-auto items-center justify-center rounded-xl lg:rounded-btn border px-5 text-sm font-semibold transition ${
-                    isLight
-                      ? "border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-slate-200/80 active:bg-slate-200"
-                      : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 active:bg-slate-700"
-                  }`}
-                >
-                  {language === "mm" ? "ပိတ်မည်" : "Close"}
-                </button>
               </div>
             </div>
           </div>
