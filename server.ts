@@ -1968,6 +1968,56 @@ export async function createApp(
     }
   }));
 
+  const MIX555_SLATES_TTL_MS = 30_000;
+  let mix555SlatesCache: { fetchedAt: number; payload: { slates: Array<{ collection_id: number; slate_date: string; first_seen_at: number; last_seen_at: number; match_count: number }> } } | null = null;
+
+  app.get("/api/mix555/slates", liveScoresLimiter, asyncRoute(async (_req, res) => {
+    const accountId = String(process.env.CF_ACCOUNT_ID || "").trim();
+    const databaseId = String(process.env.CF_D1_DATABASE_ID || "").trim();
+    const apiToken = String(process.env.CF_API_TOKEN || "").trim();
+    if (!accountId || !databaseId || !apiToken) {
+      res.status(503).json({
+        ok: false,
+        configured: false,
+        error: "CF_ACCOUNT_ID, CF_D1_DATABASE_ID, or CF_API_TOKEN is not set on server.",
+      });
+      return;
+    }
+    if (!CF_ID_RE.test(accountId) || !CF_ID_RE.test(databaseId)) {
+      res.status(500).json({ ok: false, error: "Invalid Cloudflare account/database identifier." });
+      return;
+    }
+    if (mix555SlatesCache && Date.now() - mix555SlatesCache.fetchedAt < MIX555_SLATES_TTL_MS) {
+      res.setHeader("Cache-Control", "public, max-age=30, s-maxage=30");
+      res.json(mix555SlatesCache.payload);
+      return;
+    }
+    try {
+      const rows = await queryCloudflareD1<{
+        collection_id: number;
+        slate_date: string;
+        first_seen_at: number;
+        last_seen_at: number;
+        match_count: number;
+      }>(
+        accountId,
+        databaseId,
+        apiToken,
+        `SELECT collection_id, slate_date, first_seen_at, last_seen_at, match_count
+         FROM mix555_slates
+         ORDER BY last_seen_at DESC
+         LIMIT 30`
+      );
+      const payload = { slates: rows };
+      mix555SlatesCache = { fetchedAt: Date.now(), payload };
+      res.setHeader("Cache-Control", "public, max-age=30, s-maxage=30");
+      res.json(payload);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to read Cloudflare D1";
+      res.status(502).json({ ok: false, error: message });
+    }
+  }));
+
   app.get("/api/mix555/teams", liveScoresLimiter, asyncRoute(async (req, res) => {
     const accountId = String(process.env.CF_ACCOUNT_ID || "").trim();
     const databaseId = String(process.env.CF_D1_DATABASE_ID || "").trim();

@@ -28,6 +28,9 @@ import {
   mix555MoveDirection,
   summarizeMix555Change,
   summarizeMix555Moves,
+  detectNewMix555Notices,
+  mix555ArchiveScoreDates,
+  normalizeMix555Slates,
   type Mix555History,
   type Mix555Match,
   type Mix555Row,
@@ -907,5 +910,56 @@ describe("summarizeMix555Moves", () => {
     assert.equal(moves.goal?.count, 2);
     assert.equal(moves.sideCount, 0);
     assert.equal(moves.totalCount, 4);
+  });
+});
+
+describe("normalizeMix555Slates & mix555ArchiveScoreDates", () => {
+  it("normalizes snake_case and camelCase slates sorted newest first", () => {
+    const slates = normalizeMix555Slates({
+      slates: [
+        { collection_id: 10, slate_date: "2026-12-22", first_seen_at: 100, last_seen_at: 200, match_count: 15 },
+        { collectionId: 12, slateDate: "2026-12-24", firstSeenAt: 300, lastSeenAt: 500, matchCount: 22 },
+        { collection_id: 11, slate_date: "2026-12-23", first_seen_at: 200, last_seen_at: 350, match_count: 18 },
+        { collection_id: 0, slate_date: "bad" },
+      ],
+    });
+    assert.deepEqual(
+      slates.map((s) => s.collectionId),
+      [12, 11, 10]
+    );
+    assert.equal(slates[0].matchCount, 22);
+    assert.equal(slates[2].slateDate, "2026-12-22");
+  });
+
+  it("returns slate date plus the next day for cross-midnight FT scores", () => {
+    assert.deepEqual(mix555ArchiveScoreDates("2026-12-23"), ["2026-12-23", "2026-12-24"]);
+    assert.deepEqual(mix555ArchiveScoreDates("2026-12-31"), ["2026-12-31", "2027-01-01"]);
+    assert.deepEqual(mix555ArchiveScoreDates("invalid"), []);
+  });
+});
+
+describe("detectNewMix555Notices", () => {
+  it("detects only new moves, skips seen IDs, and reports signed directions", () => {
+    const r1 = adaptMix555Match(match({ id: 777, odds: 2, price: 10, goalTotal: 2, goalTotalPrice: 50 }));
+    const r2 = adaptMix555Match(match({ id: 777, odds: 2, price: -5, goalTotal: 2, goalTotalPrice: 50 }));
+    const r3 = adaptMix555Match(match({ id: 777, odds: 2, price: 15, goalTotal: 2, goalTotalPrice: 50 }));
+    const h1 = applyMix555Poll({}, [r1], 1000).history;
+    const h2 = applyMix555Poll(h1, [r2], 2000).history;
+    const h3 = applyMix555Poll(h2, [r3], 3000).history;
+
+    const first = detectNewMix555Notices(h1, h2, [r2]);
+    assert.equal(first.length, 1);
+    assert.equal(first[0].kind, "body");
+    assert.equal(first[0].from, "2 +10");
+    assert.equal(first[0].to, "2 -5");
+    assert.equal(first[0].direction, "down");
+    assert.equal(first[0].read, false);
+
+    const seen = new Set(first.map((n) => n.id));
+    const second = detectNewMix555Notices(h1, h3, [r3], seen);
+    assert.equal(second.length, 1);
+    assert.equal(second[0].from, "2 -5");
+    assert.equal(second[0].to, "2 +15");
+    assert.equal(second[0].direction, "up");
   });
 });

@@ -1124,3 +1124,136 @@ export function countMix555NewToday(
   }
   return { newLeagues, newTeams };
 }
+
+/** One archived daily slate stored in D1 (`mix555_slates`). */
+export interface Mix555SlateSummary {
+  collectionId: number;
+  slateDate: string;
+  firstSeenAt: number;
+  lastSeenAt: number;
+  matchCount: number;
+}
+
+/**
+ * Normalizes the `/api/mix555/slates` payload from either the Cloudflare Worker
+ * or the Express proxy, sorting newest first and dropping malformed entries.
+ */
+export function normalizeMix555Slates(raw: unknown): Mix555SlateSummary[] {
+  const list = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === "object" && Array.isArray((raw as { slates?: unknown[] }).slates)
+    ? (raw as { slates: unknown[] }).slates
+    : [];
+  const byId = new Map<number, Mix555SlateSummary>();
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const rec = item as Record<string, unknown>;
+    const id = Number(rec.collectionId ?? rec.collection_id);
+    if (!Number.isFinite(id) || id <= 0) continue;
+    const collectionId = Math.trunc(id);
+    const slateDate = String(rec.slateDate ?? rec.slate_date ?? "").trim();
+    const firstSeenAt = Number(rec.firstSeenAt ?? rec.first_seen_at) || 0;
+    const lastSeenAt = Number(rec.lastSeenAt ?? rec.last_seen_at) || 0;
+    const matchCount = Math.max(0, Math.trunc(Number(rec.matchCount ?? rec.match_count) || 0));
+    byId.set(collectionId, { collectionId, slateDate, firstSeenAt, lastSeenAt, matchCount });
+  }
+  return [...byId.values()].sort(
+    (a, b) => b.lastSeenAt - a.lastSeenAt || b.collectionId - a.collectionId
+  );
+}
+
+/**
+ * Returns the YYYY-MM-DD date of an archived slate plus the following day so
+ * fixtures kicking off past midnight still match their FT scores.
+ */
+export function mix555ArchiveScoreDates(slateDate: string): string[] {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(slateDate ?? "").trim());
+  if (!m) return [];
+  const y = Number(m[1]);
+  const mo = Number(m[2]) - 1;
+  const d = Number(m[3]);
+  const dt = new Date(Date.UTC(y, mo, d));
+  if (Number.isNaN(dt.getTime())) return [];
+  const next = new Date(dt.getTime() + 86_400_000);
+  const fmt = (x: Date) =>
+    `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, "0")}-${String(
+      x.getUTCDate()
+    ).padStart(2, "0")}`;
+  return [fmt(dt), fmt(next)];
+}
+
+/** One in-app odds-change notification generated from a live 555mix poll. */
+export interface Mix555NoticeItem {
+  id: string;
+  matchId: string;
+  homeTeam: string;
+  awayTeam: string;
+  league: string;
+  kind: "body" | "goal" | "side";
+  from: string;
+  to: string;
+  at: number;
+  direction: Mix555MoveDirection;
+  read: boolean;
+}
+
+export function mix555NoticeId(
+  matchId: string,
+  kind: "body" | "goal" | "side",
+  at: number,
+  from: string,
+  to: string
+): string {
+  return `${matchId}:${kind}:${at}:${from}->${to}`;
+}
+
+/**
+ * Compares `prevHistory` against `nextHistory` and returns newly recorded price
+ * or side changes enriched with fixture labels from `rows`, newest first.
+ */
+export function detectNewMix555Notices(
+  prevHistory: Mix555History | null | undefined,
+  nextHistory: Mix555History | null | undefined,
+  rows: ReadonlyArray<Partial<ScannedMatchRow & { mix555Id?: number }>>,
+  seenIds: ReadonlySet<string> = new Set()
+): Mix555NoticeItem[] {
+  if (!nextHistory) return [];
+  const prev = prevHistory ?? {};
+  const rowById = new Map<string, Partial<ScannedMatchRow & { mix555Id?: number }>>();
+  for (const r of rows ?? []) {
+    if (Number.isFinite(r.mix555Id)) rowById.set(String(r.mix555Id), r);
+  }
+
+  const out: Mix555NoticeItem[] = [];
+  for (const [matchId, bucket] of Object.entries(nextHistory)) {
+    const changes = bucket?.changes ?? [];
+    if (changes.length === 0) continue;
+    const prevKeys = new Set(
+      (prev[matchId]?.changes ?? []).map((c) => mix555NoticeId(matchId, c.kind, c.at, c.from, c.to))
+    );
+    const row = rowById.get(matchId);
+    const homeTeam = String(row?.homeTeam ?? "").trim() || "—";
+    const awayTeam = String(row?.awayTeam ?? "").trim() || "—";
+    const league = String(row?.league ?? "").trim();
+
+    for (const ch of changes) {
+      const id = mix555NoticeId(matchId, ch.kind, ch.at, ch.from, ch.to);
+      if (prevKeys.has(id) || seenIds.has(id)) continue;
+      out.push({
+        id,
+        matchId,
+        homeTeam,
+        awayTeam,
+        league,
+        kind: ch.kind,
+        from: ch.from,
+        to: ch.to,
+        at: ch.at,
+        direction: ch.kind === "side" ? "flat" : mix555MoveDirection(ch.from, ch.to),
+        read: false,
+      });
+    }
+  }
+  return out.sort((a, b) => b.at - a.at);
+}
+
