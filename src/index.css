@@ -742,6 +742,33 @@ strong {
   animation: confirm-panel-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@keyframes mix555-sheet-up {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.mix555-sheet-panel {
+  animation: mix555-sheet-up 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 1024px) {
+  .mix555-sheet-panel {
+    animation: confirm-panel-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mix555-sheet-panel {
+    animation: fadeIn 0.14s ease-out;
+  }
+}
+
 /* The view switch uses the same fade, but quicker: it runs on every
  * toggle, so it should feel like a redraw, not an entrance. */
 .fade-swap {

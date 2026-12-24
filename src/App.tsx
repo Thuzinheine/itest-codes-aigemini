@@ -14218,20 +14218,32 @@ export default function App() {
           <div
             role="presentation"
             onClick={() => setMix555MoveTarget(null)}
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 px-2 py-2.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:p-4"
+            className="confirm-dialog-backdrop fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/60 p-0 lg:p-4 backdrop-blur-[3px]"
           >
             <div
               role="dialog"
               aria-modal="true"
               aria-label={language === "mm" ? "555mix ကြေးပြောင်းမှတ်တမ်း" : "555mix odds change history"}
               onClick={(e) => e.stopPropagation()}
-              className={`flex max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border shadow-2xl ${
-                isLight ? "bg-slate-50/95 border-slate-200 text-slate-900" : "bg-slate-950 border-slate-800 text-slate-100"
+              className={`mix555-sheet-panel flex w-full max-w-none md:max-w-2xl lg:max-w-2xl max-h-[88dvh] lg:max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] flex-col overflow-hidden rounded-t-[28px] lg:rounded-2xl border-t md:border-x lg:border border-b-0 lg:border-b shadow-[0_-12px_40px_rgba(2,6,23,0.35)] lg:shadow-2xl ${
+                isLight ? "bg-slate-50 border-slate-200/90 text-slate-900" : "bg-slate-950 border-slate-800 text-slate-100"
               }`}
             >
+              {/* Drag handle indicator for mobile & tablet bottom sheet */}
               <div
-                className={`flex shrink-0 items-start justify-between gap-3 border-b px-5 py-4 ${
-                  isLight ? "border-slate-200/80 bg-white" : "border-slate-800/80 bg-slate-900/90"
+                className={`flex shrink-0 justify-center pt-2.5 pb-1 lg:hidden ${
+                  isLight ? "bg-white" : "bg-slate-900/95"
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-1 w-10 rounded-full ${isLight ? "bg-slate-300/90" : "bg-slate-700"}`}
+                />
+              </div>
+
+              <div
+                className={`flex shrink-0 items-start justify-between gap-3 border-b px-4 pt-2 pb-3.5 sm:px-5 lg:py-4 ${
+                  isLight ? "border-slate-200/80 bg-white" : "border-slate-800/80 bg-slate-900/95"
                 }`}
               >
                 <div className="min-w-0">
@@ -14248,7 +14260,7 @@ export default function App() {
                       </>
                     )}
                   </div>
-                  <h3 className="mt-1 text-base sm:text-lg font-bold leading-snug tracking-tight truncate">
+                  <h3 className="mt-1 text-[16px] sm:text-lg font-bold leading-snug tracking-tight lg:truncate">
                     {mix555MoveTarget.homeTeam}{" "}
                     <span className={`mx-0.5 font-normal ${isLight ? "text-slate-300" : "text-slate-600"}`}>v</span>{" "}
                     {mix555MoveTarget.awayTeam}
@@ -14268,14 +14280,14 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-3.5">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3.5 pb-4 sm:px-5 sm:py-4 space-y-3">
                 {changes.length === 0 && !opening ? (
                   <p className={`py-10 text-center text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                     {language === "mm" ? "ကြေးပြောင်းမှတ်တမ်း မရှိသေးပါ။" : "No odds changes recorded yet."}
                   </p>
                 ) : (
                   <>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-stretch">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5 items-stretch">
                       {renderMarketSection(
                         "body",
                         "Body",
@@ -14342,17 +14354,17 @@ export default function App() {
               </div>
 
               <div
-                className={`flex shrink-0 justify-end border-t px-5 py-3 ${
-                  isLight ? "border-slate-200/80 bg-white" : "border-slate-800/80 bg-slate-900/90"
+                className={`flex shrink-0 justify-end border-t px-4 pt-3 pb-[max(0.85rem,env(safe-area-inset-bottom))] sm:px-5 lg:py-3 ${
+                  isLight ? "border-slate-200/80 bg-white" : "border-slate-800/80 bg-slate-900/95"
                 }`}
               >
                 <button
                   type="button"
                   onClick={() => setMix555MoveTarget(null)}
-                  className={`inline-flex h-9 items-center rounded-btn border px-5 text-sm font-semibold transition ${
+                  className={`inline-flex h-11 sm:h-9 w-full sm:w-auto items-center justify-center rounded-xl lg:rounded-btn border px-5 text-sm font-semibold transition ${
                     isLight
-                      ? "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                      : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
+                      ? "border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-slate-200/80 active:bg-slate-200"
+                      : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 active:bg-slate-700"
                   }`}
                 >
                   {language === "mm" ? "ပိတ်မည်" : "Close"}
