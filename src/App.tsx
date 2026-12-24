@@ -3028,7 +3028,7 @@ export default function App() {
       try {
         const payloads = await Promise.all(
           days.map((day) =>
-            apiFetch(`/api/live-scores?date=${day}`, { cache: "no-store" })
+            apiFetch(`/api/live-scores?date=${day}&fallback=1`, { cache: "no-store" })
               .then((r) => r.json())
               .catch(() => null)
           )

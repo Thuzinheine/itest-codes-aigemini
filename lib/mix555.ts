@@ -909,6 +909,7 @@ export function mergeMix555Catalogs(
  */
 const MIX555_LIVE_LEAGUE_NAMES: Record<string, string> = {
   "uae pro league": "United Arab Emirates Pro League",
+  "united arab emirates u23": "United Arab Emirates Pro League U23",
   "albania super league": "Albania Kategoria Superiore",
   "thai league 1": "Thailand Thai League",
   "professional tunisian league 1": "Tunisia Ligue I",
@@ -939,6 +940,12 @@ const MIX555_LIVE_TEAM_NAMES: Record<string, string> = {
   sifakesi: "CS Sfaxien",
   "ks dinamo tirana": "FC Dinamo City",
   "raja club athletic": "Raja Casablanca",
+  // Flashscore's short handles for the UAE Pro League U23 sides.
+  "ajman scc u23": "Ajman U23",
+  "baniyas sc u23": "Bani Yas U23",
+  "al ittihad kalba u23": "Ittihad Kalba U23",
+  "dubai united u23": "United FC U23",
+  "hatta club u23": "Hatta U23",
 };
 
 /** The live feed's spelling of a 555mix club, or `""` when they already agree. */

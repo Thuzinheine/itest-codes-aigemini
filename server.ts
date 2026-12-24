@@ -76,6 +76,14 @@ import {
   toUpstreamDate,
   type LiveScoresPayload,
 } from "./lib/livescores.ts";
+import {
+  FLASHSCORE_FSIGN,
+  FLASHSCORE_USER_AGENT,
+  flashscoreDayOffset,
+  flashscoreFeedUrl,
+  mergeLiveScorePayloads,
+  normalizeFlashscoreFeed,
+} from "./lib/flashscore.ts";
 
 const Type = {
   STRING: "STRING",
@@ -1714,6 +1722,7 @@ export async function createApp(
   const LIVE_SCORES_STALE_MS = 10 * 60_000;
   const LIVE_SCORES_TIMEOUT_MS = 8_000;
   const liveScoresCache = new Map<string, { fetchedAt: number; payload: LiveScoresPayload }>();
+  const flashscoreCache = new Map<string, { fetchedAt: number; payload: LiveScoresPayload }>();
   /** Crest bytes, shared across warm invocations. Small PNGs, capped. */
   const liveLogoCache = new Map<string, { fetchedAt: number; body: Buffer }>();
   const LIVE_LOGO_TTL_MS = 7 * 24 * 60 * 60_000;
@@ -2274,6 +2283,15 @@ export async function createApp(
   // A failed refresh keeps serving the last good copy for ten minutes with
   // `stale: true` instead of blanking the page: a fixture list that is two
   // minutes old is far more useful than an error.
+  // `?fallback=1` asks the server to fill gaps in LiveScore's day with
+  // Flashscore fixtures (notably competitions LiveScore's public CDN omits,
+  // such as the UAE Pro League U23). Plain requests keep the exact LiveScore
+  // response so the Live Scores tab is untouched; only the scanned-sheet
+  // linker opts in. The merge works fixture by fixture: duplicates already in
+  // LiveScore are dropped, missing fixtures inside a league LiveScore already
+  // carries are added under that league's id, and a differently named league
+  // is mapped onto the primary id once a shared fixture proves the match. The
+  // linker therefore never sees one fixture twice or a duplicate competition.
   app.get("/api/live-scores", liveScoresLimiter, asyncRoute(async (req, res) => {
     const rawDate = String(req.query.date || "").trim();
     const requested = rawDate ? rawDate : toIsoDate(new Date());
@@ -2282,13 +2300,60 @@ export async function createApp(
       res.status(400).json({ error: "Invalid date. Use YYYY-MM-DD." });
       return;
     }
+    const withFallback = /^(1|true|yes|on)$/i.test(String(req.query.fallback || ""));
 
     const now = Date.now();
     const cached = liveScoresCache.get(upstreamDate);
-    if (cached && now - cached.fetchedAt < LIVE_SCORES_TTL_MS) {
+    const primaryFresh = Boolean(cached && now - cached.fetchedAt < LIVE_SCORES_TTL_MS);
+
+    const flashCached = flashscoreCache.get(requested);
+    const flashFresh = Boolean(flashCached && now - flashCached.fetchedAt < LIVE_SCORES_TTL_MS);
+
+    const flashPromise: Promise<LiveScoresPayload | null> | null =
+      withFallback && !flashFresh
+        ? (async () => {
+            const offset = flashscoreDayOffset(requested, new Date(now));
+            if (offset === null) return null;
+            const upstream = await fetch(flashscoreFeedUrl(offset), {
+              headers: {
+                accept: "*/*",
+                "user-agent": FLASHSCORE_USER_AGENT,
+                "x-fsign": FLASHSCORE_FSIGN,
+              },
+              signal: AbortSignal.timeout(LIVE_SCORES_TIMEOUT_MS),
+            });
+            if (!upstream.ok) {
+              throw new Error(`flashscore responded ${upstream.status}`);
+            }
+            return normalizeFlashscoreFeed(await upstream.text(), requested, now);
+          })().catch((err: any) => {
+            console.warn(
+              `[live-scores] flashscore ${requested} failed: ${String(err?.message || err).slice(0, 160)}`
+            );
+            return null;
+          })
+        : null;
+
+    const resolveFlash = async (): Promise<LiveScoresPayload | null> => {
+      if (!withFallback) return null;
+      if (flashFresh) return flashCached!.payload;
+      const fetched = flashPromise ? await flashPromise : null;
+      if (fetched) {
+        flashscoreCache.set(requested, { fetchedAt: now, payload: fetched });
+        return fetched;
+      }
+      if (flashCached && now - flashCached.fetchedAt < LIVE_SCORES_STALE_MS) {
+        return flashCached.payload;
+      }
+      return null;
+    };
+
+    if (primaryFresh) {
+      const flash = await resolveFlash();
+      const payload = flash ? mergeLiveScorePayloads(cached!.payload, flash) : cached!.payload;
       res.setHeader("Cache-Control", "private, max-age=30");
       res.setHeader("X-Cache", "hit");
-      res.json(cached.payload);
+      res.json(payload);
       return;
     }
 
@@ -2300,8 +2365,10 @@ export async function createApp(
       if (!upstream.ok) {
         throw new Error(`upstream responded ${upstream.status}`);
       }
-      const payload = normalizeLiveScores(await upstream.json(), requested);
-      liveScoresCache.set(upstreamDate, { fetchedAt: now, payload });
+      const basePayload = normalizeLiveScores(await upstream.json(), requested);
+      liveScoresCache.set(upstreamDate, { fetchedAt: now, payload: basePayload });
+      const flash = await resolveFlash();
+      const payload = flash ? mergeLiveScorePayloads(basePayload, flash) : basePayload;
       res.setHeader("Cache-Control", "private, max-age=30");
       res.setHeader("X-Cache", "miss");
       res.json(payload);
@@ -2312,9 +2379,11 @@ export async function createApp(
           (stillUsable ? " (serving cached copy)" : "")
       );
       if (stillUsable) {
+        const flash = await resolveFlash();
+        const payload = flash ? mergeLiveScorePayloads(cached!.payload, flash) : cached!.payload;
         res.setHeader("Cache-Control", "no-store");
         res.setHeader("X-Cache", "stale");
-        res.json({ ...cached!.payload, stale: true });
+        res.json({ ...payload, stale: true });
         return;
       }
       res.status(502).json({

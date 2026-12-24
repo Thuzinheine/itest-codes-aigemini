@@ -172,9 +172,10 @@ itest-codes-ai/
 │       ├── liveTeamFilter.ts    # team filter chips
 │       └── teamOverridesStore.ts# user-level team name overrides
 │
-├── lib/                         # server + CLI အတူသုံး pure logic (14 ဖိုင်)
+├── lib/                         # server + CLI အတူသုံး pure logic (15 ဖိုင်)
 │   ├── api-keys.ts              # key pool + fingerprint
 │   ├── firebase-verify.ts       # Firebase ID token verification
+│   ├── flashscore.ts            # Flashscore fallback feed + merge
 │   ├── gemini-models.ts         # Gemini model chain & health
 │   ├── livescores.ts            # LiveScore feed normalize
 │   ├── myanmar-ocr-fix.ts       # မြန်မာစာ OCR ပြုပြင် + similarity
@@ -281,7 +282,7 @@ itest-codes-ai/
 | `GET` | `/api/team-logo` | `teamLogoLimiter` | အသင်း logo proxy |
 | `GET` | `/api/sheet-status` | `teamNamesLimiter` | Google Sheet ချိတ်ဆက်မှု အခြေအနေ |
 | `GET` | `/api/team-names` | `teamNamesLimiter` | Registry (ETag ပါ၊ မပြောင်းရင် `304`) |
-| `GET` | `/api/live-scores` | `liveScoresLimiter` | LiveScore ပွဲစဉ် (date param) |
+| `GET` | `/api/live-scores` | `liveScoresLimiter` | LiveScore ပွဲစဉ် (date param; `fallback=1` ဆို Flashscore ဖြည့်) |
 | `GET` | `/api/mix555/snapshot` | `liveScoresLimiter` | 555mix snapshot (D1 REST) — CF env မရှိရင် `503` |
 | `GET` | `/api/mix555/teams` | `liveScoresLimiter` | 555mix catalog (D1) — CF env မရှိရင် `503` |
 | `GET` | `/api/mix555/aliases` | `mix555AliasesLimiter` | 555mix custom aliases (D1 `mix555_meta`) |
@@ -1237,10 +1238,13 @@ type TeamOverride = {
 - `leagueTier(country, name)` → `0` (top) \| `1` \| `2`
 - `filterLiveMatches()` — အသက်အရွယ် (`isNonSeniorFixture`) ဖြတ်သည်
 
+**Flashscore fallback (`lib/flashscore.ts`):** `/api/live-scores?date=…&fallback=1` မှာ LiveScore မပါတဲ့ ပွဲ (ဥပမာ UAE Pro League U23) ကို Flashscore day feed ကနေ ဖြည့်သည်။ Server ကနေပဲ ခေါ်ပြီး CSP မပြောင်း။ LiveLeague/LiveMatch ပုံစံအတိုင်း normalize လုပ်သည်။ ပွဲတစ်ပွဲချင်း — LiveScore မှာရှိပြီးသား ကလပ်တွဲ/အချိန်တူပွဲကို ဖယ်သည်။ LiveScore မှာ လိဂ်ရှိပြီးသားဖြစ်ရင် (သို့) ထပ်နေတဲ့ပွဲနဲ့ လိဂ်တူမှန်း သိရရင် Flashscore ပွဲကို LiveScore လိဂ် id အောက်မှာ ထည့်သည်။ `fallback` မပါရင် LiveScore response မပြောင်း။
+
 `src/lib/liveFixtureLink.ts` — scan row ↔ fixture တွဲခြင်း
 - `linkScannedFixtures()` → `LinkResult { hits[], unmatched[] }`
 - `matchMethod` ရဲ့ အလားတူ: exact → registry → fuzzy
 - `leaguesLikelySame(a, b)` — လိဂ်နာမည် နှိုင်းယှဉ်
+- U23 fixture ကို link pool ထဲထည့်ပြီး row ရဲ့ age group (U23/senior) နဲ့ တူမှသာ တွဲသည် — senior row က U23 side နဲ့ မတွဲ။
 
 ---
 
@@ -1863,6 +1867,7 @@ Greeting ကို 60s တစ်ခါ + `visibilitychange`/`focus` မှာ �
 | `api-keys.ts` | `ApiKeyPool`, `parseApiKeyList`, `keyFingerprint`, `DEFAULT_KEY_COOLDOWN_MS` |
 | `firebase-verify.ts` | `verifyFirebaseIdToken`, `resolveFirebaseProjectId`, `AuthTokenError` |
 | `gemini-models.ts` | `DEFAULT_GEMINI_MODELS`, `SCAN_MODE_PRESETS`, `resolveScanMode`, `scanModelChain`, `teamNameModelChain`, `pruneRetiredGeminiModels` |
+| `flashscore.ts` | `normalizeFlashscoreFeed`, `mergeLiveScorePayloads`, `flashscoreDayOffset`, `flashscoreFeedUrl`, `FLASHSCORE_FEED_BASE` |
 | `livescores.ts` | `normalizeLiveScores`, `classifyStatus`, `parseMinute`, `leagueTier`, `filterLiveMatches`, `LIVESCORES_BASE` |
 | `myanmar-ocr-fix.ts` | `normalizeMyanmarText`, `normalizeMyanmarDigits`, `comparisonSkeleton`, `myanmarSimilarity`, `findMatchingLeague`, `correctTeamNameWithRegistry`, `applyRegistryAutoCorrection` |
 | `odds-math.ts` | `parseOddsLine`, `extractBodyPosition`, `extractGoalPosition`, `evaluateOddsPair`, `matchRowsDeterministically`, `buildDeterministicComparison`, `buildTeamAliasIndex` |

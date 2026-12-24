@@ -663,6 +663,29 @@ describe("555mix bilingual catalog", () => {
     assert.equal(catalog[0].league, "UAE Pro-League");
   });
 
+  it("maps the UAE U23 league and Flashscore team names into the link registry", () => {
+    const catalog = buildMix555Catalog([
+      {
+        raw: match({
+          id: 25,
+          league: { name: "United Arab Emirates U23", engName: "United Arab Emirates U23" },
+          home: { name: "Ajman SCC U23", engName: "Ajman SCC U23" },
+          away: { name: "Baniyas SC U23", engName: "Baniyas SC U23" },
+        }),
+        firstSeenAt: 1000,
+      },
+    ]).leagues;
+    const registry = mix555CatalogToRegistry(catalog, {});
+    assert.equal(registry[0].league, "United Arab Emirates Pro League U23");
+    assert.ok(registry[0].leagueAliases.includes("United Arab Emirates U23"));
+    const ajman = registry[0].teams.find((t) => t.name === "Ajman SCC U23");
+    assert.ok(ajman);
+    assert.ok(ajman.aliases.includes("Ajman U23"));
+    const baniyas = registry[0].teams.find((t) => t.name === "Baniyas SC U23");
+    assert.ok(baniyas);
+    assert.ok(baniyas.aliases.includes("Bani Yas U23"));
+  });
+
   it("adds the live feed's club spelling as a link alias without touching the row", () => {
     const catalog = buildMix555Catalog([
       {

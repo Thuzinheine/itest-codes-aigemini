@@ -95,6 +95,68 @@ export function isNonSeniorFixture(fixture: LiveFixtureLike): boolean {
   return false;
 }
 
+const AGE_GROUP_PATTERN = /\bU-?(\d{2})\b/i;
+
+/** The age group a club name / competition carries, e.g. "u23", or "" for senior. */
+function ageGroupOfText(value: string | undefined): string {
+  const match = AGE_GROUP_PATTERN.exec(String(value ?? ""));
+  return match ? `u${match[1]}` : "";
+}
+
+/**
+ * A fixture's age group, read from its club names.
+ *
+ * U23 is the one youth level that gets into the fixture index: some domestic
+ * U23 leagues (the UAE Pro League U23 among them) are the only place a club
+ * appears that day, so dropping the whole level leaves those rows scoreless.
+ * The linker still requires the row and the fixture to carry the same age
+ * group, which keeps a senior club from matching its U23 side.
+ */
+function fixtureAgeGroup(fixture: LiveFixtureLike): string {
+  for (const name of [fixture?.home?.name, fixture?.away?.name]) {
+    const age = ageGroupOfText(name);
+    if (age) return age;
+  }
+  return "";
+}
+
+/** Fixtures the linker may consider: senior sides plus U23 sides only. */
+function isEligibleFixture(fixture: LiveFixtureLike): boolean {
+  const age = fixtureAgeGroup(fixture);
+  if (!age) return !isNonSeniorFixture(fixture);
+  if (age !== "u23") return false;
+  // A "U23 W" or "U23 II" side is still women's/reserve, not the U23 team.
+  for (const name of [fixture?.home?.name, fixture?.away?.name]) {
+    const stripped = String(name ?? "").replace(/\bU-?23\b/gi, " ");
+    if (NON_SENIOR_PATTERNS.some((pattern) => pattern.test(stripped))) return false;
+  }
+  return true;
+}
+
+function rowAgeGroup(
+  row: ScannedFixtureLike,
+  home: TeamNameIndex,
+  away: TeamNameIndex
+): string {
+  const texts = [
+    row.homeTeam,
+    row.awayTeam,
+    row.homeTeamEn,
+    row.awayTeamEn,
+    row.league,
+    row.leagueEn,
+    ...home.english,
+    ...away.english,
+    home.league,
+    away.league,
+  ];
+  for (const text of texts) {
+    const age = ageGroupOfText(text);
+    if (age) return age;
+  }
+  return "";
+}
+
 /** Registry spelling → every name the live feed might use for that club. */
 export interface TeamNameIndex {
   /** Registry canonical name, e.g. "ဘရိုက်တန်". */
@@ -447,6 +509,7 @@ interface FixtureIndex<T extends LiveFixtureLike> {
 
 interface FixtureMeta {
   leagueKey: string;
+  ageGroup: string;
 }
 
 const FIXTURE_INDEX_CACHE = new WeakMap<object, { leagues: unknown; index: unknown }>();
@@ -470,7 +533,7 @@ function buildFixtureIndex<T extends LiveFixtureLike>(
   const leagueById = new Map<string, LiveLeagueLike>();
   for (const league of leagueList) leagueById.set(league.id, league);
 
-  const senior = shared.filter((fixture) => !isNonSeniorFixture(fixture));
+  const senior = shared.filter((fixture) => isEligibleFixture(fixture));
   const meta = new Map<T, FixtureMeta>();
   const byKey = new Map<string, T[]>();
   const byFirstToken = new Map<string, T[]>();
@@ -479,7 +542,7 @@ function buildFixtureIndex<T extends LiveFixtureLike>(
 
   for (const fixture of senior) {
     const leagueKey = liveLeagueSignature(leagueById.get(fixture.leagueId));
-    meta.set(fixture, { leagueKey });
+    meta.set(fixture, { leagueKey, ageGroup: fixtureAgeGroup(fixture) });
     pushTo(byLeagueKey, leagueKey, fixture);
 
     for (const side of [fixture.home?.name, fixture.away?.name]) {
@@ -693,6 +756,7 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
     // it must not be the reason a near-tie is decided in favour of one fixture.
     const resolved = resolveRowLeagueBest(row);
     const rowLeague = resolved.signature;
+    const rowAge = rowAgeGroup(row, home, away);
 
     let best: { fixture: T; score: number } | null = null;
     let runnerUp = 0;
@@ -710,6 +774,7 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
 
     for (const fixture of candidates) {
       const meta = fixtureIndex.meta.get(fixture);
+      if ((meta?.ageGroup ?? "") !== rowAge) continue;
       const homeScore = nameScore(fixture.home?.name, home.english);
       const awayScore = nameScore(fixture.away?.name, away.english);
       if (!homeScore || !awayScore) continue;
@@ -792,6 +857,7 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
     const known = home ?? away;
     if (!known) return;
     const rowLeague = resolveRowLeagueBest(row).signature;
+    const rowAge = rowAgeGroup(row, home ?? known, away ?? known);
     /**
      * The anchor only has to *contain* the known club, so only the fixtures
      * carrying one of its registry spellings can qualify — the day's other
@@ -802,7 +868,9 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
 
     const candidates: T[] = [];
     for (const fixture of anchored) {
-      const leagueKey = fixtureIndex.meta.get(fixture)?.leagueKey ?? "";
+      const meta = fixtureIndex.meta.get(fixture);
+      if ((meta?.ageGroup ?? "") !== rowAge) continue;
+      const leagueKey = meta?.leagueKey ?? "";
       const sameRow = leaguesLikelySame(rowLeague, leagueKey);
       const sameClub = leaguesLikelySame(known.league, leagueKey);
       if (!sameRow && !sameClub) continue;
@@ -877,6 +945,13 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
 
     const anchorHome = nameIndex.get(liveNameKey(row.homeTeam));
     const anchorAway = nameIndex.get(liveNameKey(row.awayTeam));
+    const emptyTeam: TeamNameIndex = {
+      burmese: "",
+      english: [],
+      spellings: [],
+      league: "",
+    };
+    const rowAge = rowAgeGroup(row, anchorHome ?? emptyTeam, anchorAway ?? emptyTeam);
 
     let best: { fixture: T; sum: number } | null = null;
     let runnerUp = 0;
@@ -885,8 +960,10 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
     // reject every other fixture one by one, so the pool is gathered once.
     for (const fixture of fixturesInLeagues<T>(fixtureIndex, [rowLeague])) {
       if (claimed.has(fixture.id)) continue;
-      const leagueKey = fixtureIndex.meta.get(fixture)?.leagueKey ?? "";
+      const meta = fixtureIndex.meta.get(fixture);
+      const leagueKey = meta?.leagueKey ?? "";
       if (!leagueKey) continue;
+      if ((meta?.ageGroup ?? "") !== rowAge) continue;
 
       const homeClub = englishIndex.get(liveNameKey(fixture.home?.name));
       const awayClub = englishIndex.get(liveNameKey(fixture.away?.name));

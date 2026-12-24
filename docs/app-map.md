@@ -373,6 +373,7 @@ Greeting ကို 60s တစ်ခါ + `visibilitychange`/`focus` မှာ �
 | `api-keys.ts` | `ApiKeyPool`, `parseApiKeyList`, `keyFingerprint`, `DEFAULT_KEY_COOLDOWN_MS` |
 | `firebase-verify.ts` | `verifyFirebaseIdToken`, `resolveFirebaseProjectId`, `AuthTokenError` |
 | `gemini-models.ts` | `DEFAULT_GEMINI_MODELS`, `SCAN_MODE_PRESETS`, `resolveScanMode`, `scanModelChain`, `teamNameModelChain`, `pruneRetiredGeminiModels` |
+| `flashscore.ts` | `normalizeFlashscoreFeed`, `mergeLiveScorePayloads`, `flashscoreDayOffset`, `flashscoreFeedUrl`, `FLASHSCORE_FEED_BASE` |
 | `livescores.ts` | `normalizeLiveScores`, `classifyStatus`, `parseMinute`, `leagueTier`, `filterLiveMatches`, `LIVESCORES_BASE` |
 | `myanmar-ocr-fix.ts` | `normalizeMyanmarText`, `normalizeMyanmarDigits`, `comparisonSkeleton`, `myanmarSimilarity`, `findMatchingLeague`, `correctTeamNameWithRegistry`, `applyRegistryAutoCorrection` |
 | `odds-math.ts` | `parseOddsLine`, `extractBodyPosition`, `extractGoalPosition`, `evaluateOddsPair`, `matchRowsDeterministically`, `buildDeterministicComparison`, `buildTeamAliasIndex` |

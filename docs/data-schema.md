@@ -223,10 +223,13 @@ type TeamOverride = {
 - `leagueTier(country, name)` → `0` (top) \| `1` \| `2`
 - `filterLiveMatches()` — အသက်အရွယ် (`isNonSeniorFixture`) ဖြတ်သည်
 
+**Flashscore fallback (`lib/flashscore.ts`):** `/api/live-scores?date=…&fallback=1` မှာ LiveScore မပါတဲ့ ပွဲ (ဥပမာ UAE Pro League U23) ကို Flashscore day feed ကနေ ဖြည့်သည်။ Server ကနေပဲ ခေါ်ပြီး CSP မပြောင်း။ LiveLeague/LiveMatch ပုံစံအတိုင်း normalize လုပ်သည်။ ပွဲတစ်ပွဲချင်း — LiveScore မှာရှိပြီးသား ကလပ်တွဲ/အချိန်တူပွဲကို ဖယ်သည်။ LiveScore မှာ လိဂ်ရှိပြီးသားဖြစ်ရင် (သို့) ထပ်နေတဲ့ပွဲနဲ့ လိဂ်တူမှန်း သိရရင် Flashscore ပွဲကို LiveScore လိဂ် id အောက်မှာ ထည့်သည်။ `fallback` မပါရင် LiveScore response မပြောင်း။
+
 `src/lib/liveFixtureLink.ts` — scan row ↔ fixture တွဲခြင်း
 - `linkScannedFixtures()` → `LinkResult { hits[], unmatched[] }`
 - `matchMethod` ရဲ့ အလားတူ: exact → registry → fuzzy
 - `leaguesLikelySame(a, b)` — လိဂ်နာမည် နှိုင်းယှဉ်
+- U23 fixture ကို link pool ထဲထည့်ပြီး row ရဲ့ age group (U23/senior) နဲ့ တူမှသာ တွဲသည် — senior row က U23 side နဲ့ မတွဲ။
 
 ---
 

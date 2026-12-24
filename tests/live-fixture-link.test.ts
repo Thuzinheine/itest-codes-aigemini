@@ -585,3 +585,113 @@ describe("describeLiveFixture", () => {
     assert.equal(res.reasons.size, 0);
   });
 });
+
+describe("U23 fixture linking", () => {
+  const u23Registry: ScannedLeagueLike[] = [
+    {
+      league: "United Arab Emirates Pro League U23",
+      leagueAliases: ["United Arab Emirates U23"],
+      teams: [
+        { name: "Al Wasl U23", aliases: [] },
+        { name: "Ajman SCC U23", aliases: ["Ajman U23"] },
+        { name: "Baniyas SC U23", aliases: ["Bani Yas U23"] },
+        { name: "Al Ittihad Kalba U23", aliases: ["Ittihad Kalba U23"] },
+        { name: "Dubai United U23", aliases: ["United FC U23"] },
+        { name: "Hatta Club U23", aliases: ["Hatta U23"] },
+      ],
+    },
+  ];
+  const u23Leagues = [
+    { id: "fs-u23", name: "Pro League U23", country: "United Arab Emirates" },
+  ];
+
+  it("links a U23 555mix row to its Flashscore fixture, including aliases", () => {
+    const res = linkScannedFixtures({
+      rows: [
+        {
+          league: "United Arab Emirates U23",
+          homeTeam: "Baniyas SC U23",
+          homeTeamEn: "Baniyas SC U23",
+          awayTeam: "Al Ittihad Kalba U23",
+          awayTeamEn: "Al Ittihad Kalba U23",
+        },
+      ],
+      registry: u23Registry,
+      fixtures: [
+        fixture({
+          id: "fs-u23-1",
+          leagueId: "fs-u23",
+          status: "scheduled",
+          statusLabel: "NS",
+          home: { name: "Bani Yas U23", score: null },
+          away: { name: "Ittihad Kalba U23", score: null },
+        }),
+      ],
+      leagues: u23Leagues,
+    });
+    assert.equal(res.hits.get(0)?.fixture.id, "fs-u23-1");
+    assert.equal(res.reasons.size, 0);
+  });
+
+  it("does not link a senior row to a U23 fixture with the same club prefix", () => {
+    const res = linkScannedFixtures({
+      rows: [
+        {
+          league: "United Arab Emirates Pro League",
+          homeTeam: "Al Wasl",
+          homeTeamEn: "Al Wasl",
+          awayTeam: "Ajman SCC",
+          awayTeamEn: "Ajman SCC",
+        },
+      ],
+      registry: [
+        {
+          league: "United Arab Emirates Pro League",
+          teams: [
+            { name: "Al Wasl", aliases: [] },
+            { name: "Ajman SCC", aliases: ["Ajman"] },
+          ],
+        },
+      ],
+      fixtures: [
+        fixture({
+          id: "fs-u23-2",
+          leagueId: "fs-u23",
+          status: "scheduled",
+          statusLabel: "NS",
+          home: { name: "Al Wasl U23", score: null },
+          away: { name: "Ajman U23", score: null },
+        }),
+      ],
+      leagues: u23Leagues,
+    });
+    assert.equal(res.hits.size, 0);
+  });
+
+  it("does not link a U23 row to a senior fixture without the U23 marker", () => {
+    const res = linkScannedFixtures({
+      rows: [
+        {
+          league: "United Arab Emirates U23",
+          homeTeam: "Al Wasl U23",
+          homeTeamEn: "Al Wasl U23",
+          awayTeam: "Ajman SCC U23",
+          awayTeamEn: "Ajman SCC U23",
+        },
+      ],
+      registry: u23Registry,
+      fixtures: [
+        fixture({
+          id: "fs-u23-3",
+          leagueId: "fs-u23",
+          status: "scheduled",
+          statusLabel: "NS",
+          home: { name: "Al Wasl", score: null },
+          away: { name: "Ajman", score: null },
+        }),
+      ],
+      leagues: u23Leagues,
+    });
+    assert.equal(res.hits.size, 0);
+  });
+});
