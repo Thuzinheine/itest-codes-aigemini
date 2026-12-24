@@ -7421,7 +7421,7 @@ export default function App() {
 
         {/* Minimal single-row utility bar. The title hides on the narrowest
             phones so the logo and the two controls never fight for space. */}
-        <header className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-10 pt-[max(1.25rem,env(safe-area-inset-top))] pb-2 flex items-center justify-between gap-3">
+        <header className="relative z-10 w-full max-w-6xl mx-auto px-3 sm:px-6 lg:px-10 pt-[max(1.25rem,env(safe-area-inset-top))] pb-2 flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <BrandLogo size={38} className="shrink-0 drop-shadow-sm" />
             <span className={`hidden truncate text-sm font-bold tracking-tight min-[380px]:block sm:text-sm ${isLight ? "text-slate-900" : "text-white"}`}>
@@ -7460,7 +7460,7 @@ export default function App() {
             Phone portrait: stacked, centred. Generous vertical rhythm so the
             headline, the tagline and the card breathe instead of reading as one
             squeezed block. From `md` up it becomes two columns. */}
-        <main className="relative z-10 flex-1 flex items-center justify-center px-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] pt-8 sm:px-8 sm:py-12 lg:px-12 lg:py-16">
+        <main className="relative z-10 flex-1 flex items-center justify-center px-3 pb-[max(1.75rem,env(safe-area-inset-bottom))] pt-8 sm:px-6 sm:py-12 lg:px-12 lg:py-16">
           <div className="w-full max-w-5xl grid grid-cols-1 md:grid-cols-12 items-center gap-10 sm:gap-14 md:gap-10 lg:gap-20">
             <div className="md:col-span-7 space-y-6 text-center sm:space-y-7 md:text-left">
               <div className="hidden sm:flex justify-center md:justify-start">
@@ -7615,7 +7615,7 @@ export default function App() {
         {/* Top bar — desktop/tablet only. Phones get the slim app bar below
             instead: title + a search icon that opens the search overlay. */}
         <header
-          className="hidden md:flex h-header px-shell-lg items-center justify-between gap-3 sticky top-0 z-20 shrink-0 liquid-glass-bar"
+          className="hidden md:flex h-header px-4 lg:px-shell-lg items-center justify-between gap-3 sticky top-0 z-20 shrink-0 liquid-glass-bar"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex flex-col justify-center min-w-0 leading-tight">
@@ -7686,7 +7686,7 @@ export default function App() {
         {/* Content Body: the scan tab spans the full width on desktop so the
             odds table fits; below md the sheet renders as stacked cards. */}
         <main
-          className={`flex-1 min-w-0 px-shell pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] md:p-shell-lg w-full mx-auto space-y-8 ${
+          className={`flex-1 min-w-0 pt-3.5 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:px-4 md:py-6 lg:p-shell-lg w-full mx-auto space-y-6 lg:space-y-8 ${
             activeTab === "scan" ? "max-w-none" : "max-w-7xl"
           }`}
         >
@@ -7694,7 +7694,7 @@ export default function App() {
             <div
               role="status"
               aria-live="polite"
-              className={`fixed left-4 right-4 sm:left-auto bottom-[calc(5.75rem+env(safe-area-inset-bottom))] md:bottom-6 md:right-6 z-50 max-w-sm rounded-2xl pl-3.5 pr-4 py-3 text-sm font-medium liquid-glass animate-fadeIn sm:w-auto flex items-center gap-2.5 ${
+              className={`fixed left-3 right-3 sm:left-auto bottom-[calc(5.75rem+env(safe-area-inset-bottom))] md:bottom-6 md:right-6 z-50 max-w-sm rounded-2xl pl-3.5 pr-4 py-3 text-sm font-medium liquid-glass animate-fadeIn sm:w-auto flex items-center gap-2.5 ${
                 isLight ? "text-good-ink" : "text-good"
               }`}
             >
@@ -13981,6 +13981,61 @@ export default function App() {
             ? "ဧည့် ↑"
             : "Away ↑";
 
+        const moveDotClass = (dir: Mix555MoveDirection) =>
+          dir === "up"
+            ? isLight
+              ? "bg-green-600"
+              : "bg-green-500"
+            : dir === "down"
+            ? isLight
+              ? "bg-[#DC2626]"
+              : "bg-[#EF4444]"
+            : isLight
+            ? "bg-slate-400"
+            : "bg-slate-500";
+
+        const moveRingClass = (dir: Mix555MoveDirection) =>
+          dir === "up"
+            ? isLight
+              ? "ring-4 ring-green-500/15"
+              : "ring-4 ring-green-500/20"
+            : dir === "down"
+            ? isLight
+              ? "ring-4 ring-[#DC2626]/15"
+              : "ring-4 ring-[#EF4444]/20"
+            : isLight
+            ? "ring-4 ring-slate-200/80"
+            : "ring-4 ring-slate-700/70";
+
+        const movePillClass = (dir: Mix555MoveDirection) =>
+          dir === "up"
+            ? isLight
+              ? "bg-green-50 text-green-700"
+              : "bg-green-500/15 text-green-400"
+            : dir === "down"
+            ? isLight
+              ? "bg-red-50 text-[#DC2626]"
+              : "bg-[#EF4444]/15 text-[#EF4444]"
+            : isLight
+            ? "bg-slate-100 text-slate-700"
+            : "bg-slate-800 text-slate-200";
+
+        const renderSlashedValue = (val: string, className = "text-xs font-mono tabular-nums") => (
+          <span
+            className={`relative inline-block px-0.5 ${className} ${
+              isLight ? "text-slate-500" : "text-slate-400"
+            }`}
+          >
+            {val || "—"}
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute -inset-x-0.5 top-1/2 h-[1.25px] -translate-y-1/2 -rotate-[14deg] rounded-full ${
+                isLight ? "bg-slate-400/85" : "bg-slate-500/90"
+              }`}
+            />
+          </span>
+        );
+
         const renderMarketSection = (
           market: "body" | "goal",
           title: string,
@@ -13994,131 +14049,163 @@ export default function App() {
             ? mix555MoveDirection(latestItem.from, latestItem.to)
             : null;
           const latestColor = latestDir ? mix555MoveColorClass(latestDir) : "";
-          const badgeCls =
-            market === "body"
-              ? isLight
-                ? "bg-sky-50 text-sky-700 border-sky-200"
-                : "bg-sky-500/10 text-sky-300 border-sky-500/30"
-              : isLight
-              ? "bg-violet-50 text-violet-700 border-violet-200"
-              : "bg-violet-500/10 text-violet-300 border-violet-500/30";
+          const marketDotCls = market === "body" ? "bg-sky-500" : "bg-violet-500";
+          const lineCls = isLight ? "bg-slate-200/90" : "bg-slate-800";
+
           return (
             <section
-              className={`rounded-xl border overflow-hidden flex flex-col ${
-                isLight ? "border-slate-200 bg-white" : "border-slate-700/80 bg-slate-950/40"
+              className={`flex flex-col overflow-hidden rounded-2xl border ${
+                isLight
+                  ? "border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+                  : "border-slate-800/90 bg-slate-900/70"
               }`}
             >
               <div
-                className={`flex items-center justify-between gap-2 px-3.5 py-2.5 border-b ${
-                  isLight ? "border-slate-200 bg-slate-50/90" : "border-slate-800 bg-slate-900/70"
+                className={`flex items-center justify-between gap-2 px-4 py-3 border-b ${
+                  isLight ? "border-slate-100" : "border-slate-800/80"
                 }`}
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-bold ${badgeCls}`}>
+                  <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${marketDotCls}`} />
+                  <span className={`text-[13px] font-bold tracking-tight ${isLight ? "text-slate-900" : "text-slate-100"}`}>
                     {title}
                   </span>
-                  <span className={`text-xs truncate ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                  <span className={`text-xs truncate ${isLight ? "text-slate-400" : "text-slate-500"}`}>
                     {subtitle}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <span
-                    className={`rounded-full px-2 py-0.5 font-mono text-[11px] tabular-nums ${
-                      isLight ? "bg-slate-200/80 text-slate-600" : "bg-slate-800 text-slate-300"
-                    }`}
-                  >
-                    {items.length}
-                    {language === "mm" ? " ကြိမ်" : "×"}
-                  </span>
-                </div>
+                <span
+                  className={`shrink-0 font-mono text-[11px] font-medium tabular-nums ${
+                    isLight ? "text-slate-400" : "text-slate-500"
+                  }`}
+                >
+                  {items.length}
+                  {language === "mm" ? " ကြိမ်" : "×"}
+                </span>
               </div>
 
-              {items.length === 0 ? (
-                <p className={`px-3.5 py-6 text-center text-xs ${isLight ? "text-slate-400" : "text-slate-500"}`}>
-                  {language === "mm"
-                    ? `${title} ကြေးမပြောင်းသေးပါ။`
-                    : `No ${title} changes recorded yet.`}
-                </p>
-              ) : (
-                <ul className={`divide-y ${isLight ? "divide-slate-100" : "divide-slate-800/80"}`}>
-                  {items.map((change, idx) => {
-                    const dir = mix555MoveDirection(change.from, change.to);
-                    const colorClass = mix555MoveColorClass(dir);
-                    const arrow = mix555MoveArrow(dir);
-                    return (
-                      <li
-                        key={`${market}-${change.at}-${idx}`}
-                        className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm"
-                      >
-                        <div className="flex items-center gap-2 min-w-0 font-mono tabular-nums">
-                          <span
-                            className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-[11px] font-bold ${
-                              dir === "up"
-                                ? isLight
-                                  ? "bg-green-100 text-green-700"
-                                  : "bg-green-500/20 text-green-500"
-                                : dir === "down"
-                                ? isLight
-                                  ? "bg-red-100 text-[#DC2626]"
-                                  : "bg-[#EF4444]/20 text-[#EF4444]"
-                                : isLight
-                                ? "bg-slate-100 text-slate-600"
-                                : "bg-slate-800 text-slate-300"
-                            }`}
-                          >
-                            {arrow}
-                          </span>
-                          <span className="opacity-60 line-through text-xs">
-                            {change.from || "—"}
-                          </span>
-                          <span className="opacity-40 text-xs">→</span>
-                          <span className={`font-bold ${colorClass}`}>
-                            {change.to || "—"}
-                          </span>
-                        </div>
-                        <span
-                          className={`shrink-0 font-mono text-[11px] tabular-nums ${
-                            isLight ? "text-slate-500" : "text-slate-400"
+              <div className="flex-1">
+                {items.length === 0 ? (
+                  <p className={`px-4 py-9 text-center text-xs ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                    {language === "mm"
+                      ? `${title} ကြေးမပြောင်းသေးပါ။`
+                      : `No ${title} changes recorded yet.`}
+                  </p>
+                ) : (
+                  <ul className="py-2">
+                    {items.map((change, idx) => {
+                      const dir = mix555MoveDirection(change.from, change.to);
+                      const isLatest = idx === 0;
+                      const isLast = idx === items.length - 1;
+                      return (
+                        <li
+                          key={`${market}-${change.at}-${idx}`}
+                          className={`relative flex items-center justify-between gap-3 px-4 py-2.5 ${
+                            isLatest
+                              ? isLight
+                                ? "bg-slate-50/75"
+                                : "bg-white/[0.03]"
+                              : ""
                           }`}
                         >
-                          {formatMix555ClockFromMs(change.at)}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="relative flex h-5 w-2.5 shrink-0 items-center justify-center">
+                              {idx > 0 && (
+                                <span
+                                  aria-hidden="true"
+                                  className={`absolute -top-3 bottom-1/2 w-px ${lineCls}`}
+                                />
+                              )}
+                              {(!isLast || opening) && (
+                                <span
+                                  aria-hidden="true"
+                                  className={`absolute top-1/2 -bottom-3 w-px ${lineCls}`}
+                                />
+                              )}
+                              <span
+                                aria-hidden="true"
+                                className={`relative z-10 h-2 w-2 rounded-full ${moveDotClass(dir)} ${
+                                  isLatest ? moveRingClass(dir) : ""
+                                }`}
+                              />
+                            </span>
+                            <div className="flex items-center gap-2 min-w-0 font-mono tabular-nums">
+                              {renderSlashedValue(change.from)}
+                              <span
+                                aria-hidden="true"
+                                className={`text-[11px] ${isLight ? "text-slate-300" : "text-slate-600"}`}
+                              >
+                                →
+                              </span>
+                              {isLatest ? (
+                                <span
+                                  className={`rounded-md px-2 py-0.5 text-[13px] font-bold leading-tight ${movePillClass(dir)}`}
+                                >
+                                  {change.to || "—"}
+                                </span>
+                              ) : (
+                                <span className={`text-[13px] font-semibold ${mix555MoveColorClass(dir)}`}>
+                                  {change.to || "—"}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <span
+                            className={`shrink-0 font-mono text-[11px] tabular-nums ${
+                              isLatest
+                                ? isLight
+                                  ? "font-semibold text-slate-600"
+                                  : "font-semibold text-slate-300"
+                                : isLight
+                                ? "text-slate-400"
+                                : "text-slate-500"
+                            }`}
+                          >
+                            {formatMix555ClockFromMs(change.at)}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
 
               {opening && (
                 <div
-                  className={`flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs border-t ${
+                  className={`mt-auto flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs border-t ${
                     isLight
-                      ? "border-slate-100 bg-amber-50/50 text-slate-700"
-                      : "border-slate-800/70 bg-amber-500/5 text-slate-300"
+                      ? "border-amber-200/50 bg-amber-50/55 text-slate-800"
+                      : "border-amber-500/15 bg-amber-500/[0.06] text-slate-200"
                   }`}
                 >
-                  <div className="flex items-center gap-2 font-mono tabular-nums">
-                    <span className="font-sans text-[11px] font-semibold text-warn">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex h-2 w-2 shrink-0 rounded-full bg-amber-500/90"
+                    />
+                    <span className="text-[11px] font-semibold text-warn shrink-0">
                       {language === "mm" ? "အထိုင်" : "Open"}
                     </span>
-                    <span className={openValue !== currValue && currValue ? "line-through opacity-70" : "font-bold"}>
-                      {openValue || "—"}
-                    </span>
-                    {market === "body" && (
-                      <span className="font-sans text-[10px] opacity-70">
-                        ({opening.homeUpper ? (language === "mm" ? "အိမ် ↑" : "H ↑") : (language === "mm" ? "ဧည့် ↑" : "A ↑")})
+                    <div className="flex items-center gap-1.5 font-mono tabular-nums min-w-0">
+                      <span className={`text-[12.5px] font-semibold ${isLight ? "text-slate-800" : "text-slate-100"}`}>
+                        {openValue || "—"}
                       </span>
-                    )}
-                    {currValue && currValue !== openValue && (
-                      <>
-                        <span className="opacity-40">→</span>
-                        <span className={`font-bold ${latestColor}`}>
-                          {currValue} {latestDir ? mix555MoveArrow(latestDir) : ""}
+                      {market === "body" && (
+                        <span className={`font-sans text-[10px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                          ({opening.homeUpper ? (language === "mm" ? "အိမ် ↑" : "H ↑") : (language === "mm" ? "ဧည့် ↑" : "A ↑")})
                         </span>
-                      </>
-                    )}
+                      )}
+                      {currValue && currValue !== openValue && (
+                        <>
+                          <span aria-hidden="true" className={`text-[11px] ${isLight ? "text-slate-300" : "text-slate-600"}`}>→</span>
+                          <span className={`text-[12.5px] font-bold ${latestColor}`}>
+                            {currValue}
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
-                  <span className={`font-mono text-[11px] tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                  <span className={`shrink-0 font-mono text-[11px] tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                     {formatMix555ClockFromMs(opening.recordedAt)}
                   </span>
                 </div>
@@ -14131,54 +14218,64 @@ export default function App() {
           <div
             role="presentation"
             onClick={() => setMix555MoveTarget(null)}
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 px-3 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-[2px] sm:p-4"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 px-2 py-2.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:p-4"
           >
             <div
               role="dialog"
               aria-modal="true"
               aria-label={language === "mm" ? "555mix ကြေးပြောင်းမှတ်တမ်း" : "555mix odds change history"}
               onClick={(e) => e.stopPropagation()}
-              className={`flex max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border shadow-xl ${
-                isLight ? "bg-white border-slate-200 text-slate-900" : "bg-slate-900 border-slate-700 text-slate-100"
+              className={`flex max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border shadow-2xl ${
+                isLight ? "bg-slate-50/95 border-slate-200 text-slate-900" : "bg-slate-950 border-slate-800 text-slate-100"
               }`}
             >
               <div
                 className={`flex shrink-0 items-start justify-between gap-3 border-b px-5 py-4 ${
-                  isLight ? "border-slate-200" : "border-slate-700/80"
+                  isLight ? "border-slate-200/80 bg-white" : "border-slate-800/80 bg-slate-900/90"
                 }`}
               >
                 <div className="min-w-0">
-                  <h3 className="text-base font-bold leading-snug">
-                    {language === "mm" ? "555mix ကြေးပြောင်းမှတ်တမ်း" : "555mix odds change history"}
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
+                    <span className={isLight ? "text-slate-500" : "text-slate-400"}>
+                      {language === "mm" ? "555mix ကြေးပြောင်းမှတ်တမ်း" : "555mix odds change history"}
+                    </span>
+                    {mix555MoveTarget.league && (
+                      <>
+                        <span aria-hidden="true" className={isLight ? "text-slate-300" : "text-slate-700"}>·</span>
+                        <span className={`truncate ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                          {mix555MoveTarget.league}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  <h3 className="mt-1 text-base sm:text-lg font-bold leading-snug tracking-tight truncate">
+                    {mix555MoveTarget.homeTeam}{" "}
+                    <span className={`mx-0.5 font-normal ${isLight ? "text-slate-300" : "text-slate-600"}`}>v</span>{" "}
+                    {mix555MoveTarget.awayTeam}
                   </h3>
-                  <p className={`mt-1 text-sm font-medium truncate ${isLight ? "text-slate-700" : "text-slate-200"}`}>
-                    {mix555MoveTarget.homeTeam} <span className="opacity-50">v</span> {mix555MoveTarget.awayTeam}
-                  </p>
-                  {mix555MoveTarget.league && (
-                    <p className={`mt-1 text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                      {mix555MoveTarget.league}
-                    </p>
-                  )}
                 </div>
                 <button
                   type="button"
                   onClick={() => setMix555MoveTarget(null)}
                   aria-label={language === "mm" ? "ပိတ်ရန်" : "Close"}
-                  className={`shrink-0 rounded-lg p-1.5 transition ${
-                    isLight ? "text-slate-500 hover:bg-slate-100" : "text-slate-400 hover:bg-slate-800"
+                  className={`shrink-0 rounded-full p-2 transition ${
+                    isLight
+                      ? "bg-slate-100/90 text-slate-500 hover:bg-slate-200 hover:text-slate-700"
+                      : "bg-slate-800/90 text-slate-400 hover:bg-slate-700 hover:text-slate-200"
                   }`}
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 space-y-3.5">
+
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-3.5">
                 {changes.length === 0 && !opening ? (
-                  <p className={`py-8 text-center text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                  <p className={`py-10 text-center text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                     {language === "mm" ? "ကြေးပြောင်းမှတ်တမ်း မရှိသေးပါ။" : "No odds changes recorded yet."}
                   </p>
                 ) : (
                   <>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-stretch">
                       {renderMarketSection(
                         "body",
                         "Body",
@@ -14199,35 +14296,40 @@ export default function App() {
 
                     {sideChanges.length > 0 && (
                       <section
-                        className={`rounded-xl border overflow-hidden ${
-                          isLight ? "border-amber-200 bg-amber-50/40" : "border-amber-500/30 bg-amber-500/5"
+                        className={`rounded-2xl border overflow-hidden ${
+                          isLight
+                            ? "border-amber-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+                            : "border-amber-500/20 bg-slate-900/70"
                         }`}
                       >
                         <div
-                          className={`flex items-center justify-between gap-2 px-3.5 py-2 border-b ${
-                            isLight ? "border-amber-200/70 bg-amber-50" : "border-amber-500/20 bg-amber-500/10"
+                          className={`flex items-center justify-between gap-2 px-4 py-2.5 border-b ${
+                            isLight ? "border-amber-100 bg-amber-50/60" : "border-amber-500/15 bg-amber-500/[0.06]"
                           }`}
                         >
-                          <span className="text-xs font-bold text-warn">
-                            {language === "mm" ? "ဘက်ပြောင်းမှတ်တမ်း (Side Flip)" : "Side Flip History"}
-                          </span>
-                          <span className="font-mono text-[11px] tabular-nums text-warn">
+                          <div className="flex items-center gap-2">
+                            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-amber-500" />
+                            <span className="text-xs font-bold text-warn">
+                              {language === "mm" ? "ဘက်ပြောင်းမှတ်တမ်း (Side Flip)" : "Side Flip History"}
+                            </span>
+                          </div>
+                          <span className="font-mono text-[11px] font-medium tabular-nums text-warn/80">
                             {sideChanges.length}
                             {language === "mm" ? " ကြိမ်" : "×"}
                           </span>
                         </div>
-                        <ul className={`divide-y ${isLight ? "divide-amber-100" : "divide-amber-500/10"}`}>
+                        <ul className={`divide-y ${isLight ? "divide-amber-100/70" : "divide-amber-500/10"}`}>
                           {sideChanges.map((change, idx) => (
                             <li
                               key={`side-${change.at}-${idx}`}
-                              className="flex items-center justify-between gap-2 px-3.5 py-2 text-sm"
+                              className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm"
                             >
-                              <span className="font-medium">
-                                <span className="opacity-65 line-through">{formatSide(change.from)}</span>
-                                <span className="mx-2 opacity-40">→</span>
-                                <span className="font-bold text-warn">{formatSide(change.to)}</span>
+                              <span className="flex items-center gap-2 font-medium">
+                                {renderSlashedValue(formatSide(change.from), "text-xs font-sans")}
+                                <span aria-hidden="true" className={`text-[11px] ${isLight ? "text-slate-300" : "text-slate-600"}`}>→</span>
+                                <span className="text-[13px] font-bold text-warn">{formatSide(change.to)}</span>
                               </span>
-                              <span className={`font-mono text-[11px] tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                              <span className={`shrink-0 font-mono text-[11px] tabular-nums ${isLight ? "text-slate-400" : "text-slate-500"}`}>
                                 {formatMix555ClockFromMs(change.at)}
                               </span>
                             </li>
@@ -14238,17 +14340,18 @@ export default function App() {
                   </>
                 )}
               </div>
+
               <div
                 className={`flex shrink-0 justify-end border-t px-5 py-3 ${
-                  isLight ? "border-slate-200 bg-slate-50/70" : "border-slate-700/80 bg-slate-900/95"
+                  isLight ? "border-slate-200/80 bg-white" : "border-slate-800/80 bg-slate-900/90"
                 }`}
               >
                 <button
                   type="button"
                   onClick={() => setMix555MoveTarget(null)}
-                  className={`inline-flex h-10 items-center rounded-btn border px-5 text-sm font-semibold transition ${
+                  className={`inline-flex h-9 items-center rounded-btn border px-5 text-sm font-semibold transition ${
                     isLight
-                      ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                      ? "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                       : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
                   }`}
                 >

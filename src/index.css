@@ -126,8 +126,8 @@
   --spacing-sidebar: 18rem; /* 288px — matches the reference admin drawer */
   --spacing-sidebar-collapsed: 4.5rem; /* 72px — balanced icon rail for 44px targets */
   --spacing-header: 4rem; /* 64px top bar */
-  --spacing-shell: 1.5rem; /* 24px page gutter (mobile) */
-  --spacing-shell-lg: 2.5rem; /* 40px page gutter (desktop) */
+  --spacing-shell: 0.75rem; /* 12px page gutter (mobile) */
+  --spacing-shell-lg: 2.5rem; /* 40px page gutter (desktop, lg+) */
   --spacing-nav: 0.75rem; /* 12px inset, so the active pill floats 12px in */
   --spacing-nav-x: 1rem; /* 16px item padding */
   --spacing-nav-y: 0.5rem; /* 8px */
