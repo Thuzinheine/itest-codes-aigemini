@@ -14262,7 +14262,7 @@ export default function App() {
                   </div>
                   <h3 className="mt-1 text-[16px] sm:text-lg font-bold leading-snug tracking-tight lg:truncate">
                     {mix555MoveTarget.homeTeam}{" "}
-                    <span className={`mx-0.5 font-normal ${isLight ? "text-slate-300" : "text-slate-600"}`}>v</span>{" "}
+                    <span className={`mx-0.5 font-normal ${isLight ? "text-slate-300" : "text-slate-600"}`}>Vs</span>{" "}
                     {mix555MoveTarget.awayTeam}
                   </h3>
                 </div>
