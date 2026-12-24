@@ -36,7 +36,7 @@ Terminal လုံးဝ မသုံးဘဲ browser ထဲကနေ အော
    - Worker ရဲ့ **Settings → Trigger Events → Add Cron Trigger** နှိပ်ပါ။
    - **`* * * * *`** လို့ ရွေး/ရိုက်ပြီး **Add Trigger** နှိပ်ပါ။
 
-ပြီးရင် Worker URL (`https://<name>.<subdomain>.workers.dev`) ကို Vercel → Environment Variables ရဲ့ **`VITE_MIX555_SYNC_URL`** မှာ ထည့်ပြီး Redeploy လုပ်လိုက်ရုံပါပဲ။
+ပြီးရင် Worker URL (`https://<name>.<subdomain>.workers.dev`) ကို Vercel → Environment Variables ရဲ့ **`VITE_MIX555_SYNC_URL`** မှာ ထည့်ပြီး Redeploy လုပ်လိုက်ရုံပါပဲ။ *(App က same-origin `/api/mix555/snapshot` ကို အရင်စမ်းပြီး မရမှသာ ဒီ URL ကို သုံးပါတယ်။)*
 
 *(မှတ်ချက်: Worker code ပြင်ပြီးတိုင်း `npx esbuild workers/mix555/src/index.ts --bundle --format=esm --target=es2022 --outfile=workers/mix555/worker.bundle.js` နဲ့ bundle ပြန်ထုတ်ထားဖို့ လိုပါတယ်။)*
 
@@ -147,14 +147,35 @@ npx wrangler deploy
 
 Vercel Project → **Settings → Environment Variables** ထဲမှာ အောက်က variable အသစ် ထည့်ပြီး **Redeploy** လုပ်ပါ—
 
-- **Name**: `VITE_MIX555_SYNC_URL`
-- **Value**: `https://mix555-odds-tracker.<your-subdomain>.workers.dev` *(နောက်ဆုံး `/` မထည့်ပါနဲ့)*
+- **Name**: `VITE_MIX555_SYNC_URL` *(optional — app က same-origin `/api/mix555/snapshot` ကို အရင်စမ်းသည်)*
+- **Value**: `https://mix555-odds-api.<your-subdomain>.workers.dev` *(နောက်ဆုံး `/` မထည့်ပါနဲ့)*
 
 Local မှာ စမ်းချင်ရင်လည်း `.env` ဖိုင်ထဲမှာ ထည့်ပြီး dev server ပြန်စပါ—
 
 ```env
-VITE_MIX555_SYNC_URL="https://mix555-odds-tracker.<your-subdomain>.workers.dev"
+VITE_MIX555_SYNC_URL="https://mix555-odds-api.<your-subdomain>.workers.dev"
 ```
+
+### အဆင့် (၈) — Main Server ကို D1 နဲ့ တိုက်ရိုက်ချိတ်ပါ (Multi-day Catalog, History, Alias Sync)
+
+App ရဲ့ backend (`server.ts`) က Cloudflare D1 ကို REST API နဲ့ တိုက်ရိုက်ဖတ်ရေးဖို့ အောက်က variable ၃ ခု လိုပါတယ်။ မထည့်ထားရင် 555mix tab က direct feed နဲ့ပဲ အလုပ်လုပ်မြဲဖြစ်ပြီး catalog/history က ယနေ့ feed သာ ပြပါမယ်။
+
+| Variable | ဘယ်ကရမလဲ | ဥပမာ |
+|---|---|---|
+| `CF_ACCOUNT_ID` | Cloudflare Dashboard → ညာဘက် sidebar ရဲ့ **Account ID** (သို့) `npx wrangler whoami` | `a1b2c3d4…` |
+| `CF_D1_DATABASE_ID` | Dashboard → **Storage & Databases → D1 SQL Database → `mix555-odds`** ရဲ့ **Database ID** (သို့) `npx wrangler d1 list` | `xxxxxxxx-xxxx-…` |
+| `CF_API_TOKEN` | Cloudflare Dashboard → **My Profile → API Tokens → Create Token → Create Custom Token**၊ Permission မှာ **Account → D1 → Edit** ရွေးပြီး ကိုယ့် account ကိုပဲ ကန့်သတ်ပါ | တစ်ကြိမ်ပဲ ပြမယ့် token |
+
+1. `.env` (local) ထဲ ထည့်ပါ—
+   ```env
+   CF_ACCOUNT_ID="..."
+   CF_D1_DATABASE_ID="..."
+   CF_API_TOKEN="..."
+   ```
+2. Vercel → **Settings → Environment Variables** မှာလည်း အပေါ်က ၃ ခု (နဲ့ `VITE_MIX555_SYNC_URL`) ထည့်ပြီး **Redeploy** လုပ်ပါ။
+3. `schema.sql` ကို အရင် run ထားပြီးသားဖြစ်ရမည် (`mix555_meta` table ရှိပြီးသား ဖြစ်လို့ alias အတွက် table အသစ် မလိုပါ)။
+4. Local dev server ကို **ပြန်စ**ပါ။ Sign-in ဝင်ပြီး **Team Names → 555mix API** ကို ဖွင့်ရင် အောက်ခြေက `Cloudflare D1 · Auto-collected` ပြရမည်။ Error မရှိရင် `/api/mix555/teams` နဲ့ `/api/mix555/snapshot` တို့ `200` ပြန်နေပြီဖြစ်သည်။ (Browser ကနေ တိုက်ရိုက်ဖွင့်ကြည့်ရင် `/api/*` က Firebase login လိုတာကြောင့် `401` တွေ့ရနိုင်သည် — app ထဲကနေ စစ်ပါ။)
+5. Alias တစ်ခုထည့်ပြီး နောက် device တစ်ခုမှာ login ဝင်ကြည့်ရင် အလိုအလျောက် ရောက်နေပါမည်။
 
 ### ချိတ်မိပြီဆိုတာ ဘယ်လိုသိမလဲ?
 - App ရဲ့ **Scan → 555mix** tab မှာ `ရယူချိန် HH:MM AM/PM · Cloud` ဆိုပြီး **`· Cloud`** ပေါ်နေပါမယ်။
@@ -170,3 +191,4 @@ VITE_MIX555_SYNC_URL="https://mix555-odds-tracker.<your-subdomain>.workers.dev"
 - **Cron run တာကို live စောင့်ကြည့်ချင်ရင်**: `npx wrangler tail` ရိုက်ပြီး ၁–၂ မိနစ် စောင့်ကြည့်နိုင်ပါတယ်။
 - **`CORS` error တက်ရင်**: `wrangler.toml` ထဲက `ALLOWED_ORIGINS = "*"` ဖြစ်နေသလား စစ်ပါ (ကိုယ့် domain ပဲ ကန့်သတ်ချင်ရင် `"https://your-app.vercel.app,http://localhost:3000"` လို ရေးပြီး `npx wrangler deploy` ပြန်လုပ်ပါ)။
 - **`/api/mix555/health` မှာ `lastError` ပေါ်နေရင်**: Cloudflare Edge IP ကို `api.555mix.com` က block ထားတာ ဖြစ်နိုင်တဲ့အတွက် error စာသားကို ကူးပို့ပေးပါ — အဲဒီအခါ Node/VPS collector အဖြစ် ပြောင်းချိတ်ပေးလို့ ရပါတယ်။
+- **`*.workers.dev` က HTTP 500 `error code: 1101` ပြန်ရင်**: Cron က D1 ထဲ ဆက်ရေးနေပေမယ့် fetch URL က ပျက်နေတတ်ပါတယ်။ ဒါပေမယ့် App ရဲ့ backend (`/api/mix555/snapshot`, `/api/mix555/teams`, `/api/mix555/aliases`) က Cloudflare D1 REST API ကနေ တိုက်ရိုက်ဖတ်တာမို့ `CF_ACCOUNT_ID`, `CF_D1_DATABASE_ID`, `CF_API_TOKEN` ထည့်ထားရင် Worker fetch URL မလိုဘဲ ပုံမှန်အလုပ်လုပ်ပါတယ်။

@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from "react";
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   LayoutGrid,
+  Link2,
   List,
   Plus,
   RefreshCw,
@@ -11,11 +13,19 @@ import {
   X,
 } from "lucide-react";
 import {
+  mix555LiveLeagueName,
   mix555TeamAliasKey,
   type Mix555CatalogLeague,
   type Mix555CatalogTeam,
   type Mix555CustomAliasMap,
 } from "../../lib/mix555.ts";
+import {
+  isNonSeniorFixture,
+  leaguesLikelySame,
+  type LiveFixtureLike,
+  type LiveLeagueLike,
+} from "../lib/liveFixtureLink";
+import { liveNameKey, liveTeamMatchesKeys } from "../lib/liveTeamFilter";
 import { LeagueBadge } from "./LeagueBadge";
 
 const MM_OFFSET_MS = (6 * 60 + 30) * 60_000;
@@ -54,6 +64,8 @@ export interface Mix555TeamsPanelProps {
   loading: boolean;
   error: string | null;
   customAliases: Mix555CustomAliasMap;
+  liveMatches?: LiveFixtureLike[];
+  liveLeagues?: LiveLeagueLike[];
   isLight: boolean;
   language: "mm" | "en";
   viewMode: "list" | "grid";
@@ -64,6 +76,47 @@ export interface Mix555TeamsPanelProps {
   findLeagueBadgeFile: (league: string) => string | null;
 }
 
+interface LiveLinkStatus {
+  linked: boolean;
+  matchedName: string;
+  suggestions: string[];
+}
+
+function compactTeamName(value: string): string {
+  return liveNameKey(value).replace(/\s+/g, "");
+}
+
+function matchesLiveName(liveName: string, spellings: string[]): boolean {
+  const keys = new Set<string>();
+  for (const spelling of spellings) {
+    const key = liveNameKey(spelling);
+    if (key) keys.add(key);
+  }
+  if (keys.size === 0) return false;
+  return liveTeamMatchesKeys(liveName, keys);
+}
+
+function suggestionScore(candidate: string, spellings: string[]): number {
+  const candidateKey = liveNameKey(candidate);
+  const candidateCompact = compactTeamName(candidate);
+  if (!candidateCompact) return 0;
+  let best = 0;
+  for (const spelling of spellings) {
+    const key = liveNameKey(spelling);
+    const compact = compactTeamName(spelling);
+    if (!compact) continue;
+    if (compact === candidateCompact) return 100;
+    if (compact.startsWith(candidateCompact) || candidateCompact.startsWith(compact)) best = Math.max(best, 85);
+    const tokens = candidateKey.split(" ");
+    for (const token of key.split(" ")) {
+      if (token.length >= 4 && tokens.some((t) => t.includes(token) || token.includes(t))) {
+        best = Math.max(best, 65);
+      }
+    }
+  }
+  return best;
+}
+
 export function Mix555TeamsPanel({
   leagues,
   source,
@@ -71,6 +124,8 @@ export function Mix555TeamsPanel({
   loading,
   error,
   customAliases,
+  liveMatches = [],
+  liveLeagues = [],
   isLight,
   language,
   viewMode,
@@ -168,6 +223,80 @@ export function Mix555TeamsPanel({
   const resolveBadgeFile = (league: Mix555CatalogLeague): string | null =>
     findLeagueBadgeFile(league.engName || "") || findLeagueBadgeFile(league.league);
 
+  /** Every senior club name appearing in today's LiveScores fixtures. */
+  const liveTeamNames = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const fixture of liveMatches ?? []) {
+      if (!fixture || isNonSeniorFixture(fixture)) continue;
+      for (const rawName of [fixture.home?.name, fixture.away?.name]) {
+        const name = String(rawName ?? "").trim();
+        if (!name) continue;
+        const key = liveNameKey(name);
+        if (key && !map.has(key)) map.set(key, name);
+      }
+    }
+    return map;
+  }, [liveMatches]);
+
+  const liveNames = useMemo(() => [...liveTeamNames.values()], [liveTeamNames]);
+  const liveNameKeys = useMemo(() => [...liveTeamNames.keys()], [liveTeamNames]);
+
+  const userAliasesFor = (league: Mix555CatalogLeague, team: Mix555CatalogTeam): string[] => {
+    const key = mix555TeamAliasKey(league.league, team.name, team.engName);
+    const altKey = mix555TeamAliasKey(league.engName || league.league, team.name, team.engName);
+    return customAliases[key] ?? customAliases[altKey] ?? [];
+  };
+
+  const spellingsFor = (league: Mix555CatalogLeague, team: Mix555CatalogTeam): string[] =>
+    [team.name, team.engName, ...(team.aliases ?? []), ...userAliasesFor(league, team)]
+      .map((value) => String(value ?? "").trim())
+      .filter(Boolean);
+
+  /** Live names already claimed by at least one catalog club. */
+  const claimedLiveKeys = useMemo(() => {
+    const claimed = new Set<string>();
+    if (liveNameKeys.length === 0) return claimed;
+    for (const league of leagues) {
+      for (const team of league.teams) {
+        const spellings = [
+          team.name,
+          team.engName,
+          ...(team.aliases ?? []),
+          ...(customAliases[mix555TeamAliasKey(league.league, team.name, team.engName)] ?? []),
+        ]
+          .map((value) => String(value ?? "").trim())
+          .filter(Boolean);
+        if (spellings.length === 0) continue;
+        for (const liveKey of liveNameKeys) {
+          if (claimed.has(liveKey)) continue;
+          const liveName = liveTeamNames.get(liveKey) || liveKey;
+          if (matchesLiveName(liveName, spellings)) claimed.add(liveKey);
+        }
+      }
+    }
+    return claimed;
+  }, [leagues, customAliases, liveTeamNames, liveNameKeys]);
+
+  const linkStatusFor = (league: Mix555CatalogLeague, team: Mix555CatalogTeam): LiveLinkStatus => {
+    const spellings = spellingsFor(league, team);
+    for (const liveName of liveNames) {
+      if (matchesLiveName(liveName, spellings)) {
+        return { linked: true, matchedName: liveName, suggestions: [] };
+      }
+    }
+    if (liveNames.length === 0) {
+      return { linked: false, matchedName: "", suggestions: [] };
+    }
+    const suggestions = liveNames
+      .filter((name) => !claimedLiveKeys.has(liveNameKey(name)))
+      .map((name) => ({ name, score: suggestionScore(name, spellings) }))
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+      .slice(0, 3)
+      .map((item) => item.name);
+    return { linked: false, matchedName: "", suggestions };
+  };
+
   const commitAlias = (aliasKey: string) => {
     const clean = draftAlias.trim();
     if (!clean) return;
@@ -182,6 +311,11 @@ export function Mix555TeamsPanel({
     const userAliases = customAliases[aliasKey] ?? customAliases[altKey] ?? [];
     const seenNew = isNewToday(team.firstSeenAt);
     const isAdding = addingKey === aliasKey;
+    const linkStatus = linkStatusFor(league, team);
+    const matchedDiffers =
+      linkStatus.linked &&
+      Boolean(linkStatus.matchedName) &&
+      liveNameKey(linkStatus.matchedName) !== liveNameKey(team.engName || team.name);
 
     return (
       <div
@@ -211,6 +345,49 @@ export function Mix555TeamsPanel({
                 {language === "mm" ? "အသစ်" : "New"}
               </span>
             )}
+            {liveNames.length === 0 ? (
+              <span
+                className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${
+                  isLight
+                    ? "border-slate-200 bg-slate-100 text-slate-500"
+                    : "border-slate-700 bg-slate-800/70 text-slate-400"
+                }`}
+              >
+                {language === "mm" ? "LiveScores မရသေးပါ" : "No live data"}
+              </span>
+            ) : linkStatus.linked ? (
+              <span
+                title={
+                  language === "mm"
+                    ? `LiveScores နာမည်: ${linkStatus.matchedName}`
+                    : `Matched LiveScores name: ${linkStatus.matchedName}`
+                }
+                className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-bold ${
+                  isLight
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                }`}
+              >
+                <Check className="w-2.5 h-2.5" />
+                {language === "mm" ? "ချိတ်မိပြီး" : "Linked"}
+              </span>
+            ) : (
+              <span
+                title={
+                  language === "mm"
+                    ? "LiveScores ရဲ့ ဒီနေ့ပွဲစဉ်ထဲမှာ ဒီအသင်းနာမည် မတွေ့သေးပါ — Alias ထည့်ပြီး ချိတ်နိုင်ပါတယ်"
+                    : "Not found in the loaded LiveScores fixtures yet — add an alias to link it"
+                }
+                className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-bold ${
+                  isLight
+                    ? "border-amber-200 bg-amber-50 text-amber-800"
+                    : "border-amber-500/30 bg-amber-500/10 text-warn"
+                }`}
+              >
+                <Link2 className="w-2.5 h-2.5" />
+                {language === "mm" ? "မချိတ်ရသေးပါ" : "Unlinked"}
+              </span>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs">
             <span className={isLight ? "text-slate-600" : "text-slate-300"}>
@@ -220,10 +397,48 @@ export function Mix555TeamsPanel({
               {formatMyanmarDate(team.firstSeenAt)} · {team.matchCount}{" "}
               {language === "mm" ? "ပွဲ" : team.matchCount === 1 ? "match" : "matches"}
             </span>
+            {matchedDiffers && (
+              <span
+                className={`text-[10px] font-medium ${
+                  isLight ? "text-emerald-700" : "text-emerald-300"
+                }`}
+              >
+                LiveScores: {linkStatus.matchedName}
+              </span>
+            )}
+            {liveNames.length > 0 && !linkStatus.linked && (
+              <span className={`text-[10px] ${isLight ? "text-amber-700" : "text-warn"}`}>
+                {language === "mm"
+                  ? "LiveScores ဒီနေ့ပွဲစဉ်မှာ မတွေ့ပါ"
+                  : "Not in loaded LiveScores fixtures"}
+              </span>
+            )}
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          {!linkStatus.linked &&
+            liveNames.length > 0 &&
+            linkStatus.suggestions.map((suggestion) => (
+              <button
+                key={`suggest-${suggestion}`}
+                type="button"
+                onClick={() => onAddAlias(aliasKey, suggestion)}
+                title={
+                  language === "mm"
+                    ? `${suggestion} ကို LiveScores alias အဖြစ် ချိတ်ရန်`
+                    : `Link this club to LiveScores name "${suggestion}"`
+                }
+                className={`inline-flex min-h-8 md:min-h-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold transition ${
+                  isLight
+                    ? "border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100"
+                    : "border-sky-500/30 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20"
+                }`}
+              >
+                <Link2 className="w-3 h-3" />
+                {suggestion}
+              </button>
+            ))}
           {(team.aliases ?? []).map((alias) => (
             <span
               key={`auto-${alias}`}
@@ -705,8 +920,8 @@ export function Mix555TeamsPanel({
           >
             <p className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
               {language === "mm"
-                ? "Live Score နဲ့ စာလုံးပေါင်း ကွဲနေတဲ့ အသင်းတွေရှိရင် + Alias နှိပ်ပြီး Live Score နာမည် ထည့်ပေးနိုင်ပါတယ်။"
-                : "If a club uses a different spelling on Live Scores, tap + Alias to link it immediately."}
+                ? "LiveScores မှာ နာမည်တူတဲ့အသင်းကို ✅ ချိတ်မိပြီး ပြပါတယ်။ မချိတ်ရသေးတဲ့အသင်းအတွက် အကြံပြု LiveScores နာမည်ကို နှိပ်လိုက်ရင် Alias သိမ်းပြီး ချိတ်ပေးပါတယ်။ ဒါမှမဟုတ် + Alias နှိပ်ပြီး ကိုယ်တိုင်ထည့်နိုင်ပါတယ်။"
+                : "Linked clubs show a Linked badge with the Matched LiveScores name. For unlinked clubs, tap a suggested LiveScores name to save it as an alias and link it, or use + Alias to type one yourself."}
             </p>
             {(filteredGroups[0]?.teams ?? []).length === 0 ? (
               <p className={`py-6 text-center text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>

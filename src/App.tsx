@@ -126,10 +126,13 @@ import {
   adaptMix555Matches,
   applyMix555Poll,
   buildMix555Catalog,
+  countMix555NewToday,
   formatMix555ClockFromMs,
   isMix555Order,
   mergeMix555Catalogs,
+  migrateMix555CustomAliases,
   mix555CatalogToRegistry,
+  mix555TeamSeenKey,
   normalizeMix555SyncBase,
   orderMix555Rows,
   pruneMix555History,
@@ -977,6 +980,9 @@ const TEAM_UNLOCK_KEY = "odds_team_sheet_unlock_v1";
 const TEAM_SAVE_MODE_KEY = "odds_team_save_mode";
 /** 555mix column order: `time` (earliest kick-off) or `headline` (big leagues first). */
 const MIX555_ORDER_KEY = "odds_mix555_order";
+const MIX555_ALIASES_KEY = "odds_mix555_team_aliases_v1";
+const MIX555_ALIASES_UPDATED_KEY = "odds_mix555_team_aliases_updated_at_v1";
+const MIX555_FIRST_SEEN_KEY = "odds_mix555_first_seen_v1";
 const MIX555_SYNC_URL = normalizeMix555SyncBase(import.meta.env.VITE_MIX555_SYNC_URL);
 /** Optional client-side Apps Script Web App URL when not configured on server. */
 const TEAM_WEB_APP_URL_KEY = "odds_team_sheet_web_app_url";
@@ -1840,10 +1846,47 @@ export default function App() {
   const [mix555CatalogError, setMix555CatalogError] = useState<string | null>(null);
   const [mix555CustomAliases, setMix555CustomAliases] = useState<Mix555CustomAliasMap>(() => {
     try {
-      const raw = window.localStorage.getItem("odds_mix555_team_aliases_v1");
+      const raw = window.localStorage.getItem(MIX555_ALIASES_KEY);
       if (!raw) return {};
-      const parsed = JSON.parse(raw);
-      return parsed && typeof parsed === "object" ? (parsed as Mix555CustomAliasMap) : {};
+      const migrated = migrateMix555CustomAliases(JSON.parse(raw));
+      // Persist the migrated team-only keys once so old league-scoped entries
+      // do not come back after a refresh.
+      safeSetLocalStorage(MIX555_ALIASES_KEY, JSON.stringify(migrated));
+      return migrated;
+    } catch {
+      return {};
+    }
+  });
+  const [mix555LocalAliasesUpdatedAt, setMix555LocalAliasesUpdatedAt] = useState<number>(() => {
+    try {
+      const raw = window.localStorage.getItem(MIX555_ALIASES_UPDATED_KEY);
+      const parsed = Number(raw);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const mix555AliasesRef = useRef<Mix555CustomAliasMap>({});
+  const mix555AliasesUpdatedRef = useRef(0);
+  const mix555AliasesLoadedRef = useRef(false);
+  const mix555SignedInRef = useRef(false);
+  const mix555AliasSyncChainRef = useRef<Promise<void>>(Promise.resolve());
+  const mix555KnownTotalsRef = useRef<{ leagues: number; teams: number } | null>(null);
+  const mix555NotifyReadyRef = useRef(false);
+  const mix555ArrivalTimerRef = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    mix555AliasesRef.current = mix555CustomAliases;
+    mix555AliasesUpdatedRef.current = mix555LocalAliasesUpdatedAt;
+  }, [mix555CustomAliases, mix555LocalAliasesUpdatedAt]);
+  /** First time this device saw a 555mix club, so fallback mode can still tell
+   *  today's newcomers from clubs collected on earlier days. */
+  const [mix555LocalFirstSeen, setMix555LocalFirstSeen] = useState<Record<string, number>>(() => {
+    try {
+      const raw = window.localStorage.getItem(MIX555_FIRST_SEEN_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? (parsed as Record<string, number>)
+        : {};
     } catch {
       return {};
     }
@@ -2158,46 +2201,183 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /**
+   * Remembers, per device, the first time each club arrived in the 555mix feed.
+   * Without this the direct-feed fallback stamped every club with "now" on
+   * every poll, so all clubs looked new today whenever D1 was unavailable.
+   */
+  useEffect(() => {
+    if (mix555Scanned.length === 0) return;
+    const seenAt = mix555UpdatedAt || Date.now();
+    // If this device has never stored a baseline, treat the first batch as
+    // already known (dated yesterday) instead of announcing every club as new.
+    const hadStoredBaseline = window.localStorage.getItem(MIX555_FIRST_SEEN_KEY) !== null;
+    setMix555LocalFirstSeen((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const row of mix555Scanned) {
+        const league = row.league || row.leagueEn || "";
+        const pairs: Array<[string | undefined, string | undefined]> = [
+          [row.homeTeam, row.homeTeamEn],
+          [row.awayTeam, row.awayTeamEn],
+        ];
+        for (const [name, engName] of pairs) {
+          const key = mix555TeamSeenKey(league, name || "", engName || "");
+          if (key && !next[key]) {
+            next[key] = hadStoredBaseline && Object.keys(prev).length > 0 ? seenAt : seenAt - 24 * 60 * 60_000;
+            changed = true;
+          }
+        }
+      }
+      if (!changed) return prev;
+      safeSetLocalStorage(MIX555_FIRST_SEEN_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, [mix555Scanned, mix555UpdatedAt]);
+
   const mix555CatalogLeagues = useMemo(() => {
-    const liveEntries = mix555Scanned.map((row) => ({
-      raw: {
-        id: Number(row.mix555Id) || 0,
-        home: { name: row.homeTeam || "", engName: row.homeTeamEn || "" },
-        away: { name: row.awayTeam || "", engName: row.awayTeamEn || "" },
-        league: { name: row.league || "", engName: row.leagueEn || "" },
-      },
-      firstSeenAt: mix555UpdatedAt || Date.now(),
-      lastSeenAt: mix555UpdatedAt || Date.now(),
-    }));
-    const liveCatalog = buildMix555Catalog(liveEntries, mix555UpdatedAt || Date.now()).leagues;
+    const liveUpdatedAt = mix555UpdatedAt || Date.now();
+    const liveEntries = mix555Scanned.map((row) => {
+      const league = row.league || row.leagueEn || "";
+      const homeFirstKey = mix555TeamSeenKey(league, row.homeTeam || "", row.homeTeamEn || "");
+      const awayFirstKey = mix555TeamSeenKey(league, row.awayTeam || "", row.awayTeamEn || "");
+      return {
+        raw: {
+          id: Number(row.mix555Id) || 0,
+          home: { name: row.homeTeam || "", engName: row.homeTeamEn || "" },
+          away: { name: row.awayTeam || "", engName: row.awayTeamEn || "" },
+          league: { name: row.league || "", engName: row.leagueEn || "" },
+        },
+        firstSeenAt: liveUpdatedAt,
+        lastSeenAt: liveUpdatedAt,
+        homeFirstSeenAt: mix555LocalFirstSeen[homeFirstKey] || liveUpdatedAt,
+        awayFirstSeenAt: mix555LocalFirstSeen[awayFirstKey] || liveUpdatedAt,
+      };
+    });
+    const liveCatalog = buildMix555Catalog(liveEntries, liveUpdatedAt).leagues;
     return mergeMix555Catalogs(mix555CloudCatalog, liveCatalog);
-  }, [mix555CloudCatalog, mix555Scanned, mix555UpdatedAt]);
+  }, [mix555CloudCatalog, mix555Scanned, mix555UpdatedAt, mix555LocalFirstSeen]);
+
+  const mix555NewToday = useMemo(() => countMix555NewToday(mix555CatalogLeagues), [mix555CatalogLeagues]);
+
+  /**
+   * Announces newly arrived 555mix leagues or clubs after the first load.
+   * A short settle window keeps the initial live-feed/cloud merge from firing
+   * a false "new teams arrived" toast; the tab badge stays after the toast.
+   */
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      mix555NotifyReadyRef.current = true;
+    }, 12_000);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(mix555ArrivalTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const newLeagues = mix555NewToday.newLeagues;
+    const newTeams = mix555NewToday.newTeams;
+    if (newLeagues === 0 && newTeams === 0) {
+      mix555KnownTotalsRef.current = { leagues: 0, teams: 0 };
+      return;
+    }
+    const prev = mix555KnownTotalsRef.current;
+    if (!prev) {
+      mix555KnownTotalsRef.current = { leagues: newLeagues, teams: newTeams };
+      return;
+    }
+    if (
+      mix555NotifyReadyRef.current &&
+      (newTeams > prev.teams || newLeagues > prev.leagues)
+    ) {
+      const addedTeams = Math.max(0, newTeams - prev.teams);
+      const addedLeagues = Math.max(0, newLeagues - prev.leagues);
+      const parts: string[] = [];
+      if (addedTeams > 0) {
+        parts.push(
+          language === "mm"
+            ? `အသင်းအသစ် ${addedTeams} သင်း`
+            : `${addedTeams} new team${addedTeams === 1 ? "" : "s"}`
+        );
+      }
+      if (addedLeagues > 0) {
+        parts.push(
+          language === "mm"
+            ? `လိဂ်အသစ် ${addedLeagues} ခု`
+            : `${addedLeagues} new league${addedLeagues === 1 ? "" : "s"}`
+        );
+      }
+      if (parts.length > 0) {
+        setToastMsg(
+          language === "mm"
+            ? `555mix တွင် ${parts.join(" · ")} ဝင်လာပါပြီ`
+            : `555mix update: ${parts.join(" · ")} arrived`
+        );
+        window.clearTimeout(mix555ArrivalTimerRef.current);
+        mix555ArrivalTimerRef.current = window.setTimeout(() => setToastMsg(null), 6000);
+      }
+    }
+    mix555KnownTotalsRef.current = { leagues: newLeagues, teams: newTeams };
+  }, [mix555NewToday, language]);
 
   const mix555Registry = useMemo(
     () => mix555CatalogToRegistry(mix555CatalogLeagues, mix555CustomAliases),
     [mix555CatalogLeagues, mix555CustomAliases]
   );
 
+  /** Sends the full alias map to D1 through the signed-in API; failures stay local. */
+  const queueMix555AliasSync = (aliases: Mix555CustomAliasMap) => {
+    if (!mix555SignedInRef.current) return;
+    mix555AliasSyncChainRef.current = mix555AliasSyncChainRef.current
+      .catch(() => {})
+      .then(async () => {
+        try {
+          await apiFetch("/api/mix555/aliases", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({ aliases }),
+          });
+        } catch {
+          // Offline or D1 not configured: localStorage still has the edit.
+        }
+      });
+  };
+
+  const updateMix555CustomAliases = (
+    updater: (prev: Mix555CustomAliasMap) => Mix555CustomAliasMap
+  ) => {
+    const prev = mix555AliasesRef.current;
+    const next = updater(prev);
+    if (next === prev) return;
+    const now = Date.now();
+    mix555AliasesRef.current = next;
+    mix555AliasesUpdatedRef.current = now;
+    setMix555CustomAliases(next);
+    setMix555LocalAliasesUpdatedAt(now);
+    safeSetLocalStorage(MIX555_ALIASES_KEY, JSON.stringify(next));
+    safeSetLocalStorage(MIX555_ALIASES_UPDATED_KEY, String(now));
+    queueMix555AliasSync(next);
+  };
+
   const addMix555CustomAlias = (aliasKey: string, alias: string) => {
     const clean = alias.trim();
     if (!clean) return;
-    setMix555CustomAliases((prev) => {
+    updateMix555CustomAliases((prev) => {
       const existing = prev[aliasKey] ?? [];
       if (existing.some((item) => item.toLowerCase() === clean.toLowerCase())) return prev;
-      const next = { ...prev, [aliasKey]: [...existing, clean] };
-      safeSetLocalStorage("odds_mix555_team_aliases_v1", JSON.stringify(next));
-      return next;
+      return { ...prev, [aliasKey]: [...existing, clean] };
     });
   };
 
   const removeMix555CustomAlias = (aliasKey: string, alias: string) => {
-    setMix555CustomAliases((prev) => {
+    updateMix555CustomAliases((prev) => {
       const existing = prev[aliasKey] ?? [];
       const filtered = existing.filter((item) => item !== alias);
+      if (filtered.length === existing.length) return prev;
       const next = { ...prev };
       if (filtered.length > 0) next[aliasKey] = filtered;
       else delete next[aliasKey];
-      safeSetLocalStorage("odds_mix555_team_aliases_v1", JSON.stringify(next));
       return next;
     });
   };
@@ -4352,6 +4532,65 @@ export default function App() {
     });
     return unsub;
   }, []);
+
+  /**
+   * Pulls 555mix alias edits stored in D1 once the user is signed in, and
+   * pushes local edits when this device is newer. The local copy stays intact
+   * when the server is unreachable or D1 is not configured.
+   */
+  useEffect(() => {
+    mix555SignedInRef.current = Boolean(firebaseUid);
+    if (!firebaseUid) {
+      mix555AliasesLoadedRef.current = false;
+      return;
+    }
+    if (mix555AliasesLoadedRef.current) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const response = await apiFetch("/api/mix555/aliases", {
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+        });
+        if (cancelled) return;
+        if (!response.ok) {
+          mix555AliasesLoadedRef.current = true;
+          return;
+        }
+        const payload = (await response.json()) as {
+          ok?: boolean;
+          aliases?: unknown;
+          updatedAt?: number;
+        };
+        if (!payload?.ok) return;
+        const serverAliases = migrateMix555CustomAliases(payload.aliases);
+        const serverUpdatedAt = Number(payload.updatedAt) || 0;
+        const localAliases = mix555AliasesRef.current;
+        const localUpdatedAt = mix555AliasesUpdatedRef.current;
+        const hasLocal = Object.keys(localAliases).length > 0;
+        const hasServer = Object.keys(serverAliases).length > 0;
+        mix555AliasesLoadedRef.current = true;
+
+        if (hasServer && (serverUpdatedAt >= localUpdatedAt || !hasLocal)) {
+          mix555AliasesRef.current = serverAliases;
+          mix555AliasesUpdatedRef.current = serverUpdatedAt;
+          setMix555CustomAliases(serverAliases);
+          setMix555LocalAliasesUpdatedAt(serverUpdatedAt);
+          safeSetLocalStorage(MIX555_ALIASES_KEY, JSON.stringify(serverAliases));
+          safeSetLocalStorage(MIX555_ALIASES_UPDATED_KEY, String(serverUpdatedAt));
+        } else if (hasLocal && (localUpdatedAt > serverUpdatedAt || !hasServer)) {
+          queueMix555AliasSync(localAliases);
+        }
+      } catch {
+        mix555AliasesLoadedRef.current = true;
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firebaseUid]);
 
   const findOverrideForTeam = (league: string, teamName: string): TeamOverride | undefined => {
     const lk = teamKey(league);
@@ -10820,6 +11059,19 @@ export default function App() {
                 >
                   <span>{language === "mm" ? "555mix API" : "555mix API"}</span>
                   <span className="font-mono text-[11px] opacity-80">{mix555CatalogLeagues.length}</span>
+                  {mix555NewToday.newTeams > 0 && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                        teamNamesSubTab === "mix555"
+                          ? "bg-black/15"
+                          : isLight
+                          ? "bg-emerald-100 text-emerald-700"
+                          : "bg-emerald-500/15 text-emerald-300"
+                      }`}
+                    >
+                      +{mix555NewToday.newTeams}
+                    </span>
+                  )}
                 </button>
               </div>
 
@@ -10831,6 +11083,8 @@ export default function App() {
                   loading={mix555CatalogLoading}
                   error={mix555CatalogError}
                   customAliases={mix555CustomAliases}
+                  liveMatches={liveDay?.matches ?? []}
+                  liveLeagues={liveDay?.leagues ?? []}
                   isLight={isLight}
                   language={language}
                   viewMode={teamViewMode}

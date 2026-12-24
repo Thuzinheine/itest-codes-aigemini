@@ -8,14 +8,18 @@ import {
   adaptMix555Matches,
   applyMix555Poll,
   buildMix555Catalog,
+  countMix555NewToday,
   formatMix555Clock,
   formatMix555Line,
   isMix555Order,
   mergeMix555Catalogs,
+  migrateMix555CustomAliases,
   mix555CatalogToRegistry,
   mix555LeagueTier,
   mix555Signature,
   mix555TeamAliasKey,
+  mix555TeamSeenKey,
+  myanmarDayStamp,
   normalizeMix555League,
   normalizeMix555SyncBase,
   orderMix555Rows,
@@ -680,5 +684,152 @@ describe("555mix bilingual catalog", () => {
     assert.ok(away.aliases.includes("CS Sfaxien"));
     // The displayed row still shows exactly what 555mix sent.
     assert.equal(catalog[0].teams.find((t) => t.engName === "Sifakesi")?.engName, "Sifakesi");
+  });
+
+  it("deduplicates club spelling variants (punctuation, accents, FC/AFC)", () => {
+    const catalog = buildMix555Catalog([
+      {
+        raw: match({
+          id: 30,
+          league: { name: "England Premier League", engName: "England Premier League" },
+          home: { name: "အာဆင်နယ်", engName: "Arsenal F.C." },
+          away: { name: "ဘရိုက်တန်", engName: "Brighton & Hove Albion" },
+        }),
+        firstSeenAt: 1000,
+      },
+      {
+        raw: match({
+          id: 31,
+          league: { name: "England Premier League", engName: "England Premier League" },
+          home: { name: "အာဆင်နယ် ၂", engName: "Arsenal FC" },
+          away: { name: "ဘရိုက်တန် ၂", engName: "Brighton and Hove Albion" },
+        }),
+        firstSeenAt: 2000,
+      },
+      {
+        raw: match({
+          id: 32,
+          league: { name: "France Ligue 1", engName: "France Ligue 1" },
+          home: { name: "ပါရီ", engName: "Paris Saint-Germain" },
+          away: { name: "လိုင်း", engName: "Olympique Lyonnais" },
+        }),
+        firstSeenAt: 3000,
+      },
+      {
+        raw: match({
+          id: 33,
+          league: { name: "France Ligue 1", engName: "France Ligue 1" },
+          home: { name: "ပါရီ ၂", engName: "Paris Saint Germain" },
+          away: { name: "လိုင်း ၂", engName: "Olympique Lyonnais" },
+        }),
+        firstSeenAt: 4000,
+      },
+    ]).leagues;
+
+    const epl = catalog.find((l) => l.engName === "England Premier League");
+    assert.ok(epl);
+    assert.equal(epl.teams.length, 2);
+    assert.equal(epl.teams.find((t) => t.engName === "Arsenal F.C.")?.matchCount, 2);
+    assert.equal(epl.teams.find((t) => t.engName === "Brighton & Hove Albion")?.matchCount, 2);
+    const ligue1 = catalog.find((l) => l.engName === "France Ligue 1");
+    assert.ok(ligue1);
+    assert.equal(ligue1.teams.length, 2);
+    assert.equal(ligue1.teams.find((t) => t.engName === "Paris Saint-Germain")?.matchCount, 2);
+  });
+
+  it("keeps a club alias attached when the feed renames its league", () => {
+    const keyBefore = mix555TeamAliasKey("Old League Name", "အာဆင်နယ်", "Arsenal F.C.");
+    const keyAfter = mix555TeamAliasKey("New League Name", "အာဆင်နယ်", "Arsenal FC");
+    assert.equal(keyBefore, keyAfter);
+
+    const catalog = buildMix555Catalog([
+      {
+        raw: match({
+          id: 40,
+          league: { name: "New League Name", engName: "New League Name" },
+          home: { name: "အာဆင်နယ်", engName: "Arsenal FC" },
+          away: { name: "ချဲလ်ဆီး", engName: "Chelsea" },
+        }),
+        firstSeenAt: 1000,
+      },
+    ]).leagues;
+    const registry = mix555CatalogToRegistry(catalog, { [keyBefore]: ["Arsenal"] });
+    const arsenal = registry[0].teams.find((t) => t.name === "အာဆင်နယ်");
+    assert.ok(arsenal);
+    assert.ok(arsenal.aliases.includes("Arsenal"));
+  });
+
+  it("migrates legacy league-scoped aliases onto team-only keys", () => {
+    const migrated = migrateMix555CustomAliases({
+      "greece super league a::olympiakos": ["Olympiacos"],
+      "old league name::arsenal f.c.": ["Arsenal", "ARSENAL"],
+      "arsenal": ["Arsenal"],
+    });
+    assert.deepEqual(migrated["olympiakos"], ["Olympiacos"]);
+    assert.deepEqual(migrated["arsenal"], ["Arsenal"]);
+    assert.equal(Object.keys(migrated).some((key) => key.includes("::")), false);
+    assert.deepEqual(migrateMix555CustomAliases(migrated), migrated);
+  });
+
+  it("keeps per-club first sighting timestamps when the feed knows them", () => {
+    const catalog = buildMix555Catalog([
+      {
+        raw: match({
+          id: 50,
+          league: { name: "England Premier League", engName: "England Premier League" },
+          home: { name: "အာဆင်နယ်", engName: "Arsenal" },
+          away: { name: "ချဲလ်ဆီး", engName: "Chelsea" },
+        }),
+        firstSeenAt: 9000,
+        lastSeenAt: 9000,
+        homeFirstSeenAt: 1000,
+        awayFirstSeenAt: 5000,
+      },
+    ]).leagues;
+    const teams = catalog[0].teams;
+    assert.equal(teams.find((t) => t.engName === "Arsenal")?.firstSeenAt, 1000);
+    assert.equal(teams.find((t) => t.engName === "Chelsea")?.firstSeenAt, 5000);
+  });
+
+  it("counts only teams first seen on the current Myanmar day", () => {
+    // 2026-12-24 00:10 Myanmar = 2026-12-23 17:40 UTC
+    const todayMs = Date.UTC(2026, 11, 23, 17, 40);
+    assert.equal(myanmarDayStamp(todayMs), "2026-12-24");
+    assert.equal(myanmarDayStamp(Date.UTC(2026, 11, 23, 17, 29)), "2026-12-23");
+
+    const catalog = buildMix555Catalog(
+      [
+        {
+          raw: match({
+            id: 60,
+            league: { name: "England Premier League", engName: "England Premier League" },
+            home: { name: "အာဆင်နယ်", engName: "Arsenal" },
+            away: { name: "ချဲလ်ဆီး", engName: "Chelsea" },
+          }),
+          firstSeenAt: todayMs,
+          homeFirstSeenAt: todayMs,
+          awayFirstSeenAt: todayMs - 24 * 60 * 60_000,
+        },
+        {
+          raw: match({
+            id: 61,
+            league: { name: "Spain La Liga", engName: "Spain La Liga" },
+            home: { name: "ဘာစီလိုနာ", engName: "Barcelona" },
+            away: { name: "ရီးယဲလ်", engName: "Real Madrid" },
+          }),
+          firstSeenAt: todayMs - 24 * 60 * 60_000,
+        },
+      ],
+      todayMs
+    ).leagues;
+
+    assert.deepEqual(countMix555NewToday(catalog, todayMs), { newLeagues: 1, newTeams: 1 });
+  });
+
+  it("remembers per-device first sighting keys with normalized team variants", () => {
+    assert.equal(
+      mix555TeamSeenKey("England Premier League", "အာဆင်နယ်", "Arsenal F.C."),
+      mix555TeamSeenKey("England Premier-League", "အာဆင်နယ်", "Arsenal FC")
+    );
   });
 });

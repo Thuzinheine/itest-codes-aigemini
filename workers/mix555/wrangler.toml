@@ -1,4 +1,4 @@
-name = "mix555-odds-tracker"
+name = "mix555-odds-api"
 main = "src/index.ts"
 compatibility_date = "2026-01-01"
 
@@ -16,4 +16,4 @@ ALLOWED_ORIGINS = "*"
 binding = "DB"
 database_name = "mix555-odds"
 # Replace with the ID printed by: npx wrangler d1 create mix555-odds
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "cb00ce68-0b53-4472-b3a9-01c1e0ac0ebe"

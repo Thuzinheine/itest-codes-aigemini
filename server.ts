@@ -2085,6 +2085,122 @@ export async function createApp(
   app.use("/api", requireFirebaseAuth());
 
   /**
+   * Cross-device 555mix custom aliases live in D1's key-value meta table so a
+   * spelling taught on the phone reaches the desktop too. Stored under one
+   * `mix555_meta` key — the table already exists, so no migration is needed.
+   * Local storage stays the offline fallback on the client.
+   */
+  const MIX555_ALIASES_META_KEY = "team_aliases";
+  const mix555AliasesLimiter = createRateLimiter("mix555 aliases", 60_000, 120);
+
+  const readMix555AliasesConfig = () => {
+    const accountId = String(process.env.CF_ACCOUNT_ID || "").trim();
+    const databaseId = String(process.env.CF_D1_DATABASE_ID || "").trim();
+    const apiToken = String(process.env.CF_API_TOKEN || "").trim();
+    if (!accountId || !databaseId || !apiToken) return null;
+    if (!CF_ID_RE.test(accountId) || !CF_ID_RE.test(databaseId)) return null;
+    return { accountId, databaseId, apiToken };
+  };
+
+  app.get("/api/mix555/aliases", mix555AliasesLimiter, asyncRoute(async (_req, res) => {
+    const config = readMix555AliasesConfig();
+    if (!config) {
+      res.status(503).json({
+        ok: false,
+        configured: false,
+        error: "CF_ACCOUNT_ID, CF_D1_DATABASE_ID, or CF_API_TOKEN is not set on server.",
+      });
+      return;
+    }
+    try {
+      const rows = await queryCloudflareD1<{ value: string }>(
+        config.accountId,
+        config.databaseId,
+        config.apiToken,
+        "SELECT value FROM mix555_meta WHERE key = ?",
+        [MIX555_ALIASES_META_KEY]
+      );
+      let aliases: Record<string, string[]> = {};
+      let updatedAt = 0;
+      if (rows[0]?.value) {
+        try {
+          const parsed = JSON.parse(rows[0].value);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            const wrapper = parsed as { aliases?: unknown; updatedAt?: unknown };
+            if (wrapper.aliases && typeof wrapper.aliases === "object" && !Array.isArray(wrapper.aliases)) {
+              aliases = wrapper.aliases as Record<string, string[]>;
+              updatedAt = Number(wrapper.updatedAt) || 0;
+            } else {
+              // Legacy plain map (before updatedAt tracking).
+              aliases = parsed as Record<string, string[]>;
+            }
+          }
+        } catch {
+          aliases = {};
+        }
+      }
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ ok: true, aliases, updatedAt });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to read Cloudflare D1";
+      res.status(502).json({ ok: false, error: message });
+    }
+  }));
+
+  app.put("/api/mix555/aliases", mix555AliasesLimiter, asyncRoute(async (req, res) => {
+    const config = readMix555AliasesConfig();
+    if (!config) {
+      res.status(503).json({
+        ok: false,
+        configured: false,
+        error: "CF_ACCOUNT_ID, CF_D1_DATABASE_ID, or CF_API_TOKEN is not set on server.",
+      });
+      return;
+    }
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const input = (body as { aliases?: unknown }).aliases;
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+      res.status(400).json({ ok: false, error: "aliases must be an object." });
+      return;
+    }
+    const aliases: Record<string, string[]> = {};
+    const entries = Object.entries(input as Record<string, unknown>);
+    if (entries.length > 2000) {
+      res.status(400).json({ ok: false, error: "Too many alias entries." });
+      return;
+    }
+    for (const [rawKey, rawValue] of entries) {
+      const key = String(rawKey || "").trim();
+      if (!key || key.length > 200 || !Array.isArray(rawValue)) continue;
+      const clean: string[] = [];
+      for (const item of rawValue.slice(0, 50)) {
+        const alias = String(item ?? "").trim();
+        if (!alias || alias.length > 120) continue;
+        if (!clean.some((existing) => existing.toLowerCase() === alias.toLowerCase())) {
+          clean.push(alias);
+        }
+      }
+      if (clean.length > 0) aliases[key] = clean;
+    }
+    try {
+      const updatedAt = Date.now();
+      await queryCloudflareD1(
+        config.accountId,
+        config.databaseId,
+        config.apiToken,
+        `INSERT INTO mix555_meta (key, value) VALUES (?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+        [MIX555_ALIASES_META_KEY, JSON.stringify({ updatedAt, aliases })]
+      );
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ ok: true, aliases, updatedAt });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to write Cloudflare D1";
+      res.status(502).json({ ok: false, error: message });
+    }
+  }));
+
+  /**
    * Which approval the save dialog should ask for. "auto" means the server
    * writes with its own token, so the browser must not prompt for a key —
    * asking here would look like a second password on top of the site login.

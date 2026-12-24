@@ -243,7 +243,7 @@ Scan tab ရဲ့ **တတိယ ကော်လံ**။ Local (စာရွက
 | Cache | `no-cache, no-store, must-revalidate` |
 | စာရွက်စာတမ်း | **မရှိ** — undocumented public endpoint |
 
-**Sync:** pull က `/api/mix555/snapshot` (Cloudflare D1 ⭢ REST) ကို အရင်စမ်းသည်။ မရ/ပွဲ ၀ ဖြစ်ရင် `MIX555_ENDPOINT` ကို browser ကနေ တိုက်ရိုက်ခေါ်သည်။ Screen မှာ `· Cloud` / `· Direct` ပြသည်။ Worker/D1 code က `workers/mix555/` မှာ။
+**Sync:** pull က `/api/mix555/snapshot` (Cloudflare D1 ⭢ REST) ကို အရင်စမ်းသည်။ မရ/ပွဲ ၀ ဖြစ်ရင် `MIX555_ENDPOINT` ကို browser ကနေ တိုက်ရိုက်ခေါ်သည်။ Screen မှာ `· Cloud` / `· Direct` ပြသည်။ Worker/D1 code က `workers/mix555/` မှာ။ Server ဘက်မှာ `CF_ACCOUNT_ID`, `CF_D1_DATABASE_ID`, `CF_API_TOKEN` မထည့်ရသေးရင် `/api/mix555/snapshot`, `/api/mix555/teams`, `/api/mix555/aliases` တို့က `503` ပြန်ပြီး app က direct feed + local alias နဲ့ ဆက်အလုပ်လုပ်သည်။
 
 > Endpoint URL က `MIX555_ENDPOINT` တစ်နေရာတည်းမှာသာ။ ပြောင်းရင် တစ်လိုင်းပဲ။
 
@@ -359,7 +359,15 @@ Dropdown menu (၃ ရွေးချယ်စရာ) — ဖုန်း/deskto
 3. **Badge က 555mix tab မှာသာ** — history key က `mix555Id`၊ Local/Online row မှာ မပါ။
 4. **Endpoint တစ်နေရာတည်း** — `MIX555_ENDPOINT`။
 5. **LiveScores နာမည်ကွဲမှု** — `mix555CatalogToRegistry()` က `MIX555_LIVE_LEAGUE_NAMES` / `MIX555_LIVE_TEAM_NAMES` ကနေ လိဂ်/အသင်းနာမည်ကို LiveScores နာမည်ပြောင်းပြီး **link registry** ထဲမှာသာ ထည့်သည်။ Row ပေါ်မှာ 555mix နာမည်အတိုင်း ပြသည်။
-6. **555mix Catalog** — `/api/mix555/teams` (D1) က cloud catalog နဲ့ `mix555Scanned` ကနေ `buildMix555Catalog` တည်ဆောက်တဲ့ live catalog ကို `mergeMix555Catalogs` ဖြင့် ပေါင်းသည်။ Custom alias ကို `odds_mix555_team_aliases_v1` မှာ သိမ်းသည်။
+6. **555mix Catalog** — `/api/mix555/teams` (D1) က cloud catalog နဲ့ `mix555Scanned` ကနေ `buildMix555Catalog` တည်ဆောက်တဲ့ live catalog ကို `mergeMix555Catalogs` ဖြင့် ပေါင်းသည်။ Dedup key က NFKC/အသံသင်္ကေတ/ပုဒ်ဖြတ်သင်္ကေတ နဲ့ FC/AFC/CF စတဲ့ အသင်းရှေ့/အနောက်စကားလုံးများကို ဖျောက်ထားသည်။ Custom alias ကို `odds_mix555_team_aliases_v1` (team-only key) မှာ သိမ်းပြီး ဝင်ရောက်ထားရင် `GET/PUT /api/mix555/aliases` ကတဆင့် D1 `mix555_meta (key='team_aliases')` နဲ့ device အားလုံးသို့ sync လုပ်သည်။
+
+**555mix Team Names နှင့် Link အခြေအနေ**
+
+- **New today** — `firstSeenAt` က Myanmar ရက်စွဲနဲ့ တွက်သည်။ D1 မရတဲ့ fallback တွင် device ရဲ့ ပထမဆုံးတွေ့ချိန်ကို `odds_mix555_first_seen_v1` မှာ သိမ်းထားသဖြင့် poll တိုင်း အသင်းအားလုံး "အသစ်" မဖြစ်တော့ပါ။ ပထမဆုံးအကြိမ် baseline မရှိသေးရင် လက်ရှိအသင်းများကို ယမန်နေ့အဖြစ် သတ်မှတ်ပြီး နောက်မှရောက်လာတဲ့အသင်းကိုသာ "အသစ်" ပြသည်။
+- **Alias key** — `mix555TeamAliasKey()` က အသင်းနာမည်တစ်ခုတည်းကို ယူသည် (`FC`/punctuation စသည်ဖြင့် normalize)။ League နာမည်ပြောင်းလည်း alias မပျောက်ပါ။ ဟောင်း `league::team` key များကို load ချိန်တွင် `migrateMix555CustomAliases()` က အလိုအလျောက် ပြောင်းပေးသည်။
+- **Sync** — Sign-in ဝင်ထားရင် alias ကို D1 `mix555_meta` မှာ သိမ်းပြီး device အားလုံးမှာ ရသည်။ D1 မရ/offline ဆိုရင် localStorage copy ဆက်သုံးသည်။
+- **Teams panel** — အသင်းတစ်သင်းစီတွင် `Linked` / `Unlinked` / `No live data` badge၊ ကိုက်နေတဲ့ LiveScores နာမည်နှင့် မကိုက်ရင် အကြောင်းပြချက်ပြသည်။ Unlinked ဖြစ်ပြီး နာမည်တူ/နီးစပ်တဲ့ LiveScores အသင်းရှိရင် အကြံပြုချက်ကို နှိပ်ရုံနဲ့ alias အဖြစ် သိမ်းပြီး ချိတ်နိုင်သည်။
+- **အသင်းအသစ်ရောက်လာလျှင်** — 555mix tab ပေါ် `+N` badge နှင့် panel summary မှာ ပြပြီး initial load ပြီးနောက် အသင်း/လိဂ်အသစ်ဝင်လာရင် toast ပြသည်။
 
 ---
 
@@ -386,7 +394,9 @@ Dropdown menu (၃ ရွေးချယ်စရာ) — ဖုန်း/deskto
 | `odds_mix555_baseline` | JSON — `ScannedMatch[]` | Baseline — 555mix column |
 | `odds_mix555_history` | JSON — `Mix555History` (match id → `{ changes[] }`) | ကြေးရွေ့မှတ်တမ်း (ပွဲတစ်ခုလျှင် အများဆုံး ၂၀) |
 | `odds_mix555_order` | `"default"` \| `"time"` \| `"headline"` (default `"default"`) | 555mix ကော်လံ အစီအစဉ် |
-| `odds_mix555_team_aliases_v1` | JSON — `Record<aliasKey, string[]>` | 555mix Team Names custom aliases |
+| `odds_mix555_team_aliases_v1` | JSON — `Record<aliasKey, string[]>` (team-only key) | 555mix Team Names custom aliases (local fallback, D1 နဲ့ sync) |
+| `odds_mix555_team_aliases_updated_at_v1` | timestamp (ms) | Last alias edit time — server/local conflict ဆုံးဖြတ်ရန် |
+| `odds_mix555_first_seen_v1` | JSON — `Record<league::team, number>` | Fallback mode တွင် အသင်းတစ်သင်းကို ပထမဆုံးတွေ့ချိန် |
 
 > **အရေးကြီး:** ကြေးဒေတာ (scan rows, comparison, baseline) က **browser ထဲသာ**။ Server/DB သို့ မပို့။ Firebase ကို **override + auth** အတွက်သာ သုံးသည်။
 

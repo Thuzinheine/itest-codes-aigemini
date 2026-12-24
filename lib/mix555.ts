@@ -24,6 +24,16 @@ export const MIX555_MAX_CHANGES_PER_MATCH = 20;
 /** Myanmar is UTC+06:30 all year, so a fixed offset is exact and testable. */
 const MIX555_OFFSET_MINUTES = 6 * 60 + 30;
 
+/** `YYYY-MM-DD` of an instant in Myanmar time, or `""` for an unusable value. */
+export function myanmarDayStamp(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return "";
+  const shifted = new Date(ms + MIX555_OFFSET_MINUTES * 60_000);
+  const y = shifted.getUTCFullYear();
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(shifted.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 interface Mix555Team {
   name?: string;
   engName?: string;
@@ -589,6 +599,9 @@ export interface Mix555CatalogSourceEntry {
   raw: Mix555Match;
   firstSeenAt?: number;
   lastSeenAt?: number;
+  /** Per-club first sightings, when a source knows them (local fallback cache). */
+  homeFirstSeenAt?: number;
+  awayFirstSeenAt?: number;
 }
 
 /** User-added custom aliases for 555mix teams, keyed by `mix555TeamAliasKey`. */
@@ -597,16 +610,75 @@ export type Mix555CustomAliasMap = Record<string, string[]>;
 function normalizeCatalogKey(value: string): string {
   return String(value ?? "")
     .normalize("NFKC")
-    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
     .toLowerCase()
-    .replace(/\s+/g, " ");
+    // "F.C." becomes "fc" so the club designator can be removed as one token.
+    .replace(/\b([a-z])\.(?=[a-z]\.|[^a-z]|$)/g, "$1")
+    .replace(/&/g, " and ")
+    .replace(/['’]/g, "")
+    .replace(/[.\-_/,()]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Club designators that do not distinguish one club from another. */
+const CATALOG_CLUB_DESIGNATORS = new Set([
+  "fc", "afc", "cf", "sc", "sv", "bk", "if", "fk", "sk", "ac", "club", "football",
+]);
+
+/**
+ * Identity key for a club, tolerant of the spelling noise two feeds introduce:
+ * punctuation, accents, and a leading/trailing FC / AFC / CF.
+ * "Arsenal F.C." and "Arsenal FC" collapse to the same key.
+ */
+function catalogTeamKey(name: string, engName = ""): string {
+  const tokens = normalizeCatalogKey(engName || name).split(" ").filter(Boolean);
+  while (tokens.length > 1 && CATALOG_CLUB_DESIGNATORS.has(tokens[tokens.length - 1])) tokens.pop();
+  while (tokens.length > 1 && CATALOG_CLUB_DESIGNATORS.has(tokens[0])) tokens.shift();
+  return tokens.join(" ");
 }
 
 /** Stable lookup key for attaching user-added aliases to a 555mix catalog team. */
-export function mix555TeamAliasKey(league: string, name: string, engName = ""): string {
+export function mix555TeamAliasKey(_league: string, name: string, engName = ""): string {
+  // Deliberately team-only: a league rename in the feed must not orphan an
+  // alias the reader typed once. The league argument stays for call-site
+  // compatibility and future scoped overrides.
+  return catalogTeamKey(name, engName);
+}
+
+/** Key used to remember the first day this device saw a club in the feed. */
+export function mix555TeamSeenKey(league: string, name: string, engName = ""): string {
   const leagueKey = normalizeCatalogKey(league);
-  const teamKey = normalizeCatalogKey(engName || name);
+  const teamKey = catalogTeamKey(name, engName);
+  if (!teamKey) return "";
   return `${leagueKey}::${teamKey}`;
+}
+
+/**
+ * Rekeys legacy `league::team` alias entries onto the current team-only key.
+ * Additive and idempotent, so running it on an already-migrated map is safe.
+ */
+export function migrateMix555CustomAliases(raw: unknown): Mix555CustomAliasMap {
+  const out: Mix555CustomAliasMap = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [rawKey, rawAliases] of Object.entries(raw as Record<string, unknown>)) {
+    if (!Array.isArray(rawAliases)) continue;
+    const legacyTeam = String(rawKey).includes("::")
+      ? String(rawKey).slice(String(rawKey).lastIndexOf("::") + 2)
+      : String(rawKey);
+    const key = catalogTeamKey(legacyTeam);
+    if (!key) continue;
+    for (const candidate of rawAliases) {
+      const clean = String(candidate ?? "").trim();
+      if (!clean) continue;
+      const list = out[key] ?? [];
+      if (!list.some((item) => item.toLowerCase() === clean.toLowerCase())) list.push(clean);
+      out[key] = list;
+    }
+  }
+  return out;
 }
 
 function pushUniqueAlias(list: string[], candidate: string, excludeKeys: Set<string>): void {
@@ -693,19 +765,22 @@ export function buildMix555Catalog(
       if (!primary) continue;
       addedSide = true;
 
-      const teamKey = normalizeCatalogKey(enName || mmName);
+      const sideSeen = side === match.home ? entry.homeFirstSeenAt : entry.awayFirstSeenAt;
+      const teamFirst =
+        Number.isFinite(sideSeen) && Number(sideSeen) > 0 ? Number(sideSeen) : seenFirst;
+      const teamKey = catalogTeamKey(mmName, enName);
       const existing = leagueAcc.teams.get(teamKey);
       if (!existing) {
         leagueAcc.teams.set(teamKey, {
           name: primary,
           engName: enName,
           aliases: [],
-          firstSeenAt: seenFirst,
+          firstSeenAt: teamFirst,
           lastSeenAt: seenLast,
           matchCount: 1,
         });
       } else {
-        existing.firstSeenAt = Math.min(existing.firstSeenAt, seenFirst);
+        existing.firstSeenAt = Math.min(existing.firstSeenAt, teamFirst);
         existing.lastSeenAt = Math.max(existing.lastSeenAt, seenLast);
         existing.matchCount += 1;
         if (!existing.engName && enName) existing.engName = enName;
@@ -784,9 +859,9 @@ export function mergeMix555Catalogs(
     for (const a of incoming.aliases ?? []) pushUniqueAlias(target.aliases, a, leagueExcl);
 
     const teamMap = new Map<string, Mix555CatalogTeam>();
-    for (const t of target.teams) teamMap.set(normalizeCatalogKey(t.engName || t.name), t);
+    for (const t of target.teams) teamMap.set(catalogTeamKey(t.name, t.engName), t);
     for (const t of incoming.teams ?? []) {
-      const tk = normalizeCatalogKey(t.engName || t.name);
+      const tk = catalogTeamKey(t.name, t.engName);
       if (!tk) continue;
       const existing = teamMap.get(tk);
       if (!existing) {
@@ -833,7 +908,7 @@ export function mergeMix555Catalogs(
  * only fed into the link registry, never into a row.
  */
 const MIX555_LIVE_LEAGUE_NAMES: Record<string, string> = {
-  "uae pro-league": "United Arab Emirates Pro League",
+  "uae pro league": "United Arab Emirates Pro League",
   "albania super league": "Albania Kategoria Superiore",
   "thai league 1": "Thailand Thai League",
   "professional tunisian league 1": "Tunisia Ligue I",
@@ -916,4 +991,22 @@ export function mix555CatalogToRegistry(
       teams,
     };
   });
+}
+
+/** Counts leagues and teams whose first sighting falls on `nowMs`'s Myanmar day. */
+export function countMix555NewToday(
+  leagues: Mix555CatalogLeague[],
+  nowMs: number = Date.now()
+): { newLeagues: number; newTeams: number } {
+  const today = myanmarDayStamp(nowMs);
+  if (!today) return { newLeagues: 0, newTeams: 0 };
+  let newLeagues = 0;
+  let newTeams = 0;
+  for (const league of leagues ?? []) {
+    if (myanmarDayStamp(league.firstSeenAt) === today) newLeagues += 1;
+    for (const team of league.teams ?? []) {
+      if (myanmarDayStamp(team.firstSeenAt) === today) newTeams += 1;
+    }
+  }
+  return { newLeagues, newTeams };
 }
