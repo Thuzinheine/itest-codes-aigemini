@@ -11,6 +11,7 @@ import {
   LogOut,
   Moon,
   Save,
+  Smartphone,
   Sun,
   Trash2,
   User,
@@ -51,7 +52,9 @@ interface SettingsViewProps {
   language: "mm" | "en";
   /** Draft values edited by the user before pressing Save. */
   draftLanguage: "mm" | "en";
-  draftTheme: "dark" | "light";
+  draftTheme: "dark" | "light" | "system";
+  resolvedTheme: "dark" | "light";
+  draftFontScale: number;
   draftScanMode: "fast" | "balanced" | "accurate";
   draftMix555NoticeEnabled: boolean;
   draftMatchAlertPrefs: MatchAlertPreferences;
@@ -84,7 +87,8 @@ interface SettingsViewProps {
   onSelectSection: (section: SettingsSectionId | null) => void;
   /** Draft setters */
   onChangeDraftLanguage: (next: "mm" | "en") => void;
-  onChangeDraftTheme: (next: "dark" | "light") => void;
+  onChangeDraftTheme: (next: "dark" | "light" | "system") => void;
+  onChangeDraftFontScale: (next: number) => void;
   onChangeDraftScanMode: (next: "fast" | "balanced" | "accurate") => void;
   onToggleDraftMix555NoticeEnabled: () => void;
   onToggleDraftMatchAlertPref: (key: keyof MatchAlertPreferences) => void;
@@ -166,6 +170,8 @@ export function SettingsView({
   language,
   draftLanguage,
   draftTheme,
+  resolvedTheme,
+  draftFontScale,
   draftScanMode,
   draftMix555NoticeEnabled,
   draftMatchAlertPrefs,
@@ -187,6 +193,7 @@ export function SettingsView({
   onSelectSection,
   onChangeDraftLanguage,
   onChangeDraftTheme,
+  onChangeDraftFontScale,
   onChangeDraftScanMode,
   onToggleDraftMix555NoticeEnabled,
   onToggleDraftMatchAlertPref,
@@ -268,8 +275,12 @@ export function SettingsView({
     preferences: {
       title: mm ? "ဘာသာစကား နှင့် Theme" : "Language & Theme",
       subtitle: `${draftLanguage === "mm" ? "မြန်မာ" : "English"} · ${
-        draftTheme === "light" ? "Light" : "Dark"
-      }`,
+        draftTheme === "system"
+          ? `System (${resolvedTheme === "light" ? "Light" : "Dark"})`
+          : draftTheme === "light"
+          ? "Light"
+          : "Dark"
+      } · ${Math.round(draftFontScale * 100)}%`,
       badgeBg: "bg-sky-500",
       icon: <Globe className="w-4 h-4" />,
       dirty: dirty.preferences,
@@ -511,6 +522,19 @@ export function SettingsView({
                     icon: <Sun className="w-4 h-4" />,
                     bg: "bg-amber-500",
                   },
+                  {
+                    id: "system" as const,
+                    label: mm ? "System (ဖုန်း Theme အတိုင်း)" : "System",
+                    sub: mm
+                      ? `ဖုန်း/စက်၏ Theme အတိုင်း အလိုအလျောက် ပြောင်းမည် (လက်ရှိ: ${
+                          resolvedTheme === "light" ? "Light" : "Dark"
+                        })`
+                      : `Matches your device setting (currently ${
+                          resolvedTheme === "light" ? "Light" : "Dark"
+                        })`,
+                    icon: <Smartphone className="w-4 h-4" />,
+                    bg: "bg-indigo-500",
+                  },
                 ] as const
               ).map((opt) => {
                 const selected = draftTheme === opt.id;
@@ -537,12 +561,166 @@ export function SettingsView({
                 );
               })}
             </div>
-            <p className={`px-1.5 text-[11px] leading-relaxed ${mutedText}`}>
-              {mm
-                ? "ပြောင်းလဲမှုများကို အတည်ပြုရန် အောက်က သိမ်းဆည်းမည် (Save) ကို နှိပ်ပါ။"
-                : "Tap Save below to apply language and theme changes."}
-            </p>
           </div>
+
+          {/* Text Size group — sleek iOS Settings stepped slider */}
+          {(() => {
+            const stops = [0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15, 1.2, 1.25] as const;
+            const pct = Math.max(0, Math.min(100, ((draftFontScale - 0.85) / 0.4) * 100));
+            const isDefault = Math.abs(draftFontScale - 1) < 0.001;
+            const scaleLabel =
+              draftFontScale < 0.95
+                ? mm
+                  ? "သေး"
+                  : "Small"
+                : draftFontScale > 1.15
+                ? mm
+                  ? "ပိုကြီး"
+                  : "XL"
+                : draftFontScale > 1.02
+                ? mm
+                  ? "ကြီး"
+                  : "Large"
+                : mm
+                ? "ပုံမှန်"
+                : "Default";
+
+            return (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between px-1.5">
+                  <p className={`text-[11px] font-semibold uppercase tracking-wider ${mutedText}`}>
+                    {mm ? "စာလုံးအရွယ်အစား" : "Text Size"}
+                  </p>
+                  <div className="flex items-center gap-2.5">
+                    {!isDefault && (
+                      <button
+                        type="button"
+                        onClick={() => onChangeDraftFontScale(1)}
+                        className="text-[11px] font-semibold text-emerald-500 hover:underline"
+                      >
+                        {mm ? "ပုံမှန်ပြန်ထား" : "Reset"}
+                      </button>
+                    )}
+                    <span className={`font-mono text-[11px] font-semibold tabular-nums ${mutedText}`}>
+                      {scaleLabel} · {Math.round(draftFontScale * 100)}%
+                    </span>
+                  </div>
+                </div>
+
+                <div className={`rounded-2xl border overflow-hidden divide-y ${surfaceCard} ${dividerClass}`}>
+                  {/* Minimal centered live preview (no nested box) */}
+                  <div className="px-5 py-4 text-center space-y-1">
+                    <p
+                      className={`font-bold leading-snug tracking-tight transition-[font-size] duration-150 ${titleText}`}
+                      style={{ fontSize: `${Math.round(15 * draftFontScale)}px` }}
+                    >
+                      Arsenal <span className="font-mono tabular-nums px-1">2 – 1</span> Chelsea
+                    </p>
+                    <p
+                      className={`leading-snug transition-[font-size] duration-150 ${mutedText}`}
+                      style={{ fontSize: `${Math.round(12.5 * draftFontScale)}px` }}
+                    >
+                      {mm ? "ပွဲပြီး · စာလုံးအရွယ်အစား နမူနာ" : "FT · Live text size preview"}
+                    </p>
+                  </div>
+
+                  {/* Authentic iOS-style ticked slider */}
+                  <div className="flex items-center gap-3.5 px-4 py-3.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onChangeDraftFontScale(
+                          Math.max(0.85, Math.round((draftFontScale - 0.05) * 20) / 20)
+                        )
+                      }
+                      aria-label={mm ? "စာလုံးသေး" : "Decrease text size"}
+                      className={`flex h-9 w-7 shrink-0 items-center justify-center rounded-lg text-[13px] font-semibold transition active:scale-90 ${
+                        isLight
+                          ? "text-slate-600 hover:text-slate-900"
+                          : "text-slate-300 hover:text-white"
+                      }`}
+                    >
+                      A
+                    </button>
+
+                    <div className="relative flex h-8 flex-1 items-center">
+                      {/* Base track */}
+                      <div
+                        className={`h-[3px] w-full rounded-full ${
+                          isLight ? "bg-slate-200" : "bg-slate-700/80"
+                        }`}
+                      />
+                      {/* Active fill */}
+                      <div
+                        className="pointer-events-none absolute left-0 h-[3px] rounded-full bg-emerald-500 transition-[width] duration-100"
+                        style={{ width: `${pct}%` }}
+                      />
+                      {/* Tick marks */}
+                      <div className="pointer-events-none absolute inset-x-0 flex items-center justify-between">
+                        {stops.map((stop) => {
+                          const isCenter = stop === 1;
+                          const passed = stop <= draftFontScale + 0.001;
+                          return (
+                            <span
+                              key={stop}
+                              className={`w-[2px] rounded-full transition-colors ${
+                                isCenter ? "h-3.5" : "h-2"
+                              } ${
+                                passed
+                                  ? "bg-emerald-500"
+                                  : isLight
+                                  ? "bg-slate-300"
+                                  : "bg-slate-600"
+                              }`}
+                            />
+                          );
+                        })}
+                      </div>
+                      {/* Elevated circular thumb */}
+                      <div
+                        className="pointer-events-none absolute top-1/2 h-[24px] w-[24px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.22)] ring-1 ring-black/10 transition-[left] duration-100"
+                        style={{ left: `${pct}%` }}
+                      />
+                      {/* Accessible interactive range overlay */}
+                      <input
+                        type="range"
+                        min={0.85}
+                        max={1.25}
+                        step={0.05}
+                        value={draftFontScale}
+                        onChange={(e) => onChangeDraftFontScale(parseFloat(e.target.value))}
+                        aria-label={mm ? "စာလုံးအရွယ်အစား ချိန်ညှိရန်" : "Text size slider"}
+                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onChangeDraftFontScale(
+                          Math.min(1.25, Math.round((draftFontScale + 0.05) * 20) / 20)
+                        )
+                      }
+                      aria-label={mm ? "စာလုံးကြီး" : "Increase text size"}
+                      className={`flex h-9 w-7 shrink-0 items-center justify-center rounded-lg text-[21px] font-semibold leading-none transition active:scale-90 ${
+                        isLight
+                          ? "text-slate-700 hover:text-slate-900"
+                          : "text-slate-200 hover:text-white"
+                      }`}
+                    >
+                      A
+                    </button>
+                  </div>
+                </div>
+
+                <p className={`px-1.5 text-[11px] leading-relaxed ${mutedText}`}>
+                  {mm
+                    ? "ပြောင်းလဲမှုများကို အတည်ပြုရန် အောက်က သိမ်းဆည်းမည် (Save) ကို နှိပ်ပါ။"
+                    : "Tap Save below to apply language, theme, and text size changes."}
+                </p>
+              </div>
+            );
+          })()}
         </div>
       );
     }

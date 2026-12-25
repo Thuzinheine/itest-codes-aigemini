@@ -1192,63 +1192,143 @@ strong {
 }
 
 /* ------------------------------------------------------------------ *
- * Mobile & Tablet Typography & Ergonomics
+ * Customizable Typography Scale (`--font-scale`) + Mobile/Tablet Boost
  *
- * Across the app, desktop density relies heavily on 10–14px labels
- * (350× text-xs, 187× text-sm, 169× text-[11px], 81× text-[10px]).
- * On phones and tablets — especially with Myanmar Unicode (Z06-Walone),
- * which renders optically smaller than Latin at the same px — those
- * sizes read noticeably small.
+ * Users can pick a custom text scale (85%–125%) in Settings. Applying
+ * `calc(base * var(--font-scale, 1))` directly to text utilities scales
+ * every label cleanly without distorting spacing, icon sizes, padding,
+ * or bottom navigation heights.
  *
- * Rules sit inside `@layer utilities` so Tailwind responsive pairs like
- * `text-xs sm:text-sm` keep their proper cascade order instead of an
- * unlayered rule beating a breakpoint utility. Desktop (1024px+) stays
- * untouched.
+ * Mobile & tablet (<= 1023px) also use a slightly larger base scale
+ * because Myanmar Unicode (Z06-Walone) renders optically smaller than
+ * Latin at the same CSS pixel size.
  * ------------------------------------------------------------------ */
+:root {
+  --font-scale: 1;
+}
+
+body {
+  font-size: calc(1rem * var(--font-scale, 1));
+}
+
 @layer utilities {
+  /* Base / Desktop (1024px+) scaled by user preference */
+  .text-\[9px\],
+  .text-\[9\.5px\] {
+    font-size: calc(0.5625rem * var(--font-scale, 1));
+  }
+  .text-\[10px\] {
+    font-size: calc(0.625rem * var(--font-scale, 1));
+  }
+  .text-\[10\.5px\] {
+    font-size: calc(0.65625rem * var(--font-scale, 1));
+  }
+  .text-\[11px\] {
+    font-size: calc(0.6875rem * var(--font-scale, 1));
+  }
+  .text-xs {
+    font-size: calc(0.75rem * var(--font-scale, 1));
+  }
+  .text-\[12\.5px\] {
+    font-size: calc(0.78125rem * var(--font-scale, 1));
+  }
+  .text-\[13px\] {
+    font-size: calc(0.8125rem * var(--font-scale, 1));
+  }
+  .text-\[13\.5px\] {
+    font-size: calc(0.84375rem * var(--font-scale, 1));
+  }
+  .text-sm,
+  .text-\[14px\] {
+    font-size: calc(0.875rem * var(--font-scale, 1));
+  }
+  .text-\[15px\] {
+    font-size: calc(0.9375rem * var(--font-scale, 1));
+  }
+  .text-base {
+    font-size: calc(1rem * var(--font-scale, 1));
+  }
+  .text-lg {
+    font-size: calc(1.125rem * var(--font-scale, 1));
+  }
+  .text-xl {
+    font-size: calc(1.25rem * var(--font-scale, 1));
+  }
+  .text-2xl {
+    font-size: calc(1.5rem * var(--font-scale, 1));
+  }
+
+  /* Mobile & Tablet (<= 1023px): comfortable base × user preference */
   @media (max-width: 1023px) {
     .text-\[9px\],
     .text-\[9\.5px\] {
-      font-size: 0.625rem; /* 10px */
+      font-size: calc(0.625rem * var(--font-scale, 1)); /* 10px */
     }
     .text-\[10px\],
     .text-\[10\.5px\] {
-      font-size: 0.71875rem; /* 11.5px */
+      font-size: calc(0.71875rem * var(--font-scale, 1)); /* 11.5px */
     }
     .text-\[11px\] {
-      font-size: 0.78125rem; /* 12.5px */
+      font-size: calc(0.78125rem * var(--font-scale, 1)); /* 12.5px */
     }
     .text-xs {
-      font-size: 0.8125rem; /* 13px */
+      font-size: calc(0.8125rem * var(--font-scale, 1)); /* 13px */
     }
     .text-\[12\.5px\] {
-      font-size: 0.84375rem; /* 13.5px */
+      font-size: calc(0.84375rem * var(--font-scale, 1)); /* 13.5px */
     }
     .text-\[13px\],
     .text-\[13\.5px\] {
-      font-size: 0.875rem; /* 14px */
+      font-size: calc(0.875rem * var(--font-scale, 1)); /* 14px */
     }
     .text-sm,
     .text-\[14px\] {
-      font-size: 0.9375rem; /* 15px */
+      font-size: calc(0.9375rem * var(--font-scale, 1)); /* 15px */
+    }
+  }
+
+  @media (min-width: 640px) {
+    .sm\:text-xs {
+      font-size: calc(0.75rem * var(--font-scale, 1));
+    }
+    .sm\:text-sm {
+      font-size: calc(0.875rem * var(--font-scale, 1));
+    }
+    .sm\:text-base {
+      font-size: calc(1rem * var(--font-scale, 1));
+    }
+    .sm\:text-lg {
+      font-size: calc(1.125rem * var(--font-scale, 1));
     }
   }
 
   @media (min-width: 640px) and (max-width: 1023px) {
     .sm\:text-xs {
-      font-size: 0.8125rem; /* 13px */
+      font-size: calc(0.8125rem * var(--font-scale, 1)); /* 13px */
     }
     .sm\:text-sm {
-      font-size: 0.9375rem; /* 15px */
+      font-size: calc(0.9375rem * var(--font-scale, 1)); /* 15px */
+    }
+  }
+
+  @media (min-width: 768px) {
+    .md\:text-\[10px\] {
+      font-size: calc(0.625rem * var(--font-scale, 1));
+    }
+    .md\:text-sm {
+      font-size: calc(0.875rem * var(--font-scale, 1));
+    }
+    .md\:text-base {
+      font-size: calc(1rem * var(--font-scale, 1));
     }
   }
 
   @media (min-width: 768px) and (max-width: 1023px) {
     .md\:text-\[10px\] {
-      font-size: 0.71875rem; /* 11.5px */
+      font-size: calc(0.71875rem * var(--font-scale, 1)); /* 11.5px */
     }
     .md\:text-sm {
-      font-size: 0.9375rem; /* 15px */
+      font-size: calc(0.9375rem * var(--font-scale, 1)); /* 15px */
     }
   }
 }

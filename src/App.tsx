@@ -996,13 +996,34 @@ const SETTINGS_KEY = "odds_app_settings";
  * renders light immediately instead of painting one dark frame and swapping.
  * `index.html` repeats this read inline to cover the gap before JS loads.
  */
-function readInitialTheme(): "dark" | "light" {
+type ThemePreference = "dark" | "light" | "system";
+
+function clampFontScale(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return 1;
+  const clamped = Math.min(1.25, Math.max(0.85, value));
+  return Math.round(clamped * 20) / 20;
+}
+
+function readInitialTheme(): ThemePreference {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
-    return parsed?.theme === "light" ? "light" : "dark";
+    if (parsed?.theme === "light" || parsed?.theme === "dark" || parsed?.theme === "system") {
+      return parsed.theme;
+    }
+    return "dark";
   } catch {
     return "dark";
+  }
+}
+
+function readInitialFontScale(): number {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return clampFontScale(parsed?.fontScale);
+  } catch {
+    return 1;
   }
 }
 /** HMAC-signed, one-use unlock tokens for sheet writes (`apps-script` mode). */
@@ -1779,7 +1800,12 @@ export default function App() {
   useEffect(() => {
     languageRef.current = language;
   }, [language]);
-  const [theme, setTheme] = useState<"dark" | "light">(readInitialTheme);
+  const [theme, setTheme] = useState<ThemePreference>(readInitialTheme);
+  const [systemPrefersLight, setSystemPrefersLight] = useState<boolean>(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return false;
+    return window.matchMedia("(prefers-color-scheme: light)").matches;
+  });
+  const [fontScale, setFontScale] = useState<number>(readInitialFontScale);
   // Scan speed preset: "fast" leads with the lite models, "balanced" is the
   // default mix, "accurate" spends thinking tokens on hard-to-read photos.
   const [scanMode, setScanMode] = useState<"fast" | "balanced" | "accurate">("balanced");
@@ -2070,7 +2096,8 @@ export default function App() {
   // Unified Settings draft state (all Settings edits require explicit Save)
   const [settingsSection, setSettingsSection] = useState<SettingsSectionId | null>(null);
   const [draftLanguage, setDraftLanguage] = useState<"mm" | "en">(language);
-  const [draftTheme, setDraftTheme] = useState<"dark" | "light">(theme);
+  const [draftTheme, setDraftTheme] = useState<ThemePreference>(theme);
+  const [draftFontScale, setDraftFontScale] = useState<number>(fontScale);
   const [draftScanMode, setDraftScanMode] = useState<"fast" | "balanced" | "accurate">(scanMode);
   const [draftMix555NoticeEnabled, setDraftMix555NoticeEnabled] = useState<boolean>(mix555NoticeEnabled);
   const [draftMatchAlertPrefs, setDraftMatchAlertPrefs] = useState<MatchAlertPreferences>(matchAlertPrefs);
@@ -2078,6 +2105,32 @@ export default function App() {
   const [draftMix555NoticeSound, setDraftMix555NoticeSound] = useState<boolean>(mix555NoticeSound);
   const [draftMix555NoticeSoundTone, setDraftMix555NoticeSoundTone] = useState<NoticeSoundTone>(mix555NoticeSoundTone);
   const [draftOpenRouterConnections, setDraftOpenRouterConnections] = useState<OpenRouterConnection[]>([]);
+
+  // Follow live OS theme changes when Appearance is set to "system".
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-color-scheme: light)");
+    const handleChange = (e: MediaQueryListEvent) => setSystemPrefersLight(e.matches);
+    setSystemPrefersLight(mq.matches);
+    mq.addEventListener?.("change", handleChange);
+    return () => mq.removeEventListener?.("change", handleChange);
+  }, []);
+
+  useEffect(() => {
+    const resolved: "dark" | "light" =
+      theme === "system" ? (systemPrefersLight ? "light" : "dark") : theme;
+    const light = resolved === "light";
+    const shell = light ? "#fbfbf9" : "#0b1320";
+    document.documentElement.style.setProperty("--app-bg", shell);
+    document.documentElement.style.colorScheme = resolved;
+    document.documentElement.dataset.theme = resolved;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", shell);
+  }, [theme, systemPrefersLight]);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty("--font-scale", String(fontScale));
+  }, [fontScale]);
 
   useEffect(() => {
     for (const item of mix555Notices) mix555NoticeSeenIdsRef.current.add(item.id);
@@ -3331,9 +3384,18 @@ export default function App() {
       setLanguage(parsedSettings.language);
       setDraftLanguage(parsedSettings.language);
     }
-    if (parsedSettings.theme) {
+    if (
+      parsedSettings.theme === "light" ||
+      parsedSettings.theme === "dark" ||
+      parsedSettings.theme === "system"
+    ) {
       setTheme(parsedSettings.theme);
       setDraftTheme(parsedSettings.theme);
+    }
+    if (parsedSettings.fontScale !== undefined) {
+      const nextScale = clampFontScale(parsedSettings.fontScale);
+      setFontScale(nextScale);
+      setDraftFontScale(nextScale);
     }
     if (parsedSettings.scanMode) {
       setScanMode(parsedSettings.scanMode);
@@ -3657,35 +3719,43 @@ export default function App() {
       geminiApiKey: string;
       openRouterConnections: OpenRouterConnection[];
       language: "mm" | "en";
-      theme: "dark" | "light";
+      theme: ThemePreference;
+      fontScale: number;
       scanMode: "fast" | "balanced" | "accurate";
       rememberApiKey: boolean;
     }>
   ) => {
+    const normalizedFontScale =
+      newSettings.fontScale !== undefined ? clampFontScale(newSettings.fontScale) : fontScale;
     const updated = {
       apiProvider,
       geminiApiKey,
       openRouterConnections,
       language,
       theme,
+      fontScale: normalizedFontScale,
       scanMode,
       rememberApiKey,
       ...newSettings,
     };
+    updated.fontScale = normalizedFontScale;
     if (newSettings.apiProvider !== undefined) setApiProvider(newSettings.apiProvider);
     if (newSettings.geminiApiKey !== undefined) setGeminiApiKey(newSettings.geminiApiKey);
     if (newSettings.openRouterConnections !== undefined) {
       setOpenRouterConnections(newSettings.openRouterConnections);
     }
     if (newSettings.language !== undefined) setLanguage(newSettings.language);
+    if (newSettings.fontScale !== undefined) setFontScale(normalizedFontScale);
     if (newSettings.theme !== undefined && newSettings.theme !== theme) {
       const nextTheme = newSettings.theme;
+      const nextResolved: "dark" | "light" =
+        nextTheme === "system" ? (systemPrefersLight ? "light" : "dark") : nextTheme;
       const syncRootTheme = () => {
-        const light = nextTheme === "light";
+        const light = nextResolved === "light";
         const shell = light ? "#fbfbf9" : "#0b1320";
         document.documentElement.style.setProperty("--app-bg", shell);
-        document.documentElement.style.colorScheme = light ? "light" : "dark";
-        document.documentElement.dataset.theme = nextTheme;
+        document.documentElement.style.colorScheme = nextResolved;
+        document.documentElement.dataset.theme = nextResolved;
         const meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute("content", shell);
       };
@@ -3786,6 +3856,7 @@ export default function App() {
       setSettingsSection(null);
       setDraftLanguage(language);
       setDraftTheme(theme);
+      setDraftFontScale(fontScale);
       setDraftScanMode(scanMode);
       setDraftMix555NoticeEnabled(mix555NoticeEnabled);
       setDraftMatchAlertPrefs(matchAlertPrefs);
@@ -3804,6 +3875,7 @@ export default function App() {
     activeTab,
     language,
     theme,
+    fontScale,
     scanMode,
     mix555NoticeEnabled,
     matchAlertPrefs,
@@ -3935,7 +4007,10 @@ export default function App() {
     connectionForm !== null;
 
   const dirtySettings: SettingsDirtyMap = {
-    preferences: draftLanguage !== language || draftTheme !== theme,
+    preferences:
+      draftLanguage !== language ||
+      draftTheme !== theme ||
+      Math.abs(draftFontScale - fontScale) > 0.001,
     scan: draftScanMode !== scanMode,
     notifications:
       draftMix555NoticeEnabled !== mix555NoticeEnabled ||
@@ -3964,6 +4039,7 @@ export default function App() {
       rememberApiKey: draftRememberApiKey,
       language: draftLanguage,
       theme: draftTheme,
+      fontScale: draftFontScale,
       scanMode: draftScanMode,
     });
     setDraftGeminiApiKey(cleanedGeminiKey);
@@ -3995,6 +4071,7 @@ export default function App() {
   const handleDiscardAllSettings = () => {
     setDraftLanguage(language);
     setDraftTheme(theme);
+    setDraftFontScale(fontScale);
     setDraftScanMode(scanMode);
     setDraftMix555NoticeEnabled(mix555NoticeEnabled);
     setDraftMatchAlertPrefs(matchAlertPrefs);
@@ -6820,7 +6897,9 @@ export default function App() {
     }
   };
 
-  const isLight = theme === "light";
+  const resolvedTheme: "dark" | "light" =
+    theme === "system" ? (systemPrefersLight ? "light" : "dark") : theme;
+  const isLight = resolvedTheme === "light";
 
   /**
    * The 555mix pull button, its "last pulled" line and the order switch.
@@ -13771,6 +13850,8 @@ export default function App() {
               language={language}
               draftLanguage={draftLanguage}
               draftTheme={draftTheme}
+              resolvedTheme={resolvedTheme}
+              draftFontScale={draftFontScale}
               draftScanMode={draftScanMode}
               draftMix555NoticeEnabled={draftMix555NoticeEnabled}
               draftMatchAlertPrefs={draftMatchAlertPrefs}
@@ -13803,6 +13884,7 @@ export default function App() {
               onSelectSection={setSettingsSection}
               onChangeDraftLanguage={setDraftLanguage}
               onChangeDraftTheme={setDraftTheme}
+              onChangeDraftFontScale={(next) => setDraftFontScale(clampFontScale(next))}
               onChangeDraftScanMode={setDraftScanMode}
               onToggleDraftMix555NoticeEnabled={() => setDraftMix555NoticeEnabled((prev) => !prev)}
               onToggleDraftMatchAlertPref={(key) =>

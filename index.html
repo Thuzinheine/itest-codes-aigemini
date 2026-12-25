@@ -15,15 +15,28 @@
          swaps to a saved light theme after mount. -->
     <script>
       (function () {
-        var theme = "dark";
+        var themePref = "dark";
+        var fontScale = 1;
         try {
           var saved = JSON.parse(localStorage.getItem("odds_app_settings") || "null");
-          if (saved && saved.theme === "light") theme = "light";
+          if (saved && (saved.theme === "light" || saved.theme === "dark" || saved.theme === "system")) {
+            themePref = saved.theme;
+          }
+          if (saved && typeof saved.fontScale === "number" && saved.fontScale >= 0.85 && saved.fontScale <= 1.25) {
+            fontScale = saved.fontScale;
+          }
         } catch (e) {}
-        var shell = theme === "light" ? "#fbfbf9" : "#0b1320";
-        document.documentElement.dataset.theme = theme;
-        document.documentElement.style.colorScheme = theme;
+        var resolved =
+          themePref === "system"
+            ? window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches
+              ? "light"
+              : "dark"
+            : themePref;
+        var shell = resolved === "light" ? "#fbfbf9" : "#0b1320";
+        document.documentElement.dataset.theme = resolved;
+        document.documentElement.style.colorScheme = resolved;
         document.documentElement.style.setProperty("--app-bg", shell);
+        document.documentElement.style.setProperty("--font-scale", String(fontScale));
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute("content", shell);
       })();
