@@ -68,6 +68,140 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidSyncedNotice(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'rawId',
+          'category',
+          'kind',
+          'targetId',
+          'homeTeam',
+          'awayTeam',
+          'league',
+          'source',
+          'from',
+          'to',
+          'direction',
+          'scorerSide',
+          'minute',
+          'atMs',
+          'read',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'rawId',
+          'category',
+          'kind',
+          'targetId',
+          'homeTeam',
+          'awayTeam',
+          'league',
+          'source',
+          'from',
+          'to',
+          'direction',
+          'scorerSide',
+          'minute',
+          'atMs',
+          'read',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.rawId is string
+        && data.rawId.size() >= 1
+        && data.rawId.size() <= 240
+        && data.category is string
+        && data.category in ['odds', 'match']
+        && data.kind is string
+        && data.kind in ['body', 'goal', 'side', 'kickoff', 'score', 'finished']
+        && data.targetId is string
+        && data.targetId.size() >= 1
+        && data.targetId.size() <= 160
+        && data.homeTeam is string
+        && data.homeTeam.size() <= 120
+        && data.awayTeam is string
+        && data.awayTeam.size() <= 120
+        && data.league is string
+        && data.league.size() <= 120
+        && data.source is string
+        && data.source in ['local', 'mix555', 'both']
+        && data.from is string
+        && data.from.size() <= 64
+        && data.to is string
+        && data.to.size() <= 64
+        && data.direction is string
+        && data.direction in ['up', 'down', 'flat']
+        && data.scorerSide is string
+        && data.scorerSide in ['home', 'away', 'both', '']
+        && data.minute is int
+        && data.minute >= -1
+        && data.minute <= 240
+        && data.atMs is int
+        && data.atMs >= 0
+        && data.atMs <= 9999999999999
+        && data.read is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNoticeAppState(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'readAtMs',
+          'clearedAtMs',
+          'oddsEnabled',
+          'matchEnabled',
+          'matchKickoff',
+          'matchScore',
+          'matchFinished',
+          'filter',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'readAtMs',
+          'clearedAtMs',
+          'oddsEnabled',
+          'matchEnabled',
+          'matchKickoff',
+          'matchScore',
+          'matchFinished',
+          'filter',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.readAtMs is int
+        && data.readAtMs >= 0
+        && data.readAtMs <= 9999999999999
+        && data.clearedAtMs is int
+        && data.clearedAtMs >= 0
+        && data.clearedAtMs <= 9999999999999
+        && data.oddsEnabled is bool
+        && data.matchEnabled is bool
+        && data.matchKickoff is bool
+        && data.matchScore is bool
+        && data.matchFinished is bool
+        && data.filter is string
+        && data.filter in ['all', 'body', 'goal', 'match']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /users/{userId}/team_overrides/{overrideId} {
       allow get: if isOwner(userId) && isValidId(overrideId);
       allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
@@ -91,6 +225,58 @@ service cloud.firestore {
           'updatedAt'
         ]);
       allow delete: if isOwner(userId) && isValidId(overrideId);
+    }
+
+    match /users/{userId}/notices/{noticeId} {
+      allow get: if isOwner(userId) && isValidId(noticeId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(noticeId)
+        && isValidSyncedNotice(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(noticeId)
+        && isValidSyncedNotice(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().rawId == existing().rawId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'read',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(noticeId);
+    }
+
+    match /users/{userId}/app_state/{stateId} {
+      allow get: if isOwner(userId) && isValidId(stateId) && stateId == 'notices';
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(stateId)
+        && stateId == 'notices'
+        && isValidNoticeAppState(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(stateId)
+        && stateId == 'notices'
+        && isValidNoticeAppState(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'readAtMs',
+          'clearedAtMs',
+          'oddsEnabled',
+          'matchEnabled',
+          'matchKickoff',
+          'matchScore',
+          'matchFinished',
+          'filter',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId) && isValidId(stateId) && stateId == 'notices';
     }
   }
 }

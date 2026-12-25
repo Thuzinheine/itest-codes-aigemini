@@ -132,6 +132,14 @@ import {
   type UnifiedNoticeItem,
 } from "./lib/matchAlerts";
 import {
+  markSyncedNoticeRead,
+  pushNewSyncedNotices,
+  saveNoticeAppState,
+  subscribeNoticeAppState,
+  subscribeSyncedNotices,
+  type NoticeAppState,
+} from "./lib/noticeSyncStore";
+import {
   registerLiveLeagueBadges,
   rememberLeagueBadge,
   resolveCachedLeagueBadgeFile,
@@ -2066,6 +2074,89 @@ export default function App() {
     items: UnifiedNoticeItem[];
     id: number;
   } | null>(null);
+  const MATCH_ALERT_SNAPSHOTS_KEY = "odds_match_alert_snapshots_v1";
+  const NOTICE_APP_STATE_KEY = "odds_notice_app_state_v1";
+
+  const loadPersistedMatchSnapshots = (): Map<string, FixtureSnapshot> => {
+    const out = new Map<string, FixtureSnapshot>();
+    try {
+      const raw = window.localStorage.getItem(MATCH_ALERT_SNAPSHOTS_KEY);
+      if (!raw) return out;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return out;
+      for (const [id, entry] of Object.entries(parsed)) {
+        if (!id || !entry || typeof entry !== "object") continue;
+        const e = entry as Record<string, unknown>;
+        const status = typeof e.s === "string" ? e.s : typeof e.status === "string" ? e.status : "";
+        const homeScore =
+          typeof e.h === "number"
+            ? e.h
+            : typeof e.homeScore === "number"
+            ? e.homeScore
+            : null;
+        const awayScore =
+          typeof e.a === "number"
+            ? e.a
+            : typeof e.awayScore === "number"
+            ? e.awayScore
+            : null;
+        out.set(id, { status, homeScore, awayScore });
+      }
+    } catch {
+      // Ignore corrupt cache
+    }
+    return out;
+  };
+
+  const serializeMatchSnapshots = (map: Map<string, FixtureSnapshot>): string => {
+    const out: Record<string, { s: string; h: number | null; a: number | null }> = {};
+    const entries = Array.from(map.entries());
+    const trimmed = entries.length > 500 ? entries.slice(entries.length - 500) : entries;
+    for (const [id, snap] of trimmed) {
+      out[id] = { s: snap.status, h: snap.homeScore, a: snap.awayScore };
+    }
+    return JSON.stringify(out);
+  };
+
+  const [noticeAppState, setNoticeAppState] = useState<NoticeAppState>(() => {
+    const fallback: NoticeAppState = {
+      readAtMs: 0,
+      clearedAtMs: 0,
+      oddsEnabled: mix555NoticeEnabled,
+      matchEnabled: matchAlertPrefs.enabled,
+      matchKickoff: matchAlertPrefs.kickoff,
+      matchScore: matchAlertPrefs.score,
+      matchFinished: matchAlertPrefs.finished,
+      filter: mix555NoticeFilter,
+    };
+    try {
+      const raw = window.localStorage.getItem(NOTICE_APP_STATE_KEY);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw) as Partial<NoticeAppState>;
+      return {
+        readAtMs: typeof parsed.readAtMs === "number" && Number.isFinite(parsed.readAtMs) ? parsed.readAtMs : 0,
+        clearedAtMs:
+          typeof parsed.clearedAtMs === "number" && Number.isFinite(parsed.clearedAtMs) ? parsed.clearedAtMs : 0,
+        oddsEnabled: typeof parsed.oddsEnabled === "boolean" ? parsed.oddsEnabled : fallback.oddsEnabled,
+        matchEnabled: typeof parsed.matchEnabled === "boolean" ? parsed.matchEnabled : fallback.matchEnabled,
+        matchKickoff: typeof parsed.matchKickoff === "boolean" ? parsed.matchKickoff : fallback.matchKickoff,
+        matchScore: typeof parsed.matchScore === "boolean" ? parsed.matchScore : fallback.matchScore,
+        matchFinished: typeof parsed.matchFinished === "boolean" ? parsed.matchFinished : fallback.matchFinished,
+        filter:
+          parsed.filter === "body" || parsed.filter === "goal" || parsed.filter === "match"
+            ? parsed.filter
+            : fallback.filter,
+      };
+    } catch {
+      return fallback;
+    }
+  });
+  const noticeAppStateRef = useRef<NoticeAppState>(noticeAppState);
+  const firebaseUidRef = useRef<string | null>(null);
+  const syncedNoticeIdsRef = useRef<Set<string>>(new Set());
+  const noticeCloudHydratedRef = useRef(false);
+  const dirtyNotificationsRef = useRef(false);
+
   const mix555NoticeReadyRef = useRef(false);
   const mix555NoticeSeenIdsRef = useRef<Set<string>>(new Set());
   const mix555NoticeToastTimerRef = useRef<number | undefined>(undefined);
@@ -2074,9 +2165,98 @@ export default function App() {
   const mix555NoticeFilterRef = useRef(mix555NoticeFilter);
   const mix555NoticeSoundToneRef = useRef(mix555NoticeSoundTone);
   const matchAlertPrefsRef = useRef(matchAlertPrefs);
-  const matchAlertReadyRef = useRef(false);
-  const matchAlertSnapshotsRef = useRef<Map<string, FixtureSnapshot>>(new Map());
+  const initialMatchSnapshotsRef = useRef<Map<string, FixtureSnapshot> | null>(null);
+  if (initialMatchSnapshotsRef.current === null) {
+    initialMatchSnapshotsRef.current = loadPersistedMatchSnapshots();
+  }
+  const matchAlertReadyRef = useRef(initialMatchSnapshotsRef.current.size > 0);
+  const matchAlertSnapshotsRef = useRef<Map<string, FixtureSnapshot>>(initialMatchSnapshotsRef.current);
   const matchNoticeSeenIdsRef = useRef<Set<string>>(new Set());
+
+  const showUnifiedNoticeToast = (items: UnifiedNoticeItem[], durationMs = 5500) => {
+    if (items.length === 0) return;
+    setMix555NoticeToast({ items, id: Date.now() });
+    if (mix555NoticeToastTimerRef.current) window.clearTimeout(mix555NoticeToastTimerRef.current);
+    mix555NoticeToastTimerRef.current = window.setTimeout(() => {
+      setMix555NoticeToast(null);
+    }, durationMs);
+    if (mix555NoticeSoundRef.current) {
+      const first = items[0];
+      const dir = isMatchNoticeItem(first)
+        ? first.kind === "finished"
+          ? "flat"
+          : "up"
+        : first.direction;
+      playNoticeSound(mix555NoticeSoundToneRef.current, dir);
+    }
+  };
+
+  const mergeSyncedNoticeLists = <T extends { id: string; at: number; read: boolean }>(
+    localItems: T[],
+    cloudItems: T[],
+    clearedAtMs: number,
+    readAtMs: number
+  ): T[] => {
+    const byId = new Map<string, T>();
+    for (const item of [...cloudItems, ...localItems]) {
+      if (!item?.id || item.at <= clearedAtMs) continue;
+      const existing = byId.get(item.id);
+      const isRead = Boolean(item.read) || (readAtMs > 0 && item.at <= readAtMs);
+      if (!existing) {
+        byId.set(item.id, isRead !== item.read ? { ...item, read: isRead } : item);
+      } else {
+        const mergedRead = existing.read || isRead;
+        const newer = item.at > existing.at ? item : existing;
+        byId.set(item.id, mergedRead !== newer.read ? { ...newer, read: mergedRead } : newer);
+      }
+    }
+    return Array.from(byId.values())
+      .sort((a, b) => b.at - a.at)
+      .slice(0, 100);
+  };
+
+  const pushNoticeAppState = (overrides: {
+    readAtMs?: number;
+    clearedAtMs?: number;
+    oddsEnabled?: boolean;
+    matchAlertPrefs?: MatchAlertPreferences;
+    filter?: NoticeFilter;
+  }) => {
+    const prev = noticeAppStateRef.current;
+    const nextPrefs = overrides.matchAlertPrefs ?? {
+      enabled: prev.matchEnabled,
+      kickoff: prev.matchKickoff,
+      score: prev.matchScore,
+      finished: prev.matchFinished,
+    };
+    const nextState: NoticeAppState = {
+      readAtMs: overrides.readAtMs ?? prev.readAtMs,
+      clearedAtMs: overrides.clearedAtMs ?? prev.clearedAtMs,
+      oddsEnabled: overrides.oddsEnabled ?? prev.oddsEnabled,
+      matchEnabled: nextPrefs.enabled,
+      matchKickoff: nextPrefs.kickoff,
+      matchScore: nextPrefs.score,
+      matchFinished: nextPrefs.finished,
+      filter: overrides.filter ?? prev.filter,
+    };
+    noticeAppStateRef.current = nextState;
+    setNoticeAppState(nextState);
+    safeSetLocalStorage(NOTICE_APP_STATE_KEY, JSON.stringify(nextState));
+    const uid = firebaseUidRef.current;
+    if (uid) {
+      void saveNoticeAppState(uid, {
+        readAtMs: nextState.readAtMs,
+        clearedAtMs: nextState.clearedAtMs,
+        oddsEnabled: nextState.oddsEnabled,
+        matchAlertPrefs: nextPrefs,
+        filter: nextState.filter,
+      });
+    }
+  };
+
+  useEffect(() => {
+    noticeAppStateRef.current = noticeAppState;
+  }, [noticeAppState]);
   useEffect(() => {
     mix555NoticeEnabledRef.current = mix555NoticeEnabled;
   }, [mix555NoticeEnabled]);
@@ -2384,29 +2564,31 @@ export default function App() {
         }
         mix555NoticeReadyRef.current = true;
       } else if (detectedMoves.length > 0) {
+        const clearedAtMs = noticeAppStateRef.current.clearedAtMs;
+        const freshMoves = detectedMoves.filter((n) => n.at > clearedAtMs);
         for (const n of detectedMoves) mix555NoticeSeenIdsRef.current.add(n.id);
-        setMix555Notices((prev) => {
-          const next = [...detectedMoves, ...prev].slice(0, 100);
-          scheduleLocalStorageWrite("odds_mix555_notices", JSON.stringify(next));
-          return next;
-        });
-        if (mix555NoticeEnabledRef.current) {
-          const activeFilter = mix555NoticeFilterRef.current;
-          const alertMoves =
-            activeFilter === "all"
-              ? detectedMoves
-              : detectedMoves.filter((item) => item.kind === activeFilter);
-          if (alertMoves.length > 0) {
-            setMix555NoticeToast({ items: alertMoves, id: Date.now() });
-            if (mix555NoticeToastTimerRef.current) window.clearTimeout(mix555NoticeToastTimerRef.current);
-            mix555NoticeToastTimerRef.current = window.setTimeout(() => {
-              setMix555NoticeToast(null);
-            }, 5500);
-            if (mix555NoticeSoundRef.current) {
-              playNoticeSound(
-                mix555NoticeSoundToneRef.current,
-                alertMoves[0].direction
-              );
+        if (freshMoves.length > 0) {
+          setMix555Notices((prev) => {
+            const next = mergeSyncedNoticeLists(
+              prev,
+              freshMoves,
+              noticeAppStateRef.current.clearedAtMs,
+              noticeAppStateRef.current.readAtMs
+            );
+            scheduleLocalStorageWrite("odds_mix555_notices", JSON.stringify(next));
+            return next;
+          });
+          if (firebaseUidRef.current) {
+            void pushNewSyncedNotices(firebaseUidRef.current, freshMoves, syncedNoticeIdsRef.current);
+          }
+          if (mix555NoticeEnabledRef.current) {
+            const activeFilter = mix555NoticeFilterRef.current;
+            const alertMoves =
+              activeFilter === "all"
+                ? freshMoves
+                : freshMoves.filter((item) => item.kind === activeFilter);
+            if (alertMoves.length > 0) {
+              showUnifiedNoticeToast(alertMoves, 5500);
             }
           }
         }
@@ -2619,19 +2801,17 @@ export default function App() {
   );
 
   const toggleMix555NoticeEnabled = () => {
-    setMix555NoticeEnabled((prev) => {
-      const next = !prev;
-      safeSetLocalStorage("odds_mix555_notice_enabled", next ? "1" : "0");
-      return next;
-    });
+    const next = !mix555NoticeEnabledRef.current;
+    setMix555NoticeEnabled(next);
+    safeSetLocalStorage("odds_mix555_notice_enabled", next ? "1" : "0");
+    pushNoticeAppState({ oddsEnabled: next });
   };
 
   const toggleMatchAlertPref = (key: keyof MatchAlertPreferences) => {
-    setMatchAlertPrefs((prev) => {
-      const next = { ...prev, [key]: !prev[key] };
-      safeSetLocalStorage("odds_match_alert_prefs", JSON.stringify(next));
-      return next;
-    });
+    const next = { ...matchAlertPrefsRef.current, [key]: !matchAlertPrefsRef.current[key] };
+    setMatchAlertPrefs(next);
+    safeSetLocalStorage("odds_match_alert_prefs", JSON.stringify(next));
+    pushNoticeAppState({ matchAlertPrefs: next });
   };
 
   const toggleMix555NoticeSound = () => {
@@ -2645,6 +2825,7 @@ export default function App() {
   const changeMix555NoticeFilter = (next: NoticeFilter) => {
     setMix555NoticeFilter(next);
     safeSetLocalStorage("odds_mix555_notice_filter", next);
+    pushNoticeAppState({ filter: next });
   };
 
   const changeMix555NoticeSoundTone = (tone: NoticeSoundTone) => {
@@ -2653,6 +2834,7 @@ export default function App() {
   };
 
   const markAllMix555NoticesRead = () => {
+    const now = Date.now();
     setMix555Notices((prev) => {
       const next = prev.map((item) => (item.read ? item : { ...item, read: true }));
       scheduleLocalStorageWrite("odds_mix555_notices", JSON.stringify(next));
@@ -2663,16 +2845,22 @@ export default function App() {
       scheduleLocalStorageWrite("odds_match_notices", JSON.stringify(next));
       return next;
     });
+    pushNoticeAppState({ readAtMs: now });
   };
 
   const clearMix555Notices = () => {
+    const now = Date.now();
     setMix555Notices([]);
     setMatchNotices([]);
     safeSetLocalStorage("odds_mix555_notices", "[]");
     safeSetLocalStorage("odds_match_notices", "[]");
+    pushNoticeAppState({ clearedAtMs: now, readAtMs: Math.max(noticeAppStateRef.current.readAtMs, now) });
   };
 
   const handleSelectMix555Notice = (item: UnifiedNoticeItem) => {
+    if (!item.read && firebaseUidRef.current) {
+      void markSyncedNoticeRead(firebaseUidRef.current, item.id);
+    }
     if (isMatchNoticeItem(item)) {
       setMatchNotices((prev) => {
         const next = prev.map((n) => (n.id === item.id ? { ...n, read: true } : n));
@@ -3653,7 +3841,24 @@ export default function App() {
       seedOnly: !matchAlertReadyRef.current,
     });
 
-    matchAlertSnapshotsRef.current = nextSnapshots;
+    // Preserve snapshots for fixtures whose scan list may still be loading so
+    // an early live-score response never wipes persisted 555mix/Local state.
+    const mergedSnapshots = new Map(matchAlertSnapshotsRef.current);
+    for (const [fid, snap] of nextSnapshots.entries()) {
+      mergedSnapshots.delete(fid);
+      mergedSnapshots.set(fid, snap);
+    }
+    while (mergedSnapshots.size > 500) {
+      const oldestKey = mergedSnapshots.keys().next().value;
+      if (oldestKey === undefined) break;
+      mergedSnapshots.delete(oldestKey);
+    }
+    matchAlertSnapshotsRef.current = mergedSnapshots;
+    scheduleLocalStorageWrite(
+      MATCH_ALERT_SNAPSHOTS_KEY,
+      serializeMatchSnapshots(mergedSnapshots)
+    );
+
     if (!matchAlertReadyRef.current) {
       matchAlertReadyRef.current = true;
       return;
@@ -3670,26 +3875,28 @@ export default function App() {
     });
     if (allowed.length === 0) return;
 
+    const clearedAtMs = noticeAppStateRef.current.clearedAtMs;
+    const freshAlerts = allowed.filter((item) => item.at > clearedAtMs);
     for (const item of allowed) matchNoticeSeenIdsRef.current.add(item.id);
+    if (freshAlerts.length === 0) return;
+
     setMatchNotices((prev) => {
-      const next = [...allowed, ...prev].slice(0, 100);
+      const next = mergeSyncedNoticeLists(
+        prev,
+        freshAlerts,
+        noticeAppStateRef.current.clearedAtMs,
+        noticeAppStateRef.current.readAtMs
+      );
       scheduleLocalStorageWrite("odds_match_notices", JSON.stringify(next));
       return next;
     });
+    if (firebaseUidRef.current) {
+      void pushNewSyncedNotices(firebaseUidRef.current, freshAlerts, syncedNoticeIdsRef.current);
+    }
 
     const activeFilter = mix555NoticeFilterRef.current;
     if (activeFilter === "all" || activeFilter === "match") {
-      setMix555NoticeToast({ items: allowed, id: Date.now() });
-      if (mix555NoticeToastTimerRef.current) window.clearTimeout(mix555NoticeToastTimerRef.current);
-      mix555NoticeToastTimerRef.current = window.setTimeout(() => {
-        setMix555NoticeToast(null);
-      }, 6000);
-      if (mix555NoticeSoundRef.current) {
-        playNoticeSound(
-          mix555NoticeSoundToneRef.current,
-          allowed[0].kind === "finished" ? "flat" : "up"
-        );
-      }
+      showUnifiedNoticeToast(freshAlerts, 6000);
     }
   }, [liveDay, localScanned, mix555Scanned, leagueTeams, mix555Registry]);
 
@@ -4024,6 +4231,7 @@ export default function App() {
       draftMix555NoticeSoundTone !== mix555NoticeSoundTone,
     api: hasUnsavedApiChanges,
   };
+  dirtyNotificationsRef.current = dirtySettings.notifications;
 
   const handleSaveAllSettings = () => {
     // If a connection form is still open, validate & stage it first so nothing
@@ -4046,7 +4254,7 @@ export default function App() {
     setDraftOpenRouterConnections(nextConnections);
     closeConnectionForm();
 
-    // Commit notification preferences
+    // Commit notification preferences (and sync to Firestore across devices)
     setMix555NoticeEnabled(draftMix555NoticeEnabled);
     safeSetLocalStorage("odds_mix555_notice_enabled", draftMix555NoticeEnabled ? "1" : "0");
 
@@ -4055,6 +4263,12 @@ export default function App() {
 
     setMix555NoticeFilter(draftMix555NoticeFilter);
     safeSetLocalStorage("odds_mix555_notice_filter", draftMix555NoticeFilter);
+
+    pushNoticeAppState({
+      oddsEnabled: draftMix555NoticeEnabled,
+      matchAlertPrefs: draftMatchAlertPrefs,
+      filter: draftMix555NoticeFilter,
+    });
 
     setMix555NoticeSound(draftMix555NoticeSound);
     safeSetLocalStorage("odds_mix555_notice_sound", draftMix555NoticeSound ? "1" : "0");
@@ -5446,6 +5660,136 @@ export default function App() {
     void load();
     return () => {
       cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firebaseUid]);
+
+  /**
+   * Real-time cross-device notice sync via Firebase Firestore. Keeps 555mix
+   * odds-move notices, Kick-off/Goal/FT match notices, read/clear watermarks,
+   * and alert preferences identical across Desktop, Tablet, and Phone.
+   */
+  useEffect(() => {
+    firebaseUidRef.current = firebaseUid;
+    if (!firebaseUid) {
+      syncedNoticeIdsRef.current.clear();
+      noticeCloudHydratedRef.current = false;
+      return;
+    }
+
+    const unsubState = subscribeNoticeAppState(firebaseUid, (remote) => {
+      if (!remote) return;
+      noticeAppStateRef.current = remote;
+      setNoticeAppState(remote);
+      safeSetLocalStorage(NOTICE_APP_STATE_KEY, JSON.stringify(remote));
+
+      setMix555Notices((prev) => {
+        const next = mergeSyncedNoticeLists(prev, [], remote.clearedAtMs, remote.readAtMs);
+        scheduleLocalStorageWrite("odds_mix555_notices", JSON.stringify(next));
+        return next;
+      });
+      setMatchNotices((prev) => {
+        const next = mergeSyncedNoticeLists(prev, [], remote.clearedAtMs, remote.readAtMs);
+        scheduleLocalStorageWrite("odds_match_notices", JSON.stringify(next));
+        return next;
+      });
+
+      const nextPrefs: MatchAlertPreferences = {
+        enabled: remote.matchEnabled,
+        kickoff: remote.matchKickoff,
+        score: remote.matchScore,
+        finished: remote.matchFinished,
+      };
+      setMix555NoticeEnabled(remote.oddsEnabled);
+      safeSetLocalStorage("odds_mix555_notice_enabled", remote.oddsEnabled ? "1" : "0");
+      setMatchAlertPrefs(nextPrefs);
+      safeSetLocalStorage("odds_match_alert_prefs", JSON.stringify(nextPrefs));
+      setMix555NoticeFilter(remote.filter);
+      safeSetLocalStorage("odds_mix555_notice_filter", remote.filter);
+
+      if (!dirtyNotificationsRef.current) {
+        setDraftMix555NoticeEnabled(remote.oddsEnabled);
+        setDraftMatchAlertPrefs(nextPrefs);
+        setDraftMix555NoticeFilter(remote.filter);
+      }
+    });
+
+    const unsubNotices = subscribeSyncedNotices(firebaseUid, ({ mix555, match }) => {
+      const { clearedAtMs, readAtMs } = noticeAppStateRef.current;
+      const now = Date.now();
+      const recentWindowMs = 5 * 60 * 1000;
+      const isLivePush = noticeCloudHydratedRef.current;
+
+      const freshMix555: Mix555NoticeItem[] = [];
+      for (const item of mix555) {
+        syncedNoticeIdsRef.current.add(item.id);
+        if (!mix555NoticeSeenIdsRef.current.has(item.id)) {
+          mix555NoticeSeenIdsRef.current.add(item.id);
+          if (isLivePush && !item.read && item.at > clearedAtMs && now - item.at < recentWindowMs) {
+            freshMix555.push(item);
+          }
+        }
+      }
+
+      const freshMatch: MatchNoticeItem[] = [];
+      for (const item of match) {
+        syncedNoticeIdsRef.current.add(item.id);
+        if (!matchNoticeSeenIdsRef.current.has(item.id)) {
+          matchNoticeSeenIdsRef.current.add(item.id);
+          if (isLivePush && !item.read && item.at > clearedAtMs && now - item.at < recentWindowMs) {
+            freshMatch.push(item);
+          }
+        }
+      }
+
+      setMix555Notices((prev) => {
+        const next = mergeSyncedNoticeLists(prev, mix555, clearedAtMs, readAtMs);
+        scheduleLocalStorageWrite("odds_mix555_notices", JSON.stringify(next));
+        return next;
+      });
+      setMatchNotices((prev) => {
+        const next = mergeSyncedNoticeLists(prev, match, clearedAtMs, readAtMs);
+        scheduleLocalStorageWrite("odds_match_notices", JSON.stringify(next));
+        return next;
+      });
+
+      noticeCloudHydratedRef.current = true;
+
+      if (isLivePush && (freshMix555.length > 0 || freshMatch.length > 0)) {
+        const activeFilter = mix555NoticeFilterRef.current;
+        const oddsEnabled = mix555NoticeEnabledRef.current;
+        const prefs = matchAlertPrefsRef.current;
+        const toastItems: UnifiedNoticeItem[] = [];
+
+        if (prefs.enabled) {
+          for (const item of freshMatch) {
+            const kindAllowed =
+              (item.kind === "kickoff" && prefs.kickoff) ||
+              (item.kind === "score" && prefs.score) ||
+              (item.kind === "finished" && prefs.finished);
+            if (kindAllowed && (activeFilter === "all" || activeFilter === "match")) {
+              toastItems.push(item);
+            }
+          }
+        }
+        if (oddsEnabled) {
+          for (const item of freshMix555) {
+            if (activeFilter === "all" || activeFilter === item.kind) {
+              toastItems.push(item);
+            }
+          }
+        }
+
+        if (toastItems.length > 0) {
+          toastItems.sort((a, b) => b.at - a.at);
+          showUnifiedNoticeToast(toastItems, 6000);
+        }
+      }
+    });
+
+    return () => {
+      unsubState();
+      unsubNotices();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firebaseUid]);

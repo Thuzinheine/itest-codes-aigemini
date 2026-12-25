@@ -1,0 +1,110 @@
+{
+  "entities": {
+    "TeamOverride": {
+      "title": "Team Override",
+      "description": "Per-user custom team name or alias override synced across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "enum": ["upsert", "delete"] },
+        "league": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "teamName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "originalName": { "type": "string", "maxLength": 120 },
+        "aliases": { "type": "array", "description": "Up to 32 alias strings (<=120 chars each)." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "action", "league", "teamName", "originalName", "aliases", "createdAt", "updatedAt"]
+    },
+    "SyncedNotice": {
+      "title": "Synced Notice",
+      "description": "Odds-move or live match event notice synced across all devices signed into the same account.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rawId": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "category": { "type": "string", "enum": ["odds", "match"] },
+        "kind": { "type": "string", "enum": ["body", "goal", "side", "kickoff", "score", "finished"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "homeTeam": { "type": "string", "maxLength": 120 },
+        "awayTeam": { "type": "string", "maxLength": 120 },
+        "league": { "type": "string", "maxLength": 120 },
+        "source": { "type": "string", "enum": ["local", "mix555", "both"] },
+        "from": { "type": "string", "maxLength": 64 },
+        "to": { "type": "string", "maxLength": 64 },
+        "direction": { "type": "string", "enum": ["up", "down", "flat"] },
+        "scorerSide": { "type": "string", "enum": ["home", "away", "both", ""] },
+        "minute": { "type": "integer", "description": "Match minute (-1 when unknown, 0..240)." },
+        "atMs": { "type": "integer", "description": "Unix epoch milliseconds." },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "rawId",
+        "category",
+        "kind",
+        "targetId",
+        "homeTeam",
+        "awayTeam",
+        "league",
+        "source",
+        "from",
+        "to",
+        "direction",
+        "scorerSide",
+        "minute",
+        "atMs",
+        "read",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NoticeAppState": {
+      "title": "Notice App State",
+      "description": "Shared read/clear watermarks and notification preferences synced across devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "readAtMs": { "type": "integer", "description": "Notices with atMs <= readAtMs are treated as read." },
+        "clearedAtMs": { "type": "integer", "description": "Notices with atMs <= clearedAtMs are hidden." },
+        "oddsEnabled": { "type": "boolean" },
+        "matchEnabled": { "type": "boolean" },
+        "matchKickoff": { "type": "boolean" },
+        "matchScore": { "type": "boolean" },
+        "matchFinished": { "type": "boolean" },
+        "filter": { "type": "string", "enum": ["all", "body", "goal", "match"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "readAtMs",
+        "clearedAtMs",
+        "oddsEnabled",
+        "matchEnabled",
+        "matchKickoff",
+        "matchScore",
+        "matchFinished",
+        "filter",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/team_overrides/{overrideId}": {
+      "schema": { "$ref": "#/entities/TeamOverride" },
+      "description": "Private per-user team name/alias overrides."
+    },
+    "/users/{userId}/notices/{noticeId}": {
+      "schema": { "$ref": "#/entities/SyncedNotice" },
+      "description": "Private per-user synced odds and live match event notices."
+    },
+    "/users/{userId}/app_state/{stateId}": {
+      "schema": { "$ref": "#/entities/NoticeAppState" },
+      "description": "Private per-user notice watermarks and alert preferences."
+    }
+  }
+}
