@@ -47,6 +47,7 @@ const CLUB_STOP_WORDS = new Set([
   "afc",
   "cf",
   "sc",
+  "csc",
   "sv",
   "bk",
   "if",
@@ -56,6 +57,13 @@ const CLUB_STOP_WORDS = new Set([
   "club",
   "football",
   "the",
+  // Country/region qualifiers 555mix and the live feeds put around a club
+  // ("Al Arabi(UAE)", "Al Ittifaq BHR", "Al-Nasr(OMA)"). They help a human
+  // tell two clubs apart but are not part of the club's playing name.
+  "uae",
+  "ksa",
+  "bhr",
+  "oma",
 ]);
 
 /**
@@ -223,6 +231,57 @@ export function buildLiveTeamFilterSets(input: {
   };
 }
 
+/** Two equal-length-or-shorter spellings of a transliterated club word. */
+function editDistance(a: string, b: string): number {
+  const rows = a.length + 1;
+  const cols = b.length + 1;
+  let previous = Array.from({ length: cols }, (_, i) => i);
+  for (let i = 1; i < rows; i += 1) {
+    const current = [i];
+    for (let j = 1; j < cols; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost);
+    }
+    previous = current;
+  }
+  return previous[cols - 1];
+}
+
+/**
+ * Whether two meaningful words name the same club side.
+ *
+ * Exact equality is the common case. The fallbacks cover two things that
+ * happen every week without meaning a different club: Arabic/Asian
+ * transliterations differ mostly in vowels ("Dubba" / "Dibba", "Husun" /
+ * "Hisn", "Fnjaa" / "Fanja"), and a feed drops or adds one Latin letter
+ * ("Al-Qalah" / "Al Qalah" is handled by the key before this runs).
+ * The consonant skeleton is only trusted when it has three letters, so tiny
+ * names like "Ali" / "Aali" cannot collapse into each other.
+ */
+function clubWordsMatch(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (a.length < 3 || b.length < 3) return false;
+  const skeletonA = a.replace(/[aeiouy]/g, "");
+  const skeletonB = b.replace(/[aeiouy]/g, "");
+  if (skeletonA.length >= 3 && skeletonA === skeletonB) return true;
+  const longest = Math.max(a.length, b.length);
+  if (Math.min(a.length, b.length) >= 4 && 1 - editDistance(a, b) / longest >= 0.78) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Every word of the shorter name must occur in the longer one, allowing a
+ * transliterated variant for each word. A one-word name still has to match the
+ * whole meaningful part of the longer name, never just one of several words.
+ */
+function clubTokensMatch(shorter: string[], longer: string[]): boolean {
+  if (shorter.length === 0 || longer.length === 0) return false;
+  if (shorter.length > longer.length) return false;
+  return shorter.every((token) => longer.some((candidate) => clubWordsMatch(token, candidate)));
+}
+
 /** True when `teamName` is one of the clubs named by `keys`. */
 export function liveTeamMatchesKeys(
   teamName: string | undefined,
@@ -240,10 +299,9 @@ export function liveTeamMatchesKeys(
     if (candidateTokens.length === 0) continue;
     const [shorter, longer] =
       tokens.length <= candidateTokens.length ? [tokens, candidateTokens] : [candidateTokens, tokens];
-    // "Leeds" finds "Leeds United"; a short word like "United" alone does not.
-    if (shorter.some((token) => token.length < 4)) continue;
-    const longerSet = new Set(longer);
-    if (shorter.every((token) => longerSet.has(token))) return true;
+    // "Leeds" finds "Leeds United"; a 1–2 letter word is already dropped by
+    // `liveNameTokens`, so the remaining words are distinctive enough to check.
+    if (clubTokensMatch(shorter, longer)) return true;
   }
   return false;
 }

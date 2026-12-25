@@ -781,4 +781,34 @@ describe("555mix registry aliases bridge Flashscore/LiveScore spellings", () => 
       dayFixtures.map((item) => item.id)
     );
   });
+
+  /**
+   * The test above still leans on the curated name maps inside
+   * `mix555CatalogToRegistry`. Those maps only cover leagues and clubs someone
+   * already noticed, so a new competition arrives unlinkable until a person
+   * edits a file. This test strips that help away: the registry is built from
+   * the feed's own raw spellings, with no aliases and no canonical names, and
+   * every row must still reach its fixture on fuzzy matching alone.
+   */
+  it("links the same rows with no curated names or aliases at all", () => {
+    const rawRegistry = entries.map((entry) => ({
+      league: entry.raw.league.name,
+      leagueAliases: [] as string[],
+      teams: [
+        { name: entry.raw.home.name, aliases: [] as string[] },
+        { name: entry.raw.away.name, aliases: [] as string[] },
+      ],
+    }));
+    const res = linkScannedFixtures({
+      rows,
+      registry: rawRegistry,
+      fixtures: dayFixtures,
+      leagues: dayLeagues,
+    });
+    assert.deepEqual(
+      rows.map((_, index) => res.hits.get(index)?.fixture.id),
+      dayFixtures.map((item) => item.id)
+    );
+    assert.equal(res.reasons.size, 0);
+  });
 });

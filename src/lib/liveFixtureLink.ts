@@ -324,7 +324,7 @@ function leaguesLikelySameUncached(left: string, right: string): boolean {
   if (left.replace(/ /g, "") === right.replace(/ /g, "")) return true;
   const sorted = (value: string) => value.split(" ").sort().join(" ");
   if (sorted(left) === sorted(right)) return true;
-  if (divisionTokens(left) !== divisionTokens(right)) return false;
+  if (leaguesConflict(left, right)) return false;
   if (nameSimilarity(left, right) >= 0.82) return true;
   // One side sometimes prefixes the country as an adjective as well: the
   // registry files "Belgium Pro League" while the feed says "Belgian Pro
@@ -354,6 +354,98 @@ function differsByOneDemonym(left: string, right: string): boolean {
   const [short, long] = a.length < b.length ? [a, b] : [b, a];
   const extra = long.filter((token) => !short.includes(token));
   return extra.length === 1 && DEMONYMS.has(extra[0]);
+}
+
+/**
+ * Competition-kind words, folded to one class each so that "Lig" / "Ligue" /
+ * "League" are the same kind while a cup and a league never merge.
+ */
+const KIND_CLASSES: Record<string, string> = {
+  cup: "cup",
+  cups: "cup",
+  copa: "cup",
+  coupe: "cup",
+  pokal: "cup",
+  taca: "cup",
+  trophy: "cup",
+  shield: "cup",
+  league: "league",
+  ligue: "league",
+  liga: "league",
+  lig: "league",
+  serie: "league",
+  championship: "championship",
+  premier: "premier",
+};
+
+/** Words that scope a competition to part of a country or to one stage. */
+const COMPETITION_QUALIFIERS = new Set([
+  "north", "south", "east", "west", "central", "northern", "southern",
+  "eastern", "western", "ladies", "women", "womens", "girls", "youth",
+  "reserve", "reserves", "junior", "juniors",
+]);
+
+function kindClasses(signature: string): Set<string> {
+  const out = new Set<string>();
+  for (const token of signature.split(" ")) {
+    const exact = KIND_CLASSES[token];
+    if (exact) {
+      out.add(exact);
+      continue;
+    }
+    // Feeds glue the kind onto the country ("Spain LaLiga", "CopaDelRey"
+    // styles), so a long kind word inside a longer token still counts.
+    for (const [word, kind] of Object.entries(KIND_CLASSES)) {
+      if (word.length >= 4 && token.includes(word)) out.add(kind);
+    }
+  }
+  return out;
+}
+
+/**
+ * Whether two competition names cannot possibly be the same competition.
+ *
+ * `leaguesLikelySame` answers "are these recognisably one league"; this answers
+ * the stricter question a *veto* needs. The registry and the feed write the same
+ * competition in unrelated ways — "Israel Cup" / "Israel State Cup",
+ * "V.League 1" / "Vietnam V-League", "Algerian Ligue Professionnelle 1" /
+ * "Algeria Ligue 1" — and vetoing those on wording alone threw away fixtures
+ * whose two clubs both matched exactly. So only a structural difference vetoes:
+ * a different division number, a senior side against a women's/youth/reserve
+ * side, a directional qualifier, or a different kind of competition.
+ */
+export function leaguesConflict(a?: string, b?: string): boolean {
+  const left = leagueSignature(a);
+  const right = leagueSignature(b);
+  if (!left || !right) return false;
+  if (left === right) return false;
+  const leftDivision = divisionTokens(left);
+  const rightDivision = divisionTokens(right);
+  if (leftDivision !== rightDivision) {
+    // A lone "1" is how the top tier is written in some countries ("V.League 1",
+    // "Ligue 1"), and the live feeds often drop it ("V-League"). Only that exact
+    // shape is forgiven: "La Liga" against "La Liga 2" is still two divisions,
+    // because the number that differs there is not the top tier's.
+    const loneTopTier =
+      (leftDivision === "" && rightDivision === "1") ||
+      (leftDivision === "1" && rightDivision === "");
+    if (!loneTopTier) return true;
+  }
+
+  const aTokens = new Set(left.split(" ").filter(Boolean));
+  const bTokens = new Set(right.split(" ").filter(Boolean));
+
+  // "North" / "Women's" / "Reserve" on only one side marks another competition.
+  for (const token of COMPETITION_QUALIFIERS) {
+    if (aTokens.has(token) !== bTokens.has(token)) return true;
+  }
+
+  // A cup is never a league, and a championship is never a premier division.
+  const aKinds = kindClasses(left);
+  const bKinds = kindClasses(right);
+  for (const kind of aKinds) if (!bKinds.has(kind)) return true;
+  for (const kind of bKinds) if (!aKinds.has(kind)) return true;
+  return false;
 }
 
 /**
@@ -794,7 +886,10 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
       //
       // The comparison is by competition, not by string: "Spain La Liga 2" and
       // the feed's "Spain LaLiga 2" are one division, while "La Liga" and "La
-      // Liga 2" never merge.
+      // Liga 2" never merge. Wording differences alone ("Israel Cup" / "Israel
+      // State Cup") are not a disagreement — only a structural one is, so a row
+      // whose two clubs both match by name is not thrown away over a league
+      // spelling.
       const sameRegistryLeague =
         !!home.league &&
         !!away.league &&
@@ -802,7 +897,7 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
         !home.ambiguous &&
         !away.ambiguous;
       const registryDisagrees =
-        sameRegistryLeague && !!leagueKey && !leaguesLikelySame(home.league, leagueKey);
+        sameRegistryLeague && !!leagueKey && leaguesConflict(home.league, leagueKey);
       if (registryDisagrees) continue;
 
       const score = homeScore * 10 + awayScore * 10 + (leagueAgrees ? 5 : 0);
@@ -873,7 +968,13 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
       const leagueKey = meta?.leagueKey ?? "";
       const sameRow = leaguesLikelySame(rowLeague, leagueKey);
       const sameClub = leaguesLikelySame(known.league, leagueKey);
-      if (!sameRow && !sameClub) continue;
+      // Wording differences are forgiven: this pass anchors on one club and lets
+      // the calendar name the opponent, so a competition written differently by
+      // the registry ("Israel Cup" / "State Cup") must not hide the only fixture
+      // that club plays that day.
+      const merelyDifferent =
+        !leaguesConflict(rowLeague, leagueKey) && !leaguesConflict(known.league, leagueKey);
+      if (!sameRow && !sameClub && !merelyDifferent) continue;
       const side = home ? fixture.home?.name : fixture.away?.name;
       // Exact or partial token credit both count here: the anchor only has to be
       // recognisable, because the uniqueness of the fixture does the real work.
@@ -973,13 +1074,15 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
 
       // The registry already knows which competition these two clubs share.
       // When it names one for both, a fixture from another division is a
-      // different match between names that merely look similar.
+      // different match between names that merely look similar — but a mere
+      // wording difference ("Algerian Ligue Professionnelle 1" / "Algeria Ligue
+      // 1") is not, so only a structural conflict refuses the pair here.
       if (
         homeClub.league &&
         homeClub.league === awayClub.league &&
         !homeClub.ambiguous &&
         !awayClub.ambiguous &&
-        !leaguesLikelySame(homeClub.league, leagueKey)
+        leaguesConflict(homeClub.league, leagueKey)
       ) {
         continue;
       }

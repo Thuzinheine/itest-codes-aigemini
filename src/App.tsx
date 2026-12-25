@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import {
   RefreshCw,
   FileText,
@@ -2020,14 +2020,24 @@ export default function App() {
   }, [mix555Notices]);
   useEffect(() => {
     if (!mix555OrderMenuOpen && !mix555DateMenuOpen) return;
+    const close = () => {
+      setMix555OrderMenuOpen(false);
+      setMix555DateMenuOpen(false);
+    };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMix555OrderMenuOpen(false);
-        setMix555DateMenuOpen(false);
-      }
+      if (event.key === "Escape") close();
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    // The menus are painted at fixed viewport coordinates, so any scroll or
+    // resize would leave the panel detached from its button. Closing is
+    // cheaper and steadier than re-measuring on every scroll event.
+    window.addEventListener("resize", close);
+    window.addEventListener("scroll", close, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("scroll", close, true);
+    };
   }, [mix555OrderMenuOpen, mix555DateMenuOpen]);
 
   /**
@@ -6594,6 +6604,65 @@ export default function App() {
   const mix555IsArchive = mix555SelectedSlateId !== null;
   const activeMix555History = mix555IsArchive ? mix555ArchiveHistory : mix555History;
 
+  /**
+   * Where an open 555mix menu is painted.
+   *
+   * The date and order menus used to be `absolute` inside the pull card, and the
+   * card is clipped by its own rounded border and by the scroll container above
+   * it. On a phone the dropdown opened off the right edge and under the sticky
+   * header, so the tiles were unreachable. Both menus are now rendered in a
+   * portal at viewport coordinates: the width is clamped to the screen, the
+   * height to the room below the button, and the card's clipping can no longer
+   * touch them.
+   */
+  const mix555DateBtnRef = useRef<HTMLButtonElement | null>(null);
+  const mix555OrderBtnRef = useRef<HTMLButtonElement | null>(null);
+  const [mix555MenuAnchor, setMix555MenuAnchor] = useState<{
+    menu: "date" | "order";
+    left: number;
+    top: number;
+    width: number;
+    maxHeight: number;
+  } | null>(null);
+
+  /**
+   * The pull block is rendered twice — once for phone/tablet, once for desktop —
+   * and only one copy is visible at a time, so the anchor is measured from the
+   * button that actually has layout rather than from the ref, which would point
+   * at whichever copy mounted last (possibly the hidden one, whose rect is all
+   * zeroes).
+   */
+  const visibleMix555MenuButton = (menu: "date" | "order"): HTMLElement | null => {
+    const ref = menu === "date" ? mix555DateBtnRef.current : mix555OrderBtnRef.current;
+    if (ref && ref.getBoundingClientRect().width > 0) return ref;
+    if (typeof document === "undefined") return null;
+    const all = document.querySelectorAll<HTMLElement>(`[data-mix555-menu="${menu}"]`);
+    for (const el of Array.from(all)) {
+      if (el.getBoundingClientRect().width > 0) return el;
+    }
+    return null;
+  };
+
+  const anchorMix555Menu = (menu: "date" | "order") => {
+    const el = visibleMix555MenuButton(menu);
+    if (!el || typeof window === "undefined") return;
+    const rect = el.getBoundingClientRect();
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const width = Math.min(menu === "date" ? 272 : 224, viewportWidth - 16);
+    const left = Math.max(8, Math.min(rect.right - width, viewportWidth - width - 8));
+    const top = rect.bottom + 6;
+    // Keep the panel above the iPhone home indicator / bottom tab bar.
+    const maxHeight = Math.max(180, viewportHeight - top - 88);
+    setMix555MenuAnchor({ menu, left, top, width, maxHeight });
+  };
+
+  const mix555MenuPanelClass = `fixed z-40 overflow-y-auto rounded-xl border p-1.5 shadow-xl ${
+    isLight
+      ? "bg-white border-slate-200 text-slate-800 shadow-slate-900/10"
+      : "bg-slate-900 border-slate-700 text-slate-100 shadow-black/50"
+  }`;
+
   const mix555PullBlock = (
     <div
       className={`rounded-xl border px-3 py-2 space-y-2 ${
@@ -6668,11 +6737,19 @@ export default function App() {
           <div className="relative shrink-0">
             <button
               type="button"
+              ref={mix555DateBtnRef}
+              data-mix555-menu="date"
               onClick={() => {
                 setMix555OrderMenuOpen(false);
                 setMix555DateMenuOpen((open) => {
                   const next = !open;
-                  if (next) void fetchMix555Slates();
+                  if (next) {
+                    void fetchMix555Slates();
+                    // The panel is painted outside the card, so it has to be
+                    // measured after this render, once the button has moved to
+                    // its pressed state.
+                    requestAnimationFrame(() => anchorMix555Menu("date"));
+                  }
                   return next;
                 });
               }}
@@ -6704,22 +6781,30 @@ export default function App() {
               />
             </button>
 
-            {mix555DateMenuOpen && (
-              <>
-                <div
-                  role="presentation"
-                  onClick={() => setMix555DateMenuOpen(false)}
-                  className="fixed inset-0 z-30"
-                />
-                <div
-                  role="menu"
-                  aria-label={language === "mm" ? "555mix နေ့စွဲရွေးရန်" : "Select 555mix date"}
-                  className={`absolute right-0 top-[calc(100%+0.375rem)] z-40 w-64 max-h-72 overflow-y-auto rounded-xl border p-1.5 shadow-xl ${
-                    isLight
-                      ? "bg-white border-slate-200 text-slate-800 shadow-slate-900/10"
-                      : "bg-slate-900 border-slate-700 text-slate-100 shadow-black/50"
-                  }`}
-                >
+            {mix555DateMenuOpen &&
+              typeof document !== "undefined" &&
+              createPortal(
+                <>
+                  <div
+                    role="presentation"
+                    onClick={() => setMix555DateMenuOpen(false)}
+                    className="fixed inset-0 z-30"
+                  />
+                  <div
+                    role="menu"
+                    aria-label={language === "mm" ? "555mix နေ့စွဲရွေးရန်" : "Select 555mix date"}
+                    style={
+                      mix555MenuAnchor?.menu === "date"
+                        ? {
+                            left: mix555MenuAnchor.left,
+                            top: mix555MenuAnchor.top,
+                            width: mix555MenuAnchor.width,
+                            maxHeight: mix555MenuAnchor.maxHeight,
+                          }
+                        : { left: 8, top: 64, width: 272, maxHeight: 288 }
+                    }
+                    className={mix555MenuPanelClass}
+                  >
                   <div
                     className={`px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wide ${
                       isLight ? "text-slate-400" : "text-slate-500"
@@ -6787,9 +6872,10 @@ export default function App() {
                       })}
                     </div>
                   )}
-                </div>
-              </>
-            )}
+                  </div>
+                </>,
+                document.body
+              )}
           </div>
 
           {/* Odds-change Notice Bell (always reachable inside 555mix tab on phone/tablet/desktop) */}
@@ -6816,9 +6902,15 @@ export default function App() {
           <div className="relative shrink-0">
             <button
               type="button"
+              ref={mix555OrderBtnRef}
+              data-mix555-menu="order"
               onClick={() => {
                 setMix555DateMenuOpen(false);
-                setMix555OrderMenuOpen((open) => !open);
+                setMix555OrderMenuOpen((open) => {
+                  const next = !open;
+                  if (next) requestAnimationFrame(() => anchorMix555Menu("order"));
+                  return next;
+                });
               }}
               aria-haspopup="menu"
               aria-expanded={mix555OrderMenuOpen}
@@ -6841,22 +6933,30 @@ export default function App() {
               />
             </button>
 
-            {mix555OrderMenuOpen && (
-              <>
-                <div
-                  role="presentation"
-                  onClick={() => setMix555OrderMenuOpen(false)}
-                  className="fixed inset-0 z-30"
-                />
-                <div
-                  role="menu"
-                  aria-label={language === "mm" ? "အစီအစဉ် ရွေးရန်" : "Select order"}
-                  className={`absolute right-0 top-[calc(100%+0.375rem)] z-40 w-56 rounded-xl border p-1.5 shadow-xl ${
-                    isLight
-                      ? "bg-white border-slate-200 text-slate-800 shadow-slate-900/10"
-                      : "bg-slate-900 border-slate-700 text-slate-100 shadow-black/50"
-                  }`}
-                >
+            {mix555OrderMenuOpen &&
+              typeof document !== "undefined" &&
+              createPortal(
+                <>
+                  <div
+                    role="presentation"
+                    onClick={() => setMix555OrderMenuOpen(false)}
+                    className="fixed inset-0 z-30"
+                  />
+                  <div
+                    role="menu"
+                    aria-label={language === "mm" ? "အစီအစဉ် ရွေးရန်" : "Select order"}
+                    style={
+                      mix555MenuAnchor?.menu === "order"
+                        ? {
+                            left: mix555MenuAnchor.left,
+                            top: mix555MenuAnchor.top,
+                            width: mix555MenuAnchor.width,
+                            maxHeight: mix555MenuAnchor.maxHeight,
+                          }
+                        : { left: 8, top: 64, width: 224, maxHeight: 288 }
+                    }
+                    className={mix555MenuPanelClass}
+                  >
                   <div
                     className={`px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wide ${
                       isLight ? "text-slate-400" : "text-slate-500"
@@ -6895,9 +6995,10 @@ export default function App() {
                       </button>
                     );
                   })}
-                </div>
-              </>
-            )}
+                  </div>
+                </>,
+                document.body
+              )}
           </div>
         </div>
       </div>
