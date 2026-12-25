@@ -10977,7 +10977,7 @@ export default function App() {
                                               {/* View Mode: Left Time+Status rail | Center Teams | Right Live/Result Scores (same rows!) */}
                                               <div className="flex items-center gap-2.5">
                                                 <div
-                                                  className={`w-[58px] shrink-0 flex flex-col items-center justify-center gap-1 pr-2 border-r text-center ${
+                                                  className={`w-[54px] shrink-0 flex flex-col items-center justify-center gap-0.5 pr-2 border-r text-center ${
                                                     isLight ? "border-slate-200/80" : "border-slate-800"
                                                   }`}
                                                 >
@@ -10989,22 +10989,16 @@ export default function App() {
                                                     {localTimeOnly(m.time) || "—"}
                                                   </span>
                                                   {isLiveNow ? (
-                                                    <span className="inline-flex items-center justify-center gap-1.5 pt-0.5">
+                                                    liveInfo?.state &&
+                                                    liveInfo.state.trim().toUpperCase() !== "LIVE" ? (
                                                       <span
-                                                        className={`live-blink-dot ${isLight ? "" : "live-blink-dot-dark"}`}
-                                                        aria-label={language === "mm" ? "တိုက်ရိုက်ကစားနေသည်" : "Match in progress"}
-                                                      />
-                                                      {liveInfo?.state &&
-                                                        liveInfo.state.trim().toUpperCase() !== "LIVE" && (
-                                                          <span
-                                                            className={`text-[10px] font-semibold leading-none truncate ${
-                                                              isLight ? "text-slate-500" : "text-slate-400"
-                                                            }`}
-                                                          >
-                                                            {liveInfo.state}
-                                                          </span>
-                                                        )}
-                                                    </span>
+                                                        className={`text-[10px] font-semibold leading-none truncate ${
+                                                          isLight ? "text-slate-500" : "text-slate-400"
+                                                        }`}
+                                                      >
+                                                        {liveInfo.state}
+                                                      </span>
+                                                    ) : null
                                                   ) : liveInfo?.tone === "done" ? (
                                                     <span
                                                       className={`text-[10px] font-semibold leading-none ${
@@ -11089,11 +11083,24 @@ export default function App() {
 
                                                   {/* Live / Result score column aligned straight across Home & Away */}
                                                   {hasNumericScore ? (
-                                                    <div
-                                                      className="shrink-0 min-w-[24px] flex flex-col items-end justify-center gap-1 px-1 py-0.5 font-mono text-[14px] tabular-nums leading-snug"
-                                                    >
-                                                      <span className={scoreInk("home")}>{homeScore}</span>
-                                                      <span className={scoreInk("away")}>{awayScore}</span>
+                                                    <div className="shrink-0 flex items-center gap-2.5 pl-1">
+                                                      {isLiveNow && (
+                                                        <span
+                                                          className={`live-blink-dot shrink-0 ${isLight ? "" : "live-blink-dot-dark"}`}
+                                                          aria-label={language === "mm" ? "တိုက်ရိုက်ကစားနေသည်" : "Match in progress"}
+                                                        />
+                                                      )}
+                                                      <div className="min-w-[20px] flex flex-col items-end justify-center gap-1 py-0.5 font-mono text-[14px] tabular-nums leading-snug">
+                                                        <span className={scoreInk("home")}>{homeScore}</span>
+                                                        <span className={scoreInk("away")}>{awayScore}</span>
+                                                      </div>
+                                                    </div>
+                                                  ) : isLiveNow ? (
+                                                    <div className="shrink-0 flex items-center justify-center min-w-[22px] pl-1">
+                                                      <span
+                                                        className={`live-blink-dot shrink-0 ${isLight ? "" : "live-blink-dot-dark"}`}
+                                                        aria-label={language === "mm" ? "တိုက်ရိုက်ကစားနေသည်" : "Match in progress"}
+                                                      />
                                                     </div>
                                                   ) : (
                                                     <span
