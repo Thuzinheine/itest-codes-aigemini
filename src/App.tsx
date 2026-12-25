@@ -6628,7 +6628,7 @@ export default function App() {
     const rect = el.getBoundingClientRect();
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
-    const width = Math.min(menu === "date" ? 272 : 224, viewportWidth - 16);
+    const width = Math.min(224, viewportWidth - 16);
     const left = Math.max(8, Math.min(rect.right - width, viewportWidth - width - 8));
     const top = rect.bottom + 6;
     // Keep the panel above the iPhone home indicator / bottom tab bar.
@@ -6734,6 +6734,15 @@ export default function App() {
               }}
               aria-haspopup="menu"
               aria-expanded={mix555DateMenuOpen}
+              aria-label={
+                mix555IsArchive
+                  ? language === "mm"
+                    ? "Result မှတ်တမ်း: မနေ့က"
+                    : "Result history: Yesterday"
+                  : language === "mm"
+                  ? "Result မှတ်တမ်း: ဒီနေ့"
+                  : "Result history: Today"
+              }
               title={language === "mm" ? "နေ့စွဲအလိုက် Result မှတ်တမ်း" : "Result history by date"}
               className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition ${
                 mix555IsArchive || mix555DateMenuOpen
@@ -6744,7 +6753,7 @@ export default function App() {
               }`}
             >
               <Calendar className="h-3.5 w-3.5 shrink-0" />
-              <span className="whitespace-nowrap">
+              <span className="hidden sm:inline whitespace-nowrap">
                 {mix555IsArchive
                   ? language === "mm"
                     ? "မနေ့က"
@@ -6780,7 +6789,7 @@ export default function App() {
                             width: mix555MenuAnchor.width,
                             maxHeight: mix555MenuAnchor.maxHeight,
                           }
-                        : { left: 8, top: 64, width: 272, maxHeight: 288 }
+                        : { left: 8, top: 64, width: 224, maxHeight: 288 }
                     }
                     className={mix555MenuPanelClass}
                   >
@@ -6789,7 +6798,7 @@ export default function App() {
                       isLight ? "text-slate-400" : "text-slate-500"
                     }`}
                   >
-                    {language === "mm" ? "555mix Result မှတ်တမ်း" : "555mix Result History"}
+                    {language === "mm" ? "Result မှတ်တမ်း" : "Result history"}
                   </div>
                   <button
                     type="button"
@@ -6811,45 +6820,47 @@ export default function App() {
                   </button>
 
                   {mix555SlatesLoading && mix555Slates.length === 0 ? (
-                    <p className={`px-2.5 py-3 text-center text-[11px] ${isLight ? "text-slate-400" : "text-slate-500"}`}>
-                      {language === "mm" ? "ရက်စွဲစာရင်း ဆွဲယူနေသည်…" : "Loading saved dates…"}
+                    <p className={`px-2.5 py-2 text-center text-[11px] ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                      {language === "mm" ? "ဆွဲယူနေသည်…" : "Loading…"}
                     </p>
                   ) : mix555Slates.length <= 1 ? (
-                    <p className={`px-2.5 py-3 text-center text-[11px] ${isLight ? "text-slate-400" : "text-slate-500"}`}>
-                      {language === "mm" ? "မနေ့က မှတ်တမ်း မရှိသေးပါ။" : "No record for yesterday yet."}
+                    <p className={`px-2.5 py-2 text-center text-[11px] ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                      {language === "mm" ? "မနေ့က မှတ်တမ်း မရှိသေးပါ။" : "No record yet."}
                     </p>
                   ) : (
-                    <div className={`mt-1 border-t pt-1 space-y-0.5 ${isLight ? "border-slate-100" : "border-slate-800"}`}>
-                      {mix555Slates.slice(1, 2).map((slate, idx) => {
-                        const active = mix555SelectedSlateId === slate.collectionId;
-                        return (
-                          <button
-                            key={slate.collectionId}
-                            type="button"
-                            role="menuitemradio"
-                            aria-checked={active}
-                            onClick={() => void selectMix555Slate(slate.collectionId)}
-                            className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition ${
-                              active
-                                ? isLight
-                                  ? "bg-amber-50 text-warn"
-                                  : "bg-amber-500/15 text-warn"
-                                : isLight
-                                ? "text-slate-700 hover:bg-slate-100"
-                                : "text-slate-200 hover:bg-slate-800"
-                            }`}
-                          >
-                            <span className="flex flex-col min-w-0">
-                              <span className="truncate">{mix555ArchiveLabel(slate, idx + 1)}</span>
-                              <span className={`font-mono text-[10px] font-normal tabular-nums ${isLight ? "text-slate-400" : "text-slate-500"}`}>
-                                {slate.matchCount} {language === "mm" ? "ပွဲ" : "matches"}
-                              </span>
+                    mix555Slates.slice(1, 2).map((slate) => {
+                      const active = mix555SelectedSlateId === slate.collectionId;
+                      return (
+                        <button
+                          key={slate.collectionId}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={active}
+                          title={slate.slateDate ? `${slate.slateDate} · ${slate.matchCount}` : undefined}
+                          onClick={() => void selectMix555Slate(slate.collectionId)}
+                          className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition ${
+                            active
+                              ? isLight
+                                ? "bg-amber-50 text-warn"
+                                : "bg-amber-500/15 text-warn"
+                              : isLight
+                              ? "text-slate-700 hover:bg-slate-100"
+                              : "text-slate-200 hover:bg-slate-800"
+                          }`}
+                        >
+                          <span className="truncate">
+                            {language === "mm" ? "မနေ့က" : "Yesterday"}
+                            {slate.slateDate ? ` (${slate.slateDate.slice(5)})` : ""}
+                          </span>
+                          <span className="flex items-center gap-1.5 shrink-0">
+                            <span className={`font-mono text-[10px] font-normal tabular-nums ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                              {slate.matchCount}
                             </span>
                             {active && <Check className="h-3.5 w-3.5 shrink-0" />}
-                          </button>
-                        );
-                      })}
-                    </div>
+                          </span>
+                        </button>
+                      );
+                    })
                   )}
                   </div>
                 </>,
@@ -9780,12 +9791,12 @@ export default function App() {
                             <th className="py-3 px-2 border border-slate-700/30 text-center">G ↑</th>
                             <th className="py-3 px-2 border border-slate-700/30 text-center">G ↓</th>
                             <th className="py-3 px-2 border border-slate-700/30 text-center">
-                              <span className="inline-flex items-center gap-1">
+                              <span className="inline-flex items-center gap-1.5">
                                 {hasLiveNow && (
-                                  <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
-                                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-500 opacity-50" />
-                                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-green-500" />
-                                  </span>
+                                  <span
+                                    className={`live-blink-dot ${isLight ? "" : "live-blink-dot-dark"}`}
+                                    aria-hidden="true"
+                                  />
                                 )}
                                 {language === "mm" ? "Live / ရလဒ်" : "Live / Result"}
                               </span>
@@ -10502,16 +10513,16 @@ export default function App() {
                                       <div className="flex shrink-0 items-center gap-2">
                                         {isCollapsed && liveCount > 0 && (
                                           <span
-                                            className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                                            className={`inline-flex items-center gap-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
                                               isLight
                                                 ? "bg-green-500/15 text-green-700"
                                                 : "bg-green-500/15 text-green-400"
                                             }`}
                                           >
-                                            <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
-                                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-500 opacity-60" />
-                                              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-green-500" />
-                                            </span>
+                                            <span
+                                              className={`live-blink-dot ${isLight ? "" : "live-blink-dot-dark"}`}
+                                              aria-hidden="true"
+                                            />
                                             {liveCount}
                                           </span>
                                         )}
@@ -10940,16 +10951,22 @@ export default function App() {
                                                     {localTimeOnly(m.time) || "—"}
                                                   </span>
                                                   {isLiveNow ? (
-                                                    liveInfo?.state &&
-                                                    liveInfo.state.trim().toUpperCase() !== "LIVE" ? (
+                                                    <span className="mt-0.5 inline-flex items-center gap-1.5">
                                                       <span
-                                                        className={`text-[10px] font-semibold leading-none truncate ${
-                                                          isLight ? "text-slate-500" : "text-slate-400"
-                                                        }`}
-                                                      >
-                                                        {liveInfo.state}
-                                                      </span>
-                                                    ) : null
+                                                        className={`live-blink-dot ${isLight ? "" : "live-blink-dot-dark"}`}
+                                                        aria-label={language === "mm" ? "တိုက်ရိုက်ကစားနေသည်" : "Match in progress"}
+                                                      />
+                                                      {liveInfo?.state &&
+                                                        liveInfo.state.trim().toUpperCase() !== "LIVE" && (
+                                                          <span
+                                                            className={`text-[10px] font-semibold leading-none truncate ${
+                                                              isLight ? "text-slate-500" : "text-slate-400"
+                                                            }`}
+                                                          >
+                                                            {liveInfo.state}
+                                                          </span>
+                                                        )}
+                                                    </span>
                                                   ) : liveInfo?.tone === "done" ? (
                                                     <span
                                                       className={`text-[10px] font-semibold leading-none ${
