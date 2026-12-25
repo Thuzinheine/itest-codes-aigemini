@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import type { NoticeFilter } from "./Mix555NoticePanel";
 import type { MatchAlertPreferences } from "../lib/matchAlerts";
+import type { PushPreferences } from "../lib/pushPrefs";
+import type { PushPermissionState } from "../lib/pushAlerts";
 import {
   NOTICE_SOUND_OPTIONS,
   playNoticeSound,
@@ -106,6 +108,15 @@ interface SettingsViewProps {
   onChangeDraftMix555NoticeFilter: (next: NoticeFilter) => void;
   onToggleDraftMix555NoticeSound: () => void;
   onChangeDraftMix555NoticeSoundTone: (tone: NoticeSoundTone) => void;
+  /** Closed-app push (Web Push) state */
+  pushPrefs: PushPreferences;
+  pushSupported: boolean;
+  pushPermission: PushPermissionState;
+  pushBusy: boolean;
+  pushMessage: string | null;
+  onTogglePushEnabled: () => void;
+  onTogglePushKind: (key: "kickoff" | "score" | "finished" | "odds") => void;
+  onSendTestPush: () => void;
   /** Dirty tracking + unified Save/Cancel */
   dirty: SettingsDirtyMap;
   settingsSavedMsg: string | null;
@@ -211,6 +222,14 @@ export function SettingsView({
   onChangeDraftMix555NoticeFilter,
   onToggleDraftMix555NoticeSound,
   onChangeDraftMix555NoticeSoundTone,
+  pushPrefs,
+  pushSupported,
+  pushPermission,
+  pushBusy,
+  pushMessage,
+  onTogglePushEnabled,
+  onTogglePushKind,
+  onSendTestPush,
   dirty,
   settingsSavedMsg,
   onSaveAll,
@@ -896,6 +915,107 @@ export function SettingsView({
                   />
                 </div>
               ))}
+            </div>
+          </div>
+
+          {/* Closed-app push (Web Push) */}
+          <div className="space-y-1.5">
+            <p className={sectionLabelClass}>
+              {mm ? "ဖုန်းပိတ်ထားချိန် သတိပေး" : "Closed-App Push"}
+            </p>
+            <div className={`rounded-2xl border overflow-hidden divide-y ${surfaceCard} ${dividerClass}`}>
+              <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                <div className="min-w-0">
+                  <p className={`text-sm font-semibold ${titleText}`}>
+                    {mm ? "ဖုန်းပိတ်ထားချိန်တောင် သတိပေး" : "Alert even when the app is closed"}
+                  </p>
+                  <p className={`text-xs mt-0.5 leading-snug ${mutedText}`}>
+                    {!pushSupported
+                      ? mm
+                        ? "ဒီ browser မှာ push မရပါ (HTTPS လိုအပ်သည်)"
+                        : "Push is unavailable in this browser (HTTPS required)"
+                      : pushPermission === "denied"
+                        ? mm
+                          ? "Browser မှာ ခွင့်ပြုချက် ပိတ်ထားသည် — Settings မှာ ပြန်ဖွင့်ပါ"
+                          : "Notifications are blocked — allow them in browser settings"
+                        : mm
+                          ? "ဖုန်း/ကွန်ပျူတာ ပိတ်ထားလည်း ပွဲစ/ဂိုး/ပြီးဆုံး အသိပေးမည်"
+                          : "Kick-off, goal and full-time alerts arrive with the app closed"}
+                  </p>
+                </div>
+                <IosSwitch
+                  checked={pushPrefs.enabled}
+                  isLight={isLight}
+                  ariaLabel={mm ? "ဖုန်းပိတ်ထားချိန် သတိပေး ဖွင့်/ပိတ်" : "Toggle closed-app push"}
+                  onChange={onTogglePushEnabled}
+                />
+              </div>
+
+              {(
+                [
+                  {
+                    key: "kickoff" as const,
+                    label: mm ? "ပွဲစ (Kick-off)" : "Kick-off",
+                  },
+                  {
+                    key: "score" as const,
+                    label: mm ? "ဂိုး / ရမှတ်ပြောင်း" : "Goal / score change",
+                  },
+                  {
+                    key: "finished" as const,
+                    label: mm ? "ပြီးဆုံး (Full-time)" : "Full-time",
+                  },
+                  {
+                    key: "odds" as const,
+                    label: mm ? "555mix ကြေးပြောင်း" : "555mix odds moves",
+                  },
+                ] as const
+              ).map((item) => (
+                <div
+                  key={item.key}
+                  className={`flex items-center justify-between gap-3 px-4 py-3 transition-opacity ${
+                    pushPrefs.enabled ? "opacity-100" : "opacity-45 pointer-events-none"
+                  }`}
+                >
+                  <p className={`text-sm font-medium ${titleText}`}>{item.label}</p>
+                  <IosSwitch
+                    checked={pushPrefs[item.key]}
+                    isLight={isLight}
+                    ariaLabel={item.label}
+                    onChange={() => onTogglePushKind(item.key)}
+                  />
+                </div>
+              ))}
+
+              <div
+                className={`flex items-center justify-between gap-3 px-4 py-3 transition-opacity ${
+                  pushPrefs.enabled ? "opacity-100" : "opacity-45 pointer-events-none"
+                }`}
+              >
+                <div className="min-w-0">
+                  <p className={`text-sm font-medium ${titleText}`}>
+                    {mm ? "စမ်းသပ် push ပို့" : "Send a test push"}
+                  </p>
+                  <p className={`text-[11px] leading-snug ${mutedText}`}>
+                    {pushMessage ??
+                      (mm
+                        ? "ဖုန်းပေါ် notification တက်လား စမ်းကြည့်"
+                        : "Checks that this device really receives one")}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onSendTestPush}
+                  disabled={pushBusy}
+                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
+                    isLight
+                      ? "bg-slate-900 text-white hover:bg-slate-700"
+                      : "bg-slate-100 text-slate-900 hover:bg-white"
+                  }`}
+                >
+                  {pushBusy ? (mm ? "ပို့နေသည်…" : "Sending…") : mm ? "စမ်းမည်" : "Test"}
+                </button>
+              </div>
             </div>
           </div>
 

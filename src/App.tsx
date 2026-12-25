@@ -132,6 +132,24 @@ import {
   type UnifiedNoticeItem,
 } from "./lib/matchAlerts";
 import {
+  existingSubscription,
+  isPushSupported,
+  pushPermission,
+  sendTestPush,
+  subscribeToPush,
+  syncPushWatches,
+  unsubscribeFromPush,
+  type PushPermissionState,
+} from "./lib/pushAlerts";
+import {
+  DEFAULT_PUSH_PREFS,
+  buildPushWatches,
+  loadPushPrefs,
+  pushKinds,
+  savePushPrefs,
+  type PushPreferences,
+} from "./lib/pushPrefs";
+import {
   markSyncedNoticeRead,
   pushNewSyncedNotices,
   saveNoticeAppState,
@@ -2072,6 +2090,19 @@ export default function App() {
     items: UnifiedNoticeItem[];
     id: number;
   } | null>(null);
+  /* ---------------- Closed-app push (Web Push) ---------------- */
+  const [pushPrefs, setPushPrefs] = useState<PushPreferences>(() =>
+    typeof window === "undefined" ? { ...DEFAULT_PUSH_PREFS } : loadPushPrefs()
+  );
+  const [pushSupported] = useState<boolean>(() =>
+    typeof window === "undefined" ? false : isPushSupported()
+  );
+  const [pushPerm, setPushPerm] = useState<PushPermissionState>(() =>
+    typeof window === "undefined" ? "unsupported" : pushPermission()
+  );
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushMessage, setPushMessage] = useState<string | null>(null);
+  const pushSyncSigRef = useRef("");
   const MATCH_ALERT_SNAPSHOTS_KEY = "odds_match_alert_snapshots_v1";
   const NOTICE_APP_STATE_KEY = "odds_notice_app_state_v1";
 
@@ -3904,6 +3935,148 @@ export default function App() {
       showUnifiedNoticeToast(freshAlerts, 6000);
     }
   }, [liveDay, localScanned, mix555Scanned, leagueTeams, mix555Registry]);
+
+  /* ---------------- Closed-app push: wiring ---------------- */
+
+  /** Shorthand used by the push strings below. */
+  const mm = language === "mm";
+
+  /**
+   * Tells the collector Worker which fixtures to watch.
+   *
+   * Runs whenever the scan lists shift and only when the device is already
+   * subscribed — a reader with push off never triggers a network call. The
+   * signature guard keeps a 30-second poll from re-uploading an identical list.
+   */
+  useEffect(() => {
+    if (!pushPrefs.enabled) return;
+    if (!liveDay?.matches?.length) return;
+    if (localScanned.length === 0 && mix555Scanned.length === 0) return;
+
+    const tracked = buildTrackedFixturesMap({
+      localRows: localScanned,
+      mix555Rows: mix555Scanned,
+      localRegistry: leagueTeams,
+      mix555Registry,
+      fixtures: liveDay.matches,
+      leagues: liveDay.leagues,
+    });
+    const watches = buildPushWatches(tracked);
+    if (watches.length === 0) return;
+
+    const sig = `${pushPrefs.kickoff}|${pushPrefs.score}|${pushPrefs.finished}|${pushPrefs.odds}|${watches
+      .map((w) => w.key)
+      .join(",")}`;
+    if (sig === pushSyncSigRef.current) return;
+    pushSyncSigRef.current = sig;
+
+    void syncPushWatches({
+      watches,
+      kinds: pushKinds(pushPrefs),
+      uid: firebaseUidRef.current ?? undefined,
+    });
+  }, [
+    pushPrefs.enabled,
+    pushPrefs.kickoff,
+    pushPrefs.score,
+    pushPrefs.finished,
+    pushPrefs.odds,
+    liveDay,
+    localScanned,
+    mix555Scanned,
+    leagueTeams,
+    mix555Registry,
+  ]);
+
+  /** Master switch: buys the browser subscription, or drops it. */
+  const handleTogglePushEnabled = () => {
+    const next: PushPreferences = { ...pushPrefs, enabled: !pushPrefs.enabled };
+    setPushPrefs(next);
+    savePushPrefs(next);
+    setPushMessage(null);
+    setPushBusy(true);
+
+    void (async () => {
+      try {
+        if (next.enabled) {
+          await subscribeToPush();
+          setPushPerm(pushPermission());
+          setPushMessage(mm ? "ဖွင့်ပြီးပါပြီ" : "Enabled");
+          pushSyncSigRef.current = "";
+        } else {
+          await unsubscribeFromPush();
+          setPushMessage(mm ? "ပိတ်ပြီးပါပြီ" : "Disabled");
+        }
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : String(err);
+        // A refused permission is the one failure the reader can act on, so the
+        // switch flips back rather than pretending push is on.
+        if (reason === "denied" || reason === "dismissed") {
+          const reverted: PushPreferences = { ...next, enabled: false };
+          setPushPrefs(reverted);
+          savePushPrefs(reverted);
+          setPushMessage(
+            reason === "denied"
+              ? mm
+                ? "Browser မှာ ခွင့်ပြုချက် ပိတ်ထားပါတယ်"
+                : "Notifications are blocked in the browser"
+              : mm
+                ? "ခွင့်ပြုချက် မပေးလိုက်ပါ"
+                : "Permission was not granted"
+          );
+        } else if (reason === "unsupported") {
+          setPushMessage(mm ? "ဒီ browser မှာ push မရပါ" : "Push is unsupported here");
+        } else {
+          setPushMessage(mm ? "မအောင်မြင်ပါ — ထပ်ကြိုးစားပါ" : "Failed — try again");
+        }
+        setPushPerm(pushPermission());
+      } finally {
+        setPushBusy(false);
+      }
+    })();
+  };
+
+  const handleTogglePushKind = (key: "kickoff" | "score" | "finished" | "odds") => {
+    const next: PushPreferences = { ...pushPrefs, [key]: !pushPrefs[key] };
+    setPushPrefs(next);
+    savePushPrefs(next);
+    pushSyncSigRef.current = "";
+  };
+
+  const handleSendTestPush = () => {
+    setPushBusy(true);
+    setPushMessage(null);
+    void (async () => {
+      try {
+        const sub = await existingSubscription();
+        if (!sub) {
+          setPushMessage(mm ? "အရင် ဖွင့်ပေးပါ" : "Turn the switch on first");
+          return;
+        }
+        // A test needs a stored row to push to, so make sure this device is
+        // registered even if no scan has run yet on this phone.
+        await syncPushWatches({
+          watches: [],
+          kinds: pushKinds(pushPrefs),
+          uid: firebaseUidRef.current ?? undefined,
+        });
+        const ok = await sendTestPush();
+        setPushMessage(
+          ok
+            ? mm
+              ? "ပို့ပြီးပါပြီ — notification ကို စစ်ပါ"
+              : "Sent — check your notifications"
+            : mm
+              ? "မရောက်ပါ — ခဏနေမှ ထပ်စမ်းပါ"
+              : "Not delivered — try again shortly"
+        );
+      } catch {
+        setPushMessage(mm ? "မအောင်မြင်ပါ" : "Failed");
+      } finally {
+        setPushBusy(false);
+      }
+    })();
+  };
 
   const persistSecrets = (
     geminiKey: string,
@@ -14242,6 +14415,14 @@ export default function App() {
               onChangeDraftMix555NoticeFilter={setDraftMix555NoticeFilter}
               onToggleDraftMix555NoticeSound={() => setDraftMix555NoticeSound((prev) => !prev)}
               onChangeDraftMix555NoticeSoundTone={setDraftMix555NoticeSoundTone}
+              pushPrefs={pushPrefs}
+              pushSupported={pushSupported}
+              pushPermission={pushPerm}
+              pushBusy={pushBusy}
+              pushMessage={pushMessage}
+              onTogglePushEnabled={handleTogglePushEnabled}
+              onTogglePushKind={handleTogglePushKind}
+              onSendTestPush={handleSendTestPush}
               dirty={dirtySettings}
               settingsSavedMsg={settingsSavedMsg}
               onSaveAll={handleSaveAllSettings}

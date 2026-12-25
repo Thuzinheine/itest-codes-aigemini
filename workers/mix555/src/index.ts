@@ -24,6 +24,16 @@ import {
   type Mix555Payload,
   type Mix555SnapshotPayload,
 } from "../../../lib/mix555.ts";
+import {
+  ensureBaseSchema,
+  evaluateAndSend,
+  getVapidKeys,
+  pushIdFor,
+  savePushSubscription,
+  sendPush,
+  type PushEnv,
+  type PushSyncBody,
+} from "./push.ts";
 
 interface D1Result<T = Record<string, unknown>> {
   results: T[];
@@ -572,9 +582,22 @@ export default {
       return;
     }
     ctx.waitUntil(
-      collectOnce(env).catch((err) => {
-        console.error("collectOnce failed:", err instanceof Error ? err.message : String(err));
-      })
+      (async () => {
+        try {
+          await ensureBaseSchema(env);
+          await collectOnce(env);
+        } catch (err) {
+          console.error("collectOnce failed:", err instanceof Error ? err.message : String(err));
+        }
+        try {
+          const push = await evaluateAndSend(env, Date.now());
+          if (push.sent || push.pruned) {
+            console.log("push:", JSON.stringify(push));
+          }
+        } catch (err) {
+          console.error("push failed:", err instanceof Error ? err.message : String(err));
+        }
+      })()
     );
   },
 
@@ -656,6 +679,76 @@ export default {
         }
         const result = await collectOnce(env);
         return jsonResponse(result, result.ok ? 200 : 502, request, env);
+      }
+
+
+      /* ---------------- Web Push (closed-app alerts) ---------------- */
+
+      if (request.method === "GET" && path === "/api/push/config") {
+        await ensureBaseSchema(env);
+        const keys = await getVapidKeys(env);
+        return jsonResponse({ ok: true, publicKey: keys.publicKey }, 200, request, env, 300);
+      }
+
+      if (request.method === "POST" && path === "/api/push/sync") {
+        await ensureBaseSchema(env);
+        const body = (await request.json().catch(() => null)) as PushSyncBody | null;
+        const sub = body?.subscription;
+        if (!sub?.endpoint || !sub.keys?.p256dh || !sub.keys?.auth) {
+          return jsonResponse({ ok: false, error: "subscription is required" }, 400, request, env);
+        }
+        const saved = await savePushSubscription(env, {
+          endpoint: sub.endpoint,
+          p256dh: sub.keys.p256dh,
+          auth: sub.keys.auth,
+          uid: String(body?.uid ?? ""),
+          kinds: body?.kinds,
+          watches: Array.isArray(body?.watches) ? body.watches : [],
+        });
+        return jsonResponse({ ok: true, ...saved }, 200, request, env);
+      }
+
+      if (request.method === "POST" && path === "/api/push/unsubscribe") {
+        await ensureBaseSchema(env);
+        const body = (await request.json().catch(() => null)) as { endpoint?: string } | null;
+        const endpointUrl = String(body?.endpoint ?? "").trim();
+        if (!endpointUrl) {
+          return jsonResponse({ ok: false, error: "endpoint is required" }, 400, request, env);
+        }
+        const id = await pushIdFor(endpointUrl);
+        await env.DB.batch([
+          env.DB.prepare("DELETE FROM push_watches WHERE subscription_id = ?").bind(id),
+          env.DB.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(id),
+        ]);
+        return jsonResponse({ ok: true, removed: 1 }, 200, request, env);
+      }
+
+      if (request.method === "POST" && path === "/api/push/test") {
+        await ensureBaseSchema(env);
+        const body = (await request.json().catch(() => null)) as { endpoint?: string } | null;
+        const endpointUrl = String(body?.endpoint ?? "").trim();
+        if (!endpointUrl) {
+          return jsonResponse({ ok: false, error: "endpoint is required" }, 400, request, env);
+        }
+        const id = await pushIdFor(endpointUrl);
+        const row = await env.DB.prepare(
+          "SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE id = ?"
+        )
+          .bind(id)
+          .first<{ id: string; endpoint: string; p256dh: string; auth: string }>();
+        if (!row) {
+          return jsonResponse({ ok: false, error: "subscription not found" }, 404, request, env);
+        }
+        const result = await sendPush(
+          env,
+          { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
+          {
+            title: "🔔 စမ်းသပ်မှု — Test push",
+            body: "ဖုန်းပိတ်ထားချိန်တောင် alert တက်ပါမယ်။",
+            tag: "test",
+          }
+        );
+        return jsonResponse({ ok: result.ok, status: result.status }, result.ok ? 200 : 502, request, env);
       }
 
       return jsonResponse({ ok: false, error: "Not found" }, 404, request, env);

@@ -125,6 +125,847 @@ function resolveMix555SlateId(payload, fallbackNowMs = Date.now()) {
   return y * 1e4 + m * 100 + d;
 }
 
+// node_modules/@pushforge/builder/dist/lib/crypto.js
+if (!globalThis.crypto?.subtle) {
+  throw new Error("Web Crypto API not available. Ensure you are using Node.js 20+ or a modern runtime with globalThis.crypto support.");
+}
+var isomorphicCrypto = globalThis.crypto;
+var crypto2 = {
+  /**
+   * Fills the given typed array with cryptographically secure random values.
+   *
+   * @param {T} array - The typed array to fill with random values.
+   * @returns {T} The filled typed array.
+   * @template T - The type of the typed array (e.g., Uint8Array).
+   */
+  getRandomValues(array) {
+    return isomorphicCrypto.getRandomValues(array);
+  },
+  /**
+   * Provides access to subtle cryptographic operations.
+   *
+   * @type {SubtleCrypto} The subtle cryptographic interface.
+   */
+  subtle: isomorphicCrypto.subtle
+};
+
+// node_modules/@pushforge/builder/dist/lib/utils.js
+var stringFromArrayBuffer = (s) => {
+  let result = "";
+  for (const code of new Uint8Array(s))
+    result += String.fromCharCode(code);
+  return result;
+};
+var base64Decode = (base64String) => {
+  const paddedBase64 = base64String.padEnd(base64String.length + (4 - (base64String.length % 4 || 4)) % 4, "=");
+  if (typeof Buffer !== "undefined") {
+    return Buffer.from(paddedBase64, "base64").toString("binary");
+  }
+  if (typeof atob === "function") {
+    return atob(paddedBase64);
+  }
+  const characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=";
+  let result = "";
+  let i = 0;
+  while (i < paddedBase64.length) {
+    const enc1 = characters.indexOf(paddedBase64.charAt(i++));
+    const enc2 = characters.indexOf(paddedBase64.charAt(i++));
+    const enc3 = characters.indexOf(paddedBase64.charAt(i++));
+    const enc4 = characters.indexOf(paddedBase64.charAt(i++));
+    const char1 = enc1 << 2 | enc2 >> 4;
+    const char2 = (enc2 & 15) << 4 | enc3 >> 2;
+    const char3 = (enc3 & 3) << 6 | enc4;
+    result += String.fromCharCode(char1);
+    if (enc3 !== 64)
+      result += String.fromCharCode(char2);
+    if (enc4 !== 64)
+      result += String.fromCharCode(char3);
+  }
+  return result;
+};
+var getPublicKeyFromJwk = (jwk) => base64UrlEncode(`${base64Decode(base64UrlDecodeString(jwk.x))}${base64Decode(base64UrlDecodeString(jwk.y))}`);
+var concatTypedArrays = (arrays) => {
+  const length = arrays.reduce((accumulator, current) => accumulator + current.byteLength, 0);
+  let index = 0;
+  const targetArray = new Uint8Array(length);
+  for (const array of arrays) {
+    targetArray.set(array, index);
+    index += array.byteLength;
+  }
+  return targetArray;
+};
+
+// node_modules/@pushforge/builder/dist/lib/base64.js
+var base64UrlEncode = (input) => {
+  const text = typeof input === "string" ? input : stringFromArrayBuffer(input);
+  let base64;
+  if (typeof globalThis !== "undefined" && "btoa" in globalThis) {
+    base64 = globalThis.btoa(text);
+  } else {
+    base64 = Buffer.from(text, "binary").toString("base64");
+  }
+  return base64.replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+};
+var base64UrlDecodeString = (s) => {
+  if (!s)
+    throw new Error("Invalid input");
+  return s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - s.length % 4) % 4);
+};
+var base64UrlDecode = (input) => {
+  const base64 = base64UrlDecodeString(input);
+  if (typeof globalThis !== "undefined" && "atob" in globalThis) {
+    const binaryString = globalThis.atob(base64);
+    const bytes = new Uint8Array(binaryString.length);
+    for (let i = 0; i < binaryString.length; i++) {
+      bytes[i] = binaryString.charCodeAt(i);
+    }
+    return bytes.buffer;
+  }
+  return Buffer.from(base64, "base64").buffer;
+};
+
+// node_modules/@pushforge/builder/dist/lib/shared-secret.js
+var deriveSharedSecret = async (clientPublicKey, localPrivateKey) => {
+  const sharedSecretBytes = await crypto2.subtle.deriveBits({ name: "ECDH", public: clientPublicKey }, localPrivateKey, 256);
+  return crypto2.subtle.importKey("raw", sharedSecretBytes, { name: "HKDF" }, false, ["deriveBits", "deriveKey"]);
+};
+
+// node_modules/@pushforge/builder/dist/lib/payload.js
+var importClientKeys = async (keys) => {
+  const auth = base64UrlDecode(keys.auth);
+  if (auth.byteLength !== 16) {
+    throw new Error(`Incorrect auth length, expected 16 bytes but got ${auth.byteLength}`);
+  }
+  let decodedKey;
+  const base64Key = base64UrlDecodeString(keys.p256dh);
+  if (typeof globalThis !== "undefined" && "atob" in globalThis) {
+    const binaryStr = globalThis.atob(base64Key);
+    decodedKey = new Uint8Array(binaryStr.length);
+    for (let i = 0; i < binaryStr.length; i++) {
+      decodedKey[i] = binaryStr.charCodeAt(i);
+    }
+  } else {
+    decodedKey = new Uint8Array(Buffer.from(base64Key, "base64"));
+  }
+  if (decodedKey.byteLength !== 65) {
+    throw new Error(`Invalid p256dh key: expected 65 bytes but got ${decodedKey.byteLength} bytes`);
+  }
+  if (decodedKey[0] !== 4) {
+    throw new Error(`Invalid p256dh key: expected uncompressed point format (0x04 prefix) but got 0x${decodedKey[0].toString(16).padStart(2, "0")}`);
+  }
+  const p256 = await crypto2.subtle.importKey("jwk", {
+    kty: "EC",
+    crv: "P-256",
+    x: base64UrlEncode(decodedKey.slice(1, 33)),
+    y: base64UrlEncode(decodedKey.slice(33, 65)),
+    ext: true
+  }, { name: "ECDH", namedCurve: "P-256" }, true, []);
+  return { auth, p256 };
+};
+var derivePseudoRandomKey = async (auth, sharedSecret) => {
+  const pseudoRandomKeyBytes = await crypto2.subtle.deriveBits({
+    name: "HKDF",
+    hash: "SHA-256",
+    salt: auth,
+    // Adding Content-Encoding data info here is required by the Web Push API
+    info: new TextEncoder().encode("Content-Encoding: auth\0")
+  }, sharedSecret, 256);
+  return crypto2.subtle.importKey("raw", pseudoRandomKeyBytes, "HKDF", false, [
+    "deriveBits"
+  ]);
+};
+var createContext = async (clientPublicKey, localPublicKey) => {
+  const [clientKeyBytes, localKeyBytes] = await Promise.all([
+    crypto2.subtle.exportKey("raw", clientPublicKey),
+    crypto2.subtle.exportKey("raw", localPublicKey)
+  ]);
+  return concatTypedArrays([
+    new TextEncoder().encode("P-256\0"),
+    new Uint8Array([0, clientKeyBytes.byteLength]),
+    new Uint8Array(clientKeyBytes),
+    new Uint8Array([0, localKeyBytes.byteLength]),
+    new Uint8Array(localKeyBytes)
+  ]);
+};
+var deriveNonce = async (pseudoRandomKey, salt, context) => {
+  const nonceInfo = concatTypedArrays([
+    new TextEncoder().encode("Content-Encoding: nonce\0"),
+    context
+  ]);
+  return crypto2.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info: nonceInfo }, pseudoRandomKey, 12 * 8);
+};
+var deriveContentEncryptionKey = async (pseudoRandomKey, salt, context) => {
+  const info = concatTypedArrays([
+    new TextEncoder().encode("Content-Encoding: aesgcm\0"),
+    context
+  ]);
+  const bits = await crypto2.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, pseudoRandomKey, 16 * 8);
+  return crypto2.subtle.importKey("raw", bits, "AES-GCM", false, ["encrypt"]);
+};
+var MAX_PAYLOAD_SIZE = 4078;
+var PADDING_LENGTH_PREFIX_SIZE = 2;
+var padPayload = (payload) => {
+  const maxPayloadContentSize = MAX_PAYLOAD_SIZE - PADDING_LENGTH_PREFIX_SIZE;
+  if (payload.byteLength > maxPayloadContentSize) {
+    throw new Error(`Payload too large. Maximum size is ${maxPayloadContentSize} bytes, but received ${payload.byteLength} bytes`);
+  }
+  const availableSpace = MAX_PAYLOAD_SIZE - PADDING_LENGTH_PREFIX_SIZE - payload.byteLength;
+  const maxRandomPadding = Math.min(100, availableSpace);
+  const paddingSize = maxRandomPadding > 0 ? Math.floor(Math.random() * (maxRandomPadding + 1)) : 0;
+  const paddingArray = new ArrayBuffer(PADDING_LENGTH_PREFIX_SIZE + paddingSize);
+  new DataView(paddingArray).setUint16(0, paddingSize);
+  return concatTypedArrays([new Uint8Array(paddingArray), payload]);
+};
+var encryptPayload = async (localKeys, salt, payload, target) => {
+  const clientKeys = await importClientKeys(target.keys);
+  const sharedSecret = await deriveSharedSecret(clientKeys.p256, localKeys.privateKey);
+  const pseudoRandomKey = await derivePseudoRandomKey(clientKeys.auth, sharedSecret);
+  const context = await createContext(clientKeys.p256, localKeys.publicKey);
+  const nonce = await deriveNonce(pseudoRandomKey, salt, context);
+  const contentEncryptionKey = await deriveContentEncryptionKey(pseudoRandomKey, salt, context);
+  const encodedPayload = new TextEncoder().encode(payload);
+  const paddedPayload = padPayload(encodedPayload);
+  return crypto2.subtle.encrypt({ name: "AES-GCM", iv: nonce }, contentEncryptionKey, paddedPayload);
+};
+
+// node_modules/@pushforge/builder/dist/lib/jwt.js
+var createJwt = async (jwk, jwtData) => {
+  const jwtInfo = {
+    typ: "JWT",
+    // Type of the token
+    alg: "ES256"
+    // Algorithm used for signing
+  };
+  const base64JwtInfo = base64UrlEncode(JSON.stringify(jwtInfo));
+  const base64JwtData = base64UrlEncode(JSON.stringify(jwtData));
+  const unsignedToken = `${base64JwtInfo}.${base64JwtData}`;
+  const privateKey = await crypto2.subtle.importKey("jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, true, ["sign"]);
+  const signature = await crypto2.subtle.sign({ name: "ECDSA", hash: { name: "SHA-256" } }, privateKey, new TextEncoder().encode(unsignedToken)).then((token) => base64UrlEncode(token));
+  return `${base64JwtInfo}.${base64JwtData}.${signature}`;
+};
+
+// node_modules/@pushforge/builder/dist/lib/vapid.js
+var vapidHeaders = async (options, payloadLength, salt, localPublicKey) => {
+  const localPublicKeyBase64 = await crypto2.subtle.exportKey("raw", localPublicKey).then((bytes) => base64UrlEncode(bytes));
+  const serverPublicKey = getPublicKeyFromJwk(options.jwk);
+  const jwt = await createJwt(options.jwk, options.jwt);
+  const headerValues = {
+    Encryption: `salt=${base64UrlEncode(salt)}`,
+    "Crypto-Key": `dh=${localPublicKeyBase64}`,
+    "Content-Length": payloadLength.toString(),
+    "Content-Type": "application/octet-stream",
+    "Content-Encoding": "aesgcm",
+    Authorization: `vapid t=${jwt}, k=${serverPublicKey}`
+  };
+  let headers;
+  if (options.ttl !== void 0)
+    headerValues.TTL = options.ttl.toString();
+  if (options.topic !== void 0)
+    headerValues.Topic = options.topic;
+  if (options.urgency !== void 0)
+    headerValues.Urgency = options.urgency;
+  if (typeof Headers !== "undefined") {
+    headers = new Headers(headerValues);
+  } else {
+    headers = headerValues;
+  }
+  return headers;
+};
+
+// node_modules/@pushforge/builder/dist/lib/request.js
+var validatePrivateJWK = (jwk) => {
+  if (jwk.kty !== "EC") {
+    throw new Error(`Invalid JWK: 'kty' must be 'EC', received '${jwk.kty ?? "undefined"}'`);
+  }
+  if (jwk.crv !== "P-256") {
+    throw new Error(`Invalid JWK: 'crv' must be 'P-256', received '${jwk.crv ?? "undefined"}'`);
+  }
+  if (!jwk.x || typeof jwk.x !== "string") {
+    throw new Error("Invalid JWK: missing or invalid 'x' coordinate");
+  }
+  if (!jwk.y || typeof jwk.y !== "string") {
+    throw new Error("Invalid JWK: missing or invalid 'y' coordinate");
+  }
+  if (!jwk.d || typeof jwk.d !== "string") {
+    throw new Error("Invalid JWK: missing or invalid 'd' (private key)");
+  }
+};
+var validateEndpoint = (endpoint) => {
+  let url;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    throw new Error(`Invalid subscription endpoint: '${endpoint}' is not a valid URL`);
+  }
+  if (url.protocol !== "https:") {
+    throw new Error(`Invalid subscription endpoint: push endpoints must use HTTPS, received '${url.protocol}'`);
+  }
+};
+async function buildPushHTTPRequest({ privateJWK, message, subscription }) {
+  let jwk;
+  try {
+    jwk = typeof privateJWK === "string" ? JSON.parse(privateJWK) : privateJWK;
+  } catch {
+    throw new Error("Invalid privateJWK: failed to parse JSON string");
+  }
+  validatePrivateJWK(jwk);
+  validateEndpoint(subscription.endpoint);
+  const MAX_TTL = 24 * 60 * 60;
+  if (message.options?.ttl && message.options.ttl > MAX_TTL) {
+    throw new Error("TTL must be less than 24 hours");
+  }
+  const ttl = message.options?.ttl && message.options.ttl > 0 ? message.options.ttl : MAX_TTL;
+  const jwt = {
+    aud: new URL(subscription.endpoint).origin,
+    exp: Math.floor(Date.now() / 1e3) + ttl,
+    sub: message.adminContact
+  };
+  const options = {
+    jwk,
+    jwt,
+    payload: JSON.stringify(message.payload),
+    ttl,
+    ...message.options?.urgency && {
+      urgency: message.options.urgency
+    },
+    ...message.options?.topic && {
+      topic: message.options.topic
+    }
+  };
+  const salt = crypto2.getRandomValues(new Uint8Array(16));
+  const localKeys = await crypto2.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const body = await encryptPayload(localKeys, salt, options.payload, subscription);
+  const headers = await vapidHeaders(options, body.byteLength, salt, localKeys.publicKey);
+  return { endpoint: subscription.endpoint, body, headers };
+}
+
+// lib/livescores.ts
+var LIVESCORES_BASE = "https://prod-cdn-public-api.livescore.com/v1/api/app/date/soccer";
+function toUpstreamDate(date) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return null;
+  const [, y, m, d] = match;
+  const asDate = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
+  if (asDate.getUTCFullYear() !== Number(y) || asDate.getUTCMonth() !== Number(m) - 1 || asDate.getUTCDate() !== Number(d)) {
+    return null;
+  }
+  return `${y}${m}${d}`;
+}
+function toIsoDate(date) {
+  return date.toISOString().slice(0, 10);
+}
+function parseUpstreamStamp(stamp) {
+  if (stamp === void 0 || stamp === null) return null;
+  const raw = String(stamp).trim();
+  const match = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(raw);
+  if (!match) return null;
+  const [, y, mo, d, h, mi, s] = match.map(Number);
+  const date = new Date(Date.UTC(y, mo - 1, d, h, mi, s));
+  if (Number.isNaN(date.getTime())) return null;
+  if (date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) return null;
+  return date.toISOString();
+}
+var FINISHED_LABELS = /* @__PURE__ */ new Set(["FT", "AET", "AP", "Pen.", "After Pen.", "Awd.", "W.O."]);
+var OTHER_PREFIXES = ["Postp", "Canc", "Abn", "Susp", "Del", "Int", "Aban"];
+function classifyStatus(state, esid) {
+  const label2 = (state || "").trim();
+  if (!label2) return esid === 2 ? "live" : "scheduled";
+  if (FINISHED_LABELS.has(label2)) return "finished";
+  if (OTHER_PREFIXES.some((prefix) => label2.startsWith(prefix))) return "other";
+  if (label2 === "HT") return "live";
+  if (/^\d+(\+\d+)?'$/.test(label2)) return "live";
+  if (label2 === "NS") return "scheduled";
+  if (esid === 2) return "live";
+  if (esid === 6) return "finished";
+  return "other";
+}
+function parseMinute(state) {
+  const match = /^(\d+)(?:\+(\d+))?'$/.exec((state || "").trim());
+  if (!match) return null;
+  return Number(match[1]) + Number(match[2] || 0);
+}
+function normalizeColor(value) {
+  if (!value) return null;
+  const hex = value.trim().replace(/^#/, "");
+  return /^[0-9a-fA-F]{6}$/.test(hex) ? `#${hex.toLowerCase()}` : null;
+}
+function toShortName(team, fallback) {
+  const abr = (team?.Abr || "").trim();
+  if (abr) return abr.slice(0, 4).toUpperCase();
+  const initials = fallback.split(/\s+/).filter(Boolean).map((word) => word[0]).join("").slice(0, 3);
+  return initials.toUpperCase() || "?";
+}
+function normalizeLogoPath(value) {
+  if (!value) return null;
+  const trimmed = value.trim().replace(/^\/+/, "");
+  if (!/^[a-z0-9][a-z0-9/_-]*\.png$/i.test(trimmed)) return null;
+  if (trimmed.includes("..") || trimmed.includes("//")) return null;
+  return trimmed.split("/").length <= 3 ? trimmed : null;
+}
+function normalizeBadgeName(value) {
+  if (!value) return null;
+  const trimmed = value.trim().replace(/^\/+/, "");
+  if (!/^[a-z0-9][a-z0-9 ._'-]*\.(png|jpe?g)$/i.test(trimmed)) return null;
+  if (trimmed.includes("..") || trimmed.includes("/") || trimmed.includes("\\")) return null;
+  return trimmed;
+}
+function toScore(value, status) {
+  if (value === void 0 || value === null || value === "") return null;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return null;
+  if (status === "scheduled" || status === "other") return null;
+  return parsed;
+}
+function normalizeLiveScores(raw, date) {
+  const day = raw || {};
+  const leagues = [];
+  const matches = [];
+  const seenLeagues = /* @__PURE__ */ new Set();
+  (day.Stages || []).forEach((stage, index) => {
+    const events = stage.Events || [];
+    if (events.length === 0) return;
+    const leagueId = String(stage.Sid || stage.CompN || stage.Snm || `stage-${index}`);
+    if (!seenLeagues.has(leagueId)) {
+      seenLeagues.add(leagueId);
+      leagues.push({
+        id: leagueId,
+        name: (stage.Snm || stage.CompN || "Competition").trim(),
+        country: (stage.Cnm || stage.CompST || "").trim(),
+        order: leagues.length,
+        badgeUrl: normalizeBadgeName(stage.badgeUrl)
+      });
+    }
+    events.forEach((event) => {
+      const homeTeam = event.T1?.[0];
+      const awayTeam = event.T2?.[0];
+      const homeName = (homeTeam?.Nm || "").trim();
+      const awayName = (awayTeam?.Nm || "").trim();
+      if (!homeName || !awayName) return;
+      const status = classifyStatus(event.Eps, event.Esid);
+      const matchId = String(event.Eid || `${leagueId}-${homeName}-${awayName}`);
+      matches.push({
+        id: matchId,
+        leagueId,
+        status,
+        statusLabel: (event.Eps || "").trim(),
+        minute: parseMinute(event.Eps),
+        kickoff: parseUpstreamStamp(event.Esd),
+        home: {
+          name: homeName,
+          short: toShortName(homeTeam, homeName),
+          color: normalizeColor(homeTeam?.Fc),
+          logo: normalizeLogoPath(homeTeam?.Img),
+          score: toScore(event.Tr1, status)
+        },
+        away: {
+          name: awayName,
+          short: toShortName(awayTeam, awayName),
+          color: normalizeColor(awayTeam?.Fc),
+          logo: normalizeLogoPath(awayTeam?.Img),
+          score: toScore(event.Tr2, status)
+        }
+      });
+    });
+  });
+  const statusRank = { live: 0, finished: 1, scheduled: 2, other: 3 };
+  matches.sort((a, b) => {
+    if (a.status !== b.status) return statusRank[a.status] - statusRank[b.status];
+    const at = a.kickoff ? Date.parse(a.kickoff) : Number.MAX_SAFE_INTEGER;
+    const bt = b.kickoff ? Date.parse(b.kickoff) : Number.MAX_SAFE_INTEGER;
+    if (at !== bt) return at - bt;
+    return a.home.name.localeCompare(b.home.name);
+  });
+  return {
+    ok: true,
+    date,
+    updatedAt: typeof day.Ts === "number" ? day.Ts * 1e3 : Date.now(),
+    leagues,
+    matches
+  };
+}
+
+// workers/mix555/src/push.ts
+var SCHEMA_STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS push_subscriptions (
+     id TEXT PRIMARY KEY,
+     endpoint TEXT NOT NULL,
+     p256dh TEXT NOT NULL,
+     auth TEXT NOT NULL,
+     uid TEXT NOT NULL DEFAULT '',
+     enabled INTEGER NOT NULL DEFAULT 1,
+     kickoff INTEGER NOT NULL DEFAULT 1,
+     score INTEGER NOT NULL DEFAULT 1,
+     finished INTEGER NOT NULL DEFAULT 1,
+     odds INTEGER NOT NULL DEFAULT 0,
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_push_subs_uid ON push_subscriptions(uid)`,
+  `CREATE TABLE IF NOT EXISTS push_watches (
+     subscription_id TEXT NOT NULL,
+     watch_key TEXT NOT NULL,
+     home TEXT NOT NULL DEFAULT '',
+     away TEXT NOT NULL DEFAULT '',
+     league TEXT NOT NULL DEFAULT '',
+     start_time TEXT NOT NULL DEFAULT '',
+     last_status TEXT NOT NULL DEFAULT '',
+     last_home INTEGER,
+     last_away INTEGER,
+     last_min INTEGER,
+     updated_at INTEGER NOT NULL,
+     PRIMARY KEY (subscription_id, watch_key)
+   )`,
+  `CREATE TABLE IF NOT EXISTS push_sent (
+     id TEXT PRIMARY KEY,
+     at_ms INTEGER NOT NULL
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_push_sent_at ON push_sent(at_ms)`
+];
+var schemaReady = false;
+var BASE_SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS mix555_slates (
+     collection_id INTEGER PRIMARY KEY,
+     slate_date TEXT NOT NULL DEFAULT '',
+     first_seen_at INTEGER NOT NULL,
+     last_seen_at INTEGER NOT NULL,
+     match_count INTEGER NOT NULL DEFAULT 0,
+     last_payload_json TEXT NOT NULL DEFAULT '[]'
+   )`,
+  `CREATE TABLE IF NOT EXISTS mix555_matches (
+     collection_id INTEGER NOT NULL,
+     mix555_id INTEGER NOT NULL,
+     home_team TEXT NOT NULL DEFAULT '',
+     away_team TEXT NOT NULL DEFAULT '',
+     league TEXT NOT NULL DEFAULT '',
+     start_time TEXT NOT NULL DEFAULT '',
+     opening_body TEXT NOT NULL DEFAULT '',
+     opening_goal TEXT NOT NULL DEFAULT '',
+     opening_home_upper INTEGER NOT NULL DEFAULT 1,
+     opening_at INTEGER NOT NULL,
+     last_body TEXT NOT NULL DEFAULT '',
+     last_goal TEXT NOT NULL DEFAULT '',
+     last_home_upper INTEGER NOT NULL DEFAULT 1,
+     last_updated_at INTEGER NOT NULL,
+     change_count INTEGER NOT NULL DEFAULT 0,
+     raw_json TEXT NOT NULL DEFAULT '{}',
+     PRIMARY KEY (collection_id, mix555_id)
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_mix555_matches_collection
+     ON mix555_matches (collection_id, start_time)`,
+  `CREATE TABLE IF NOT EXISTS mix555_changes (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     collection_id INTEGER NOT NULL,
+     mix555_id INTEGER NOT NULL,
+     at_ms INTEGER NOT NULL,
+     kind TEXT NOT NULL CHECK (kind IN ('body', 'goal', 'side')),
+     from_val TEXT NOT NULL DEFAULT '',
+     to_val TEXT NOT NULL DEFAULT ''
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_mix555_changes_lookup
+     ON mix555_changes (collection_id, mix555_id, at_ms DESC, id DESC)`,
+  `CREATE TABLE IF NOT EXISTS mix555_meta (
+     key TEXT PRIMARY KEY,
+     value TEXT NOT NULL
+   )`
+];
+var baseSchemaReady = false;
+async function ensureBaseSchema(env) {
+  if (!baseSchemaReady) {
+    for (const statement of BASE_SCHEMA) {
+      await env.DB.prepare(statement).run();
+    }
+    baseSchemaReady = true;
+  }
+  await ensurePushSchema(env);
+}
+async function ensurePushSchema(env) {
+  if (schemaReady) return;
+  for (const statement of SCHEMA_STATEMENTS) {
+    await env.DB.prepare(statement).run();
+  }
+  schemaReady = true;
+}
+function b64url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function publicKeyFromJwk(jwk) {
+  const x = jwk.x ?? "";
+  const y = jwk.y ?? "";
+  const decode = (value) => {
+    const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+    const binary = atob(padded);
+    const out = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+    return out;
+  };
+  const point = new Uint8Array(65);
+  point[0] = 4;
+  point.set(decode(x), 1);
+  point.set(decode(y), 33);
+  return b64url(point);
+}
+async function readMeta(env, key) {
+  const row = await env.DB.prepare("SELECT value FROM mix555_meta WHERE key = ?").bind(key).first();
+  return row ? row.value : null;
+}
+async function getVapidKeys(env) {
+  const [pub, priv] = await Promise.all([
+    readMeta(env, "vapid_public_key"),
+    readMeta(env, "vapid_private_jwk")
+  ]);
+  if (pub && priv) {
+    try {
+      return { publicKey: pub, privateJwk: JSON.parse(priv) };
+    } catch {
+    }
+  }
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+    "sign",
+    "verify"
+  ]);
+  const privateJwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
+  const publicJwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  const publicKey = publicKeyFromJwk(publicJwk);
+  await env.DB.batch([
+    env.DB.prepare(
+      "INSERT INTO mix555_meta (key, value) VALUES ('vapid_public_key', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+    ).bind(publicKey),
+    env.DB.prepare(
+      "INSERT INTO mix555_meta (key, value) VALUES ('vapid_private_jwk', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+    ).bind(JSON.stringify(privateJwk))
+  ]);
+  return { publicKey, privateJwk };
+}
+async function pushIdFor(endpoint) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(endpoint));
+  const bytes = new Uint8Array(digest);
+  let hex = "";
+  for (const byte of bytes) hex += byte.toString(16).padStart(2, "0");
+  return hex.slice(0, 40);
+}
+async function savePushSubscription(env, input) {
+  const now = Date.now();
+  const id = await pushIdFor(input.endpoint);
+  const kinds = input.kinds ?? {};
+  await env.DB.prepare(
+    `INSERT INTO push_subscriptions
+       (id, endpoint, p256dh, auth, uid, enabled, kickoff, score, finished, odds, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       p256dh = excluded.p256dh,
+       auth = excluded.auth,
+       uid = excluded.uid,
+       enabled = 1,
+       kickoff = excluded.kickoff,
+       score = excluded.score,
+       finished = excluded.finished,
+       odds = excluded.odds,
+       updated_at = excluded.updated_at`
+  ).bind(
+    id,
+    input.endpoint,
+    input.p256dh,
+    input.auth,
+    input.uid,
+    kinds.kickoff === false ? 0 : 1,
+    kinds.score === false ? 0 : 1,
+    kinds.finished === false ? 0 : 1,
+    kinds.odds ? 1 : 0,
+    now,
+    now
+  ).run();
+  const seen = /* @__PURE__ */ new Set();
+  const statements = [
+    env.DB.prepare("DELETE FROM push_watches WHERE subscription_id = ?").bind(id)
+  ];
+  for (const watch of input.watches) {
+    const key = String(watch?.key ?? "").trim();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO push_watches
+           (subscription_id, watch_key, home, away, league, start_time,
+            last_status, last_home, last_away, last_min, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, '', NULL, NULL, NULL, ?)
+         ON CONFLICT(subscription_id, watch_key) DO NOTHING`
+      ).bind(
+        id,
+        key,
+        String(watch.home ?? ""),
+        String(watch.away ?? ""),
+        String(watch.league ?? ""),
+        String(watch.start ?? ""),
+        now
+      )
+    );
+  }
+  for (let i = 0; i < statements.length; i += 80) {
+    await env.DB.batch(statements.slice(i, i + 80));
+  }
+  return { subscriptionId: id, watches: seen.size };
+}
+async function sendPush(env, subscription, message) {
+  const { privateJwk } = await getVapidKeys(env);
+  const subject = String(env.VAPID_SUBJECT ?? "mailto:push@odds-mm.workers.dev").trim();
+  try {
+    const request = await buildPushHTTPRequest({
+      privateJWK: privateJwk,
+      subscription,
+      message: {
+        payload: { ...message },
+        adminContact: subject,
+        options: { ttl: 600, urgency: "high", topic: message.tag || void 0 }
+      }
+    });
+    const response = await fetch(request.endpoint, {
+      method: "POST",
+      headers: request.headers,
+      body: request.body
+    });
+    return {
+      ok: response.ok,
+      gone: response.status === 404 || response.status === 410,
+      status: response.status
+    };
+  } catch {
+    return { ok: false, gone: false, status: 0 };
+  }
+}
+function label(status, minute) {
+  if (status === "live") return minute ? `${minute}'` : "Live";
+  if (status === "finished") return "FT";
+  if (status === "scheduled") return "NS";
+  return status || "";
+}
+function scoreText(match) {
+  const h = match.home.score ?? 0;
+  const a = match.away.score ?? 0;
+  return `${h} - ${a}`;
+}
+async function evaluateAndSend(env, nowMs = Date.now(), opts = {}) {
+  await ensurePushSchema(env);
+  const subsRes = await env.DB.prepare(
+    `SELECT id, endpoint, p256dh, auth, uid, enabled, kickoff, score, finished, odds
+     FROM push_subscriptions WHERE enabled = 1`
+  ).all();
+  const subs = subsRes.results ?? [];
+  if (subs.length === 0) return { sent: 0, pruned: 0, watched: 0 };
+  const dates = opts.days ?? [-1, 0, 1].map((delta) => toIsoDate(new Date(nowMs + delta * 864e5)));
+  const byFixture = /* @__PURE__ */ new Map();
+  await Promise.all(
+    dates.map(async (date) => {
+      const upstream = toUpstreamDate(date);
+      if (!upstream) return;
+      try {
+        const response = await fetch(`${LIVESCORES_BASE}/${upstream}/0`, {
+          cache: "no-store",
+          headers: { accept: "application/json", "user-agent": "mix555-odds-api/1.0" }
+        });
+        if (!response.ok) return;
+        const raw = await response.json();
+        const payload = normalizeLiveScores(raw, date);
+        for (const match of payload.matches) byFixture.set(match.id, match);
+      } catch {
+      }
+    })
+  );
+  if (byFixture.size === 0) return { sent: 0, pruned: 0, watched: 0 };
+  const watchRes = await env.DB.prepare(
+    `SELECT subscription_id, watch_key, home, away, league, start_time,
+            last_status, last_home, last_away, last_min
+     FROM push_watches`
+  ).all();
+  const watches = watchRes.results ?? [];
+  if (watches.length === 0) return { sent: 0, pruned: 0, watched: 0 };
+  const subById = new Map(subs.map((sub) => [sub.id, sub]));
+  const updates = [];
+  const pushes = [];
+  for (const watch of watches) {
+    const sub = subById.get(watch.subscription_id);
+    if (!sub) continue;
+    const match = byFixture.get(watch.watch_key);
+    if (!match) continue;
+    const status = String(match.status || "").toLowerCase();
+    const home = typeof match.home.score === "number" ? match.home.score : null;
+    const away = typeof match.away.score === "number" ? match.away.score : null;
+    const minute = typeof match.minute === "number" ? match.minute : null;
+    const seeded = Boolean(watch.last_status);
+    const prevStatus = watch.last_status;
+    const prevHome = watch.last_home;
+    const prevAway = watch.last_away;
+    const homeTeam = watch.home || match.home.name;
+    const awayTeam = watch.away || match.away.name;
+    const title = `${homeTeam} vs ${awayTeam}`;
+    const league = watch.league || "";
+    if (seeded) {
+      if (prevStatus !== "live" && prevStatus !== "finished" && status === "live" && sub.kickoff) {
+        pushes.push({
+          sub,
+          message: {
+            title: `\u26BD \u1005\u1010\u1004\u103A\u1015\u103C\u102E\u1038 \u2014 ${title}`,
+            body: [league, `${label(status, minute)} \xB7 ${scoreText(match)}`].filter(Boolean).join(" \xB7 "),
+            tag: `ko-${watch.watch_key}`
+          }
+        });
+      }
+      if (sub.score && status !== "scheduled" && home !== null && away !== null && (prevHome !== null && prevAway !== null && (home !== prevHome || away !== prevAway) || prevHome === null && prevAway === null && prevStatus === "live" && (home > 0 || away > 0))) {
+        const fromText = `${prevHome ?? 0} - ${prevAway ?? 0}`;
+        pushes.push({
+          sub,
+          message: {
+            title: `\u{1F945} \u1002\u102D\u102F\u1038 \u2014 ${title}`,
+            body: [league, `${fromText} \u2192 ${scoreText(match)}`, label(status, minute)].filter(Boolean).join(" \xB7 "),
+            tag: `sc-${watch.watch_key}`
+          }
+        });
+      }
+      if (prevStatus !== "finished" && status === "finished" && sub.finished) {
+        pushes.push({
+          sub,
+          message: {
+            title: `\u{1F3C1} \u1015\u103C\u102E\u1038\u1006\u102F\u1036\u1038 \u2014 ${title}`,
+            body: [league, scoreText(match)].filter(Boolean).join(" \xB7 "),
+            tag: `ft-${watch.watch_key}`
+          }
+        });
+      }
+    }
+    updates.push(
+      env.DB.prepare(
+        `UPDATE push_watches
+         SET last_status = ?, last_home = ?, last_away = ?, last_min = ?, updated_at = ?
+         WHERE subscription_id = ? AND watch_key = ?`
+      ).bind(status, home, away, minute, nowMs, watch.subscription_id, watch.watch_key)
+    );
+  }
+  for (let i = 0; i < updates.length; i += 80) {
+    await env.DB.batch(updates.slice(i, i + 80));
+  }
+  let sent = 0;
+  const gone = [];
+  for (const { sub, message } of pushes.slice(0, 20)) {
+    const result = await sendPush(
+      env,
+      { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+      message
+    );
+    if (result.ok) sent += 1;
+    if (result.gone) gone.push(sub.id);
+  }
+  let pruned = 0;
+  if (gone.length > 0) {
+    await env.DB.batch(
+      gone.map((id) => env.DB.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(id))
+    );
+    pruned = gone.length;
+  }
+  return { sent, pruned, watched: watches.length };
+}
+
 // workers/mix555/src/index.ts
 function constantTimeEqual(a, b) {
   const enc = new TextEncoder();
@@ -511,9 +1352,22 @@ var index_default = {
       return;
     }
     ctx.waitUntil(
-      collectOnce(env).catch((err) => {
-        console.error("collectOnce failed:", err instanceof Error ? err.message : String(err));
-      })
+      (async () => {
+        try {
+          await ensureBaseSchema(env);
+          await collectOnce(env);
+        } catch (err) {
+          console.error("collectOnce failed:", err instanceof Error ? err.message : String(err));
+        }
+        try {
+          const push = await evaluateAndSend(env, Date.now());
+          if (push.sent || push.pruned) {
+            console.log("push:", JSON.stringify(push));
+          }
+        } catch (err) {
+          console.error("push failed:", err instanceof Error ? err.message : String(err));
+        }
+      })()
     );
   },
   async fetch(request, env) {
@@ -588,6 +1442,67 @@ var index_default = {
         }
         const result = await collectOnce(env);
         return jsonResponse(result, result.ok ? 200 : 502, request, env);
+      }
+      if (request.method === "GET" && path === "/api/push/config") {
+        await ensureBaseSchema(env);
+        const keys = await getVapidKeys(env);
+        return jsonResponse({ ok: true, publicKey: keys.publicKey }, 200, request, env, 300);
+      }
+      if (request.method === "POST" && path === "/api/push/sync") {
+        await ensureBaseSchema(env);
+        const body = await request.json().catch(() => null);
+        const sub = body?.subscription;
+        if (!sub?.endpoint || !sub.keys?.p256dh || !sub.keys?.auth) {
+          return jsonResponse({ ok: false, error: "subscription is required" }, 400, request, env);
+        }
+        const saved = await savePushSubscription(env, {
+          endpoint: sub.endpoint,
+          p256dh: sub.keys.p256dh,
+          auth: sub.keys.auth,
+          uid: String(body?.uid ?? ""),
+          kinds: body?.kinds,
+          watches: Array.isArray(body?.watches) ? body.watches : []
+        });
+        return jsonResponse({ ok: true, ...saved }, 200, request, env);
+      }
+      if (request.method === "POST" && path === "/api/push/unsubscribe") {
+        await ensureBaseSchema(env);
+        const body = await request.json().catch(() => null);
+        const endpointUrl = String(body?.endpoint ?? "").trim();
+        if (!endpointUrl) {
+          return jsonResponse({ ok: false, error: "endpoint is required" }, 400, request, env);
+        }
+        const id = await pushIdFor(endpointUrl);
+        await env.DB.batch([
+          env.DB.prepare("DELETE FROM push_watches WHERE subscription_id = ?").bind(id),
+          env.DB.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(id)
+        ]);
+        return jsonResponse({ ok: true, removed: 1 }, 200, request, env);
+      }
+      if (request.method === "POST" && path === "/api/push/test") {
+        await ensureBaseSchema(env);
+        const body = await request.json().catch(() => null);
+        const endpointUrl = String(body?.endpoint ?? "").trim();
+        if (!endpointUrl) {
+          return jsonResponse({ ok: false, error: "endpoint is required" }, 400, request, env);
+        }
+        const id = await pushIdFor(endpointUrl);
+        const row = await env.DB.prepare(
+          "SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE id = ?"
+        ).bind(id).first();
+        if (!row) {
+          return jsonResponse({ ok: false, error: "subscription not found" }, 404, request, env);
+        }
+        const result = await sendPush(
+          env,
+          { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
+          {
+            title: "\u{1F514} \u1005\u1019\u103A\u1038\u101E\u1015\u103A\u1019\u103E\u102F \u2014 Test push",
+            body: "\u1016\u102F\u1014\u103A\u1038\u1015\u102D\u1010\u103A\u1011\u102C\u1038\u1001\u103B\u102D\u1014\u103A\u1010\u1031\u102C\u1004\u103A alert \u1010\u1000\u103A\u1015\u102B\u1019\u101A\u103A\u104B",
+            tag: "test"
+          }
+        );
+        return jsonResponse({ ok: result.ok, status: result.status }, result.ok ? 200 : 502, request, env);
       }
       return jsonResponse({ ok: false, error: "Not found" }, 404, request, env);
     } catch (err) {

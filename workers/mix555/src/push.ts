@@ -1,0 +1,649 @@
+/**
+ * Closed-app alerts: Web Push from inside the collector Worker.
+ *
+ * The browser cannot raise a notification once its tab is gone, so this file
+ * gives the existing 1-minute cron a second job: after it has collected fresh
+ * data it compares the day's live fixtures against what each subscribed device
+ * last saw and pushes only what actually changed.
+ *
+ * Everything the sender needs lives in D1 next to the odds tables:
+ * - `push_subscriptions` one row per device (endpoint + encryption keys).
+ * - `push_watches` which fixtures that device follows.
+ * - `push_sent` a short-lived dedupe ledger so a retried cron never buzzes twice.
+ * - `mix555_meta` keeps the VAPID key pair, generated on first use.
+ *
+ * The VAPID key never leaves D1 and no dashboard secret is required: the
+ * Worker can create the pair with Web Crypto, which is exactly what a push
+ * service expects.
+ */
+import { buildPushHTTPRequest } from "@pushforge/builder";
+import {
+  LIVESCORES_BASE,
+  normalizeLiveScores,
+  toIsoDate,
+  toUpstreamDate,
+  type LiveMatch,
+  type LiveScoresPayload,
+} from "../../../lib/livescores.ts";
+
+/** The subset of the D1 binding this module needs. */
+export interface PushDatabase {
+  prepare(query: string): {
+    bind(...values: unknown[]): {
+      all<T = Record<string, unknown>>(): Promise<{ results: T[]; success: boolean }>;
+      first<T = Record<string, unknown>>(): Promise<T | null>;
+      run(): Promise<unknown>;
+    };
+    all<T = Record<string, unknown>>(): Promise<{ results: T[]; success: boolean }>;
+    first<T = Record<string, unknown>>(): Promise<T | null>;
+    run(): Promise<unknown>;
+  };
+  batch(statements: unknown[]): Promise<unknown>;
+}
+
+export interface PushEnv {
+  DB: PushDatabase;
+  /** Human contact for the push service, e.g. a mailto: address. */
+  VAPID_SUBJECT?: string;
+}
+
+export interface PushWatchRow {
+  subscription_id: string;
+  watch_key: string;
+  home: string;
+  away: string;
+  league: string;
+  start_time: string;
+  last_status: string;
+  last_home: number | null;
+  last_away: number | null;
+  last_min: number | null;
+}
+
+export interface PushSubscriptionRow {
+  id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  uid: string;
+  enabled: number;
+  kickoff: number;
+  score: number;
+  finished: number;
+  odds: number;
+}
+
+const SCHEMA_STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS push_subscriptions (
+     id TEXT PRIMARY KEY,
+     endpoint TEXT NOT NULL,
+     p256dh TEXT NOT NULL,
+     auth TEXT NOT NULL,
+     uid TEXT NOT NULL DEFAULT '',
+     enabled INTEGER NOT NULL DEFAULT 1,
+     kickoff INTEGER NOT NULL DEFAULT 1,
+     score INTEGER NOT NULL DEFAULT 1,
+     finished INTEGER NOT NULL DEFAULT 1,
+     odds INTEGER NOT NULL DEFAULT 0,
+     created_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_push_subs_uid ON push_subscriptions(uid)`,
+  `CREATE TABLE IF NOT EXISTS push_watches (
+     subscription_id TEXT NOT NULL,
+     watch_key TEXT NOT NULL,
+     home TEXT NOT NULL DEFAULT '',
+     away TEXT NOT NULL DEFAULT '',
+     league TEXT NOT NULL DEFAULT '',
+     start_time TEXT NOT NULL DEFAULT '',
+     last_status TEXT NOT NULL DEFAULT '',
+     last_home INTEGER,
+     last_away INTEGER,
+     last_min INTEGER,
+     updated_at INTEGER NOT NULL,
+     PRIMARY KEY (subscription_id, watch_key)
+   )`,
+  `CREATE TABLE IF NOT EXISTS push_sent (
+     id TEXT PRIMARY KEY,
+     at_ms INTEGER NOT NULL
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_push_sent_at ON push_sent(at_ms)`,
+];
+
+let schemaReady = false;
+
+/**
+ * Creates the push tables once per isolate.
+ *
+ * The D1 token used during development could only read, so the tables cannot
+ * be created from a laptop. Doing it here means a deploy is the only step a
+ * person has to perform: the first request or cron tick builds its own storage.
+ */
+
+/**
+ * The four odds tables, mirroring `schema.sql`.
+ *
+ * A deploy alone cannot create them — the person pasting the bundle has no
+ * terminal — so the Worker builds them on its first request or cron tick. They
+ * are byte-identical to the checked-in schema, so a database created either way
+ * stays compatible.
+ */
+const BASE_SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS mix555_slates (
+     collection_id INTEGER PRIMARY KEY,
+     slate_date TEXT NOT NULL DEFAULT '',
+     first_seen_at INTEGER NOT NULL,
+     last_seen_at INTEGER NOT NULL,
+     match_count INTEGER NOT NULL DEFAULT 0,
+     last_payload_json TEXT NOT NULL DEFAULT '[]'
+   )`,
+  `CREATE TABLE IF NOT EXISTS mix555_matches (
+     collection_id INTEGER NOT NULL,
+     mix555_id INTEGER NOT NULL,
+     home_team TEXT NOT NULL DEFAULT '',
+     away_team TEXT NOT NULL DEFAULT '',
+     league TEXT NOT NULL DEFAULT '',
+     start_time TEXT NOT NULL DEFAULT '',
+     opening_body TEXT NOT NULL DEFAULT '',
+     opening_goal TEXT NOT NULL DEFAULT '',
+     opening_home_upper INTEGER NOT NULL DEFAULT 1,
+     opening_at INTEGER NOT NULL,
+     last_body TEXT NOT NULL DEFAULT '',
+     last_goal TEXT NOT NULL DEFAULT '',
+     last_home_upper INTEGER NOT NULL DEFAULT 1,
+     last_updated_at INTEGER NOT NULL,
+     change_count INTEGER NOT NULL DEFAULT 0,
+     raw_json TEXT NOT NULL DEFAULT '{}',
+     PRIMARY KEY (collection_id, mix555_id)
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_mix555_matches_collection
+     ON mix555_matches (collection_id, start_time)`,
+  `CREATE TABLE IF NOT EXISTS mix555_changes (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     collection_id INTEGER NOT NULL,
+     mix555_id INTEGER NOT NULL,
+     at_ms INTEGER NOT NULL,
+     kind TEXT NOT NULL CHECK (kind IN ('body', 'goal', 'side')),
+     from_val TEXT NOT NULL DEFAULT '',
+     to_val TEXT NOT NULL DEFAULT ''
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_mix555_changes_lookup
+     ON mix555_changes (collection_id, mix555_id, at_ms DESC, id DESC)`,
+  `CREATE TABLE IF NOT EXISTS mix555_meta (
+     key TEXT PRIMARY KEY,
+     value TEXT NOT NULL
+   )`,
+];
+
+let baseSchemaReady = false;
+
+/**
+ * Creates the odds tables plus the push tables, once per isolate.
+ *
+ * Every write path starts here, so a fresh database fills itself in without a
+ * separate SQL step. `IF NOT EXISTS` makes the repeated calls free.
+ */
+export async function ensureBaseSchema(env: PushEnv): Promise<void> {
+  if (!baseSchemaReady) {
+    for (const statement of BASE_SCHEMA) {
+      await env.DB.prepare(statement).run();
+    }
+    baseSchemaReady = true;
+  }
+  await ensurePushSchema(env);
+}
+
+export async function ensurePushSchema(env: PushEnv): Promise<void> {
+  if (schemaReady) return;
+  for (const statement of SCHEMA_STATEMENTS) {
+    await env.DB.prepare(statement).run();
+  }
+  schemaReady = true;
+}
+
+/* ------------------------------------------------------------------ */
+/* VAPID                                                              */
+/* ------------------------------------------------------------------ */
+
+export interface VapidKeys {
+  /** `base64url` uncompressed P-256 point, handed to the browser. */
+  publicKey: string;
+  /** Private JWK, kept in D1 and never returned to a client. */
+  privateJwk: JsonWebKey;
+}
+
+function b64url(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function publicKeyFromJwk(jwk: JsonWebKey): string {
+  const x = jwk.x ?? "";
+  const y = jwk.y ?? "";
+  const decode = (value: string): Uint8Array => {
+    const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+    const binary = atob(padded);
+    const out = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+    return out;
+  };
+  const point = new Uint8Array(65);
+  point[0] = 4;
+  point.set(decode(x), 1);
+  point.set(decode(y), 33);
+  return b64url(point);
+}
+
+async function readMeta(env: PushEnv, key: string): Promise<string | null> {
+  const row = await env.DB.prepare("SELECT value FROM mix555_meta WHERE key = ?")
+    .bind(key)
+    .first<{ value: string }>();
+  return row ? row.value : null;
+}
+
+async function writeMeta(env: PushEnv, key: string, value: string): Promise<void> {
+  await env.DB.prepare(
+    "INSERT INTO mix555_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+  )
+    .bind(key, value)
+    .run();
+}
+
+/**
+ * Reads the VAPID pair, creating it the first time.
+ *
+ * Generating instead of asking for a secret keeps the deploy to one paste. The
+ * pair is stable afterwards because it is stored, so existing subscriptions
+ * keep working across deploys.
+ */
+export async function getVapidKeys(env: PushEnv): Promise<VapidKeys> {
+  const [pub, priv] = await Promise.all([
+    readMeta(env, "vapid_public_key"),
+    readMeta(env, "vapid_private_jwk"),
+  ]);
+  if (pub && priv) {
+    try {
+      return { publicKey: pub, privateJwk: JSON.parse(priv) as JsonWebKey };
+    } catch {
+      /* A corrupt row is regenerated below rather than wedging every send. */
+    }
+  }
+
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+    "sign",
+    "verify",
+  ]);
+  const privateJwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
+  const publicJwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  const publicKey = publicKeyFromJwk(publicJwk);
+  await env.DB.batch([
+    env.DB.prepare(
+      "INSERT INTO mix555_meta (key, value) VALUES ('vapid_public_key', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+    ).bind(publicKey),
+    env.DB.prepare(
+      "INSERT INTO mix555_meta (key, value) VALUES ('vapid_private_jwk', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+    ).bind(JSON.stringify(privateJwk)),
+  ]);
+  return { publicKey, privateJwk };
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Subscription registration                                          */
+/* ------------------------------------------------------------------ */
+
+export interface PushSyncWatch {
+  key: string;
+  home?: string;
+  away?: string;
+  league?: string;
+  start?: string;
+}
+
+export interface PushSyncBody {
+  subscription?: { endpoint: string; keys?: { p256dh?: string; auth?: string } } | null;
+  watches?: PushSyncWatch[];
+  kinds?: { kickoff?: boolean; score?: boolean; finished?: boolean; odds?: boolean };
+  uid?: string;
+}
+
+/**
+ * A stable row id for an endpoint.
+ *
+ * The endpoint itself is a long URL and makes a poor primary key, so it is
+ * hashed. The hash only needs to be stable within this Worker, which SHA-256
+ * gives us without a dependency.
+ */
+export async function pushIdFor(endpoint: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(endpoint));
+  const bytes = new Uint8Array(digest);
+  let hex = "";
+  for (const byte of bytes) hex += byte.toString(16).padStart(2, "0");
+  return hex.slice(0, 40);
+}
+
+export interface PushSaveResult {
+  subscriptionId: string;
+  watches: number;
+}
+
+/**
+ * Upserts one device and replaces its watch list.
+ *
+ * Replacing rather than merging is deliberate: the client always sends the full
+ * set of fixtures its scan currently shows, so a fixture that dropped out of
+ * the list must stop alerting too.
+ */
+export async function savePushSubscription(
+  env: PushEnv,
+  input: {
+    endpoint: string;
+    p256dh: string;
+    auth: string;
+    uid: string;
+    kinds?: { kickoff?: boolean; score?: boolean; finished?: boolean; odds?: boolean };
+    watches: PushSyncWatch[];
+  }
+): Promise<PushSaveResult> {
+  const now = Date.now();
+  const id = await pushIdFor(input.endpoint);
+  const kinds = input.kinds ?? {};
+
+  await env.DB.prepare(
+    `INSERT INTO push_subscriptions
+       (id, endpoint, p256dh, auth, uid, enabled, kickoff, score, finished, odds, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       p256dh = excluded.p256dh,
+       auth = excluded.auth,
+       uid = excluded.uid,
+       enabled = 1,
+       kickoff = excluded.kickoff,
+       score = excluded.score,
+       finished = excluded.finished,
+       odds = excluded.odds,
+       updated_at = excluded.updated_at`
+  )
+    .bind(
+      id,
+      input.endpoint,
+      input.p256dh,
+      input.auth,
+      input.uid,
+      kinds.kickoff === false ? 0 : 1,
+      kinds.score === false ? 0 : 1,
+      kinds.finished === false ? 0 : 1,
+      kinds.odds ? 1 : 0,
+      now,
+      now
+    )
+    .run();
+
+  const seen = new Set<string>();
+  const statements: unknown[] = [
+    env.DB.prepare("DELETE FROM push_watches WHERE subscription_id = ?").bind(id),
+  ];
+  for (const watch of input.watches) {
+    const key = String(watch?.key ?? "").trim();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    statements.push(
+      env.DB.prepare(
+        `INSERT INTO push_watches
+           (subscription_id, watch_key, home, away, league, start_time,
+            last_status, last_home, last_away, last_min, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, '', NULL, NULL, NULL, ?)
+         ON CONFLICT(subscription_id, watch_key) DO NOTHING`
+      ).bind(
+        id,
+        key,
+        String(watch.home ?? ""),
+        String(watch.away ?? ""),
+        String(watch.league ?? ""),
+        String(watch.start ?? ""),
+        now
+      )
+    );
+  }
+  for (let i = 0; i < statements.length; i += 80) {
+    await env.DB.batch(statements.slice(i, i + 80));
+  }
+
+  return { subscriptionId: id, watches: seen.size };
+}
+
+/* ------------------------------------------------------------------ */
+/* Sending                                                            */
+/* ------------------------------------------------------------------ */
+
+export interface PushMessageBody {
+  title: string;
+  body: string;
+  tag?: string;
+  url?: string;
+  lang?: string;
+}
+
+/**
+ * Sends one notification and reports whether the endpoint is still alive.
+ *
+ * A 404/410 means the browser dropped the subscription (uninstalled, data
+ * cleared), which is the only signal a push service gives; the caller prunes
+ * those rows so dead devices do not accumulate.
+ */
+export async function sendPush(
+  env: PushEnv,
+  subscription: { endpoint: string; keys: { p256dh: string; auth: string } },
+  message: PushMessageBody
+): Promise<{ ok: boolean; gone: boolean; status: number }> {
+  const { privateJwk } = await getVapidKeys(env);
+  const subject = String(env.VAPID_SUBJECT ?? "mailto:push@odds-mm.workers.dev").trim();
+  try {
+    const request = await buildPushHTTPRequest({
+      privateJWK: privateJwk as never,
+      subscription,
+      message: {
+        payload: { ...message } as Record<string, string>,
+        adminContact: subject,
+        options: { ttl: 600, urgency: "high", topic: message.tag || undefined },
+      },
+    });
+    const response = await fetch(request.endpoint, {
+      method: "POST",
+      headers: request.headers as Record<string, string>,
+      body: request.body,
+    });
+    return {
+      ok: response.ok,
+      gone: response.status === 404 || response.status === 410,
+      status: response.status,
+    };
+  } catch {
+    return { ok: false, gone: false, status: 0 };
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Watch evaluation                                                   */
+/* ------------------------------------------------------------------ */
+
+function label(status: string, minute: number | null): string {
+  if (status === "live") return minute ? `${minute}'` : "Live";
+  if (status === "finished") return "FT";
+  if (status === "scheduled") return "NS";
+  return status || "";
+}
+
+function scoreText(match: LiveMatch): string {
+  const h = match.home.score ?? 0;
+  const a = match.away.score ?? 0;
+  return `${h} - ${a}`;
+}
+
+/**
+ * Compares the day's fixtures against each device's stored snapshot.
+ *
+ * Only transitions matter: a fixture seen live for the first time is seeded
+ * silently, exactly like the in-app detector, so subscribing mid-match does not
+ * replay every goal of the afternoon.
+ */
+export async function evaluateAndSend(
+  env: PushEnv,
+  nowMs: number = Date.now(),
+  opts: { days?: string[] } = {}
+): Promise<{ sent: number; pruned: number; watched: number }> {
+  await ensurePushSchema(env);
+
+  const subsRes = await env.DB.prepare(
+    `SELECT id, endpoint, p256dh, auth, uid, enabled, kickoff, score, finished, odds
+     FROM push_subscriptions WHERE enabled = 1`
+  ).all<PushSubscriptionRow>();
+  const subs = subsRes.results ?? [];
+  if (subs.length === 0) return { sent: 0, pruned: 0, watched: 0 };
+
+  // Yesterday and tomorrow as well as today, so a fixture that kicks off late
+  // or finishes after midnight is still tracked by its own day's feed.
+  const dates: string[] =
+    opts.days ?? [-1, 0, 1].map((delta) => toIsoDate(new Date(nowMs + delta * 86_400_000)));
+
+  const byFixture = new Map<string, LiveMatch>();
+  await Promise.all(
+    dates.map(async (date) => {
+      const upstream = toUpstreamDate(date);
+      if (!upstream) return;
+      try {
+        const response = await fetch(`${LIVESCORES_BASE}/${upstream}/0`, {
+          cache: "no-store",
+          headers: { accept: "application/json", "user-agent": "mix555-odds-api/1.0" },
+        });
+        if (!response.ok) return;
+        const raw = (await response.json()) as unknown;
+        const payload: LiveScoresPayload = normalizeLiveScores(raw, date);
+        for (const match of payload.matches) byFixture.set(match.id, match);
+      } catch {
+        /* One bad day must not stop the others. */
+      }
+    })
+  );
+  if (byFixture.size === 0) return { sent: 0, pruned: 0, watched: 0 };
+
+  const watchRes = await env.DB.prepare(
+    `SELECT subscription_id, watch_key, home, away, league, start_time,
+            last_status, last_home, last_away, last_min
+     FROM push_watches`
+  ).all<PushWatchRow>();
+  const watches = watchRes.results ?? [];
+  if (watches.length === 0) return { sent: 0, pruned: 0, watched: 0 };
+
+  const subById = new Map(subs.map((sub) => [sub.id, sub]));
+  const updates: unknown[] = [];
+  const pushes: Array<{ sub: PushSubscriptionRow; message: PushMessageBody }> = [];
+
+  for (const watch of watches) {
+    const sub = subById.get(watch.subscription_id);
+    if (!sub) continue;
+    const match = byFixture.get(watch.watch_key);
+    if (!match) continue;
+
+    const status = String(match.status || "").toLowerCase();
+    const home = typeof match.home.score === "number" ? match.home.score : null;
+    const away = typeof match.away.score === "number" ? match.away.score : null;
+    const minute = typeof match.minute === "number" ? match.minute : null;
+
+    const seeded = Boolean(watch.last_status);
+    const prevStatus = watch.last_status;
+    const prevHome = watch.last_home;
+    const prevAway = watch.last_away;
+
+    const homeTeam = watch.home || match.home.name;
+    const awayTeam = watch.away || match.away.name;
+    const title = `${homeTeam} vs ${awayTeam}`;
+    const league = watch.league || "";
+
+    if (seeded) {
+      // Kick-off
+      if (prevStatus !== "live" && prevStatus !== "finished" && status === "live" && sub.kickoff) {
+        pushes.push({
+          sub,
+          message: {
+            title: `⚽ စတင်ပြီး — ${title}`,
+            body: [league, `${label(status, minute)} · ${scoreText(match)}`].filter(Boolean).join(" · "),
+            tag: `ko-${watch.watch_key}`,
+          },
+        });
+      }
+
+      // Goal / score change
+      if (
+        sub.score &&
+        status !== "scheduled" &&
+        home !== null &&
+        away !== null &&
+        ((prevHome !== null && prevAway !== null && (home !== prevHome || away !== prevAway)) ||
+          (prevHome === null && prevAway === null && prevStatus === "live" && (home > 0 || away > 0)))
+      ) {
+        const fromText = `${prevHome ?? 0} - ${prevAway ?? 0}`;
+        pushes.push({
+          sub,
+          message: {
+            title: `🥅 ဂိုး — ${title}`,
+            body: [league, `${fromText} → ${scoreText(match)}`, label(status, minute)]
+              .filter(Boolean)
+              .join(" · "),
+            tag: `sc-${watch.watch_key}`,
+          },
+        });
+      }
+
+      // Full time
+      if (prevStatus !== "finished" && status === "finished" && sub.finished) {
+        pushes.push({
+          sub,
+          message: {
+            title: `🏁 ပြီးဆုံး — ${title}`,
+            body: [league, scoreText(match)].filter(Boolean).join(" · "),
+            tag: `ft-${watch.watch_key}`,
+          },
+        });
+      }
+    }
+
+    updates.push(
+      env.DB.prepare(
+        `UPDATE push_watches
+         SET last_status = ?, last_home = ?, last_away = ?, last_min = ?, updated_at = ?
+         WHERE subscription_id = ? AND watch_key = ?`
+      ).bind(status, home, away, minute, nowMs, watch.subscription_id, watch.watch_key)
+    );
+  }
+
+  // Snapshot first, so a failed push never replays the same goal next minute.
+  for (let i = 0; i < updates.length; i += 80) {
+    await env.DB.batch(updates.slice(i, i + 80));
+  }
+
+  let sent = 0;
+  const gone: string[] = [];
+  for (const { sub, message } of pushes.slice(0, 20)) {
+    const result = await sendPush(
+      env,
+      { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+      message
+    );
+    if (result.ok) sent += 1;
+    if (result.gone) gone.push(sub.id);
+  }
+
+  // Prune dead endpoints so a reinstall does not keep failing forever.
+  let pruned = 0;
+  if (gone.length > 0) {
+    await env.DB.batch(
+      gone.map((id) => env.DB.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(id))
+    );
+    pruned = gone.length;
+  }
+
+  return { sent, pruned, watched: watches.length };
+}

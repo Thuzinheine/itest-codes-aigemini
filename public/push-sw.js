@@ -1,0 +1,64 @@
+/**
+ * Push service worker for closed-app alerts.
+ *
+ * A page cannot show a notification after the tab is gone, so the notification
+ * itself lives here: the Worker pushes a JSON payload, this handler draws it,
+ * and a tap focuses an existing tab or opens a new one on the notice list.
+ *
+ * Deliberately dependency-free and cache-free. It must never intercept
+ * navigation or fetch — the app already ships its own bundle and the browser
+ * cache, and a stale worker shell is the classic way to break a deploy.
+ */
+
+/* Chrome only allows the notification to focus a tab after a tap, so the
+ * click handler resolves the target URL at that moment, not at push time. */
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
+function normalizePayload(raw) {
+  if (!raw) return null;
+  try {
+    return raw.json();
+  } catch {
+    return raw.text().then((text) => ({ title: "Football Odds Matcher", body: text }));
+  }
+}
+
+self.addEventListener("push", (event) => {
+  if (!event.data) return;
+  event.waitUntil(
+    normalizePayload(event.data)
+      .then((data) => {
+        if (!data || !data.title) return;
+        return self.registration.showNotification(data.title, {
+          body: data.body || "",
+          icon: data.icon || "./icon-192.png",
+          badge: data.badge || "./icon-192.png",
+          tag: data.tag || "odds-alert",
+          renotify: Boolean(data.tag),
+          lang: data.lang || "my",
+          data: { url: data.url || "./", at: Date.now() },
+          vibrate: [90, 60, 90],
+        });
+      })
+      .catch(() => {
+        /* A malformed payload must not crash the worker; the next push retries. */
+      })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || "./";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if ("focus" in client) {
+          client.postMessage({ type: "push-open", url: target });
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(target);
+    })
+  );
+});

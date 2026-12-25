@@ -1,0 +1,241 @@
+/**
+ * Closed-app alerts: subscribing this device to Web Push.
+ *
+ * Why this exists — the in-app notice list only runs while a tab is open. This
+ * module registers a service worker, asks the browser for a push subscription,
+ * and hands the endpoint to the collector Worker so a match event still
+ * arrives when the phone is locked or the browser is closed.
+ *
+ * The device is the unit of subscription, so the state here is per-browser.
+ * The watch list (which fixtures to follow) is per account and is re-sent on
+ * every sync, which keeps a new phone consistent with an old one without a
+ * server-side merge step.
+ */
+
+/** A fixture the reader wants alerts for. */
+export interface PushWatch {
+  /** `live:<fixtureId>` or `mix:<mix555Id>`. */
+  key: string;
+  home: string;
+  away: string;
+  league: string;
+  /** Kick-off as ISO string, used only to pick the live feed's day. */
+  start: string;
+}
+
+export interface PushAlertKinds {
+  kickoff: boolean;
+  score: boolean;
+  finished: boolean;
+  odds: boolean;
+}
+
+export type PushPermissionState = "unsupported" | "default" | "granted" | "denied";
+
+const SW_URL = "push-sw.js";
+/** Set by the Worker on first use; cached so the panel renders without a round trip. */
+const VAPID_CACHE_KEY = "odds_push_vapid_public_v1";
+const VAPID_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+let registrationPromise: Promise<ServiceWorkerRegistration> | null = null;
+
+/** True when this browser can do Web Push at all. */
+export function isPushSupported(): boolean {
+  if (typeof window === "undefined") return false;
+  return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+}
+
+export function pushPermission(): PushPermissionState {
+  if (!isPushSupported()) return "unsupported";
+  const state = Notification.permission;
+  if (state === "granted" || state === "denied") return state;
+  return "default";
+}
+
+/**
+ * Resolves the collector base URL.
+ *
+ * The same Worker serves the snapshot the grid already reads, so a build
+ * without `VITE_MIX555_SYNC_URL` falls back to the site's own origin, which
+ * Vercel proxies to the D1-backed routes.
+ */
+function resolveBase(): string {
+  const configured = String(import.meta.env.VITE_MIX555_SYNC_URL ?? "").trim();
+  if (configured) return configured.replace(/\/+$/, "");
+  return "";
+}
+
+function endpoint(path: string): string {
+  return `${resolveBase()}${path}`;
+}
+
+/**
+ * The VAPID public key. Safe to cache: it is public by design and only
+ * identifies this app to the push service. A rotated key is picked up when the
+ * cached copy expires, and a subscription made with the old one simply fails
+ * to send instead of silently misrouting.
+ */
+async function readVapidKey(): Promise<string> {
+  try {
+    const raw = localStorage.getItem(VAPID_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { key?: string; at?: number };
+      if (
+        typeof parsed?.key === "string" &&
+        parsed.key.length > 40 &&
+        typeof parsed.at === "number" &&
+        Date.now() - parsed.at < VAPID_CACHE_TTL_MS
+      ) {
+        return parsed.key;
+      }
+    }
+  } catch {
+    /* A corrupt cache entry is not worth reporting; refetch below. */
+  }
+
+  const response = await fetch(endpoint("/api/push/config"), { cache: "no-store" });
+  if (!response.ok) throw new Error(`push config ${response.status}`);
+  const body = (await response.json()) as { publicKey?: string };
+  const key = String(body?.publicKey ?? "").trim();
+  if (key.length < 40) throw new Error("push config missing publicKey");
+  try {
+    localStorage.setItem(VAPID_CACHE_KEY, JSON.stringify({ key, at: Date.now() }));
+  } catch {
+    /* Private mode may refuse writes; the key is refetched next time. */
+  }
+  return key;
+}
+
+/** `base64url` → `Uint8Array`, the shape `applicationServerKey` wants. */
+function decodeKey(base64url: string): Uint8Array {
+  const normalized = base64url.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+function registerWorker(): Promise<ServiceWorkerRegistration> {
+  registrationPromise ??= navigator.serviceWorker.register(SW_URL, {
+    scope: "./",
+    updateViaCache: "none",
+  });
+  return registrationPromise;
+}
+
+/** The subscription already on this device, without prompting for permission. */
+export async function existingSubscription(): Promise<PushSubscription | null> {
+  if (!isPushSupported()) return null;
+  try {
+    const registration = await navigator.serviceWorker.getRegistration("./");
+    if (!registration) return null;
+    return await registration.pushManager.getSubscription();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Asks for permission, registers the worker and creates the subscription.
+ *
+ * Throws rather than returning null so the caller can tell "the reader said
+ * no" (`denied`) apart from "the browser could not do it" — the panel shows a
+ * different sentence for each.
+ */
+export async function subscribeToPush(): Promise<PushSubscription> {
+  if (!isPushSupported()) throw new Error("unsupported");
+
+  const permission =
+    Notification.permission === "granted"
+      ? "granted"
+      : await Notification.requestPermission();
+  if (permission !== "granted") throw new Error(permission === "denied" ? "denied" : "dismissed");
+
+  const registration = await registerWorker();
+  await navigator.serviceWorker.ready;
+
+  const existing = await registration.pushManager.getSubscription();
+  if (existing) return existing;
+
+  const key = await readVapidKey();
+  return registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    // A plain ArrayBuffer: the newer typings reject a Uint8Array view whose
+    // buffer is typed as possibly shared.
+    applicationServerKey: decodeKey(key).buffer as ArrayBuffer,
+  });
+}
+
+/** Drops the subscription locally and tells the collector to forget it. */
+export async function unsubscribeFromPush(): Promise<void> {
+  const subscription = await existingSubscription();
+  if (!subscription) return;
+  try {
+    await fetch(endpoint("/api/push/unsubscribe"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ endpoint: subscription.endpoint }),
+    });
+  } catch {
+    /* The server row expires on next send; the device still stops receiving. */
+  }
+  await subscription.unsubscribe();
+}
+
+interface SyncPayload {
+  subscription: { endpoint: string; keys: { p256dh: string; auth: string } } | null;
+  watches: PushWatch[];
+  kinds: PushAlertKinds;
+  uid?: string;
+}
+
+/**
+ * Sends the current subscription plus the fixtures this account follows.
+ *
+ * Called whenever the scan lists change, not on a timer: the Worker polls on
+ * its own schedule and only needs to be told *what* matters.
+ */
+export async function syncPushWatches(payload: Omit<SyncPayload, "subscription">): Promise<boolean> {
+  const subscription = await existingSubscription();
+  if (!subscription) return false;
+  const json = subscription.toJSON();
+  const p256dh = json.keys?.p256dh;
+  const auth = json.keys?.auth;
+  if (!json.endpoint || !p256dh || !auth) return false;
+
+  const body: SyncPayload = {
+    subscription: { endpoint: json.endpoint, keys: { p256dh, auth } },
+    watches: payload.watches,
+    kinds: payload.kinds,
+    uid: payload.uid,
+  };
+
+  try {
+    const response = await fetch(endpoint("/api/push/sync"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return response.ok;
+  } catch {
+    /* Offline is not an error worth showing: the next scan retries. */
+    return false;
+  }
+}
+
+/** Test push so the reader can confirm the phone actually buzzes. */
+export async function sendTestPush(): Promise<boolean> {
+  const subscription = await existingSubscription();
+  if (!subscription) return false;
+  try {
+    const response = await fetch(endpoint("/api/push/test"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ endpoint: subscription.endpoint }),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
