@@ -29,6 +29,7 @@ import {
   Search,
   Settings as SettingsIcon,
   ShieldCheck,
+  Smartphone,
   Users,
   X,
 } from "lucide-react";
@@ -66,6 +67,7 @@ const TAB_ICON: Record<AppTab, LucideIcon> = {
   teamNames: Users,
   liveScores: Radio,
   users: ShieldCheck,
+  userPreview: Smartphone,
   settings: SettingsIcon,
 };
 

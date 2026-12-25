@@ -31,6 +31,7 @@ import {
   ScanText,
   Settings as SettingsIcon,
   ShieldCheck,
+  Smartphone,
   Users,
   X,
 } from "lucide-react";
@@ -45,6 +46,7 @@ export type AppTab =
   | "teamNames"
   | "liveScores"
   | "users"
+  | "userPreview"
   | "settings";
 
 type BadgeTone = "emerald" | "amber" | "neutral";
@@ -149,6 +151,12 @@ export function Sidebar({
       count: usersPendingCount > 0 ? usersPendingCount : usersCount > 0 ? usersCount : undefined,
       tone: usersPendingCount > 0 ? "amber" : "neutral",
       chevron: usersPendingCount === 0 && usersCount === 0,
+    },
+    {
+      id: "userPreview",
+      icon: Smartphone,
+      labelText: language === "mm" ? "User App Preview" : "User App Preview",
+      chevron: true,
     },
     { id: "settings", icon: SettingsIcon, labelKey: "settings", chevron: true },
   ];

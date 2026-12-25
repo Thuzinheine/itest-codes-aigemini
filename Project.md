@@ -1937,4 +1937,15 @@ Greeting ကို 60s တစ်ခါ + `visibilitychange`/`focus` မှာ �
 
 ---
 
-*Last verified: 2026-12-22 · HEAD `e2a693f` · tests 247/247 · `tsc` + `build` pass · ဒီဖိုင်တစ်ခုတည်းဖြင့် ပြည့်စုံသည်*
+## အရေးကြီး လုပ်ဆောင်ရန် (Priority Reminder — 2026-12-25)
+
+1. **Local Baseline နှင့် 555mix ကြား ကြေးအဟ (Odds Gap) တွက်ချက်ခြင်းနှင့် ထုတ်ယူခြင်း** *(အရေးကြီးဆုံး — မနက်ဖြန် ဆက်လုပ်ရန်)*
+   - Local Baseline (`localScanned`) နှင့် 555mix (`mix555Scanned`) ပွဲစဉ်များကို တိုက်ဆိုင်ချိတ်ဆက်ပြီး **Body / Goal / Side Flip ကြေးအဟ (gap)** ကို အတိအကျ တွက်ချက်မည်။
+   - တွက်ချက်ထွက်လာသော ကြေးအဟဒေတာကို user-facing Web / APK ဘက်သို့ သီးသန့် ယူထုတ် (extract / API / feed) သုံးနိုင်အောင် ပြင်ဆင်မည်။
+2. **User-facing Web / APK App**
+   - Admin / Scan tool များ မပါဝင်ဘဲ **Live Score၊ Result၊ ကြေးအဟ (Odds Gap)** တို့ကိုသာ ပြသမည်။
+   - UI concept mockups saved at `/src/assets/images/user_app_mobile_v2_1798190812242.jpg` (Mobile/APK) and `/src/assets/images/user_app_web_mockup_1798190797571.jpg` (Web/Tablet 2-pane layout).
+
+---
+
+*Last verified: 2026-12-25 · Priority reminder saved for Local vs 555mix odds gap calculation & extraction*

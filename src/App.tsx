@@ -60,6 +60,7 @@ import {
   type NoticeSoundTone,
 } from "./lib/noticeSound";
 import { UsersAccessPanel } from "./components/UsersAccessPanel";
+import { UserAppPreview } from "./components/UserAppPreview";
 import {
   cloneDefaultRolePermissions,
   loadManagedMembers,
@@ -8071,6 +8072,10 @@ export default function App() {
       ? language === "mm"
         ? "Users & ခွင့်ပြုချက်"
         : "Users & Access"
+      : activeTab === "userPreview"
+      ? language === "mm"
+        ? "User App Preview"
+        : "User App Preview"
       : t("settings");
 
   const compareDiffCount = result?.matches?.filter((m) => m.hasDiscrepancy).length || 0;
@@ -8119,6 +8124,10 @@ export default function App() {
       ? language === "mm"
         ? `အဖွဲ့ဝင် ${managedMembers.length} ဦး · စောင့်ဆိုင်း ${pendingUsersCount}`
         : `${managedMembers.length} members · ${pendingUsersCount} pending`
+      : activeTab === "userPreview"
+      ? language === "mm"
+        ? "Users အတွက် Web & APK UI အစမ်းမြင်ကွင်း"
+        : "Interactive preview for Web & APK users"
       : activeTab === "history" && history.length > 0
       ? language === "mm"
         ? `သိမ်းထားသော ဇယား ${history.length} ခု`
@@ -8621,7 +8630,9 @@ export default function App() {
                           ? language === "mm" ? "အသင်းနာမည်များ" : "Team names"
                           : activeTab === "users"
                             ? language === "mm" ? "Users & ခွင့်ပြုချက်" : "Users & Access"
-                            : language === "mm" ? "ဆက်တင်" : "Settings"
+                            : activeTab === "userPreview"
+                              ? language === "mm" ? "User App Preview" : "User App Preview"
+                              : language === "mm" ? "ဆက်တင်" : "Settings"
             }
             language={language}
             isLight={isLight}
@@ -13628,6 +13639,30 @@ export default function App() {
             />
           )}
 
+          {activeTab === "userPreview" && (
+            <UserAppPreview
+              language={language}
+              isLight={isLight}
+              localRows={localScanned}
+              mix555Rows={mix555Scanned}
+              mix555History={mix555History}
+              localRegistry={leagueTeams}
+              mix555Registry={mix555Registry}
+              liveFixtures={liveDay?.matches ?? []}
+              liveLeagues={liveDay?.leagues ?? []}
+              unreadCount={mix555UnreadCount}
+              oddsAlertsEnabled={mix555NoticeEnabled}
+              matchAlertPrefs={matchAlertPrefs}
+              userEmail={googleAuthUser?.email ?? null}
+              findLeagueBadgeFile={findLeagueBadgeFile}
+              onOpenNotices={() => setMix555NoticeOpen(true)}
+              onOpenSettings={() => setActiveTab("settings")}
+              onToggleOddsAlerts={toggleMix555NoticeEnabled}
+              onToggleMatchAlert={toggleMatchAlertPref}
+              onBackToAdmin={() => setActiveTab("dashboard")}
+            />
+          )}
+
           {activeTab === "settings" && (
             <div className="space-y-5 animate-fadeIn max-w-5xl mx-auto">
               {/* On md+ the sticky top header already shows "Settings" and its subtitle. */}
@@ -14704,6 +14739,7 @@ export default function App() {
               activeTab === "history" ||
               activeTab === "teamNames" ||
               activeTab === "users" ||
+              activeTab === "userPreview" ||
               activeTab === "settings";
             return (
               <button
