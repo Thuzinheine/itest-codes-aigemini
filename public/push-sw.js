@@ -15,6 +15,12 @@
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
+/* The icons live under /icons/, not at the site root. A 404 image is not a
+ * harmless detail on iOS: Safari rejects the whole notification and the alert
+ * silently never appears, so these paths must match public/icons exactly. */
+const ICON_URL = "./icons/icon-192.png";
+const BADGE_URL = "./icons/icon-192.png";
+
 function normalizePayload(raw) {
   if (!raw) return null;
   try {
@@ -32,8 +38,8 @@ self.addEventListener("push", (event) => {
         if (!data || !data.title) return;
         return self.registration.showNotification(data.title, {
           body: data.body || "",
-          icon: data.icon || "./icon-192.png",
-          badge: data.badge || "./icon-192.png",
+          icon: data.icon || ICON_URL,
+          badge: data.badge || BADGE_URL,
           tag: data.tag || "odds-alert",
           renotify: Boolean(data.tag),
           lang: data.lang || "my",
