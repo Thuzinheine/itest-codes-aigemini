@@ -52,7 +52,11 @@ import {
 } from "lucide-react";
 import { Sidebar, type AppTab } from "./components/Sidebar";
 import { Mix555NoticePanel, type NoticeFilter } from "./components/Mix555NoticePanel";
-import { NotificationSettingsCard } from "./components/NotificationSettingsCard";
+import {
+  SettingsView,
+  type SettingsDirtyMap,
+  type SettingsSectionId,
+} from "./components/SettingsView";
 import {
   DEFAULT_NOTICE_SOUND_TONE,
   isValidNoticeSoundTone,
@@ -2062,6 +2066,19 @@ export default function App() {
   useEffect(() => {
     matchAlertPrefsRef.current = matchAlertPrefs;
   }, [matchAlertPrefs]);
+
+  // Unified Settings draft state (all Settings edits require explicit Save)
+  const [settingsSection, setSettingsSection] = useState<SettingsSectionId | null>(null);
+  const [draftLanguage, setDraftLanguage] = useState<"mm" | "en">(language);
+  const [draftTheme, setDraftTheme] = useState<"dark" | "light">(theme);
+  const [draftScanMode, setDraftScanMode] = useState<"fast" | "balanced" | "accurate">(scanMode);
+  const [draftMix555NoticeEnabled, setDraftMix555NoticeEnabled] = useState<boolean>(mix555NoticeEnabled);
+  const [draftMatchAlertPrefs, setDraftMatchAlertPrefs] = useState<MatchAlertPreferences>(matchAlertPrefs);
+  const [draftMix555NoticeFilter, setDraftMix555NoticeFilter] = useState<NoticeFilter>(mix555NoticeFilter);
+  const [draftMix555NoticeSound, setDraftMix555NoticeSound] = useState<boolean>(mix555NoticeSound);
+  const [draftMix555NoticeSoundTone, setDraftMix555NoticeSoundTone] = useState<NoticeSoundTone>(mix555NoticeSoundTone);
+  const [draftOpenRouterConnections, setDraftOpenRouterConnections] = useState<OpenRouterConnection[]>([]);
+
   useEffect(() => {
     for (const item of mix555Notices) mix555NoticeSeenIdsRef.current.add(item.id);
   }, [mix555Notices]);
@@ -3309,9 +3326,19 @@ export default function App() {
     setGeminiApiKey(savedGeminiKey);
     setDraftGeminiApiKey(savedGeminiKey);
     setOpenRouterConnections(savedConnections);
-    if (parsedSettings.language) setLanguage(parsedSettings.language);
-    if (parsedSettings.theme) setTheme(parsedSettings.theme);
-    if (parsedSettings.scanMode) setScanMode(parsedSettings.scanMode);
+    setDraftOpenRouterConnections(savedConnections);
+    if (parsedSettings.language) {
+      setLanguage(parsedSettings.language);
+      setDraftLanguage(parsedSettings.language);
+    }
+    if (parsedSettings.theme) {
+      setTheme(parsedSettings.theme);
+      setDraftTheme(parsedSettings.theme);
+    }
+    if (parsedSettings.scanMode) {
+      setScanMode(parsedSettings.scanMode);
+      setDraftScanMode(parsedSettings.scanMode);
+    }
 
     if (savedGeminiKey || savedConnections.length > 0) {
       const secretPayload = JSON.stringify({
@@ -3752,20 +3779,56 @@ export default function App() {
     setTestResult(null);
   };
 
+  // Sync all Settings drafts cleanly whenever the user navigates into Settings.
+  const prevTabForSettingsRef = useRef<AppTab>(activeTab);
+  useEffect(() => {
+    if (activeTab === "settings" && prevTabForSettingsRef.current !== "settings") {
+      setSettingsSection(null);
+      setDraftLanguage(language);
+      setDraftTheme(theme);
+      setDraftScanMode(scanMode);
+      setDraftMix555NoticeEnabled(mix555NoticeEnabled);
+      setDraftMatchAlertPrefs(matchAlertPrefs);
+      setDraftMix555NoticeFilter(mix555NoticeFilter);
+      setDraftMix555NoticeSound(mix555NoticeSound);
+      setDraftMix555NoticeSoundTone(mix555NoticeSoundTone);
+      setDraftApiProvider(apiProvider);
+      setDraftGeminiApiKey(geminiApiKey);
+      setDraftRememberApiKey(rememberApiKey);
+      setDraftOpenRouterConnections(openRouterConnections);
+      closeConnectionForm();
+      setTestResult(null);
+    }
+    prevTabForSettingsRef.current = activeTab;
+  }, [
+    activeTab,
+    language,
+    theme,
+    scanMode,
+    mix555NoticeEnabled,
+    matchAlertPrefs,
+    mix555NoticeFilter,
+    mix555NoticeSound,
+    mix555NoticeSoundTone,
+    apiProvider,
+    geminiApiKey,
+    rememberApiKey,
+    openRouterConnections,
+  ]);
+
   /**
-   * Validate and save the open connection form. Returns the full saved list
-   * (so callers can pass it straight to saveSettings without a stale state
-   * read) or null when validation failed.
+   * Validate and stage the open connection form into draftOpenRouterConnections.
+   * Returns the staged list or null when validation failed.
    */
   const commitConnectionForm = (): OpenRouterConnection[] | null => {
-    if (!connectionForm) return openRouterConnections;
+    if (!connectionForm) return draftOpenRouterConnections;
     const apiKey = connectionForm.apiKey.trim();
     const endpoint = connectionForm.endpoint.trim() || DEFAULT_OPENROUTER_ENDPOINT;
     const model = connectionForm.model.trim();
-    // An opened-but-empty form has nothing to save; leave it open so the
+    // An opened-but-empty form has nothing to stage; leave it open so the
     // fields can still be filled, and only close it from the explicit Cancel.
     if (!apiKey && !model) {
-      return openRouterConnections;
+      return draftOpenRouterConnections;
     }
     if (!apiKey) {
       setTestResult({
@@ -3797,7 +3860,7 @@ export default function App() {
       });
       return null;
     }
-    const duplicate = openRouterConnections.some(
+    const duplicate = draftOpenRouterConnections.some(
       (connection) =>
         connection.id !== connectionForm.id &&
         connection.apiKey === apiKey &&
@@ -3809,12 +3872,12 @@ export default function App() {
         ok: false,
         message:
           language === "mm"
-            ? "ဒီ Key + URL + Model ပေါင်းစပ်မှုကို သိမ်းထားပြီးဖြစ်ပါသည်။"
-            : "This key + URL + model combination is already saved.",
+            ? "ဒီ Key + URL + Model ပေါင်းစပ်မှုကို စာရင်းထဲ ထည့်ထားပြီးဖြစ်ပါသည်။"
+            : "This key + URL + model combination is already in the list.",
       });
       return null;
     }
-    if (!connectionForm.id && openRouterConnections.length >= MAX_OPENROUTER_CONNECTIONS) {
+    if (!connectionForm.id && draftOpenRouterConnections.length >= MAX_OPENROUTER_CONNECTIONS) {
       setTestResult({
         ok: false,
         message:
@@ -3825,13 +3888,13 @@ export default function App() {
       return null;
     }
     const next = connectionForm.id
-      ? openRouterConnections.map((connection) =>
+      ? draftOpenRouterConnections.map((connection) =>
           connection.id === connectionForm.id
             ? { ...connection, apiKey, endpoint, model }
             : connection
         )
-      : [...openRouterConnections, { id: makeConnectionId(), apiKey, endpoint, model }];
-    persistOpenRouterConnections(next);
+      : [...draftOpenRouterConnections, { id: makeConnectionId(), apiKey, endpoint, model }];
+    setDraftOpenRouterConnections(next);
     setConnectionForm(null);
     resetModelPicker();
     return next;
@@ -3840,73 +3903,112 @@ export default function App() {
   const handleSaveConnection = () => {
     if (!connectionForm) return;
     const savedIndex = connectionForm.id
-      ? openRouterConnections.findIndex((connection) => connection.id === connectionForm.id)
-      : openRouterConnections.length;
+      ? draftOpenRouterConnections.findIndex((connection) => connection.id === connectionForm.id)
+      : draftOpenRouterConnections.length;
     const next = commitConnectionForm();
     if (!next) return;
     setTestResult(null);
     showSettingsSaved(
       language === "mm"
-        ? `Connection #${savedIndex + 1} ကို သိမ်းဆည်းပြီးပါပြီ။ "နောက်တစ်ခု ထပ်ထည့်ရန်" ကို နှိပ်ပါ။`
-        : `Connection #${savedIndex + 1} saved. Click "Add another" to add the next one.`
+        ? `Connection #${savedIndex + 1} ကို စာရင်းထဲထည့်ပြီးပါပြီ။ အတည်ပြုရန် Save နှိပ်ပါ။`
+        : `Connection #${savedIndex + 1} staged. Tap Save to apply.`
     );
   };
 
   const handleRemoveConnection = (id: string) => {
-    const next = openRouterConnections.filter((connection) => connection.id !== id);
-    persistOpenRouterConnections(next);
+    const next = draftOpenRouterConnections.filter((connection) => connection.id !== id);
+    setDraftOpenRouterConnections(next);
     if (connectionForm?.id === id) {
       closeConnectionForm();
     }
     setTestResult(null);
-    showSettingsSaved(
-      language === "mm" ? "Connection ကို ဖျက်ပြီးပါပြီ။" : "Connection removed."
-    );
   };
+
+  const hasDraftConnectionChanges =
+    JSON.stringify(draftOpenRouterConnections) !== JSON.stringify(openRouterConnections);
 
   const hasUnsavedApiChanges =
     draftApiProvider !== apiProvider ||
     draftGeminiApiKey !== geminiApiKey ||
     draftRememberApiKey !== rememberApiKey ||
+    hasDraftConnectionChanges ||
     connectionForm !== null;
 
-  const handleSaveApiSettings = () => {
-    // If a connection form is still open, finish it first so nothing typed is
-    // lost and the settings never point at an older list.
+  const dirtySettings: SettingsDirtyMap = {
+    preferences: draftLanguage !== language || draftTheme !== theme,
+    scan: draftScanMode !== scanMode,
+    notifications:
+      draftMix555NoticeEnabled !== mix555NoticeEnabled ||
+      draftMix555NoticeFilter !== mix555NoticeFilter ||
+      draftMatchAlertPrefs.enabled !== matchAlertPrefs.enabled ||
+      draftMatchAlertPrefs.kickoff !== matchAlertPrefs.kickoff ||
+      draftMatchAlertPrefs.score !== matchAlertPrefs.score ||
+      draftMatchAlertPrefs.finished !== matchAlertPrefs.finished,
+    sound:
+      draftMix555NoticeSound !== mix555NoticeSound ||
+      draftMix555NoticeSoundTone !== mix555NoticeSoundTone,
+    api: hasUnsavedApiChanges,
+  };
+
+  const handleSaveAllSettings = () => {
+    // If a connection form is still open, validate & stage it first so nothing
+    // typed is lost.
     const nextConnections = commitConnectionForm();
     if (!nextConnections) return;
     const cleanedGeminiKey = splitApiKeys(draftGeminiApiKey)[0] || "";
+
     saveSettings({
       apiProvider: draftApiProvider,
       geminiApiKey: cleanedGeminiKey,
       openRouterConnections: nextConnections,
       rememberApiKey: draftRememberApiKey,
+      language: draftLanguage,
+      theme: draftTheme,
+      scanMode: draftScanMode,
     });
     setDraftGeminiApiKey(cleanedGeminiKey);
+    setDraftOpenRouterConnections(nextConnections);
     closeConnectionForm();
+
+    // Commit notification preferences
+    setMix555NoticeEnabled(draftMix555NoticeEnabled);
+    safeSetLocalStorage("odds_mix555_notice_enabled", draftMix555NoticeEnabled ? "1" : "0");
+
+    setMatchAlertPrefs(draftMatchAlertPrefs);
+    safeSetLocalStorage("odds_match_alert_prefs", JSON.stringify(draftMatchAlertPrefs));
+
+    setMix555NoticeFilter(draftMix555NoticeFilter);
+    safeSetLocalStorage("odds_mix555_notice_filter", draftMix555NoticeFilter);
+
+    setMix555NoticeSound(draftMix555NoticeSound);
+    safeSetLocalStorage("odds_mix555_notice_sound", draftMix555NoticeSound ? "1" : "0");
+
+    setMix555NoticeSoundTone(draftMix555NoticeSoundTone);
+    safeSetLocalStorage("odds_mix555_notice_tone", draftMix555NoticeSoundTone);
+
     setTestResult(null);
     showSettingsSaved(
-      language === "mm" ? "API ဆက်တင်ကို သိမ်းဆည်းပြီးပါပြီ။" : "API settings saved."
+      draftLanguage === "mm" ? "ဆက်တင်များကို သိမ်းဆည်းပြီးပါပြီ။" : "Settings saved."
     );
   };
 
-  const handleCancelApiSettings = () => {
+  const handleDiscardAllSettings = () => {
+    setDraftLanguage(language);
+    setDraftTheme(theme);
+    setDraftScanMode(scanMode);
+    setDraftMix555NoticeEnabled(mix555NoticeEnabled);
+    setDraftMatchAlertPrefs(matchAlertPrefs);
+    setDraftMix555NoticeFilter(mix555NoticeFilter);
+    setDraftMix555NoticeSound(mix555NoticeSound);
+    setDraftMix555NoticeSoundTone(mix555NoticeSoundTone);
     setDraftApiProvider(apiProvider);
     setDraftGeminiApiKey(geminiApiKey);
     setDraftRememberApiKey(rememberApiKey);
+    setDraftOpenRouterConnections(openRouterConnections);
     closeConnectionForm();
-    // Connections save one at a time as soon as their form is submitted; Cancel
-    // only discards the half-filled form, so say so instead of claiming the
-    // whole provider was rolled back.
     setTestResult(null);
     showSettingsSaved(
-      language === "mm"
-        ? connectionForm
-          ? "မသိမ်းရသေးသော Connection ကို ပယ်ဖျက်ပြီးပါပြီ။"
-          : "ပြင်ဆင်မှုကို ပယ်ဖျက်ပြီးပါပြီ။"
-        : connectionForm
-        ? "Unfinished connection discarded."
-        : "Changes reverted."
+      language === "mm" ? "ပြင်ဆင်မှုများကို ပယ်ဖျက်ပြီးပါပြီ။" : "Changes discarded."
     );
   };
 
@@ -3964,7 +4066,7 @@ export default function App() {
         draftApiProvider === "openrouter"
           ? {
               apiProvider: "openrouter",
-              openRouterEntries: serializeOpenRouterConnections(openRouterConnections),
+              openRouterEntries: serializeOpenRouterConnections(draftOpenRouterConnections),
             }
           : {
               apiProvider: "gemini",
@@ -13664,314 +13766,61 @@ export default function App() {
           )}
 
           {activeTab === "settings" && (
-            <div className="space-y-5 animate-fadeIn max-w-5xl mx-auto">
-              {/* On md+ the sticky top header already shows "Settings" and its subtitle. */}
-              <div className="md:hidden">
-                <h2 className={`font-bold text-xl tracking-tight ${isLight ? "text-slate-900" : "text-white"}`}>
-                  {t("settings")}
-                </h2>
-                <p className={`text-xs mt-0.5 ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                  {language === "mm"
-                    ? "API Key၊ ဘာသာစကား၊ Theme၊ အသိပေးချက် နှင့် အကောင့်"
-                    : "API keys, language, theme, notifications, and account"}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                {/* RIGHT COLUMN: Account + Preferences. First in DOM so phone/tablet
-                    shows the Account card at the very top; on desktop it takes the
-                    right column while the API card sits on the left. */}
-                <div className="lg:col-start-8 lg:col-span-5 space-y-5">
-                  {/* Account card */}
-                  <div
-                    className={`border rounded-2xl p-4 sm:p-5 shadow-xs space-y-3 ${
-                      isLight ? "bg-white border-slate-200" : "bg-slate-900/70 border-slate-800"
-                    }`}
-                  >
-                  <h3 className={`text-sm font-bold ${isLight ? "text-slate-900" : "text-slate-100"}`}>
-                      {language === "mm" ? "အကောင့် အခြေအနေ" : "Account"}
-                    </h3>
-                    {googleAuthUser ? (
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span className="relative h-10 w-10 shrink-0">
-                            <span className="flex h-10 w-10 items-center justify-center rounded-full overflow-hidden border border-good/40 bg-good/10 text-sm font-bold text-good">
-                              {googleAuthUser.photoURL ? (
-                                <img
-                                  src={googleAuthUser.photoURL}
-                                  alt={googleAuthUser.displayName || "Google"}
-                                  referrerPolicy="no-referrer"
-                                  className="h-full w-full object-cover"
-                                />
-                              ) : (
-                                <span>
-                                  {(googleAuthUser.displayName?.[0] || googleAuthUser.email?.[0] || "G").toUpperCase()}
-                                </span>
-                              )}
-                            </span>
-                            <span
-                              className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 bg-good ${
-                                isLight ? "border-white" : "border-slate-900"
-                              }`}
-                            />
-                          </span>
-                          <div className="min-w-0">
-                            <p className={`text-xs sm:text-sm font-bold truncate ${isLight ? "text-slate-900" : "text-slate-100"}`}>
-                              {googleAuthUser.displayName || googleAuthUser.email?.split("@")[0] || "Google Account"}
-                            </p>
-                            {googleAuthUser.email && (
-                              <p className={`text-[11px] truncate ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                                {googleAuthUser.email}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={requestGoogleSignOut}
-                          className={`inline-flex h-11 lg:h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition ${
-                            isLight
-                              ? "border-slate-200 bg-white text-bad hover:bg-red-50"
-                              : "border-slate-700 bg-slate-900 text-bad hover:bg-red-500/10"
-                          }`}
-                        >
-                          <LogOut className="w-3.5 h-3.5" />
-                          <span>{language === "mm" ? "ထွက်မည်" : "Sign out"}</span>
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        <p className={`text-xs leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                          {language === "mm"
-                            ? "အကောင့်ဝင်ရောက်ထားခြင်း မရှိပါ။ ဆက်လက်အသုံးပြုရန် Google ဖြင့် Sign in လုပ်ပါ။"
-                            : "You are not signed in. Sign in with Google to continue."}
-                        </p>
-                        <GoogleSignInButton
-                          onClick={() => void handleGoogleSheetsSignIn()}
-                          disabled={googleAuthLoading}
-                          label={
-                            googleAuthLoading
-                              ? language === "mm" ? "ဝင်ရောက်နေသည်…" : "Signing in…"
-                              : language === "mm" ? "Google ဖြင့် ဝင်ရောက်ရန်" : "Sign in with Google"
-                          }
-                          className="w-full h-11 text-xs sm:text-sm font-semibold"
-                        />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Preferences card */}
-                  <div
-                    className={`border rounded-2xl p-4 sm:p-6 space-y-5 shadow-xs ${
-                      isLight ? "bg-white border-slate-200" : "bg-slate-900/70 border-slate-800"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                          isLight ? "bg-slate-100 text-slate-700" : "bg-slate-800 text-slate-300"
-                        }`}
-                      >
-                        <Globe className="w-4 h-4" />
-                      </span>
-                      <div>
-                        <h3 className={`text-sm font-bold ${isLight ? "text-slate-900" : "text-slate-100"}`}>
-                          {language === "mm" ? "အသုံးပြုမှု ပုံစံ" : "Preferences"}
-                        </h3>
-                        <p className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                          {language === "mm" ? "ချက်ချင်း သက်ရောက်ပါသည်" : "Applies immediately"}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Language: consistent 2-col segmented control */}
-                    <div className="space-y-2">
-                      <label className={`block text-xs font-semibold ${isLight ? "text-slate-600" : "text-slate-400"}`}>
-                        {t("languageLabel")}
-                      </label>
-                      <div
-                        className={`grid grid-cols-2 gap-1 rounded-xl p-1 border ${
-                          isLight ? "bg-slate-100 border-slate-200" : "bg-slate-950/70 border-slate-800"
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => saveSettings({ language: "mm" })}
-                          className={`h-10 rounded-lg text-xs sm:text-sm font-semibold transition ${
-                            language === "mm"
-                              ? isLight
-                                ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
-                                : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
-                              : isLight
-                              ? "text-slate-600 hover:text-slate-900"
-                              : "text-slate-400 hover:text-slate-200"
-                          }`}
-                        >
-                          မြန်မာ
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => saveSettings({ language: "en" })}
-                          className={`h-10 rounded-lg text-xs sm:text-sm font-semibold transition ${
-                            language === "en"
-                              ? isLight
-                                ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
-                                : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
-                              : isLight
-                              ? "text-slate-600 hover:text-slate-900"
-                              : "text-slate-400 hover:text-slate-200"
-                          }`}
-                        >
-                          English
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Theme: consistent 2-col segmented control */}
-                    <div className="space-y-2">
-                      <label className={`block text-xs font-semibold ${isLight ? "text-slate-600" : "text-slate-400"}`}>
-                        {t("themeLabel")}
-                      </label>
-                      <div
-                        className={`grid grid-cols-2 gap-1 rounded-xl p-1 border ${
-                          isLight ? "bg-slate-100 border-slate-200" : "bg-slate-950/70 border-slate-800"
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => saveSettings({ theme: "dark" })}
-                          className={`h-10 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition ${
-                            theme === "dark"
-                              ? isLight
-                                ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
-                                : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
-                              : isLight
-                              ? "text-slate-600 hover:text-slate-900"
-                              : "text-slate-400 hover:text-slate-200"
-                          }`}
-                        >
-                          <Moon className="w-3.5 h-3.5 shrink-0" />
-                          <span>Dark</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => saveSettings({ theme: "light" })}
-                          className={`h-10 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition ${
-                            theme === "light"
-                              ? isLight
-                                ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
-                                : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
-                              : isLight
-                              ? "text-slate-600 hover:text-slate-900"
-                              : "text-slate-400 hover:text-slate-200"
-                          }`}
-                        >
-                          <Sun className="w-3.5 h-3.5 shrink-0" />
-                          <span>Light</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Scan Mode: compact 3-col segmented control */}
-                    <div className="space-y-2">
-                      <label className={`flex items-center gap-1.5 text-xs font-semibold ${isLight ? "text-slate-600" : "text-slate-400"}`}>
-                        <Zap className="w-3.5 h-3.5 text-good" />
-                        {t("scanModeLabel")}
-                      </label>
-                      <div
-                        className={`grid grid-cols-3 gap-1 rounded-xl p-1 border ${
-                          isLight ? "bg-slate-100 border-slate-200" : "bg-slate-950/70 border-slate-800"
-                        }`}
-                      >
-                        {(
-                          [
-                            { key: "fast", label: t("scanModeFast") },
-                            { key: "balanced", label: t("scanModeBalanced") },
-                            { key: "accurate", label: t("scanModeAccurate") },
-                          ] as const
-                        ).map((option) => (
-                          <button
-                            key={option.key}
-                            type="button"
-                            onClick={() => saveSettings({ scanMode: option.key })}
-                            className={`h-10 px-1.5 rounded-lg text-xs font-semibold truncate transition ${
-                              scanMode === option.key
-                                ? isLight
-                                  ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
-                                  : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
-                                : isLight
-                                ? "text-slate-600 hover:text-slate-900"
-                                : "text-slate-400 hover:text-slate-200"
-                            }`}
-                          >
-                            {option.label}
-                          </button>
-                        ))}
-                      </div>
-                      <p className={`text-[11px] leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                        {t("scanModeHelp")}
-                      </p>
-                      <p className={`text-[11px] leading-relaxed ${isLight ? "text-slate-400" : "text-slate-500"}`}>
-                        {apiProvider === "openrouter" ? t("scanModeModelsOpenRouter") : t("scanModeModels")}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Notifications card (555mix alerts, filter, 5 previewable sounds, bulk actions) */}
-                  <NotificationSettingsCard
-                    isLight={isLight}
-                    language={language}
-                    enabled={mix555NoticeEnabled}
-                    matchAlertPrefs={matchAlertPrefs}
-                    filter={mix555NoticeFilter}
-                    soundEnabled={mix555NoticeSound}
-                    soundTone={mix555NoticeSoundTone}
-                    totalCount={allNotices.length}
-                    unreadCount={mix555UnreadCount}
-                    onToggleEnabled={toggleMix555NoticeEnabled}
-                    onToggleMatchAlerts={toggleMatchAlertPref}
-                    onChangeFilter={changeMix555NoticeFilter}
-                    onToggleSound={toggleMix555NoticeSound}
-                    onChangeSoundTone={changeMix555NoticeSoundTone}
-                    onMarkAllRead={markAllMix555NoticesRead}
-                    onClearAll={clearMix555Notices}
-                  />
-                </div>
-
-                {/* LEFT COLUMN: AI API Provider & Keys */}
+            <SettingsView
+              isLight={isLight}
+              language={language}
+              draftLanguage={draftLanguage}
+              draftTheme={draftTheme}
+              draftScanMode={draftScanMode}
+              draftMix555NoticeEnabled={draftMix555NoticeEnabled}
+              draftMatchAlertPrefs={draftMatchAlertPrefs}
+              draftMix555NoticeFilter={draftMix555NoticeFilter}
+              draftMix555NoticeSound={draftMix555NoticeSound}
+              draftMix555NoticeSoundTone={draftMix555NoticeSoundTone}
+              apiProviderKind={draftApiProvider}
+              apiProviderSummary={
+                draftApiProvider === "openrouter"
+                  ? `OpenRouter · ${draftOpenRouterConnections.length} connection${draftOpenRouterConnections.length === 1 ? "" : "s"}`
+                  : "Google Gemini API"
+              }
+              scanLabels={{
+                fast: t("scanModeFast"),
+                balanced: t("scanModeBalanced"),
+                accurate: t("scanModeAccurate"),
+                help: t("scanModeHelp"),
+                modelsGemini: t("scanModeModels"),
+                modelsOpenRouter: t("scanModeModelsOpenRouter"),
+              }}
+              googleAuthUser={googleAuthUser}
+              googleAuthLoading={googleAuthLoading}
+              onGoogleSignIn={() => void handleGoogleSheetsSignIn()}
+              onGoogleSignOut={requestGoogleSignOut}
+              totalNoticesCount={allNotices.length}
+              unreadNoticesCount={mix555UnreadCount}
+              onMarkAllRead={markAllMix555NoticesRead}
+              onClearAll={clearMix555Notices}
+              activeSection={settingsSection}
+              onSelectSection={setSettingsSection}
+              onChangeDraftLanguage={setDraftLanguage}
+              onChangeDraftTheme={setDraftTheme}
+              onChangeDraftScanMode={setDraftScanMode}
+              onToggleDraftMix555NoticeEnabled={() => setDraftMix555NoticeEnabled((prev) => !prev)}
+              onToggleDraftMatchAlertPref={(key) =>
+                setDraftMatchAlertPrefs((prev) => ({ ...prev, [key]: !prev[key] }))
+              }
+              onChangeDraftMix555NoticeFilter={setDraftMix555NoticeFilter}
+              onToggleDraftMix555NoticeSound={() => setDraftMix555NoticeSound((prev) => !prev)}
+              onChangeDraftMix555NoticeSoundTone={setDraftMix555NoticeSoundTone}
+              dirty={dirtySettings}
+              settingsSavedMsg={settingsSavedMsg}
+              onSaveAll={handleSaveAllSettings}
+              onDiscardAll={handleDiscardAllSettings}
+              apiContent={
                 <div
-                  className={`lg:col-start-1 lg:col-span-7 lg:row-start-1 border rounded-2xl p-4 sm:p-6 space-y-5 shadow-xs ${
-                    isLight ? "bg-white border-slate-200" : "bg-slate-900/70 border-slate-800"
+                  className={`border rounded-2xl p-4 sm:p-5 space-y-5 shadow-xs ${
+                    isLight ? "bg-white border-slate-200/90" : "bg-slate-900/75 border-slate-800"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                          isLight ? "bg-emerald-50 text-good-ink" : "bg-emerald-500/12 text-good"
-                        }`}
-                      >
-                        <Key className="w-4 h-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <h3 className={`text-sm font-bold truncate ${isLight ? "text-slate-900" : "text-slate-100"}`}>
-                          AI API Provider & Key
-                        </h3>
-                        <p className={`text-xs truncate ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                          {draftApiProvider === "openrouter"
-                            ? `${openRouterConnections.length} connection${openRouterConnections.length === 1 ? "" : "s"}`
-                            : language === "mm"
-                            ? "Google Gemini API"
-                            : "Google Gemini API"}
-                        </p>
-                      </div>
-                    </div>
-                    {hasUnsavedApiChanges && (
-                      <span className={`shrink-0 text-[11px] px-2.5 py-1 rounded-full font-semibold border ${warnChip}`}>
-                        {language === "mm" ? "မသိမ်းရသေးပါ" : "Unsaved"}
-                      </span>
-                    )}
-                  </div>
 
                   {/* Provider segmented control */}
                   <div>
@@ -14085,7 +13934,7 @@ export default function App() {
                           </label>
                           <span
                             className={`text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full border ${
-                              openRouterConnections.length > 0
+                              draftOpenRouterConnections.length > 0
                                 ? isLight
                                   ? "bg-emerald-50 text-good-ink border-emerald-200"
                                   : "bg-emerald-500/12 text-good border-emerald-500/30"
@@ -14094,11 +13943,11 @@ export default function App() {
                                 : "bg-slate-900 text-slate-400 border-slate-700"
                             }`}
                           >
-                            {openRouterConnections.length} / {MAX_OPENROUTER_CONNECTIONS}
+                            {draftOpenRouterConnections.length} / {MAX_OPENROUTER_CONNECTIONS}
                           </span>
                         </div>
 
-                        {openRouterConnections.length === 0 && !connectionForm && (
+                        {draftOpenRouterConnections.length === 0 && !connectionForm && (
                           <div
                             className={`rounded-xl border border-dashed p-3.5 text-xs leading-relaxed ${
                               isLight
@@ -14112,9 +13961,9 @@ export default function App() {
                           </div>
                         )}
 
-                        {openRouterConnections.length > 0 && (
+                        {draftOpenRouterConnections.length > 0 && (
                           <div className="space-y-2">
-                            {openRouterConnections.map((connection, index) => (
+                            {draftOpenRouterConnections.map((connection, index) => (
                               <div
                                 key={connection.id}
                                 className={`rounded-xl border p-3 transition ${
@@ -14198,7 +14047,7 @@ export default function App() {
                           </div>
                         )}
 
-                        {!connectionForm && openRouterConnections.length < MAX_OPENROUTER_CONNECTIONS && (
+                        {!connectionForm && draftOpenRouterConnections.length < MAX_OPENROUTER_CONNECTIONS && (
                           <button
                             type="button"
                             onClick={openNewConnectionForm}
@@ -14209,7 +14058,7 @@ export default function App() {
                             }`}
                           >
                             <Plus className="w-4 h-4" />
-                            {openRouterConnections.length === 0
+                            {draftOpenRouterConnections.length === 0
                               ? language === "mm"
                                 ? "Connection ထည့်ရန်"
                                 : "Add connection"
@@ -14246,8 +14095,8 @@ export default function App() {
                                     ? "Connection ပြင်ဆင်ရန်"
                                     : "Edit connection"
                                   : language === "mm"
-                                  ? `Connection #${openRouterConnections.length + 1} အသစ်`
-                                  : `New connection #${openRouterConnections.length + 1}`}
+                                  ? `Connection #${draftOpenRouterConnections.length + 1} အသစ်`
+                                  : `New connection #${draftOpenRouterConnections.length + 1}`}
                               </span>
                               <span className={`block text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                                 Key → URL → Model → {language === "mm" ? "စာရင်းထဲထည့်" : "Add to list"}
@@ -14605,26 +14454,7 @@ export default function App() {
                     </div>
                   )}
 
-                  {settingsSavedMsg && (
-                    <div className={`text-xs px-3 py-2.5 rounded-xl border font-medium ${goodChip}`}>
-                      {settingsSavedMsg}
-                    </div>
-                  )}
-
-                  {hasUnsavedApiChanges && (
-                    <div
-                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${warnChip}`}
-                    >
-                      <span>
-                        {language === "mm"
-                          ? "ပြောင်းလဲမှုများကို အတည်ပြုရန် OK (သိမ်းမည်) ကို နှိပ်ပါ။"
-                          : "Click OK (Save) to apply your API changes."}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Responsive Action Bar: full-width Test + 2-col Cancel/Save on phone, 1 row on desktop */}
-                  <div className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-3 border-t ${isLight ? "border-slate-100" : "border-slate-800/80"}`}>
+                  <div className={`flex items-center justify-between gap-2.5 pt-3 border-t ${isLight ? "border-slate-100" : "border-slate-800/80"}`}>
                     <button
                       type="button"
                       onClick={handleTestConnection}
@@ -14644,31 +14474,10 @@ export default function App() {
                         ? "ချိတ်ဆက်မှု စမ်းသပ်ရန်"
                         : "Test Connection"}
                     </button>
-                    <div className="grid grid-cols-2 sm:flex items-center gap-2.5 w-full sm:w-auto">
-                      <button
-                        type="button"
-                        onClick={handleCancelApiSettings}
-                        disabled={!hasUnsavedApiChanges}
-                        className={`h-10 px-4 rounded-xl text-xs sm:text-sm font-semibold border transition disabled:opacity-40 disabled:cursor-not-allowed ${
-                          isLight
-                            ? "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
-                            : "bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700"
-                        }`}
-                      >
-                        {language === "mm" ? "Cancel" : "Cancel"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleSaveApiSettings()}
-                        className="h-10 px-5 rounded-btn text-xs sm:text-sm font-bold bg-fill text-on-fill hover:opacity-95 shadow-sm transition cursor-pointer"
-                      >
-                        {language === "mm" ? "OK (သိမ်းမည်)" : "OK (Save)"}
-                      </button>
-                    </div>
                   </div>
                 </div>
-              </div>
-            </div>
+              }
+            />
           )}
           </ErrorBoundary>
         </main>
