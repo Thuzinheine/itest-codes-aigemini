@@ -33,7 +33,7 @@
    * layout box, line-height and every text-* utility stay untouched.
    * Without it, matching the two faces by raising the px for everything
    * made English cramp and shout. */
-  size-adjust: 116%;
+  size-adjust: 112%;
 }
 
 @font-face {
@@ -42,7 +42,7 @@
   font-weight: 400;
   font-style: normal;
   font-display: swap;
-  size-adjust: 116%;
+  size-adjust: 112%;
 }
 
 @font-face {
@@ -51,7 +51,7 @@
   font-weight: 700;
   font-style: normal;
   font-display: swap;
-  size-adjust: 116%;
+  size-adjust: 112%;
 }
 
 @theme {
@@ -1303,6 +1303,29 @@ body {
 /* Numerals keep the SAME optical trim on every breakpoint. The old
  * "+0.98em on phone" boost is what made countdowns, scores and odds jumps
  * look like they were bulging out of the row on a handset. */
+/* ------------------------------------------------------------------ *
+ * Myanmar line-box floor
+ *
+ * Tailwind's leading-none boxes a line at exactly 1em and leading-tight at
+ * 1.25em. A Myanmar glyph stack is taller than that: the above-vowel marks
+ * (ိ ု ေ ာ) sit high and the consonant tails (ြ ွ ှ) hang low, so inside a
+ * `truncate` — which sets overflow:hidden — the browser cut both ends off.
+ * Latin never showed it, which is why only the Myanmar UI looked cropped.
+ *
+ * The floor applies only while the interface is in Myanmar, set from
+ * `document.documentElement.lang` in App.tsx, so English spacing is untouched.
+ * ------------------------------------------------------------------ */
+:root[lang="my"] .leading-none,
+:root[lang="my"] .leading-[1] {
+  line-height: 1.5;
+}
+:root[lang="my"] .leading-tight {
+  line-height: 1.45;
+}
+:root[lang="my"] .leading-snug {
+  line-height: 1.5;
+}
+
 @media (max-width: 767px) {
   .h-btn {
     height: 2.75rem; /* 44px touch target */

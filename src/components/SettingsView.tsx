@@ -26,6 +26,17 @@ import {
   playNoticeSound,
   type NoticeSoundTone,
 } from "../lib/noticeSound";
+import {
+  TEXT_SCALE_BASELINE,
+  TEXT_SCALE_MAX,
+  TEXT_SCALE_MIN,
+  TEXT_SCALE_STOPS,
+  fontScaleLabel,
+  fontScaleToPercent,
+  fontScaleToTrackPercent,
+  isDefaultFontScale,
+  stepFontScale,
+} from "../lib/textScale";
 import { GoogleSignInButton } from "./GoogleSignInButton";
 import type { GoogleAccountProfile } from "../lib/googleSheetsAuth";
 
@@ -280,7 +291,7 @@ export function SettingsView({
           : draftTheme === "light"
           ? "Light"
           : "Dark"
-      } · ${Math.round(draftFontScale * 100)}%`,
+      } · ${fontScaleToPercent(draftFontScale)}%`,
       badgeBg: "bg-sky-500",
       icon: <Globe className="w-4 h-4" />,
       dirty: dirty.preferences,
@@ -565,25 +576,13 @@ export function SettingsView({
 
           {/* Text Size group — sleek iOS Settings stepped slider */}
           {(() => {
-            const stops = [0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15, 1.2, 1.25] as const;
-            const pct = Math.max(0, Math.min(100, ((draftFontScale - 0.85) / 0.4) * 100));
-            const isDefault = Math.abs(draftFontScale - 1) < 0.001;
-            const scaleLabel =
-              draftFontScale < 0.95
-                ? mm
-                  ? "သေး"
-                  : "Small"
-                : draftFontScale > 1.15
-                ? mm
-                  ? "ပိုကြီး"
-                  : "XL"
-                : draftFontScale > 1.02
-                ? mm
-                  ? "ကြီး"
-                  : "Large"
-                : mm
-                ? "ပုံမှန်"
-                : "Default";
+            /* 0.9 is the baseline and reads as 100%, so the number on screen
+             matches the reader's expectation: default is 100%, and anything
+             above it is a deliberate request for more. */
+            const stops = TEXT_SCALE_STOPS;
+            const pct = fontScaleToTrackPercent(draftFontScale);
+            const isDefault = isDefaultFontScale(draftFontScale);
+            const scaleLabel = fontScaleLabel(draftFontScale, mm);
 
             return (
               <div className="space-y-1.5">
@@ -595,14 +594,14 @@ export function SettingsView({
                     {!isDefault && (
                       <button
                         type="button"
-                        onClick={() => onChangeDraftFontScale(1)}
+                        onClick={() => onChangeDraftFontScale(TEXT_SCALE_BASELINE)}
                         className="text-[11px] font-semibold text-emerald-500 hover:underline"
                       >
                         {mm ? "ပုံမှန်ပြန်ထား" : "Reset"}
                       </button>
                     )}
                     <span className={`font-mono text-[11px] font-semibold tabular-nums ${mutedText}`}>
-                      {scaleLabel} · {Math.round(draftFontScale * 100)}%
+                      {scaleLabel} · {fontScaleToPercent(draftFontScale)}%
                     </span>
                   </div>
                 </div>
@@ -612,13 +611,13 @@ export function SettingsView({
                   <div className="px-5 py-4 text-center space-y-1">
                     <p
                       className={`font-bold leading-snug tracking-tight transition-[font-size] duration-150 ${titleText}`}
-                      style={{ fontSize: `${Math.round(15 * draftFontScale)}px` }}
+                      style={{ fontSize: `${Math.round((15 * draftFontScale) / TEXT_SCALE_BASELINE)}px` }}
                     >
                       Arsenal <span className="font-mono tabular-nums px-1">2 – 1</span> Chelsea
                     </p>
                     <p
                       className={`leading-snug transition-[font-size] duration-150 ${mutedText}`}
-                      style={{ fontSize: `${Math.round(12.5 * draftFontScale)}px` }}
+                      style={{ fontSize: `${Math.round((12.5 * draftFontScale) / TEXT_SCALE_BASELINE)}px` }}
                     >
                       {mm ? "ပွဲပြီး · စာလုံးအရွယ်အစား နမူနာ" : "FT · Live text size preview"}
                     </p>
@@ -628,11 +627,7 @@ export function SettingsView({
                   <div className="flex items-center gap-3.5 px-4 py-3.5">
                     <button
                       type="button"
-                      onClick={() =>
-                        onChangeDraftFontScale(
-                          Math.max(0.85, Math.round((draftFontScale - 0.05) * 20) / 20)
-                        )
-                      }
+                      onClick={() => onChangeDraftFontScale(stepFontScale(draftFontScale, -1))}
                       aria-label={mm ? "စာလုံးသေး" : "Decrease text size"}
                       className={`flex h-9 w-7 shrink-0 items-center justify-center rounded-lg text-[13px] font-semibold transition active:scale-90 ${
                         isLight
@@ -658,7 +653,7 @@ export function SettingsView({
                       {/* Tick marks */}
                       <div className="pointer-events-none absolute inset-x-0 flex items-center justify-between">
                         {stops.map((stop) => {
-                          const isCenter = stop === 1;
+                          const isCenter = Math.abs(stop - TEXT_SCALE_BASELINE) < 0.001;
                           const passed = stop <= draftFontScale + 0.001;
                           return (
                             <span
@@ -684,8 +679,8 @@ export function SettingsView({
                       {/* Accessible interactive range overlay */}
                       <input
                         type="range"
-                        min={0.85}
-                        max={1.25}
+                        min={TEXT_SCALE_MIN}
+                        max={TEXT_SCALE_MAX}
                         step={0.05}
                         value={draftFontScale}
                         onChange={(e) => onChangeDraftFontScale(parseFloat(e.target.value))}
@@ -696,11 +691,7 @@ export function SettingsView({
 
                     <button
                       type="button"
-                      onClick={() =>
-                        onChangeDraftFontScale(
-                          Math.min(1.25, Math.round((draftFontScale + 0.05) * 20) / 20)
-                        )
-                      }
+                      onClick={() => onChangeDraftFontScale(stepFontScale(draftFontScale, 1))}
                       aria-label={mm ? "စာလုံးကြီး" : "Increase text size"}
                       className={`flex h-9 w-7 shrink-0 items-center justify-center rounded-lg text-[21px] font-semibold leading-none transition active:scale-90 ${
                         isLight
@@ -715,8 +706,8 @@ export function SettingsView({
 
                 <p className={`px-1.5 text-[11px] leading-relaxed ${mutedText}`}>
                   {mm
-                    ? "ပြောင်းလဲမှုများကို အတည်ပြုရန် အောက်က သိမ်းဆည်းမည် (Save) ကို နှိပ်ပါ။"
-                    : "Tap Save below to apply language, theme, and text size changes."}
+                    ? "ပြောင်းလဲမှုများကို အတည်ပြုရန် အောက်က သိမ်းဆည်းမည် (Save) ကို နှိပ်ပါ။ 100% က ပုံမှန် အရွယ်ဖြစ်သည်။"
+                    : "Tap Save below to apply language, theme, and text size changes. 100% is the default size."}
                 </p>
               </div>
             );

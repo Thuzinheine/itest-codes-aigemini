@@ -221,6 +221,7 @@ import {
   type LiveTeamFilterSets,
   type ScannedTeamRow,
 } from "./lib/liveTeamFilter";
+import { TEXT_SCALE_BASELINE, clampFontScale } from "./lib/textScale";
 
 interface OddsDetail {
   handicap: string;
@@ -1006,11 +1007,8 @@ const SETTINGS_KEY = "odds_app_settings";
  */
 type ThemePreference = "dark" | "light" | "system";
 
-function clampFontScale(value: unknown): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) return 1;
-  const clamped = Math.min(1.25, Math.max(0.85, value));
-  return Math.round(clamped * 20) / 20;
-}
+/** Text scale lives in one module so the slider and the bootstrap agree. */
+const DEFAULT_FONT_SCALE = TEXT_SCALE_BASELINE;
 
 function readInitialTheme(): ThemePreference {
   try {
@@ -1031,7 +1029,7 @@ function readInitialFontScale(): number {
     const parsed = raw ? JSON.parse(raw) : null;
     return clampFontScale(parsed?.fontScale);
   } catch {
-    return 1;
+    return DEFAULT_FONT_SCALE;
   }
 }
 /** HMAC-signed, one-use unlock tokens for sheet writes (`apps-script` mode). */
@@ -2311,6 +2309,13 @@ export default function App() {
   useEffect(() => {
     document.documentElement.style.setProperty("--font-scale", String(fontScale));
   }, [fontScale]);
+
+  /* The CSS line-box floor for Myanmar keys off this attribute. Myanmar's
+   * above-vowel and below-tail stack is taller than Latin, so leading-none
+   * boxes clipped it inside any `truncate`. */
+  useEffect(() => {
+    document.documentElement.lang = language === "mm" ? "my" : "en";
+  }, [language]);
 
   useEffect(() => {
     for (const item of mix555Notices) mix555NoticeSeenIdsRef.current.add(item.id);

@@ -16,7 +16,7 @@
     <script>
       (function () {
         var themePref = "dark";
-        var fontScale = 1;
+        var fontScale = 0.9; /* TEXT_SCALE_BASELINE - shown as 100% */
         try {
           var saved = JSON.parse(localStorage.getItem("odds_app_settings") || "null");
           if (saved && (saved.theme === "light" || saved.theme === "dark" || saved.theme === "system")) {
