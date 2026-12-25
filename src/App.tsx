@@ -3948,6 +3948,36 @@ export default function App() {
    * subscribed — a reader with push off never triggers a network call. The
    * signature guard keeps a 30-second poll from re-uploading an identical list.
    */
+  /**
+   * Keeps the stored flag honest across reloads.
+   *
+   * `enabled` is per-device, but the browser owns the real subscription and can
+   * drop it at any time (site data cleared, notification permission revoked, the
+   * PWA reinstalled). Without this check the panel would keep claiming push is
+   * on while nothing is subscribed, which is exactly how a "working" alert
+   * silently stops arriving.
+   */
+  useEffect(() => {
+    if (!pushPrefs.enabled || !pushSupported) return;
+    let cancelled = false;
+    void (async () => {
+      const sub = await existingSubscription();
+      if (cancelled) return;
+      if (sub) {
+        setPushPerm(pushPermission());
+        return;
+      }
+      const stale: PushPreferences = { ...pushPrefs, enabled: false };
+      setPushPrefs(stale);
+      savePushPrefs(stale);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Runs once per mount: a later toggle is already the source of truth.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     if (!pushPrefs.enabled) return;
     if (!liveDay?.matches?.length) return;
@@ -3990,20 +4020,29 @@ export default function App() {
 
   /** Master switch: buys the browser subscription, or drops it. */
   const handleTogglePushEnabled = () => {
-    const next: PushPreferences = { ...pushPrefs, enabled: !pushPrefs.enabled };
-    setPushPrefs(next);
-    savePushPrefs(next);
+    const turningOn = !pushPrefs.enabled;
     setPushMessage(null);
     setPushBusy(true);
 
     void (async () => {
       try {
-        if (next.enabled) {
+        if (turningOn) {
+          /* Only report "on" once the browser really holds a subscription.
+           * Writing the flag up front is what left devices claiming push was
+           * enabled while the permission prompt was still unanswered. */
           await subscribeToPush();
+          const enabled: PushPreferences = { ...pushPrefs, enabled: true };
+          setPushPrefs(enabled);
+          savePushPrefs(enabled);
           setPushPerm(pushPermission());
           setPushMessage(mm ? "ဖွင့်ပြီးပါပြီ" : "Enabled");
           pushSyncSigRef.current = "";
         } else {
+          // Turning off is safe to show immediately: the device stops
+          // receiving the moment `unsubscribe` lands, even if the call fails.
+          const disabled: PushPreferences = { ...pushPrefs, enabled: false };
+          setPushPrefs(disabled);
+          savePushPrefs(disabled);
           await unsubscribeFromPush();
           setPushMessage(mm ? "ပိတ်ပြီးပါပြီ" : "Disabled");
         }
@@ -4012,7 +4051,7 @@ export default function App() {
         // A refused permission is the one failure the reader can act on, so the
         // switch flips back rather than pretending push is on.
         if (reason === "denied" || reason === "dismissed") {
-          const reverted: PushPreferences = { ...next, enabled: false };
+          const reverted: PushPreferences = { ...pushPrefs, enabled: false };
           setPushPrefs(reverted);
           savePushPrefs(reverted);
           setPushMessage(
