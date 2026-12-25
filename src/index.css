@@ -1228,16 +1228,17 @@ strong {
   }
 }
 
-/* Smooth single-layer blinking green dot for live matches */
-@keyframes live-dot-blink {
+/* Smooth single-motion glowing green dot for live matches */
+@keyframes live-dot-glow {
   0%, 100% {
     opacity: 1;
   }
   50% {
-    opacity: 0.22;
+    opacity: 0.3;
   }
 }
 .live-blink-dot {
+  position: relative;
   display: inline-block;
   height: 0.4375rem;
   width: 0.4375rem;
@@ -1245,10 +1246,31 @@ strong {
   border-radius: 9999px;
   background-color: #16a34a;
   will-change: opacity;
-  animation: live-dot-blink 1.6s ease-in-out infinite;
+  animation: live-dot-glow 1.7s ease-in-out infinite;
+}
+.live-blink-dot::before {
+  content: "";
+  position: absolute;
+  inset: -4.5px;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(22, 163, 74, 0.55) 0%,
+    rgba(34, 197, 94, 0.25) 45%,
+    rgba(34, 197, 94, 0) 75%
+  );
 }
 .live-blink-dot-dark {
   background-color: #22c55e;
+}
+.live-blink-dot-dark::before {
+  background: radial-gradient(
+    circle,
+    rgba(34, 197, 94, 0.65) 0%,
+    rgba(34, 197, 94, 0.28) 45%,
+    rgba(34, 197, 94, 0) 75%
+  );
 }
 @media (prefers-reduced-motion: reduce) {
   .live-blink-dot {

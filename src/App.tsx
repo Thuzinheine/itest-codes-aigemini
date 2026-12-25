@@ -11231,7 +11231,7 @@ export default function App() {
 
                                                   {/* Live / Result score column aligned straight across Home & Away */}
                                                   {hasNumericScore ? (
-                                                    <div className="shrink-0 flex items-center gap-2.5 pl-1">
+                                                    <div className="shrink-0 flex items-center gap-2.5 pl-1 pr-2.5 sm:pr-3">
                                                       {isLiveNow && (
                                                         <span
                                                           className={`live-blink-dot shrink-0 ${isLight ? "" : "live-blink-dot-dark"}`}
@@ -11244,7 +11244,7 @@ export default function App() {
                                                       </div>
                                                     </div>
                                                   ) : isLiveNow ? (
-                                                    <div className="shrink-0 flex items-center justify-center min-w-[22px] pl-1">
+                                                    <div className="shrink-0 flex items-center justify-center min-w-[26px] pl-1 pr-2.5 sm:pr-3">
                                                       <span
                                                         className={`live-blink-dot shrink-0 ${isLight ? "" : "live-blink-dot-dark"}`}
                                                         aria-label={language === "mm" ? "တိုက်ရိုက်ကစားနေသည်" : "Match in progress"}
@@ -11252,7 +11252,7 @@ export default function App() {
                                                     </div>
                                                   ) : (
                                                     <span
-                                                      className={`shrink-0 min-w-[22px] text-center font-mono text-xs ${
+                                                      className={`shrink-0 min-w-[26px] pr-2.5 sm:pr-3 text-center font-mono text-xs ${
                                                         isLight ? "text-slate-300" : "text-slate-600"
                                                       }`}
                                                     >
