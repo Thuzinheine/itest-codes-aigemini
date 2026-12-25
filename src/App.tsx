@@ -14774,9 +14774,9 @@ export default function App() {
             ? "bg-slate-100 text-slate-700"
             : "bg-slate-800 text-slate-200";
 
-        const renderSlashedValue = (val: string, className = "text-xs font-mono tabular-nums") => (
+        const renderSlashedValue = (val: string, className = "text-[12.5px] font-mono tabular-nums leading-tight") => (
           <span
-            className={`relative inline-block px-0.5 ${className} ${
+            className={`relative inline-flex items-center justify-center px-0.5 ${className} ${
               isLight ? "text-slate-500" : "text-slate-400"
             }`}
           >
@@ -14883,25 +14883,25 @@ export default function App() {
                                 }`}
                               />
                             </span>
-                            <div className="flex items-center gap-2 min-w-0 font-mono tabular-nums">
-                              {renderSlashedValue(change.from)}
+                            <div className="grid grid-cols-[minmax(3.5rem,auto)_1rem_minmax(4.25rem,auto)] items-center gap-x-2 min-w-0 font-mono tabular-nums">
+                              <span className="flex justify-end">
+                                {renderSlashedValue(change.from)}
+                              </span>
                               <span
                                 aria-hidden="true"
-                                className={`text-[11px] ${isLight ? "text-slate-300" : "text-slate-600"}`}
+                                className={`text-center text-[11px] leading-none ${isLight ? "text-slate-300" : "text-slate-600"}`}
                               >
                                 →
                               </span>
-                              {isLatest ? (
-                                <span
-                                  className={`rounded-md px-2 py-0.5 text-[13px] font-bold leading-tight ${movePillClass(dir)}`}
-                                >
-                                  {change.to || "—"}
-                                </span>
-                              ) : (
-                                <span className={`text-[13px] font-semibold ${mix555MoveColorClass(dir)}`}>
-                                  {change.to || "—"}
-                                </span>
-                              )}
+                              <span
+                                className={`inline-flex min-w-[4.25rem] items-center justify-center rounded-md px-2 py-0.5 text-[13px] leading-tight whitespace-nowrap ${
+                                  isLatest
+                                    ? `font-bold ${movePillClass(dir)}`
+                                    : `font-semibold ${mix555MoveColorClass(dir)}`
+                                }`}
+                              >
+                                {change.to || "—"}
+                              </span>
                             </div>
                           </div>
                           <span
@@ -15052,26 +15052,36 @@ export default function App() {
                         {formatMix555ClockFromMs(opening.recordedAt)}
                       </span>
                     </div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className={`font-sans text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                          Body:
+                    <div className="mt-2 grid grid-cols-2 gap-2 text-xs font-mono tabular-nums">
+                      <div
+                        className={`flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 rounded-lg px-2.5 py-1.5 ${
+                          isLight ? "bg-white/75" : "bg-black/20"
+                        }`}
+                      >
+                        <span className={`font-sans text-[11px] font-medium ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                          Body
                         </span>
-                        <span className={`font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
-                          {opening.handicap || "—"}
+                        <span className="inline-flex items-baseline gap-1">
+                          <span className={`text-[13px] font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
+                            {opening.handicap || "—"}
+                          </span>
+                          <span className={`font-sans text-[10px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                            ({opening.homeUpper ? (language === "mm" ? "အိမ် ↑" : "H ↑") : (language === "mm" ? "ဧည့် ↑" : "A ↑")})
+                          </span>
                         </span>
-                        <span className={`font-sans text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                          ({opening.homeUpper ? (language === "mm" ? "အိမ် ↑" : "Home ↑") : (language === "mm" ? "ဧည့် ↑" : "Away ↑")})
+                      </div>
+                      <div
+                        className={`flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 rounded-lg px-2.5 py-1.5 ${
+                          isLight ? "bg-white/75" : "bg-black/20"
+                        }`}
+                      >
+                        <span className={`font-sans text-[11px] font-medium ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                          Goal
                         </span>
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className={`font-sans text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                          Goal:
-                        </span>
-                        <span className={`font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
+                        <span className={`text-[13px] font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
                           {opening.goalLine || "—"}
                         </span>
-                      </span>
+                      </div>
                     </div>
                   </div>
                 )}
