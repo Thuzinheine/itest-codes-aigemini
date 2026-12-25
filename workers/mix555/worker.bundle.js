@@ -38,6 +38,7 @@ function adaptMix555Match(match) {
     // match itself, so it is read first and the team's own league is kept as a
     // last resort for a payload that omits it.
     league: String(match.league?.name ?? match.home?.league?.name ?? "").trim(),
+    leagueEn: String(match.league?.engName ?? match.home?.league?.engName ?? "").trim(),
     time: formatMix555Clock(match.startTime),
     homeTeam: String(match.home?.name ?? "").trim(),
     awayTeam: String(match.away?.name ?? "").trim(),
@@ -68,6 +69,41 @@ function adaptMix555Matches(matches) {
     out.push(row);
   }
   return out;
+}
+function parseMix555RawMatches(entries) {
+  const source = Array.isArray(entries) ? entries : [entries];
+  const byId = /* @__PURE__ */ new Map();
+  const visit = (value, depth) => {
+    if (depth > 4 || value == null) return;
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, depth + 1);
+      return;
+    }
+    if (typeof value === "string") {
+      const text = value.trim();
+      if (!text) return;
+      try {
+        visit(JSON.parse(text), depth + 1);
+      } catch {
+      }
+      return;
+    }
+    if (typeof value !== "object") return;
+    const rec = value;
+    if ("raw_json" in rec) {
+      visit(rec.raw_json, depth + 1);
+      return;
+    }
+    const id = Number(rec.id);
+    if (!Number.isFinite(id) || id <= 0) return;
+    byId.set(Math.trunc(id), { ...rec, id: Math.trunc(id) });
+  };
+  for (const entry of source) visit(entry, 0);
+  return [...byId.values()].sort((a, b) => {
+    const aTime = String(a.startTime ?? "").trim();
+    const bTime = String(b.startTime ?? "").trim();
+    return aTime.localeCompare(bTime) || Number(a.id) - Number(b.id);
+  });
 }
 function mix555Signature(row) {
   const body = String(row.handicap ?? "").trim() || String(row.awayOdds ?? "").trim();
@@ -209,6 +245,16 @@ async function collectOnce(env, nowMs = Date.now()) {
   for (const row of existingRes.results ?? []) {
     existingMap.set(Number(row.mix555_id), row);
   }
+  const accumulatedRawById = /* @__PURE__ */ new Map();
+  for (const saved of parseMix555RawMatches(
+    (existingRes.results ?? []).map((row) => row.raw_json)
+  )) {
+    accumulatedRawById.set(Number(saved.id), saved);
+  }
+  for (const raw of rawMatches) {
+    if (raw && typeof raw.id === "number") accumulatedRawById.set(raw.id, raw);
+  }
+  const snapshotMatches = parseMix555RawMatches([...accumulatedRawById.values()]);
   const openRawMatches = [];
   const stmts = [];
   let insertedOpening = 0;
@@ -306,7 +352,7 @@ async function collectOnce(env, nowMs = Date.now()) {
   const prevSlate = await env.DB.prepare(
     "SELECT match_count FROM mix555_slates WHERE collection_id = ?"
   ).bind(collectionId).first();
-  const slateChanged = !prevSlate || insertedOpening > 0 || movedMatches > 0 || prevSlate.match_count !== openRawMatches.length;
+  const slateChanged = !prevSlate || insertedOpening > 0 || movedMatches > 0 || prevSlate.match_count !== snapshotMatches.length;
   if (slateChanged) {
     stmts.push(
       env.DB.prepare(
@@ -323,8 +369,8 @@ async function collectOnce(env, nowMs = Date.now()) {
         slateDate,
         nowMs,
         nowMs,
-        openRawMatches.length,
-        JSON.stringify(openRawMatches)
+        snapshotMatches.length,
+        JSON.stringify(snapshotMatches)
       )
     );
     stmts.push(
@@ -435,12 +481,16 @@ async function readSnapshot(env, requestedCollectionId) {
       }
     };
   }
-  let matches = [];
-  try {
-    const parsed = JSON.parse(slate.last_payload_json);
-    if (Array.isArray(parsed)) matches = parsed;
-  } catch {
-    matches = [];
+  let matches = parseMix555RawMatches(
+    (matchRes.results ?? []).map((row) => row.raw_json)
+  );
+  if (matches.length === 0) {
+    try {
+      const parsed = JSON.parse(slate.last_payload_json);
+      matches = parseMix555RawMatches(parsed);
+    } catch {
+      matches = [];
+    }
   }
   const updatedAt = Math.max(
     Number(slate.last_seen_at) || 0,
@@ -454,7 +504,7 @@ async function readSnapshot(env, requestedCollectionId) {
     history
   };
 }
-export default {
+var index_default = {
   async scheduled(_event, env, ctx) {
     if (!env?.DB) {
       console.error("Missing D1 binding 'DB'. Bind mix555-odds as DB in Worker Settings -> Bindings.");
@@ -511,9 +561,12 @@ export default {
       }
       if (request.method === "GET" && path === "/api/mix555/slates") {
         const res = await env.DB.prepare(
-          `SELECT collection_id, slate_date, first_seen_at, last_seen_at, match_count
-           FROM mix555_slates
-           ORDER BY last_seen_at DESC
+          `SELECT s.collection_id, s.slate_date, s.first_seen_at, s.last_seen_at,
+                  COUNT(m.mix555_id) AS match_count
+           FROM mix555_slates s
+           LEFT JOIN mix555_matches m ON m.collection_id = s.collection_id
+           GROUP BY s.collection_id, s.slate_date, s.first_seen_at, s.last_seen_at
+           ORDER BY s.last_seen_at DESC
            LIMIT 30`
         ).all();
         return jsonResponse({ slates: res.results ?? [] }, 200, request, env, 30);
@@ -551,4 +604,7 @@ export default {
       );
     }
   }
+};
+export {
+  index_default as default
 };

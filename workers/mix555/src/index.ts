@@ -16,6 +16,7 @@ import {
   MIX555_MAX_CHANGES_PER_MATCH,
   adaptMix555Matches,
   mix555Signature,
+  parseMix555RawMatches,
   resolveMix555SlateId,
   type Mix555History,
   type Mix555Match,
@@ -256,6 +257,20 @@ async function collectOnce(env: WorkerEnv, nowMs: number = Date.now()): Promise<
     existingMap.set(Number(row.mix555_id), row);
   }
 
+  // The public feed removes fixtures as they finish. Keep every raw fixture
+  // already stored for this slate and overlay the ones still open, so the
+  // archived snapshot never shrinks to the final handful of matches.
+  const accumulatedRawById = new Map<number, Mix555Match>();
+  for (const saved of parseMix555RawMatches(
+    (existingRes.results ?? []).map((row) => row.raw_json)
+  )) {
+    accumulatedRawById.set(Number(saved.id), saved);
+  }
+  for (const raw of rawMatches) {
+    if (raw && typeof raw.id === "number") accumulatedRawById.set(raw.id, raw);
+  }
+  const snapshotMatches = parseMix555RawMatches([...accumulatedRawById.values()]);
+
   const openRawMatches: Mix555Match[] = [];
   const stmts: D1PreparedStatement[] = [];
   let insertedOpening = 0;
@@ -370,7 +385,7 @@ async function collectOnce(env: WorkerEnv, nowMs: number = Date.now()): Promise<
     !prevSlate ||
     insertedOpening > 0 ||
     movedMatches > 0 ||
-    prevSlate.match_count !== openRawMatches.length;
+    prevSlate.match_count !== snapshotMatches.length;
 
   if (slateChanged) {
     stmts.push(
@@ -388,8 +403,8 @@ async function collectOnce(env: WorkerEnv, nowMs: number = Date.now()): Promise<
         slateDate,
         nowMs,
         nowMs,
-        openRawMatches.length,
-        JSON.stringify(openRawMatches)
+        snapshotMatches.length,
+        JSON.stringify(snapshotMatches)
       )
     );
     stmts.push(
@@ -524,12 +539,16 @@ async function readSnapshot(
     };
   }
 
-  let matches: Mix555Match[] = [];
-  try {
-    const parsed = JSON.parse(slate.last_payload_json);
-    if (Array.isArray(parsed)) matches = parsed as Mix555Match[];
-  } catch {
-    matches = [];
+  let matches: Mix555Match[] = parseMix555RawMatches(
+    (matchRes.results ?? []).map((row) => row.raw_json)
+  );
+  if (matches.length === 0) {
+    try {
+      const parsed = JSON.parse(slate.last_payload_json);
+      matches = parseMix555RawMatches(parsed);
+    } catch {
+      matches = [];
+    }
   }
 
   const updatedAt = Math.max(
@@ -609,9 +628,12 @@ export default {
 
       if (request.method === "GET" && path === "/api/mix555/slates") {
         const res = await env.DB.prepare(
-          `SELECT collection_id, slate_date, first_seen_at, last_seen_at, match_count
-           FROM mix555_slates
-           ORDER BY last_seen_at DESC
+          `SELECT s.collection_id, s.slate_date, s.first_seen_at, s.last_seen_at,
+                  COUNT(m.mix555_id) AS match_count
+           FROM mix555_slates s
+           LEFT JOIN mix555_matches m ON m.collection_id = s.collection_id
+           GROUP BY s.collection_id, s.slate_date, s.first_seen_at, s.last_seen_at
+           ORDER BY s.last_seen_at DESC
            LIMIT 30`
         ).all<Omit<SlateRow, "last_payload_json">>();
         return jsonResponse({ slates: res.results ?? [] }, 200, request, env, 30);

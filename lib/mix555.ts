@@ -176,6 +176,49 @@ export function adaptMix555Matches(matches?: Mix555Match[]): Mix555Row[] {
   return out;
 }
 
+/**
+ * Parses raw 555mix match records back from D1 `mix555_matches.raw_json`
+ * values (or an already-parsed snapshot array) into a deduplicated, stable
+ * list. Every slate keeps all fixtures ever seen, including ones the live
+ * feed later drops after they finish.
+ */
+export function parseMix555RawMatches(entries: unknown): Mix555Match[] {
+  const source = Array.isArray(entries) ? entries : [entries];
+  const byId = new Map<number, Mix555Match>();
+  const visit = (value: unknown, depth: number): void => {
+    if (depth > 4 || value == null) return;
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, depth + 1);
+      return;
+    }
+    if (typeof value === "string") {
+      const text = value.trim();
+      if (!text) return;
+      try {
+        visit(JSON.parse(text), depth + 1);
+      } catch {
+        // Ignore a malformed snapshot row instead of failing the whole slate.
+      }
+      return;
+    }
+    if (typeof value !== "object") return;
+    const rec = value as Record<string, unknown>;
+    if ("raw_json" in rec) {
+      visit(rec.raw_json, depth + 1);
+      return;
+    }
+    const id = Number(rec.id);
+    if (!Number.isFinite(id) || id <= 0) return;
+    byId.set(Math.trunc(id), { ...(rec as unknown as Mix555Match), id: Math.trunc(id) });
+  };
+  for (const entry of source) visit(entry, 0);
+  return [...byId.values()].sort((a, b) => {
+    const aTime = String(a.startTime ?? "").trim();
+    const bTime = String(b.startTime ?? "").trim();
+    return aTime.localeCompare(bTime) || Number(a.id) - Number(b.id);
+  });
+}
+
 /** The two priced values a change badge cares about. */
 export interface Mix555PriceSignature {
   handicap: string;
@@ -1134,6 +1177,25 @@ export interface Mix555SlateSummary {
   matchCount: number;
 }
 
+/** `YYYY-MM-DD` extracted from a plain day or an ISO feed timestamp. */
+function mix555SlateDay(raw: unknown): string {
+  const text = String(raw ?? "").trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/.exec(text);
+  if (!m) return "";
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (
+    dt.getUTCFullYear() !== y ||
+    dt.getUTCMonth() !== mo - 1 ||
+    dt.getUTCDate() !== d
+  ) {
+    return "";
+  }
+  return `${m[1]}-${m[2]}-${m[3]}`;
+}
+
 /**
  * Normalizes the `/api/mix555/slates` payload from either the Cloudflare Worker
  * or the Express proxy, sorting newest first and dropping malformed entries.
@@ -1151,7 +1213,7 @@ export function normalizeMix555Slates(raw: unknown): Mix555SlateSummary[] {
     const id = Number(rec.collectionId ?? rec.collection_id);
     if (!Number.isFinite(id) || id <= 0) continue;
     const collectionId = Math.trunc(id);
-    const slateDate = String(rec.slateDate ?? rec.slate_date ?? "").trim();
+    const slateDate = mix555SlateDay(rec.slateDate ?? rec.slate_date);
     const firstSeenAt = Number(rec.firstSeenAt ?? rec.first_seen_at) || 0;
     const lastSeenAt = Number(rec.lastSeenAt ?? rec.last_seen_at) || 0;
     const matchCount = Math.max(0, Math.trunc(Number(rec.matchCount ?? rec.match_count) || 0));
@@ -1167,13 +1229,10 @@ export function normalizeMix555Slates(raw: unknown): Mix555SlateSummary[] {
  * fixtures kicking off past midnight still match their FT scores.
  */
 export function mix555ArchiveScoreDates(slateDate: string): string[] {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(slateDate ?? "").trim());
-  if (!m) return [];
-  const y = Number(m[1]);
-  const mo = Number(m[2]) - 1;
-  const d = Number(m[3]);
-  const dt = new Date(Date.UTC(y, mo, d));
-  if (Number.isNaN(dt.getTime())) return [];
+  const day = mix555SlateDay(slateDate);
+  if (!day) return [];
+  const [y, mo, d] = day.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, mo - 1, d));
   const next = new Date(dt.getTime() + 86_400_000);
   const fmt = (x: Date) =>
     `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, "0")}-${String(

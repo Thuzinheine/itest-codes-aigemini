@@ -1263,6 +1263,8 @@ Scan tab ရဲ့ **တတိယ ကော်လံ**။ Local (စာရွက
 
 **Sync:** pull က `/api/mix555/snapshot` (Cloudflare D1 ⭢ REST) ကို အရင်စမ်းသည်။ မရ/ပွဲ ၀ ဖြစ်ရင် `MIX555_ENDPOINT` ကို browser ကနေ တိုက်ရိုက်ခေါ်သည်။ Screen မှာ `· Cloud` / `· Direct` ပြသည်။ Worker/D1 code က `workers/mix555/` မှာ။ Server ဘက်မှာ `CF_ACCOUNT_ID`, `CF_D1_DATABASE_ID`, `CF_API_TOKEN` မထည့်ရသေးရင် `/api/mix555/snapshot`, `/api/mix555/teams`, `/api/mix555/aliases` တို့က `503` ပြန်ပြီး app က direct feed + local alias နဲ့ ဆက်အလုပ်လုပ်သည်။
 
+**Archive (မနေ့က):** `/api/mix555/slates`, `/api/mix555/snapshot` က `mix555_matches` ထဲက သိမ်းထားသမျှ ပွဲအားလုံးနဲ့ ပြန်တည်ဆောက်သည် — live feed က ပွဲပြီးလို့ ဖျက်သွားတာတွေလည်း ပါဝင်သည်။ Worker ကလည်း slate snapshot ကို ပွဲအသစ်/ကြေးရွေ့တိုင်း အဟောင်းမဖျက်ဘဲ စုထားသည်။ `slate_date` ကို ISO timestamp ကနေ `YYYY-MM-DD` ပြန်ညှိပြီး မနေ့က archive အတွက် LiveScores/Flashscore FT ရလဒ်ကို ထို day နဲ့ နောက်တစ်နေ့ကနေ ဆွဲသည်။
+
 > Endpoint URL က `MIX555_ENDPOINT` တစ်နေရာတည်းမှာသာ။ ပြောင်းရင် တစ်လိုင်းပဲ။
 > `apiFetch.ts` ကို မသုံးရ — အဲဒါက same-origin `/api/*` အတွက် Firebase token ပါတွဲသည်။
 
@@ -1857,7 +1859,7 @@ Greeting ကို 60s တစ်ခါ + `visibilitychange`/`focus` မှာ �
 | `liveFixtureLink.ts` | `linkScannedFixtures`, `buildLiveTeamNameIndex`, `buildLiveLeagueIndex`, `leaguesLikelySame`, `describeLiveFixture`, `isNonSeniorFixture` |
 | `liveTeamFilter.ts` | `buildLiveTeamFilterSets`, `liveMatchMatchesFilter`, `countLiveMatchesForFilter`, `liveNameKey`, `liveNameTokens` |
 | `teamOverridesStore.ts` | `subscribeFirebaseUser`, `loadTeamOverrides`, `saveTeamOverride`, `removeTeamOverride`, `readCachedTeamOverrides`, `handleFirestoreError` |
-| `mix555.ts` | `MIX555_ENDPOINT`, `MIX555_POLL_INTERVAL_MS`, `adaptMix555Matches`, `applyMix555Poll`, `summarizeMix555Change`, `pruneMix555History`, `formatMix555ClockFromMs` — 555mix JSON → `ScannedMatch[]` + ကြေးရွေ့မှတ်တမ်း (server မဖြတ်၊ browser ကနေ တိုက်ရိုက်) |
+| `mix555.ts` | `MIX555_ENDPOINT`, `MIX555_POLL_INTERVAL_MS`, `adaptMix555Matches`, `applyMix555Poll`, `summarizeMix555Change`, `pruneMix555History`, `formatMix555ClockFromMs`, `normalizeMix555Slates`, `mix555ArchiveScoreDates`, `parseMix555RawMatches` — 555mix JSON → `ScannedMatch[]` + ကြေးရွေ့မှတ်တမ်း (server မဖြတ်၊ browser ကနေ တိုက်ရိုက်) |
 
 ### ဂ၈။ `lib/` (server + CLI) — export တစ်ခုချင်း
 

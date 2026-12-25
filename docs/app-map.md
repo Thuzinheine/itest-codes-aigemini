@@ -363,7 +363,7 @@ Greeting ကို 60s တစ်ခါ + `visibilitychange`/`focus` မှာ �
 | `liveFixtureLink.ts` | `linkScannedFixtures`, `buildLiveTeamNameIndex`, `buildLiveLeagueIndex`, `leaguesLikelySame`, `describeLiveFixture`, `isNonSeniorFixture` |
 | `liveTeamFilter.ts` | `buildLiveTeamFilterSets`, `liveMatchMatchesFilter`, `countLiveMatchesForFilter`, `liveNameKey`, `liveNameTokens` |
 | `teamOverridesStore.ts` | `subscribeFirebaseUser`, `loadTeamOverrides`, `saveTeamOverride`, `removeTeamOverride`, `readCachedTeamOverrides`, `handleFirestoreError` |
-| `mix555.ts` | `MIX555_ENDPOINT`, `MIX555_POLL_INTERVAL_MS`, `adaptMix555Matches`, `applyMix555Poll`, `summarizeMix555Change`, `pruneMix555History`, `formatMix555ClockFromMs` — 555mix JSON → `ScannedMatch[]` + ကြေးရွေ့မှတ်တမ်း (server မဖြတ်၊ browser ကနေ တိုက်ရိုက်) |
+| `mix555.ts` | `MIX555_ENDPOINT`, `MIX555_POLL_INTERVAL_MS`, `adaptMix555Matches`, `applyMix555Poll`, `summarizeMix555Change`, `pruneMix555History`, `formatMix555ClockFromMs`, `normalizeMix555Slates`, `mix555ArchiveScoreDates`, `parseMix555RawMatches` — 555mix JSON → `ScannedMatch[]` + ကြေးရွေ့မှတ်တမ်း (server မဖြတ်၊ browser ကနေ တိုက်ရိုက်) |
 
 ## ၈။ `lib/` (server + CLI) — export တစ်ခုချင်း
 

@@ -31,6 +31,7 @@ import {
   detectNewMix555Notices,
   mix555ArchiveScoreDates,
   normalizeMix555Slates,
+  parseMix555RawMatches,
   type Mix555History,
   type Mix555Match,
   type Mix555Row,
@@ -934,7 +935,36 @@ describe("normalizeMix555Slates & mix555ArchiveScoreDates", () => {
   it("returns slate date plus the next day for cross-midnight FT scores", () => {
     assert.deepEqual(mix555ArchiveScoreDates("2026-12-23"), ["2026-12-23", "2026-12-24"]);
     assert.deepEqual(mix555ArchiveScoreDates("2026-12-31"), ["2026-12-31", "2027-01-01"]);
+    assert.deepEqual(
+      mix555ArchiveScoreDates("2026-12-24T05:04:44Z"),
+      ["2026-12-24", "2026-12-25"]
+    );
     assert.deepEqual(mix555ArchiveScoreDates("invalid"), []);
+    assert.deepEqual(mix555ArchiveScoreDates("2026-02-30"), []);
+  });
+
+  it("normalizes ISO slate timestamps to their calendar day", () => {
+    const slates = normalizeMix555Slates({
+      slates: [
+        {
+          collection_id: 261224,
+          slate_date: "2026-12-24T05:04:44Z",
+          first_seen_at: 100,
+          last_seen_at: 200,
+          match_count: 20,
+        },
+      ],
+    });
+    assert.equal(slates[0].slateDate, "2026-12-24");
+  });
+
+  it("rebuilds every archived fixture from stored raw_json rows, newest drops included", () => {
+    const earlier = JSON.stringify({ id: 1, startTime: "2026-12-24T08:30:00Z" });
+    const later = JSON.stringify({ id: 2, startTime: "2026-12-24T18:00:00Z" });
+    const duplicateLater = JSON.stringify({ id: 2, startTime: "2026-12-24T18:00:00Z", price: 50 });
+    const parsed = parseMix555RawMatches([earlier, later, duplicateLater, "{}", "bad"]);
+    assert.deepEqual(parsed.map((m) => m.id), [1, 2]);
+    assert.equal(parsed[1].price, 50);
   });
 });
 

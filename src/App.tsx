@@ -2429,10 +2429,10 @@ export default function App() {
         loaded.date ||
         mix555Slates.find((s) => s.collectionId === collectionId)?.slateDate ||
         "";
-      setMix555ArchiveDate(slateDate);
+      const scoreDays = mix555ArchiveScoreDates(slateDate);
+      setMix555ArchiveDate(scoreDays[0] || slateDate);
 
       // Fetch FT / Final scores for the slate's date (+ next day for past-midnight kick-offs).
-      const scoreDays = mix555ArchiveScoreDates(slateDate);
       if (scoreDays.length > 0) {
         const payloads = await Promise.all(
           scoreDays.map((day) =>

@@ -35,6 +35,7 @@ import { AuthTokenError, verifyFirebaseIdToken } from "./lib/firebase-verify.ts"
 import {
   MIX555_MAX_CHANGES_PER_MATCH,
   buildMix555Catalog,
+  parseMix555RawMatches,
   type Mix555CatalogPayload,
   type Mix555History,
   type Mix555Match,
@@ -1880,13 +1881,15 @@ export async function createApp(
           last_goal: string;
           last_home_upper: number;
           change_count: number;
+          raw_json: string;
         }>(
           accountId,
           databaseId,
           apiToken,
           `SELECT mix555_id, opening_body, opening_goal, opening_home_upper, opening_at,
-                  last_body, last_goal, last_home_upper, change_count
-           FROM mix555_matches WHERE collection_id = ?`,
+                  last_body, last_goal, last_home_upper, change_count, raw_json
+           FROM mix555_matches WHERE collection_id = ?
+           ORDER BY start_time ASC, mix555_id ASC`,
           [slate.collection_id]
         ),
         queryCloudflareD1<{
@@ -1944,12 +1947,19 @@ export async function createApp(
         };
       }
 
-      let matches: Mix555Match[] = [];
-      try {
-        const parsed = JSON.parse(slate.last_payload_json);
-        if (Array.isArray(parsed)) matches = parsed as Mix555Match[];
-      } catch {
-        matches = [];
+      // The live feed drops fixtures once they finish, so the last slate
+      // payload only holds whatever was still open at the final poll. Rebuild
+      // the archive from every fixture row ever stored for this slate.
+      let matches: Mix555Match[] = parseMix555RawMatches(
+        matchRows.map((row) => row.raw_json)
+      );
+      if (matches.length === 0) {
+        try {
+          const parsed = JSON.parse(slate.last_payload_json);
+          matches = parseMix555RawMatches(parsed);
+        } catch {
+          matches = [];
+        }
       }
 
       const payload: Mix555SnapshotPayload = {
@@ -2003,9 +2013,12 @@ export async function createApp(
         accountId,
         databaseId,
         apiToken,
-        `SELECT collection_id, slate_date, first_seen_at, last_seen_at, match_count
-         FROM mix555_slates
-         ORDER BY last_seen_at DESC
+        `SELECT s.collection_id, s.slate_date, s.first_seen_at, s.last_seen_at,
+                COUNT(m.mix555_id) AS match_count
+         FROM mix555_slates s
+         LEFT JOIN mix555_matches m ON m.collection_id = s.collection_id
+         GROUP BY s.collection_id, s.slate_date, s.first_seen_at, s.last_seen_at
+         ORDER BY s.last_seen_at DESC
          LIMIT 2`
       );
       const payload = { slates: rows };
