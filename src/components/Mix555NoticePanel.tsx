@@ -1,6 +1,8 @@
-import React, { useMemo, useState } from "react";
-import { Bell, BellOff, CheckCheck, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import React, { useMemo } from "react";
+import { Bell, Settings as SettingsIcon, X } from "lucide-react";
 import { formatMix555ClockFromMs, type Mix555NoticeItem } from "../../lib/mix555";
+
+export type NoticeFilter = "all" | "body" | "goal";
 
 interface Mix555NoticePanelProps {
   open: boolean;
@@ -8,16 +10,11 @@ interface Mix555NoticePanelProps {
   language: "mm" | "en";
   items: Mix555NoticeItem[];
   enabled: boolean;
-  soundEnabled: boolean;
+  filter: NoticeFilter;
   onClose: () => void;
-  onToggleEnabled: () => void;
-  onToggleSound: () => void;
-  onMarkAllRead: () => void;
-  onClearAll: () => void;
+  onOpenSettings: () => void;
   onSelectNotice: (item: Mix555NoticeItem) => void;
 }
-
-type NoticeFilter = "all" | "body" | "goal";
 
 export function Mix555NoticePanel({
   open,
@@ -25,24 +22,19 @@ export function Mix555NoticePanel({
   language,
   items,
   enabled,
-  soundEnabled,
+  filter,
   onClose,
-  onToggleEnabled,
-  onToggleSound,
-  onMarkAllRead,
-  onClearAll,
+  onOpenSettings,
   onSelectNotice,
 }: Mix555NoticePanelProps) {
-  const [filter, setFilter] = useState<NoticeFilter>("all");
-
   const filtered = useMemo(() => {
     if (filter === "all") return items;
     return items.filter((item) => item.kind === filter);
   }, [items, filter]);
 
   const unreadCount = useMemo(
-    () => items.reduce((sum, item) => sum + (item.read ? 0 : 1), 0),
-    [items]
+    () => filtered.reduce((sum, item) => sum + (item.read ? 0 : 1), 0),
+    [filtered]
   );
 
   if (!open) return null;
@@ -86,6 +78,15 @@ export function Mix555NoticePanel({
       : "bg-amber-500/15 text-warn";
   };
 
+  const filterLabel =
+    filter === "body"
+      ? "Body"
+      : filter === "goal"
+      ? "Goal"
+      : language === "mm"
+      ? "အားလုံး"
+      : "All";
+
   return (
     <div
       role="presentation"
@@ -106,7 +107,7 @@ export function Mix555NoticePanel({
           <span aria-hidden="true" className={`h-1 w-10 rounded-full ${isLight ? "bg-slate-300/90" : "bg-slate-700"}`} />
         </div>
 
-        {/* Header */}
+        {/* Clean header — controls live in Settings -> Notifications */}
         <div
           className={`flex shrink-0 items-center justify-between gap-3 border-b px-4 pt-2 pb-3 sm:px-5 lg:py-3.5 ${
             isLight ? "border-slate-200/80 bg-white" : "border-slate-800/80 bg-slate-900/95"
@@ -119,8 +120,8 @@ export function Mix555NoticePanel({
               </h3>
               {unreadCount > 0 && (
                 <span
-                  className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
-                    isLight ? "bg-amber-100 text-warn" : "bg-amber-500/20 text-warn"
+                  className={`font-mono text-xs font-bold tabular-nums ${
+                    isLight ? "text-amber-700" : "text-warn"
                   }`}
                 >
                   {unreadCount}
@@ -128,127 +129,35 @@ export function Mix555NoticePanel({
               )}
             </div>
             <p className={`text-[11px] mt-0.5 ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-              {enabled
-                ? language === "mm"
-                  ? "ကြေးပြောင်းတိုင်း အလိုအလျောက် သတိပေးနေပါသည်"
-                  : "Live alerts are on for every odds change"
-                : language === "mm"
-                ? "အသိပေးချက်ကို ယာယီပိတ်ထားပါသည်"
-                : "Live alerts are currently paused"}
+              {filterLabel} · {enabled ? (language === "mm" ? "ဖွင့်ထား" : "ON") : language === "mm" ? "ပိတ်ထား" : "OFF"}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={language === "mm" ? "ပိတ်ရန်" : "Close"}
-            className={`shrink-0 rounded-full p-2 transition ${
-              isLight
-                ? "bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700"
-                : "bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-slate-200"
-            }`}
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Controls strip */}
-        <div
-          className={`flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 sm:px-5 ${
-            isLight ? "border-slate-200/70 bg-white/80" : "border-slate-800/70 bg-slate-900/60"
-          }`}
-        >
-          <div className="flex items-center gap-1.5">
-            {(
-              [
-                { id: "all", label: language === "mm" ? "အားလုံး" : "All" },
-                { id: "body", label: "Body" },
-                { id: "goal", label: "Goal" },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setFilter(opt.id)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                  filter === opt.id
-                    ? isLight
-                      ? "bg-slate-900 text-white"
-                      : "bg-slate-100 text-slate-950"
-                    : isLight
-                    ? "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                    : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={onToggleEnabled}
-              title={enabled ? (language === "mm" ? "Notice ပိတ်ရန်" : "Mute notices") : (language === "mm" ? "Notice ဖွင့်ရန်" : "Enable notices")}
-              className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition ${
-                enabled
-                  ? isLight
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                    : "border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
-                  : isLight
-                  ? "border-slate-200 bg-slate-100 text-slate-500"
-                  : "border-slate-700 bg-slate-800 text-slate-400"
+              onClick={onOpenSettings}
+              aria-label={language === "mm" ? "အသိပေးချက် Setting ဖွင့်ရန်" : "Open notification settings"}
+              title={language === "mm" ? "အသိပေးချက် Setting" : "Notification settings"}
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
+                isLight
+                  ? "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800"
+                  : "bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white"
               }`}
             >
-              {enabled ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
-              <span>{enabled ? "ON" : "OFF"}</span>
+              <SettingsIcon className="w-4 h-4" />
             </button>
             <button
               type="button"
-              onClick={onToggleSound}
-              title={soundEnabled ? (language === "mm" ? "အသံပိတ်ရန်" : "Mute sound") : (language === "mm" ? "အသံဖွင့်ရန်" : "Enable sound")}
-              aria-label={soundEnabled ? "Mute alert sound" : "Enable alert sound"}
-              className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition ${
-                soundEnabled
-                  ? isLight
-                    ? "border-sky-200 bg-sky-50 text-sky-700"
-                    : "border-sky-500/30 bg-sky-500/15 text-sky-300"
-                  : isLight
-                  ? "border-slate-200 bg-slate-100 text-slate-400 hover:text-slate-600"
-                  : "border-slate-700 bg-slate-800 text-slate-500 hover:text-slate-300"
+              onClick={onClose}
+              aria-label={language === "mm" ? "ပိတ်ရန်" : "Close"}
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
+                isLight
+                  ? "bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700"
+                  : "bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-slate-200"
               }`}
             >
-              {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+              <X className="w-4 h-4" />
             </button>
-            {unreadCount > 0 && (
-              <button
-                type="button"
-                onClick={onMarkAllRead}
-                title={language === "mm" ? "အားလုံးဖတ်ပြီးမှတ်" : "Mark all read"}
-                aria-label={language === "mm" ? "အားလုံးဖတ်ပြီးမှတ်" : "Mark all read"}
-                className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition ${
-                  isLight
-                    ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
-                    : "border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700"
-                }`}
-              >
-                <CheckCheck className="h-3.5 w-3.5" />
-              </button>
-            )}
-            {items.length > 0 && (
-              <button
-                type="button"
-                onClick={onClearAll}
-                title={language === "mm" ? "စာရင်းရှင်းရန်" : "Clear notices"}
-                aria-label={language === "mm" ? "စာရင်းရှင်းရန်" : "Clear notices"}
-                className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition ${
-                  isLight
-                    ? "border-slate-200 bg-white text-slate-400 hover:bg-red-50 hover:text-[#DC2626] hover:border-red-200"
-                    : "border-slate-700 bg-slate-800 text-slate-500 hover:bg-[#EF4444]/15 hover:text-[#EF4444] hover:border-[#EF4444]/30"
-                }`}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            )}
           </div>
         </div>
 

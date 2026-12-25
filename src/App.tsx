@@ -51,7 +51,14 @@ import {
   Calendar
 } from "lucide-react";
 import { Sidebar, type AppTab } from "./components/Sidebar";
-import { Mix555NoticePanel } from "./components/Mix555NoticePanel";
+import { Mix555NoticePanel, type NoticeFilter } from "./components/Mix555NoticePanel";
+import { NotificationSettingsCard } from "./components/NotificationSettingsCard";
+import {
+  DEFAULT_NOTICE_SOUND_TONE,
+  isValidNoticeSoundTone,
+  playNoticeSound,
+  type NoticeSoundTone,
+} from "./lib/noticeSound";
 import { UsersAccessPanel } from "./components/UsersAccessPanel";
 import {
   cloneDefaultRolePermissions,
@@ -1979,6 +1986,22 @@ export default function App() {
       return false;
     }
   });
+  const [mix555NoticeFilter, setMix555NoticeFilter] = useState<NoticeFilter>(() => {
+    try {
+      const raw = window.localStorage.getItem("odds_mix555_notice_filter");
+      return raw === "body" || raw === "goal" ? raw : "all";
+    } catch {
+      return "all";
+    }
+  });
+  const [mix555NoticeSoundTone, setMix555NoticeSoundTone] = useState<NoticeSoundTone>(() => {
+    try {
+      const raw = window.localStorage.getItem("odds_mix555_notice_tone");
+      return isValidNoticeSoundTone(raw) ? raw : DEFAULT_NOTICE_SOUND_TONE;
+    } catch {
+      return DEFAULT_NOTICE_SOUND_TONE;
+    }
+  });
   const [mix555NoticeToast, setMix555NoticeToast] = useState<{
     items: Mix555NoticeItem[];
     id: number;
@@ -1988,12 +2011,20 @@ export default function App() {
   const mix555NoticeToastTimerRef = useRef<number | undefined>(undefined);
   const mix555NoticeEnabledRef = useRef(mix555NoticeEnabled);
   const mix555NoticeSoundRef = useRef(mix555NoticeSound);
+  const mix555NoticeFilterRef = useRef(mix555NoticeFilter);
+  const mix555NoticeSoundToneRef = useRef(mix555NoticeSoundTone);
   useEffect(() => {
     mix555NoticeEnabledRef.current = mix555NoticeEnabled;
   }, [mix555NoticeEnabled]);
   useEffect(() => {
     mix555NoticeSoundRef.current = mix555NoticeSound;
   }, [mix555NoticeSound]);
+  useEffect(() => {
+    mix555NoticeFilterRef.current = mix555NoticeFilter;
+  }, [mix555NoticeFilter]);
+  useEffect(() => {
+    mix555NoticeSoundToneRef.current = mix555NoticeSoundTone;
+  }, [mix555NoticeSoundTone]);
   useEffect(() => {
     for (const item of mix555Notices) mix555NoticeSeenIdsRef.current.add(item.id);
   }, [mix555Notices]);
@@ -2250,30 +2281,22 @@ export default function App() {
           return next;
         });
         if (mix555NoticeEnabledRef.current) {
-          setMix555NoticeToast({ items: detectedMoves, id: Date.now() });
-          if (mix555NoticeToastTimerRef.current) window.clearTimeout(mix555NoticeToastTimerRef.current);
-          mix555NoticeToastTimerRef.current = window.setTimeout(() => {
-            setMix555NoticeToast(null);
-          }, 5500);
-          if (mix555NoticeSoundRef.current) {
-            try {
-              const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-              if (AudioCtx) {
-                const ctx = new AudioCtx();
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = "sine";
-                osc.frequency.value = detectedMoves[0].direction === "down" ? 520 : 680;
-                gain.gain.setValueAtTime(0.06, ctx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.start();
-                osc.stop(ctx.currentTime + 0.19);
-                window.setTimeout(() => { void ctx.close().catch(() => {}); }, 250);
-              }
-            } catch {
-              // Audio playback can be blocked before user gesture; fail silently.
+          const activeFilter = mix555NoticeFilterRef.current;
+          const alertMoves =
+            activeFilter === "all"
+              ? detectedMoves
+              : detectedMoves.filter((item) => item.kind === activeFilter);
+          if (alertMoves.length > 0) {
+            setMix555NoticeToast({ items: alertMoves, id: Date.now() });
+            if (mix555NoticeToastTimerRef.current) window.clearTimeout(mix555NoticeToastTimerRef.current);
+            mix555NoticeToastTimerRef.current = window.setTimeout(() => {
+              setMix555NoticeToast(null);
+            }, 5500);
+            if (mix555NoticeSoundRef.current) {
+              playNoticeSound(
+                mix555NoticeSoundToneRef.current,
+                alertMoves[0].direction
+              );
             }
           }
         }
@@ -2465,8 +2488,13 @@ export default function App() {
   }, [mix555Order, mix555SelectedSlateId]);
 
   const mix555UnreadCount = useMemo(
-    () => mix555Notices.reduce((sum, item) => sum + (item.read ? 0 : 1), 0),
-    [mix555Notices]
+    () =>
+      mix555Notices.reduce((sum, item) => {
+        if (item.read) return sum;
+        if (mix555NoticeFilter !== "all" && item.kind !== mix555NoticeFilter) return sum;
+        return sum + 1;
+      }, 0),
+    [mix555Notices, mix555NoticeFilter]
   );
 
   const toggleMix555NoticeEnabled = () => {
@@ -2483,6 +2511,16 @@ export default function App() {
       safeSetLocalStorage("odds_mix555_notice_sound", next ? "1" : "0");
       return next;
     });
+  };
+
+  const changeMix555NoticeFilter = (next: NoticeFilter) => {
+    setMix555NoticeFilter(next);
+    safeSetLocalStorage("odds_mix555_notice_filter", next);
+  };
+
+  const changeMix555NoticeSoundTone = (tone: NoticeSoundTone) => {
+    setMix555NoticeSoundTone(tone);
+    safeSetLocalStorage("odds_mix555_notice_tone", tone);
   };
 
   const markAllMix555NoticesRead = () => {
@@ -13444,8 +13482,8 @@ export default function App() {
                 </h2>
                 <p className={`text-xs mt-0.5 ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                   {language === "mm"
-                    ? "API Key၊ ဘာသာစကား၊ Theme နှင့် အကောင့်"
-                    : "API keys, language, theme, and account"}
+                    ? "API Key၊ ဘာသာစကား၊ Theme၊ အသိပေးချက် နှင့် အကောင့်"
+                    : "API keys, language, theme, notifications, and account"}
                 </p>
               </div>
 
@@ -13688,6 +13726,24 @@ export default function App() {
                       </p>
                     </div>
                   </div>
+
+                  {/* Notifications card (555mix alerts, filter, 5 previewable sounds, bulk actions) */}
+                  <NotificationSettingsCard
+                    isLight={isLight}
+                    language={language}
+                    enabled={mix555NoticeEnabled}
+                    filter={mix555NoticeFilter}
+                    soundEnabled={mix555NoticeSound}
+                    soundTone={mix555NoticeSoundTone}
+                    totalCount={mix555Notices.length}
+                    unreadCount={mix555UnreadCount}
+                    onToggleEnabled={toggleMix555NoticeEnabled}
+                    onChangeFilter={changeMix555NoticeFilter}
+                    onToggleSound={toggleMix555NoticeSound}
+                    onChangeSoundTone={changeMix555NoticeSoundTone}
+                    onMarkAllRead={markAllMix555NoticesRead}
+                    onClearAll={clearMix555Notices}
+                  />
                 </div>
 
                 {/* LEFT COLUMN: AI API Provider & Keys */}
@@ -15094,12 +15150,12 @@ export default function App() {
         language={language}
         items={mix555Notices}
         enabled={mix555NoticeEnabled}
-        soundEnabled={mix555NoticeSound}
+        filter={mix555NoticeFilter}
         onClose={() => setMix555NoticeOpen(false)}
-        onToggleEnabled={toggleMix555NoticeEnabled}
-        onToggleSound={toggleMix555NoticeSound}
-        onMarkAllRead={markAllMix555NoticesRead}
-        onClearAll={clearMix555Notices}
+        onOpenSettings={() => {
+          setMix555NoticeOpen(false);
+          setActiveTab("settings");
+        }}
         onSelectNotice={handleSelectMix555Notice}
       />
 
