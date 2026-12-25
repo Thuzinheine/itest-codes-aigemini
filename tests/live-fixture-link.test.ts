@@ -11,6 +11,7 @@ import {
   type LiveFixtureLike,
   type ScannedLeagueLike,
 } from "../src/lib/liveFixtureLink.ts";
+import { buildMix555Catalog, mix555CatalogToRegistry } from "../lib/mix555.ts";
 
 const registry: ScannedLeagueLike[] = [
   {
@@ -693,5 +694,91 @@ describe("U23 fixture linking", () => {
       leagues: u23Leagues,
     });
     assert.equal(res.hits.size, 0);
+  });
+});
+
+describe("555mix registry aliases bridge Flashscore/LiveScore spellings", () => {
+  const rawEntry = (
+    id: number,
+    league: string,
+    home: string,
+    away: string
+  ) => ({
+    raw: {
+      id,
+      league: { name: league },
+      home: { name: home, engName: home },
+      away: { name: away, engName: away },
+    },
+    firstSeenAt: 1000,
+  });
+  const entries = [
+    rawEntry(1, "Hong Kong Senior Challenge Shield", "Tai Po FC", "Eastern FC"),
+    rawEntry(2, "Israel Cup", "Hapoel Jerusalem", "Hapoel Haifa"),
+    rawEntry(3, "V.League 1", "Cong An Ha Noi", "TDTT Bac Ninh"),
+    rawEntry(4, "UAE Division 1 Group A", "Emirates Club", "Dubba Al-Husun"),
+    rawEntry(5, "UAE Division 1 Group A", "Al Arabi(UAE)", "Forte Virtus"),
+    rawEntry(6, "Bahraini Premier League", "Al-Ittifaq", "A Ali CSC"),
+    rawEntry(7, "Oman Sultan Cup", "Al-Nasr(OMA)", "Fnjaa"),
+    rawEntry(8, "Algerian Ligue Professionnelle 1", "USM Alger", "MC Alger"),
+  ];
+  const catalog = buildMix555Catalog(entries).leagues;
+  const registry = mix555CatalogToRegistry(catalog, {});
+  const rows = entries.map((entry) => ({
+    league: entry.raw.league.name,
+    leagueEn: entry.raw.league.name,
+    homeTeam: entry.raw.home.name,
+    homeTeamEn: entry.raw.home.engName,
+    awayTeam: entry.raw.away.name,
+    awayTeamEn: entry.raw.away.engName,
+  }));
+  const dayLeagues = [
+    { id: "hk", name: "Senior Shield", country: "Hong Kong" },
+    { id: "il", name: "State Cup", country: "Israel" },
+    { id: "vn", name: "V-League", country: "Vietnam" },
+    { id: "ae1", name: "Division 1", country: "United Arab Emirates" },
+    { id: "bh", name: "Premier League", country: "Bahrain" },
+    { id: "om", name: "Sultan Cup", country: "Oman" },
+    { id: "dz", name: "Ligue 1", country: "Algeria" },
+  ];
+  const dayFixtures = [
+    { id: "hk-1", leagueId: "hk", home: "Tai Po", away: "Eastern AA" },
+    { id: "il-1", leagueId: "il", home: "Hapoel Jerusalem", away: "Hapoel Haifa" },
+    { id: "vn-1", leagueId: "vn", home: "Cong An Ha Noi", away: "Bac Ninh" },
+    { id: "ae1-1", leagueId: "ae1", home: "Emirates Club", away: "Dibba Al Hisn" },
+    { id: "ae1-2", leagueId: "ae1", home: "Al Arabi", away: "Forte Virtus" },
+    { id: "bh-1", leagueId: "bh", home: "Al Ittifaq BHR", away: "Ali CSC" },
+    { id: "om-1", leagueId: "om", home: "Al Nasr", away: "Fanja SC" },
+    { id: "dz-1", leagueId: "dz", home: "USM Alger", away: "MC Alger" },
+  ].map((item) =>
+    fixture({
+      id: item.id,
+      leagueId: item.leagueId,
+      status: "scheduled",
+      statusLabel: "NS",
+      home: { name: item.home, score: null },
+      away: { name: item.away, score: null },
+    })
+  );
+
+  it("keeps the displayed 555mix league and club names untouched", () => {
+    const hk = catalog.find((l) => l.league === "Hong Kong Senior Challenge Shield");
+    assert.ok(hk);
+    assert.equal(hk.teams.find((t) => t.engName === "Tai Po FC")?.engName, "Tai Po FC");
+  });
+
+  it("links all eight rows that Flashscore fallback fills", () => {
+    const res = linkScannedFixtures({
+      rows,
+      registry,
+      fixtures: dayFixtures,
+      leagues: dayLeagues,
+    });
+    assert.equal(res.reasons.size, 0);
+    assert.equal(res.hits.size, rows.length);
+    assert.deepEqual(
+      rows.map((_, index) => res.hits.get(index)?.fixture.id),
+      dayFixtures.map((item) => item.id)
+    );
   });
 });

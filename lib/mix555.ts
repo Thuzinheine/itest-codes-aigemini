@@ -1060,6 +1060,12 @@ export function mergeMix555Catalogs(
 const MIX555_LIVE_LEAGUE_NAMES: Record<string, string> = {
   "uae pro league": "United Arab Emirates Pro League",
   "united arab emirates u23": "United Arab Emirates Pro League U23",
+  "uae division 1 group a": "United Arab Emirates Division 1",
+  "hong kong senior challenge shield": "Hong Kong Senior Shield",
+  "israel cup": "Israel State Cup",
+  "v league 1": "Vietnam V-League",
+  "bahraini premier league": "Bahrain Premier League",
+  "algerian ligue professionnelle 1": "Algeria Ligue 1",
   "albania super league": "Albania Kategoria Superiore",
   "thai league 1": "Thailand Thai League",
   "professional tunisian league 1": "Tunisia Ligue I",
@@ -1090,6 +1096,14 @@ const MIX555_LIVE_TEAM_NAMES: Record<string, string> = {
   sifakesi: "CS Sfaxien",
   "ks dinamo tirana": "FC Dinamo City",
   "raja club athletic": "Raja Casablanca",
+  // Flashscore/LiveScore spellings seen on real slates (link registry only).
+  "tai po fc": "Tai Po",
+  "eastern fc": "Eastern AA",
+  "tdtt bac ninh": "Bac Ninh",
+  "dubba al husun": "Dibba Al Hisn",
+  "al arabi uae": "Al Arabi",
+  "a ali csc": "Ali CSC",
+  fnjaa: "Fanja SC",
   // Flashscore's short handles for the UAE Pro League U23 sides.
   "ajman scc u23": "Ajman U23",
   "baniyas sc u23": "Bani Yas U23",
