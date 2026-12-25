@@ -1,19 +1,26 @@
 import React, { useMemo } from "react";
 import { Bell, Settings as SettingsIcon, X } from "lucide-react";
 import { formatMix555ClockFromMs, type Mix555NoticeItem } from "../../lib/mix555";
+import {
+  formatMatchAlertSource,
+  isMatchNoticeItem,
+  type MatchNoticeItem,
+  type UnifiedNoticeItem,
+} from "../lib/matchAlerts";
 
-export type NoticeFilter = "all" | "body" | "goal";
+export type NoticeFilter = "all" | "body" | "goal" | "match";
 
 interface Mix555NoticePanelProps {
   open: boolean;
   isLight: boolean;
   language: "mm" | "en";
-  items: Mix555NoticeItem[];
+  items: UnifiedNoticeItem[];
   enabled: boolean;
+  matchAlertsEnabled: boolean;
   filter: NoticeFilter;
   onClose: () => void;
   onOpenSettings: () => void;
-  onSelectNotice: (item: Mix555NoticeItem) => void;
+  onSelectNotice: (item: UnifiedNoticeItem) => void;
 }
 
 export function Mix555NoticePanel({
@@ -22,6 +29,7 @@ export function Mix555NoticePanel({
   language,
   items,
   enabled,
+  matchAlertsEnabled,
   filter,
   onClose,
   onOpenSettings,
@@ -29,7 +37,8 @@ export function Mix555NoticePanel({
 }: Mix555NoticePanelProps) {
   const filtered = useMemo(() => {
     if (filter === "all") return items;
-    return items.filter((item) => item.kind === filter);
+    if (filter === "match") return items.filter((item) => isMatchNoticeItem(item));
+    return items.filter((item) => !isMatchNoticeItem(item) && item.kind === filter);
   }, [items, filter]);
 
   const unreadCount = useMemo(
@@ -39,12 +48,14 @@ export function Mix555NoticePanel({
 
   if (!open) return null;
 
+  const mm = language === "mm";
+
   const formatSide = (val: string) =>
     val === "home"
-      ? language === "mm"
+      ? mm
         ? "အိမ် ↑"
         : "Home ↑"
-      : language === "mm"
+      : mm
       ? "ဧည့် ↑"
       : "Away ↑";
 
@@ -64,18 +75,34 @@ export function Mix555NoticePanel({
 
   const marketTagClass = (kind: Mix555NoticeItem["kind"]) => {
     if (kind === "body") {
-      return isLight
-        ? "bg-sky-50 text-sky-700"
-        : "bg-sky-500/15 text-sky-300";
+      return isLight ? "bg-sky-50 text-sky-700" : "bg-sky-500/15 text-sky-300";
     }
     if (kind === "goal") {
-      return isLight
-        ? "bg-violet-50 text-violet-700"
-        : "bg-violet-500/15 text-violet-300";
+      return isLight ? "bg-violet-50 text-violet-700" : "bg-violet-500/15 text-violet-300";
     }
-    return isLight
-      ? "bg-amber-50 text-amber-700"
-      : "bg-amber-500/15 text-warn";
+    return isLight ? "bg-amber-50 text-amber-700" : "bg-amber-500/15 text-warn";
+  };
+
+  const matchDotClass = (kind: MatchNoticeItem["kind"]) => {
+    if (kind === "kickoff") return isLight ? "bg-green-600" : "bg-green-500";
+    if (kind === "score") return isLight ? "bg-emerald-600" : "bg-emerald-400";
+    return isLight ? "bg-slate-500" : "bg-slate-400";
+  };
+
+  const matchTagClass = (kind: MatchNoticeItem["kind"]) => {
+    if (kind === "kickoff") {
+      return isLight ? "bg-green-50 text-green-700" : "bg-green-500/15 text-green-400";
+    }
+    if (kind === "score") {
+      return isLight ? "bg-emerald-50 text-emerald-700" : "bg-emerald-500/15 text-emerald-300";
+    }
+    return isLight ? "bg-slate-100 text-slate-700" : "bg-slate-800 text-slate-300";
+  };
+
+  const matchTagLabel = (kind: MatchNoticeItem["kind"]) => {
+    if (kind === "kickoff") return mm ? "ပွဲစ" : "Kick-off";
+    if (kind === "score") return mm ? "ဂိုး" : "Goal";
+    return mm ? "ပွဲပြီး" : "FT";
   };
 
   const filterLabel =
@@ -83,9 +110,22 @@ export function Mix555NoticePanel({
       ? "Body"
       : filter === "goal"
       ? "Goal"
-      : language === "mm"
+      : filter === "match"
+      ? mm
+        ? "ပွဲစဉ်"
+        : "Match"
+      : mm
       ? "အားလုံး"
       : "All";
+
+  const activeSummary =
+    enabled || matchAlertsEnabled
+      ? mm
+        ? "ဖွင့်ထား"
+        : "ON"
+      : mm
+      ? "ပိတ်ထား"
+      : "OFF";
 
   return (
     <div
@@ -96,7 +136,7 @@ export function Mix555NoticePanel({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={language === "mm" ? "555mix ကြေးပြောင်း အသိပေးချက်" : "555mix odds change notices"}
+        aria-label={mm ? "အသိပေးချက်များ" : "Notifications"}
         onClick={(e) => e.stopPropagation()}
         className={`mix555-sheet-panel flex w-full max-w-none md:max-w-lg lg:max-w-lg max-h-[85dvh] lg:max-h-[80dvh] flex-col overflow-hidden rounded-t-[28px] lg:rounded-2xl border-t md:border-x lg:border border-b-0 lg:border-b shadow-[0_-12px_40px_rgba(2,6,23,0.35)] lg:shadow-2xl ${
           isLight ? "bg-slate-50 border-slate-200 text-slate-900" : "bg-slate-950 border-slate-800 text-slate-100"
@@ -116,7 +156,7 @@ export function Mix555NoticePanel({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h3 className="text-[15px] sm:text-base font-bold leading-snug tracking-tight">
-                {language === "mm" ? "555mix အသိပေးချက်များ" : "555mix Notices"}
+                {mm ? "အသိပေးချက်များ" : "Notices"}
               </h3>
               {unreadCount > 0 && (
                 <span
@@ -129,15 +169,15 @@ export function Mix555NoticePanel({
               )}
             </div>
             <p className={`text-[11px] mt-0.5 ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-              {filterLabel} · {enabled ? (language === "mm" ? "ဖွင့်ထား" : "ON") : language === "mm" ? "ပိတ်ထား" : "OFF"}
+              {filterLabel} · {activeSummary}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={onOpenSettings}
-              aria-label={language === "mm" ? "အသိပေးချက် Setting ဖွင့်ရန်" : "Open notification settings"}
-              title={language === "mm" ? "အသိပေးချက် Setting" : "Notification settings"}
+              aria-label={mm ? "အသိပေးချက် Setting ဖွင့်ရန်" : "Open notification settings"}
+              title={mm ? "အသိပေးချက် Setting" : "Notification settings"}
               className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
                 isLight
                   ? "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800"
@@ -149,7 +189,7 @@ export function Mix555NoticePanel({
             <button
               type="button"
               onClick={onClose}
-              aria-label={language === "mm" ? "ပိတ်ရန်" : "Close"}
+              aria-label={mm ? "ပိတ်ရန်" : "Close"}
               className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
                 isLight
                   ? "bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700"
@@ -173,17 +213,108 @@ export function Mix555NoticePanel({
                 <Bell className="h-5 w-5" />
               </div>
               <p className={`text-sm font-medium ${isLight ? "text-slate-600" : "text-slate-400"}`}>
-                {language === "mm" ? "ကြေးပြောင်း အသိပေးချက် မရှိသေးပါ။" : "No odds change notices yet."}
+                {mm ? "အသိပေးချက် မရှိသေးပါ။" : "No notices yet."}
               </p>
               <p className={`text-xs ${isLight ? "text-slate-400" : "text-slate-500"}`}>
-                {language === "mm"
-                  ? "555mix ကြေးပြောင်းတာနဲ့ ဒီနေရာမှာ အလိုအလျောက် စုပြပေးပါမယ်။"
-                  : "New 555mix odds moves will appear here automatically."}
+                {mm
+                  ? "555mix ကြေးပြောင်းတာနဲ့ Local/555mix ပွဲစ၊ ဂိုး၊ ပွဲပြီးသတင်းတွေ ဒီနေရာမှာ ပေါ်လာပါမယ်။"
+                  : "Odds moves and live match events (kick-off, goals, FT) will appear here."}
               </p>
             </div>
           ) : (
             <ul className={`divide-y ${isLight ? "divide-slate-200/70" : "divide-slate-800/80"}`}>
               {filtered.map((item) => {
+                if (isMatchNoticeItem(item)) {
+                  const sourceText = formatMatchAlertSource(item.source, language);
+                  const homeScored = item.kind === "score" && (item.scorerSide === "home" || item.scorerSide === "both");
+                  const awayScored = item.kind === "score" && (item.scorerSide === "away" || item.scorerSide === "both");
+                  return (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() => onSelectNotice(item)}
+                        className={`w-full text-left px-4 py-3 sm:px-5 transition flex items-start gap-3 ${
+                          item.read
+                            ? isLight
+                              ? "bg-transparent hover:bg-white"
+                              : "bg-transparent hover:bg-slate-900/70"
+                            : isLight
+                            ? "bg-white hover:bg-slate-50"
+                            : "bg-slate-900/70 hover:bg-slate-900"
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${matchDotClass(item.kind)} ${
+                            item.read ? "opacity-45" : ""
+                          }`}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <p
+                              className={`text-[13px] font-semibold leading-snug truncate ${
+                                isLight ? "text-slate-900" : "text-slate-100"
+                              }`}
+                            >
+                              <span className={homeScored ? (isLight ? "text-emerald-700 font-bold" : "text-emerald-400 font-bold") : ""}>
+                                {item.homeTeam}
+                              </span>{" "}
+                              <span className={`font-normal ${isLight ? "text-slate-400" : "text-slate-500"}`}>Vs</span>{" "}
+                              <span className={awayScored ? (isLight ? "text-emerald-700 font-bold" : "text-emerald-400 font-bold") : ""}>
+                                {item.awayTeam}
+                              </span>
+                            </p>
+                            <span
+                              className={`shrink-0 font-mono text-[10px] tabular-nums mt-0.5 ${
+                                isLight ? "text-slate-400" : "text-slate-500"
+                              }`}
+                            >
+                              {formatMix555ClockFromMs(item.at)}
+                            </span>
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span
+                              className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold leading-none ${matchTagClass(
+                                item.kind
+                              )}`}
+                            >
+                              {matchTagLabel(item.kind)}
+                            </span>
+                            {item.kind === "score" && item.from ? (
+                              <span className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums">
+                                <span className={isLight ? "text-slate-400" : "text-slate-500"}>{item.from}</span>
+                                <span aria-hidden="true" className={isLight ? "text-slate-300" : "text-slate-600"}>
+                                  →
+                                </span>
+                                <span className={`font-bold ${isLight ? "text-emerald-700" : "text-emerald-400"}`}>
+                                  {item.to}
+                                </span>
+                              </span>
+                            ) : (
+                              <span
+                                className={`font-mono text-xs font-bold tabular-nums ${
+                                  isLight ? "text-slate-900" : "text-slate-100"
+                                }`}
+                              >
+                                {item.to || "0 - 0"}
+                              </span>
+                            )}
+                            {typeof item.minute === "number" && item.kind !== "finished" && (
+                              <span className={`font-mono text-[10px] tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                                {item.minute}&apos;
+                              </span>
+                            )}
+                            <span className={`text-[10px] truncate ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                              · {sourceText}
+                              {item.league ? ` · ${item.league}` : ""}
+                            </span>
+                          </div>
+                        </div>
+                      </button>
+                    </li>
+                  );
+                }
+
                 const fromLabel = item.kind === "side" ? formatSide(item.from) : item.from || "—";
                 const toLabel = item.kind === "side" ? formatSide(item.to) : item.to || "—";
                 const marketLabel = item.kind === "body" ? "Body" : item.kind === "goal" ? "Goal" : "Side";

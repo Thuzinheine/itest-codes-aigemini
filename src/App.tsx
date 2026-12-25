@@ -115,6 +115,18 @@ import {
   type LiveFixtureLike,
 } from "./lib/liveFixtureLink";
 import {
+  buildTrackedFixturesMap,
+  DEFAULT_MATCH_ALERT_PREFS,
+  detectMatchEventAlerts,
+  formatMatchAlertSource,
+  isMatchNoticeItem,
+  normalizeMatchAlertPrefs,
+  type FixtureSnapshot,
+  type MatchAlertPreferences,
+  type MatchNoticeItem,
+  type UnifiedNoticeItem,
+} from "./lib/matchAlerts";
+import {
   registerLiveLeagueBadges,
   rememberLeagueBadge,
   resolveCachedLeagueBadgeFile,
@@ -1989,7 +2001,7 @@ export default function App() {
   const [mix555NoticeFilter, setMix555NoticeFilter] = useState<NoticeFilter>(() => {
     try {
       const raw = window.localStorage.getItem("odds_mix555_notice_filter");
-      return raw === "body" || raw === "goal" ? raw : "all";
+      return raw === "body" || raw === "goal" || raw === "match" ? raw : "all";
     } catch {
       return "all";
     }
@@ -2002,8 +2014,25 @@ export default function App() {
       return DEFAULT_NOTICE_SOUND_TONE;
     }
   });
+  const [matchNotices, setMatchNotices] = useState<MatchNoticeItem[]>(() => {
+    try {
+      const raw = window.localStorage.getItem("odds_match_notices");
+      const parsed = raw ? JSON.parse(raw) : null;
+      return Array.isArray(parsed) ? (parsed.slice(0, 100) as MatchNoticeItem[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [matchAlertPrefs, setMatchAlertPrefs] = useState<MatchAlertPreferences>(() => {
+    try {
+      const raw = window.localStorage.getItem("odds_match_alert_prefs");
+      return raw ? normalizeMatchAlertPrefs(JSON.parse(raw)) : { ...DEFAULT_MATCH_ALERT_PREFS };
+    } catch {
+      return { ...DEFAULT_MATCH_ALERT_PREFS };
+    }
+  });
   const [mix555NoticeToast, setMix555NoticeToast] = useState<{
-    items: Mix555NoticeItem[];
+    items: UnifiedNoticeItem[];
     id: number;
   } | null>(null);
   const mix555NoticeReadyRef = useRef(false);
@@ -2013,6 +2042,10 @@ export default function App() {
   const mix555NoticeSoundRef = useRef(mix555NoticeSound);
   const mix555NoticeFilterRef = useRef(mix555NoticeFilter);
   const mix555NoticeSoundToneRef = useRef(mix555NoticeSoundTone);
+  const matchAlertPrefsRef = useRef(matchAlertPrefs);
+  const matchAlertReadyRef = useRef(false);
+  const matchAlertSnapshotsRef = useRef<Map<string, FixtureSnapshot>>(new Map());
+  const matchNoticeSeenIdsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     mix555NoticeEnabledRef.current = mix555NoticeEnabled;
   }, [mix555NoticeEnabled]);
@@ -2026,8 +2059,14 @@ export default function App() {
     mix555NoticeSoundToneRef.current = mix555NoticeSoundTone;
   }, [mix555NoticeSoundTone]);
   useEffect(() => {
+    matchAlertPrefsRef.current = matchAlertPrefs;
+  }, [matchAlertPrefs]);
+  useEffect(() => {
     for (const item of mix555Notices) mix555NoticeSeenIdsRef.current.add(item.id);
   }, [mix555Notices]);
+  useEffect(() => {
+    for (const item of matchNotices) matchNoticeSeenIdsRef.current.add(item.id);
+  }, [matchNotices]);
   useEffect(() => {
     if (!mix555OrderMenuOpen && !mix555DateMenuOpen) return;
     const close = () => {
@@ -2487,20 +2526,39 @@ export default function App() {
     }
   }, [mix555Order, mix555SelectedSlateId]);
 
+  const allNotices = useMemo<UnifiedNoticeItem[]>(() => {
+    return [...matchNotices, ...mix555Notices]
+      .sort((a, b) => b.at - a.at)
+      .slice(0, 150);
+  }, [matchNotices, mix555Notices]);
+
   const mix555UnreadCount = useMemo(
     () =>
-      mix555Notices.reduce((sum, item) => {
+      allNotices.reduce((sum, item) => {
         if (item.read) return sum;
-        if (mix555NoticeFilter !== "all" && item.kind !== mix555NoticeFilter) return sum;
+        if (mix555NoticeFilter === "match") {
+          return isMatchNoticeItem(item) ? sum + 1 : sum;
+        }
+        if (mix555NoticeFilter !== "all") {
+          return !isMatchNoticeItem(item) && item.kind === mix555NoticeFilter ? sum + 1 : sum;
+        }
         return sum + 1;
       }, 0),
-    [mix555Notices, mix555NoticeFilter]
+    [allNotices, mix555NoticeFilter]
   );
 
   const toggleMix555NoticeEnabled = () => {
     setMix555NoticeEnabled((prev) => {
       const next = !prev;
       safeSetLocalStorage("odds_mix555_notice_enabled", next ? "1" : "0");
+      return next;
+    });
+  };
+
+  const toggleMatchAlertPref = (key: keyof MatchAlertPreferences) => {
+    setMatchAlertPrefs((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      safeSetLocalStorage("odds_match_alert_prefs", JSON.stringify(next));
       return next;
     });
   };
@@ -2529,14 +2587,38 @@ export default function App() {
       scheduleLocalStorageWrite("odds_mix555_notices", JSON.stringify(next));
       return next;
     });
+    setMatchNotices((prev) => {
+      const next = prev.map((item) => (item.read ? item : { ...item, read: true }));
+      scheduleLocalStorageWrite("odds_match_notices", JSON.stringify(next));
+      return next;
+    });
   };
 
   const clearMix555Notices = () => {
     setMix555Notices([]);
+    setMatchNotices([]);
     safeSetLocalStorage("odds_mix555_notices", "[]");
+    safeSetLocalStorage("odds_match_notices", "[]");
   };
 
-  const handleSelectMix555Notice = (item: Mix555NoticeItem) => {
+  const handleSelectMix555Notice = (item: UnifiedNoticeItem) => {
+    if (isMatchNoticeItem(item)) {
+      setMatchNotices((prev) => {
+        const next = prev.map((n) => (n.id === item.id ? { ...n, read: true } : n));
+        scheduleLocalStorageWrite("odds_match_notices", JSON.stringify(next));
+        return next;
+      });
+      setMix555NoticeOpen(false);
+      setMix555NoticeToast(null);
+      setActiveTab("scan");
+      if (item.source === "mix555") {
+        setScanSubTab("mix555");
+        if (mix555SelectedSlateId !== null) setMix555SelectedSlateId(null);
+      } else {
+        setScanSubTab("local");
+      }
+      return;
+    }
     setMix555Notices((prev) => {
       const next = prev.map((n) => (n.id === item.id ? { ...n, read: true } : n));
       scheduleLocalStorageWrite("odds_mix555_notices", JSON.stringify(next));
@@ -3398,7 +3480,7 @@ export default function App() {
    * visible: a phone in a pocket should not keep polling a score nobody reads.
    */
   useEffect(() => {
-    if (activeTab !== "scan") return;
+    if (activeTab !== "scan" && !matchAlertPrefs.enabled) return;
     let cancelled = false;
     let timer: number | undefined;
 
@@ -3453,7 +3535,73 @@ export default function App() {
       if (timer) window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [activeTab]);
+  }, [activeTab, matchAlertPrefs.enabled]);
+
+  /**
+   * Detects kick-off, goal/score change, and full-time transitions for every
+   * fixture appearing in Local Baseline or 555mix. Deduplicates matches that
+   * exist in both lists and silently seeds initial snapshots so refreshing or
+   * scanning never spams old events.
+   */
+  useEffect(() => {
+    if (!liveDay?.matches?.length) return;
+    if (localScanned.length === 0 && mix555Scanned.length === 0) return;
+
+    const tracked = buildTrackedFixturesMap({
+      localRows: localScanned,
+      mix555Rows: mix555Scanned,
+      localRegistry: leagueTeams,
+      mix555Registry,
+      fixtures: liveDay.matches,
+      leagues: liveDay.leagues,
+    });
+
+    const { alerts, nextSnapshots } = detectMatchEventAlerts({
+      prevSnapshots: matchAlertSnapshotsRef.current,
+      tracked,
+      seenIds: matchNoticeSeenIdsRef.current,
+      seedOnly: !matchAlertReadyRef.current,
+    });
+
+    matchAlertSnapshotsRef.current = nextSnapshots;
+    if (!matchAlertReadyRef.current) {
+      matchAlertReadyRef.current = true;
+      return;
+    }
+    if (alerts.length === 0) return;
+
+    const prefs = matchAlertPrefsRef.current;
+    if (!prefs.enabled) return;
+
+    const allowed = alerts.filter((alert) => {
+      if (alert.kind === "kickoff") return prefs.kickoff;
+      if (alert.kind === "score") return prefs.score;
+      return prefs.finished;
+    });
+    if (allowed.length === 0) return;
+
+    for (const item of allowed) matchNoticeSeenIdsRef.current.add(item.id);
+    setMatchNotices((prev) => {
+      const next = [...allowed, ...prev].slice(0, 100);
+      scheduleLocalStorageWrite("odds_match_notices", JSON.stringify(next));
+      return next;
+    });
+
+    const activeFilter = mix555NoticeFilterRef.current;
+    if (activeFilter === "all" || activeFilter === "match") {
+      setMix555NoticeToast({ items: allowed, id: Date.now() });
+      if (mix555NoticeToastTimerRef.current) window.clearTimeout(mix555NoticeToastTimerRef.current);
+      mix555NoticeToastTimerRef.current = window.setTimeout(() => {
+        setMix555NoticeToast(null);
+      }, 6000);
+      if (mix555NoticeSoundRef.current) {
+        playNoticeSound(
+          mix555NoticeSoundToneRef.current,
+          allowed[0].kind === "finished" ? "flat" : "up"
+        );
+      }
+    }
+  }, [liveDay, localScanned, mix555Scanned, leagueTeams, mix555Registry]);
 
   const persistSecrets = (
     geminiKey: string,
@@ -13739,12 +13887,14 @@ export default function App() {
                     isLight={isLight}
                     language={language}
                     enabled={mix555NoticeEnabled}
+                    matchAlertPrefs={matchAlertPrefs}
                     filter={mix555NoticeFilter}
                     soundEnabled={mix555NoticeSound}
                     soundTone={mix555NoticeSoundTone}
-                    totalCount={mix555Notices.length}
+                    totalCount={allNotices.length}
                     unreadCount={mix555UnreadCount}
                     onToggleEnabled={toggleMix555NoticeEnabled}
+                    onToggleMatchAlerts={toggleMatchAlertPref}
                     onChangeFilter={changeMix555NoticeFilter}
                     onToggleSound={toggleMix555NoticeSound}
                     onChangeSoundTone={changeMix555NoticeSoundTone}
@@ -15165,8 +15315,9 @@ export default function App() {
         open={mix555NoticeOpen}
         isLight={isLight}
         language={language}
-        items={mix555Notices}
+        items={allNotices}
         enabled={mix555NoticeEnabled}
+        matchAlertsEnabled={matchAlertPrefs.enabled}
         filter={mix555NoticeFilter}
         onClose={() => setMix555NoticeOpen(false)}
         onOpenSettings={() => {
@@ -15179,30 +15330,53 @@ export default function App() {
       {mix555NoticeToast && mix555NoticeToast.items.length > 0 && (() => {
         const first = mix555NoticeToast.items[0];
         const count = mix555NoticeToast.items.length;
-        const dirColor =
-          first.kind === "side"
-            ? "text-warn"
-            : first.direction === "up"
+        const firstIsMatch = isMatchNoticeItem(first);
+        const dirColor = firstIsMatch
+          ? first.kind === "score"
             ? isLight
-              ? "text-green-600"
-              : "text-green-500"
-            : first.direction === "down"
+              ? "text-emerald-700"
+              : "text-emerald-400"
+            : first.kind === "kickoff"
             ? isLight
-              ? "text-[#DC2626]"
-              : "text-[#EF4444]"
-            : "text-warn";
-        const dotColor =
-          first.kind === "side"
-            ? "bg-amber-500"
-            : first.direction === "up"
+              ? "text-green-700"
+              : "text-green-400"
+            : isLight
+            ? "text-slate-700"
+            : "text-slate-200"
+          : first.kind === "side"
+          ? "text-warn"
+          : first.direction === "up"
+          ? isLight
+            ? "text-green-600"
+            : "text-green-500"
+          : first.direction === "down"
+          ? isLight
+            ? "text-[#DC2626]"
+            : "text-[#EF4444]"
+          : "text-warn";
+        const dotColor = firstIsMatch
+          ? first.kind === "kickoff"
             ? isLight
               ? "bg-green-600"
               : "bg-green-500"
-            : first.direction === "down"
+            : first.kind === "score"
             ? isLight
-              ? "bg-[#DC2626]"
-              : "bg-[#EF4444]"
-            : "bg-amber-500";
+              ? "bg-emerald-600"
+              : "bg-emerald-400"
+            : isLight
+            ? "bg-slate-500"
+            : "bg-slate-400"
+          : first.kind === "side"
+          ? "bg-amber-500"
+          : first.direction === "up"
+          ? isLight
+            ? "bg-green-600"
+            : "bg-green-500"
+          : first.direction === "down"
+          ? isLight
+            ? "bg-[#DC2626]"
+            : "bg-[#EF4444]"
+          : "bg-amber-500";
         return (
           <div
             role="status"
@@ -15228,37 +15402,72 @@ export default function App() {
                 className="min-w-0 flex-1 text-left"
               >
                 {count === 1 ? (
-                  <>
-                    <p className="text-xs font-bold truncate">
-                      {first.homeTeam}{" "}
-                      <span className="font-normal opacity-50">Vs</span>{" "}
-                      {first.awayTeam}
-                    </p>
-                    <p className="mt-0.5 text-[11px] font-mono tabular-nums">
-                      <span className="font-sans opacity-60 mr-1.5">
-                        {first.kind === "body" ? "Body" : first.kind === "goal" ? "Goal" : "Side"}:
-                      </span>
-                      <span className="opacity-60">
-                        {first.kind === "side"
-                          ? first.from === "home"
-                            ? language === "mm" ? "အိမ် ↑" : "Home ↑"
-                            : language === "mm" ? "ဧည့် ↑" : "Away ↑"
-                          : first.from || "—"}
-                      </span>
-                      <span className="mx-1 opacity-40">→</span>
-                      <span className={`font-bold ${dirColor}`}>
-                        {first.kind === "side"
-                          ? first.to === "home"
-                            ? language === "mm" ? "အိမ် ↑" : "Home ↑"
-                            : language === "mm" ? "ဧည့် ↑" : "Away ↑"
-                          : first.to || "—"}
-                      </span>
-                    </p>
-                  </>
+                  firstIsMatch ? (
+                    <>
+                      <p className="text-xs font-bold truncate">
+                        {first.homeTeam}{" "}
+                        <span className="font-normal opacity-50">Vs</span>{" "}
+                        {first.awayTeam}
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-mono tabular-nums">
+                        <span className="font-sans opacity-65 mr-1.5">
+                          {first.kind === "kickoff"
+                            ? language === "mm" ? "ပွဲစ" : "Kick-off"
+                            : first.kind === "score"
+                            ? language === "mm" ? "ဂိုး" : "Goal"
+                            : language === "mm" ? "ပွဲပြီး" : "FT"}:
+                        </span>
+                        {first.kind === "score" && first.from ? (
+                          <>
+                            <span className="opacity-60">{first.from}</span>
+                            <span className="mx-1 opacity-40">→</span>
+                            <span className={`font-bold ${dirColor}`}>{first.to}</span>
+                          </>
+                        ) : (
+                          <span className={`font-bold ${dirColor}`}>{first.to || "0 - 0"}</span>
+                        )}
+                        <span className="font-sans opacity-55 ml-1.5">
+                          · {formatMatchAlertSource(first.source, language)}
+                        </span>
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-xs font-bold truncate">
+                        {first.homeTeam}{" "}
+                        <span className="font-normal opacity-50">Vs</span>{" "}
+                        {first.awayTeam}
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-mono tabular-nums">
+                        <span className="font-sans opacity-60 mr-1.5">
+                          {first.kind === "body" ? "Body" : first.kind === "goal" ? "Goal" : "Side"}:
+                        </span>
+                        <span className="opacity-60">
+                          {first.kind === "side"
+                            ? first.from === "home"
+                              ? language === "mm" ? "အိမ် ↑" : "Home ↑"
+                              : language === "mm" ? "ဧည့် ↑" : "Away ↑"
+                            : first.from || "—"}
+                        </span>
+                        <span className="mx-1 opacity-40">→</span>
+                        <span className={`font-bold ${dirColor}`}>
+                          {first.kind === "side"
+                            ? first.to === "home"
+                              ? language === "mm" ? "အိမ် ↑" : "Home ↑"
+                              : language === "mm" ? "ဧည့် ↑" : "Away ↑"
+                            : first.to || "—"}
+                        </span>
+                      </p>
+                    </>
+                  )
                 ) : (
                   <>
                     <p className="text-xs font-bold">
-                      {language === "mm"
+                      {firstIsMatch
+                        ? language === "mm"
+                          ? `ပွဲစဉ် အသိပေးချက် ${count} ခု အသစ်ရောက်ပါပြီ`
+                          : `${count} new match updates`
+                        : language === "mm"
                         ? `555mix ကြေးပြောင်းမှု ${count} ခု အသစ်ရောက်ပါပြီ`
                         : `${count} new 555mix odds changes`}
                     </p>

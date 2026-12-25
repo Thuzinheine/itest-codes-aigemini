@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Bell, BellOff, Check, CheckCheck, Trash2, Volume2, VolumeX } from "lucide-react";
 import type { NoticeFilter } from "./Mix555NoticePanel";
+import type { MatchAlertPreferences } from "../lib/matchAlerts";
 import {
   NOTICE_SOUND_OPTIONS,
   playNoticeSound,
@@ -11,12 +12,14 @@ interface NotificationSettingsCardProps {
   isLight: boolean;
   language: "mm" | "en";
   enabled: boolean;
+  matchAlertPrefs: MatchAlertPreferences;
   filter: NoticeFilter;
   soundEnabled: boolean;
   soundTone: NoticeSoundTone;
   totalCount: number;
   unreadCount: number;
   onToggleEnabled: () => void;
+  onToggleMatchAlerts: (key: keyof MatchAlertPreferences) => void;
   onChangeFilter: (filter: NoticeFilter) => void;
   onToggleSound: () => void;
   onChangeSoundTone: (tone: NoticeSoundTone) => void;
@@ -28,12 +31,14 @@ export function NotificationSettingsCard({
   isLight,
   language,
   enabled,
+  matchAlertPrefs,
   filter,
   soundEnabled,
   soundTone,
   totalCount,
   unreadCount,
   onToggleEnabled,
+  onToggleMatchAlerts,
   onChangeFilter,
   onToggleSound,
   onChangeSoundTone,
@@ -78,7 +83,7 @@ export function NotificationSettingsCard({
             {mm ? "အသိပေးချက်" : "Notifications"}
           </h3>
           <p className={`text-xs ${mutedText} tabular-nums`}>
-            {enabled ? (mm ? "ဖွင့်ထား" : "ON") : mm ? "ပိတ်ထား" : "OFF"} ·{" "}
+            {enabled || matchAlertPrefs.enabled ? (mm ? "ဖွင့်ထား" : "ON") : mm ? "ပိတ်ထား" : "OFF"} ·{" "}
             {mm ? `မဖတ်ရသေး ${unreadCount}` : `${unreadCount} unread`} ·{" "}
             {mm ? `စုစုပေါင်း ${totalCount}` : `${totalCount} total`}
           </p>
@@ -119,13 +124,90 @@ export function NotificationSettingsCard({
         </button>
       </div>
 
-      {/* Notice filter (All / Body / Goal) */}
+      {/* Match event alerts (Local Baseline + 555mix: Kick-off / Goal / FT) */}
+      <div className={`space-y-3 border-t pt-4 ${subtleBorder}`}>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className={`text-xs sm:text-sm font-semibold ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+              {mm ? "ပွဲစဉ် တိုက်ရိုက် အသိပေးချက်" : "Live Match Alerts"}
+            </p>
+            <p className={`text-[11px] mt-0.5 ${mutedText}`}>
+              {mm
+                ? "Local Baseline နှင့် 555mix ပွဲစ၊ ဂိုး၊ ပွဲပြီးသတင်း (အက်ပ်ဖွင့်ထားချိန် ၃၀ စက္ကန့်တစ်ခါစစ်)"
+                : "Local Baseline & 555mix kick-off, goal, FT (checks every 30s while open)"}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={matchAlertPrefs.enabled}
+            aria-label={mm ? "ပွဲစဉ် အသိပေးချက် ဖွင့်/ပိတ်" : "Toggle live match alerts"}
+            onClick={() => onToggleMatchAlerts("enabled")}
+            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+              matchAlertPrefs.enabled
+                ? "bg-green-600 border-green-600"
+                : isLight
+                ? "bg-slate-200 border-slate-300"
+                : "bg-slate-800 border-slate-700"
+            }`}
+          >
+            <span
+              className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 ${
+                matchAlertPrefs.enabled ? "translate-x-5" : "translate-x-1"
+              }`}
+            />
+          </button>
+        </div>
+
+        <div
+          className={`grid grid-cols-3 gap-1.5 transition-opacity ${
+            matchAlertPrefs.enabled ? "opacity-100" : "opacity-50 pointer-events-none"
+          }`}
+        >
+          {(
+            [
+              { key: "kickoff" as const, label: mm ? "ပွဲစ" : "Kick-off" },
+              { key: "score" as const, label: mm ? "ဂိုးသွင်း" : "Goal" },
+              { key: "finished" as const, label: mm ? "ပွဲပြီး" : "FT" },
+            ] as const
+          ).map((item) => {
+            const on = matchAlertPrefs[item.key];
+            return (
+              <button
+                key={item.key}
+                type="button"
+                aria-pressed={on}
+                onClick={() => onToggleMatchAlerts(item.key)}
+                className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-semibold transition ${
+                  on
+                    ? isLight
+                      ? "border-green-200 bg-green-50 text-green-700"
+                      : "border-green-500/30 bg-green-500/15 text-green-400"
+                    : isLight
+                    ? "border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100"
+                    : "border-slate-800 bg-slate-950/60 text-slate-500 hover:bg-slate-900"
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    on ? (isLight ? "bg-green-600" : "bg-green-400") : isLight ? "bg-slate-300" : "bg-slate-700"
+                  }`}
+                />
+                <span className="truncate">{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Notice filter (All / Body / Goal / Match) */}
       <div className="space-y-2">
         <label className={`block text-xs font-semibold ${isLight ? "text-slate-600" : "text-slate-400"}`}>
           {mm ? "ပြသမည့် အမျိုးအစား" : "Alert Type"}
         </label>
         <div
-          className={`grid grid-cols-3 gap-1 rounded-xl p-1 border ${
+          className={`grid grid-cols-4 gap-1 rounded-xl p-1 border ${
             isLight ? "bg-slate-100 border-slate-200" : "bg-slate-950/70 border-slate-800"
           }`}
         >
@@ -134,13 +216,14 @@ export function NotificationSettingsCard({
               { id: "all", label: mm ? "အားလုံး" : "All" },
               { id: "body", label: "Body" },
               { id: "goal", label: "Goal" },
+              { id: "match", label: mm ? "ပွဲစဉ်" : "Match" },
             ] as const
           ).map((opt) => (
             <button
               key={opt.id}
               type="button"
               onClick={() => onChangeFilter(opt.id)}
-              className={`h-10 rounded-lg text-xs sm:text-sm font-semibold transition ${
+              className={`h-10 rounded-lg text-[11px] sm:text-xs font-semibold transition truncate px-1 ${
                 filter === opt.id
                   ? isLight
                     ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
