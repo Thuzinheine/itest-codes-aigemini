@@ -662,7 +662,7 @@ function PriceChange({
           className="pointer-events-none absolute -left-0.5 -right-0.5 top-1/2 h-px -rotate-[8deg] bg-current"
         />
       </span>
-      <span className={`${stacked ? "text-[13px]" : "text-sm"} text-bad ${bold ? "font-bold" : ""}`}>
+      <span className={`${stacked ? "text-[12px] sm:text-[13px]" : "text-[13px] sm:text-sm"} text-bad ${bold ? "font-bold" : ""}`}>
         {current}
       </span>
     </span>
@@ -8026,7 +8026,7 @@ export default function App() {
         <span
           className={
             compact
-              ? `font-mono text-[13px] tabular-nums leading-none ${
+              ? `font-mono text-[12px] sm:text-[13px] tabular-nums leading-none ${
                   isLight ? "text-slate-900 font-medium" : "text-slate-100 font-medium"
                 }`
               : ""
@@ -8053,7 +8053,7 @@ export default function App() {
         onClick={() => openMix555MoveModal(row)}
         title={`${label}: ${move.from || "—"} → ${move.to || "—"} · ${formatMix555ClockFromMs(move.at)}`}
         className={`inline-flex items-center justify-center gap-1 rounded px-1 py-0.5 font-mono font-bold tabular-nums transition ${colorClass} ${bgHover} ${
-          compact ? "text-[13px] leading-none" : ""
+          compact ? "text-[12px] sm:text-[13px] leading-none" : ""
         }`}
       >
         <span>{value}</span>
@@ -11774,7 +11774,7 @@ export default function App() {
                                                           aria-label={language === "mm" ? "တိုက်ရိုက်ကစားနေသည်" : "Match in progress"}
                                                         />
                                                       )}
-                                                      <div className="min-w-[20px] flex flex-col items-end justify-center gap-1 py-0.5 font-mono text-[14px] tabular-nums leading-snug">
+                                                      <div className="min-w-[20px] flex flex-col items-end justify-center gap-1 py-0.5 font-mono text-[13px] sm:text-[14px] tabular-nums leading-snug">
                                                         <span className={scoreInk("home")}>{homeScore}</span>
                                                         <span className={scoreInk("away")}>{awayScore}</span>
                                                       </div>
@@ -11857,7 +11857,7 @@ export default function App() {
                                                         })()
                                                       ) : (
                                                         <span
-                                                          className={`font-mono text-[13px] tabular-nums leading-none ${
+                                                          className={`font-mono text-[12px] sm:text-[13px] tabular-nums leading-none ${
                                                             val
                                                               ? isLight
                                                                 ? "text-slate-900 font-medium"

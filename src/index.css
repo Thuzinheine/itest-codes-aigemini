@@ -27,6 +27,13 @@
   font-weight: 300;
   font-style: normal;
   font-display: swap;
+  /* Z06-Walone draws Myanmar noticeably smaller and lighter than Figtree
+   * draws Latin at the same CSS px. size-adjust widens only this face's
+   * glyph outlines, so Myanmar glyphs grow toward the Latin size while the
+   * layout box, line-height and every text-* utility stay untouched.
+   * Without it, matching the two faces by raising the px for everything
+   * made English cramp and shout. */
+  size-adjust: 116%;
 }
 
 @font-face {
@@ -35,6 +42,7 @@
   font-weight: 400;
   font-style: normal;
   font-display: swap;
+  size-adjust: 116%;
 }
 
 @font-face {
@@ -43,6 +51,7 @@
   font-weight: 700;
   font-style: normal;
   font-display: swap;
+  size-adjust: 116%;
 }
 
 @theme {
@@ -1199,9 +1208,13 @@ strong {
  * every label cleanly without distorting spacing, icon sizes, padding,
  * or bottom navigation heights.
  *
- * Mobile & tablet (<= 1023px) also use a slightly larger base scale
- * because Myanmar Unicode (Z06-Walone) renders optically smaller than
- * Latin at the same CSS pixel size.
+ * Phone / tablet / desktop all share ONE scale. The old mobile-only lift
+ * (+1.5px to +2px per step) was the wrong lever: it made English and digits
+ * on a phone bigger than on a laptop while Myanmar stayed small, because
+ * you cannot fix a font-relative size gap by raising the px for everyone.
+ * The gap is closed where it belongs — on the Z06-Walone faces above
+ * (`size-adjust: 113%`) — so every breakpoint now renders the same px and
+ * Myanmar still lands at the same optical size as the Latin beside it.
  * ------------------------------------------------------------------ */
 :root {
   --font-scale: 1;
@@ -1258,35 +1271,6 @@ body {
     font-size: calc(1.5rem * var(--font-scale, 1));
   }
 
-  /* Mobile & Tablet (<= 1023px): comfortable base × user preference */
-  @media (max-width: 1023px) {
-    .text-\[9px\],
-    .text-\[9\.5px\] {
-      font-size: calc(0.625rem * var(--font-scale, 1)); /* 10px */
-    }
-    .text-\[10px\],
-    .text-\[10\.5px\] {
-      font-size: calc(0.71875rem * var(--font-scale, 1)); /* 11.5px */
-    }
-    .text-\[11px\] {
-      font-size: calc(0.78125rem * var(--font-scale, 1)); /* 12.5px */
-    }
-    .text-xs {
-      font-size: calc(0.8125rem * var(--font-scale, 1)); /* 13px */
-    }
-    .text-\[12\.5px\] {
-      font-size: calc(0.84375rem * var(--font-scale, 1)); /* 13.5px */
-    }
-    .text-\[13px\],
-    .text-\[13\.5px\] {
-      font-size: calc(0.875rem * var(--font-scale, 1)); /* 14px */
-    }
-    .text-sm,
-    .text-\[14px\] {
-      font-size: calc(0.9375rem * var(--font-scale, 1)); /* 15px */
-    }
-  }
-
   @media (min-width: 640px) {
     .sm\:text-xs {
       font-size: calc(0.75rem * var(--font-scale, 1));
@@ -1302,15 +1286,6 @@ body {
     }
   }
 
-  @media (min-width: 640px) and (max-width: 1023px) {
-    .sm\:text-xs {
-      font-size: calc(0.8125rem * var(--font-scale, 1)); /* 13px */
-    }
-    .sm\:text-sm {
-      font-size: calc(0.9375rem * var(--font-scale, 1)); /* 15px */
-    }
-  }
-
   @media (min-width: 768px) {
     .md\:text-\[10px\] {
       font-size: calc(0.625rem * var(--font-scale, 1));
@@ -1323,22 +1298,11 @@ body {
     }
   }
 
-  @media (min-width: 768px) and (max-width: 1023px) {
-    .md\:text-\[10px\] {
-      font-size: calc(0.71875rem * var(--font-scale, 1)); /* 11.5px */
-    }
-    .md\:text-sm {
-      font-size: calc(0.9375rem * var(--font-scale, 1)); /* 15px */
-    }
-  }
 }
 
-@media (max-width: 1023px) {
-  .font-mono {
-    font-size: 0.98em;
-  }
-}
-
+/* Numerals keep the SAME optical trim on every breakpoint. The old
+ * "+0.98em on phone" boost is what made countdowns, scores and odds jumps
+ * look like they were bulging out of the row on a handset. */
 @media (max-width: 767px) {
   .h-btn {
     height: 2.75rem; /* 44px touch target */

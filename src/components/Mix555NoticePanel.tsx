@@ -155,12 +155,12 @@ export function Mix555NoticePanel({
         >
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h3 className="text-[15px] sm:text-base font-bold leading-snug tracking-tight">
+              <h3 className="text-[14px] sm:text-[15px] lg:text-base font-bold leading-snug tracking-tight">
                 {mm ? "အသိပေးချက်များ" : "Notices"}
               </h3>
               {unreadCount > 0 && (
                 <span
-                  className={`font-mono text-xs font-bold tabular-nums ${
+                  className={`font-mono text-[11px] sm:text-xs font-bold tabular-nums ${
                     isLight ? "text-amber-700" : "text-warn"
                   }`}
                 >
@@ -168,7 +168,7 @@ export function Mix555NoticePanel({
                 </span>
               )}
             </div>
-            <p className={`text-[11px] mt-0.5 ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+            <p className={`text-[10.5px] sm:text-[11px] mt-0.5 ${isLight ? "text-slate-500" : "text-slate-400"}`}>
               {filterLabel} · {activeSummary}
             </p>
           </div>
@@ -212,10 +212,10 @@ export function Mix555NoticePanel({
               >
                 <Bell className="h-5 w-5" />
               </div>
-              <p className={`text-sm font-medium ${isLight ? "text-slate-600" : "text-slate-400"}`}>
+              <p className={`text-[13px] sm:text-sm font-medium ${isLight ? "text-slate-600" : "text-slate-400"}`}>
                 {mm ? "အသိပေးချက် မရှိသေးပါ။" : "No notices yet."}
               </p>
-              <p className={`text-xs ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+              <p className={`text-[11px] sm:text-xs ${isLight ? "text-slate-400" : "text-slate-500"}`}>
                 {mm
                   ? "555mix ကြေးပြောင်းတာနဲ့ Local/555mix ပွဲစ၊ ဂိုး၊ ပွဲပြီးသတင်းတွေ ဒီနေရာမှာ ပေါ်လာပါမယ်။"
                   : "Odds moves and live match events (kick-off, goals, FT) will appear here."}
@@ -281,7 +281,7 @@ export function Mix555NoticePanel({
                               {matchTagLabel(item.kind)}
                             </span>
                             {item.kind === "score" && item.from ? (
-                              <span className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums">
+                              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] sm:text-xs tabular-nums">
                                 <span className={isLight ? "text-slate-400" : "text-slate-500"}>{item.from}</span>
                                 <span aria-hidden="true" className={isLight ? "text-slate-300" : "text-slate-600"}>
                                   →
@@ -292,7 +292,7 @@ export function Mix555NoticePanel({
                               </span>
                             ) : (
                               <span
-                                className={`font-mono text-xs font-bold tabular-nums ${
+                                className={`font-mono text-[11px] sm:text-xs font-bold tabular-nums ${
                                   isLight ? "text-slate-900" : "text-slate-100"
                                 }`}
                               >
@@ -366,7 +366,7 @@ export function Mix555NoticePanel({
                           >
                             {marketLabel}
                           </span>
-                          <span className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums">
+                          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] sm:text-xs tabular-nums">
                             <span
                               className={`relative inline-block px-0.5 ${
                                 isLight ? "text-slate-500" : "text-slate-400"
