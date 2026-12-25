@@ -1300,6 +1300,27 @@ body {
 
 }
 
+/* ------------------------------------------------------------------ *
+ * Settings icons
+ *
+ * A settings row is an icon and a label, so the two have to grow together.
+ * The label follows `--font-scale` through the utilities above; the glyph
+ * would not, because a lucide icon is a fixed 1em square and those
+ * utilities never touch it. Sizing the box and the glyph off the same
+ * variable keeps them the same weight at every step of the slider, and the
+ * box stays a touch larger than the glyph so a column of icons still
+ * lines up with no tile, fill or border behind them.
+ * ------------------------------------------------------------------ */
+.settings-icon {
+  width: calc(2rem * var(--font-scale, 1));
+  height: calc(2rem * var(--font-scale, 1));
+}
+
+.settings-icon > svg {
+  width: calc(1.5rem * var(--font-scale, 1));
+  height: calc(1.5rem * var(--font-scale, 1));
+}
+
 /* Numerals keep the SAME optical trim on every breakpoint. The old
  * "+0.98em on phone" boost is what made countdowns, scores and odds jumps
  * look like they were bulging out of the row on a handset. */

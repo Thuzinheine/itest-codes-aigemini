@@ -161,16 +161,25 @@ function IosSwitch({
   );
 }
 
+/**
+ * The icon that marks a settings row.
+ *
+ * No square, no fill: the icon alone identifies the row. A coloured tile per
+ * section was visual noise — the label already says what the section is — so
+ * this stays a plain neutral glyph at a fixed size so rows still line up.
+ */
 function IconBadge({
-  bg,
+  isLight,
   children,
 }: {
-  bg: string;
+  isLight: boolean;
   children: React.ReactNode;
 }) {
   return (
     <span
-      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-white shadow-xs ${bg}`}
+      className={`settings-icon flex shrink-0 items-center justify-center ${
+        isLight ? "text-slate-900" : "text-slate-100"
+      }`}
     >
       {children}
     </span>
@@ -578,7 +587,7 @@ export function SettingsView({
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <IconBadge bg={opt.bg}>{opt.icon}</IconBadge>
+                      <IconBadge isLight={isLight}>{opt.icon}</IconBadge>
                       <div className="min-w-0">
                         <p className={`text-sm font-medium ${titleText}`}>{opt.label}</p>
                         <p className={`text-[11px] truncate ${mutedText}`}>{opt.sub}</p>
@@ -1074,7 +1083,7 @@ export function SettingsView({
             <div className={`rounded-2xl border px-4 py-3.5 ${surfaceCard}`}>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <IconBadge bg={draftMix555NoticeSound ? "bg-indigo-500" : "bg-slate-500"}>
+                  <IconBadge isLight={isLight}>
                     {draftMix555NoticeSound ? (
                       <Volume2 className="w-4 h-4" />
                     ) : (
@@ -1416,7 +1425,7 @@ export function SettingsView({
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <IconBadge bg={meta.badgeBg}>{meta.icon}</IconBadge>
+                          <IconBadge isLight={isLight}>{meta.icon}</IconBadge>
                           <div className="min-w-0 flex-1">
                             <p className={`text-[14px] font-semibold truncate ${titleText}`}>
                               {meta.title}
@@ -1563,7 +1572,7 @@ export function SettingsView({
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <IconBadge bg={meta.badgeBg}>{meta.icon}</IconBadge>
+                        <IconBadge isLight={isLight}>{meta.icon}</IconBadge>
                         <div className="min-w-0 flex-1">
                           <p className={`text-[13px] font-semibold truncate ${titleText}`}>
                             {meta.title}
@@ -1589,7 +1598,7 @@ export function SettingsView({
         <section className="lg:col-span-8 space-y-4">
           <div className={`flex items-center justify-between gap-3 border-b pb-3 ${borderSubtle}`}>
             <div className="flex items-center gap-3 min-w-0">
-              <IconBadge bg={sectionMeta[desktopSection].badgeBg}>
+              <IconBadge isLight={isLight}>
                 {sectionMeta[desktopSection].icon}
               </IconBadge>
               <div className="min-w-0">
