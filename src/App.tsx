@@ -675,29 +675,10 @@ function LiveResult({
 }) {
   const info = describeLiveFixture(fixture, language);
 
-  const dot =
-    info.tone === "live" ? (
-      <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-60" />
-        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500" />
-      </span>
-    ) : null;
-
   const pill = (() => {
-    // A scheduled row already reads its kick-off clock in place of a score, so
-    // an "NS" capsule beside it would only be noise. Only play that is under
-    // way or over earns a badge.
-    if (info.tone !== "live" && info.tone !== "done") return null;
-    if (info.tone === "live") {
-      return (
-        <span className="inline-flex items-center justify-center gap-1 rounded-full border border-red-500/35 bg-red-500/10 px-1.5 py-px text-[9px] font-bold leading-none tracking-wide text-bad">
-          {dot}
-          {info.state}
-        </span>
-      );
-    }
-    // A finished match needs no box: the final score already says the match is
-    // over, so "FT" is only a quiet caption under it.
+    // Only finished matches show a quiet caption ("FT") beneath the score.
+    // Live scores stand cleanly on their own without a box, dot, or "LIVE" tag.
+    if (info.tone !== "done") return null;
     return (
       <span
         className={`text-[9px] font-medium leading-none tracking-[0.08em] ${
@@ -725,9 +706,7 @@ function LiveResult({
   }
 
   const scoreClass =
-    info.tone === "live"
-      ? "text-bad font-bold"
-      : info.tone === "done"
+    info.tone === "live" || info.tone === "done"
       ? isLight
         ? "text-slate-900 font-semibold"
         : "text-slate-100 font-semibold"
@@ -7393,6 +7372,13 @@ export default function App() {
     });
   }, [activeLiveDay, liveSettledList, activeLiveRegistry]);
 
+  const hasLiveNow = useMemo(() => {
+    for (const hit of liveHits.hits.values()) {
+      if (hit?.fixture?.status === "live") return true;
+    }
+    return false;
+  }, [liveHits]);
+
   /**
    * A dash in the Live column is honest but silent. When the reader asks it why,
    * the answer differs: the club may simply not be taught to the registry yet,
@@ -9795,10 +9781,10 @@ export default function App() {
                             <th className="py-3 px-2 border border-slate-700/30 text-center">G ↓</th>
                             <th className="py-3 px-2 border border-slate-700/30 text-center">
                               <span className="inline-flex items-center gap-1">
-                                {liveHits.hits.size > 0 && (
+                                {hasLiveNow && (
                                   <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
-                                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-50" />
-                                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500" />
+                                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-500 opacity-50" />
+                                    <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-green-500" />
                                   </span>
                                 )}
                                 {language === "mm" ? "Live / ရလဒ်" : "Live / Result"}
@@ -10315,14 +10301,8 @@ export default function App() {
                                       }`}
                                     >
                                       <div
-                                        className={`mx-auto inline-flex max-w-full flex-col items-center rounded-lg px-1.5 py-1 transition-opacity ${
+                                        className={`mx-auto inline-flex max-w-full flex-col items-center px-1 py-0.5 transition-opacity ${
                                           liveScoresPending ? "opacity-40" : ""
-                                        } ${
-                                          liveHits.hits.get(globalIndex)?.fixture.status === "live"
-                                            ? isLight
-                                              ? "bg-red-50 ring-1 ring-red-200"
-                                              : "bg-red-500/10 ring-1 ring-red-500/30"
-                                            : ""
                                         }`}
                                       >
                                         <LiveResult
@@ -10521,10 +10501,16 @@ export default function App() {
                                       </div>
                                       <div className="flex shrink-0 items-center gap-2">
                                         {isCollapsed && liveCount > 0 && (
-                                          <span className="inline-flex items-center gap-1 rounded-full bg-red-500/15 px-1.5 py-0.5 text-[10px] font-bold text-bad leading-none">
+                                          <span
+                                            className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                                              isLight
+                                                ? "bg-green-500/15 text-green-700"
+                                                : "bg-green-500/15 text-green-400"
+                                            }`}
+                                          >
                                             <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
-                                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-60" />
-                                              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500" />
+                                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-500 opacity-60" />
+                                              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-green-500" />
                                             </span>
                                             {liveCount}
                                           </span>
@@ -10604,9 +10590,9 @@ export default function App() {
                                       const hasNumericScore =
                                         typeof homeScore === "number" && typeof awayScore === "number";
                                       const scoreInk = (side: "home" | "away") => {
-                                        if (isLiveNow) return "text-bad font-bold";
-                                        if (liveInfo?.tone === "done") {
+                                        if (isLiveNow || liveInfo?.tone === "done") {
                                           if (
+                                            !liveInfo ||
                                             liveInfo.winner === null ||
                                             liveInfo.winner === "draw" ||
                                             liveInfo.winner === side
@@ -10684,20 +10670,22 @@ export default function App() {
                                             </span>
                                           );
                                         }
+                                        const liveClockState =
+                                          liveInfo.state && liveInfo.state.trim().toUpperCase() !== "LIVE"
+                                            ? liveInfo.state
+                                            : "";
                                         return (
                                           <span
-                                            className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] leading-none ${
-                                              isLiveNow
-                                                ? "bg-red-500/15 text-bad font-bold"
-                                                : isLight
-                                                ? "bg-slate-100 text-slate-700"
-                                                : "bg-slate-800/80 text-slate-200"
+                                            className={`inline-flex items-center gap-1 text-[11px] leading-none ${
+                                              isLight ? "text-slate-700" : "text-slate-200"
                                             }`}
                                           >
-                                            {isLiveNow && (
-                                              <span className="h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden="true" />
+                                            {!isLiveNow && liveInfo.state && (
+                                              <span className="font-semibold">{liveInfo.state}</span>
                                             )}
-                                            <span className="font-semibold">{liveInfo.state || "RES"}</span>
+                                            {isLiveNow && liveClockState && (
+                                              <span className="font-semibold">{liveClockState}</span>
+                                            )}
                                             {hasNumericScore && (
                                               <span className="font-mono tabular-nums font-bold">
                                                 {homeScore}-{awayScore}
@@ -10952,13 +10940,16 @@ export default function App() {
                                                     {localTimeOnly(m.time) || "—"}
                                                   </span>
                                                   {isLiveNow ? (
-                                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold leading-none text-bad">
-                                                      <span className="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
-                                                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-60" />
-                                                        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500" />
+                                                    liveInfo?.state &&
+                                                    liveInfo.state.trim().toUpperCase() !== "LIVE" ? (
+                                                      <span
+                                                        className={`text-[10px] font-semibold leading-none truncate ${
+                                                          isLight ? "text-slate-500" : "text-slate-400"
+                                                        }`}
+                                                      >
+                                                        {liveInfo.state}
                                                       </span>
-                                                      <span className="truncate">{liveInfo?.state || "LIVE"}</span>
-                                                    </span>
+                                                    ) : null
                                                   ) : liveInfo?.tone === "done" ? (
                                                     <span
                                                       className={`text-[10px] font-semibold leading-none ${
@@ -11044,13 +11035,7 @@ export default function App() {
                                                   {/* Live / Result score column aligned straight across Home & Away */}
                                                   {hasNumericScore ? (
                                                     <div
-                                                      className={`shrink-0 min-w-[26px] flex flex-col items-end justify-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[14px] tabular-nums leading-snug ${
-                                                        isLiveNow
-                                                          ? isLight
-                                                            ? "bg-red-50 ring-1 ring-red-200/70"
-                                                            : "bg-red-500/10 ring-1 ring-red-500/30"
-                                                          : ""
-                                                      }`}
+                                                      className="shrink-0 min-w-[24px] flex flex-col items-end justify-center gap-1 px-1 py-0.5 font-mono text-[14px] tabular-nums leading-snug"
                                                     >
                                                       <span className={scoreInk("home")}>{homeScore}</span>
                                                       <span className={scoreInk("away")}>{awayScore}</span>
