@@ -29,7 +29,7 @@
 | 3071–3410 | handlers | `handleScanLocal`, `handleScanOnline`, `handleScanBoth`, `handleCompareScanned`, `handleMatchFieldChange`, `handleLeagueRename`, `handlePickArrow` |
 | 3414–3960 | handlers | `syncTeamNames`, override save/delete/reset, quick add, `handleSaveAlias` |
 | 3859–3960 | handlers | `runGenerateTeamSuggestions`, `generateTeamSuggestions` |
-| 3968–4260 | handlers | Google sign-in/out/guest, create sheet, suggestions CSV, `saveApprovedTeamSuggestions` |
+| 3968–4260 | handlers | Google sign-in/out, create sheet, suggestions CSV, `saveApprovedTeamSuggestions` |
 | 4252–4560 | handlers | copy missing, add/delete row, export scan/compare/history CSV, import backup |
 | 4544–4700 | handlers | copy summary, `searchHits` (4598), `handleSearchSelect` (4664) |
 | 4846–4900 | useMemo | breadcrumb ခေါင်းစဉ်, tab counter |
@@ -209,7 +209,6 @@
 | Handler | လိုင်း |
 |---|---|
 | `handleGoogleSheetsSignIn` | 3968 |
-| `handleContinueAsGuest` | 3995 |
 | `handleGoogleSheetsSignOut` | 4013 |
 | `handleCreateGoogleSheet` | 4042 |
 
@@ -294,7 +293,7 @@ interface HomeSearchOverlayProps {
 
 ```ts
 { language: "mm" | "en"; isLight: boolean;
-  identity?: string | null;       // Google name / "Guest"
+  identity?: string | null;       // Google name
   trailing?: ReactNode; }         // ← Home search icon ဒီမှာ
 ```
 Greeting ကို 60s တစ်ခါ + `visibilitychange`/`focus` မှာ ပြန်စစ်သည်။
@@ -357,7 +356,7 @@ Greeting ကို 60s တစ်ခါ + `visibilitychange`/`focus` မှာ �
 | ဖိုင် | Export အဓိက |
 |---|---|
 | `apiFetch.ts` | `apiFetch`, `setApiAuthFailureHandler`, `isOwnApiRequest` — Firebase token ပါ fetch wrapper |
-| `googleSheetsAuth.ts` | `initGoogleSheetsAuth`, `signInWithGoogleSheets`, `continueAsGuest`, `getFirebaseIdToken`, `signOutGoogleSheets`, `getStoredGoogleProfile` |
+| `googleSheetsAuth.ts` | `initGoogleSheetsAuth`, `signInWithGoogleSheets`, `getFirebaseIdToken`, `signOutGoogleSheets`, `getStoredGoogleProfile` |
 | `googleSheetsClient.ts` | `extractSpreadsheetId`, `createTeamRegistrySpreadsheet`, `saveTeamNamesViaGoogleSheetsApi` |
 | `greeting.ts` | `greetingForHour(hour, language)` |
 | `leagueBadges.ts` | `resolveLeagueBadge`, `resolveLeagueBadgeFile`, `leagueMonogram` — CDN `storage.lsmedia1.com` |

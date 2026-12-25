@@ -16,7 +16,7 @@ export function HomeGreeting({
 }: {
   language: "mm" | "en";
   isLight: boolean;
-  /** Google account display name, or "Guest". Shown under the greeting. */
+  /** Google account display name. Shown under the greeting. */
   identity?: string | null;
   /** Optional control pinned to the far end of the row (home search button). */
   trailing?: ReactNode;

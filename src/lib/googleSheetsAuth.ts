@@ -9,7 +9,6 @@ import {
   initializeAuth,
   onAuthStateChanged,
   setPersistence,
-  signInAnonymously,
   signInWithPopup,
   signInWithRedirect,
   signOut,
@@ -99,18 +98,6 @@ const EMPTY_PROFILE: GoogleAccountProfile = {
   photoURL: null,
 };
 
-/**
- * Label for an anonymous Firebase session. In-app browsers without real popup
- * windows cannot finish Google's auth handler (its third-party storage is
- * partitioned), so a guest signs in anonymously instead and scans with the
- * server accepting the anonymous Firebase ID token.
- */
-const GUEST_PROFILE: GoogleAccountProfile = {
-  displayName: "Guest",
-  email: null,
-  photoURL: null,
-};
-
 type StoredAccessToken = { accessToken: string; expiresAt: number };
 
 function readStorage(key: string): string | null {
@@ -153,6 +140,9 @@ function sanitizeProfile(value: unknown): GoogleAccountProfile | null {
     email: fieldOf(record, "email"),
     photoURL: fieldOf(record, "photoURL"),
   };
+  // Older builds stored an anonymous "Guest" profile; guest mode is removed,
+  // so drop that marker and require a real Google account to continue.
+  if (profile.displayName === "Guest" && !profile.email && !profile.photoURL) return null;
   return profile.displayName || profile.email || profile.photoURL ? profile : null;
 }
 
@@ -309,6 +299,16 @@ export function initGoogleSheetsAuth(
       if (!active) return;
       const accessToken = getGoogleSheetsAccessToken();
       if (user) {
+        // Guest/anonymous sessions were removed: sign them out so the app
+        // returns to the Google sign-in screen instead of entering as guest.
+        if (user.isAnonymous) {
+          clearFirebaseIdToken();
+          clearGoogleAccountProfile();
+          void signOut(auth).catch(() => {
+            if (active) onAuthFailure?.(null);
+          });
+          return;
+        }
         const profile = pickProfile(user);
         if (Object.values(profile).some(Boolean) && !sameProfile(cachedProfile, profile)) {
           persistProfile(profile);
@@ -378,33 +378,6 @@ export async function signInWithGoogleSheets(): Promise<GoogleSheetsSignInResult
   }
 }
 
-export type GoogleGuestSignInResult = { status: "guest"; user: GoogleAccountProfile };
-
-/**
- * Guest sign-in with an anonymous Firebase account. Gives the app a valid
- * Firebase ID token for its own API without opening Google's auth handler
- * (which in-app browsers cannot finish because its storage is partitioned).
- * The anonymous provider must be enabled in the Firebase console.
- */
-export async function continueAsGuest(): Promise<GoogleGuestSignInResult> {
-  isSigningIn = true;
-  try {
-    await authPersistenceReady;
-    const result = await signInAnonymously(auth);
-    clearGoogleSheetsAccessToken();
-    persistProfile(GUEST_PROFILE);
-    try {
-      const tokenResult = await result.user.getIdTokenResult();
-      cacheIdTokenValue(tokenResult.token, tokenResult.expirationTime);
-    } catch {
-      // Best-effort warmup; apiFetch fetches on demand if this fails.
-    }
-    return { status: "guest", user: GUEST_PROFILE };
-  } finally {
-    isSigningIn = false;
-  }
-}
-
 export function getGoogleSheetsAccessToken(): string | null {
   if (!cachedAccessToken) return null;
   if (tokenExpiresAt <= Date.now()) {
@@ -456,7 +429,7 @@ export async function getFirebaseIdToken(forceRefresh = false): Promise<string |
       // Older SDKs without authStateReady simply skip the wait.
     }
     const user = auth.currentUser;
-    if (!user) {
+    if (!user || user.isAnonymous) {
       cachedIdToken = null;
       cachedIdTokenExpiresAt = 0;
       return null;
