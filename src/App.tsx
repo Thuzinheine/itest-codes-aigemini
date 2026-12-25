@@ -10977,7 +10977,7 @@ export default function App() {
                                               {/* View Mode: Left Time+Status rail | Center Teams | Right Live/Result Scores (same rows!) */}
                                               <div className="flex items-center gap-2.5">
                                                 <div
-                                                  className={`w-[54px] shrink-0 flex flex-col items-start justify-center gap-0.5 pr-2 border-r ${
+                                                  className={`w-[58px] shrink-0 flex flex-col items-center justify-center gap-1 pr-2 border-r text-center ${
                                                     isLight ? "border-slate-200/80" : "border-slate-800"
                                                   }`}
                                                 >
@@ -10989,7 +10989,7 @@ export default function App() {
                                                     {localTimeOnly(m.time) || "—"}
                                                   </span>
                                                   {isLiveNow ? (
-                                                    <span className="mt-0.5 inline-flex items-center gap-1.5">
+                                                    <span className="inline-flex items-center justify-center gap-1.5 pt-0.5">
                                                       <span
                                                         className={`live-blink-dot ${isLight ? "" : "live-blink-dot-dark"}`}
                                                         aria-label={language === "mm" ? "တိုက်ရိုက်ကစားနေသည်" : "Match in progress"}
