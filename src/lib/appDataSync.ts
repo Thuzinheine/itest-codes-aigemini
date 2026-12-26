@@ -47,11 +47,8 @@ export interface AppDataPayload {
 /** localStorage keys that belong to the "scan" slot. */
 export const SCAN_KEYS = [
   "odds_local_scanned",
-  "odds_local_baseline",
   "odds_online_scanned",
-  "odds_online_baseline",
   "odds_mix555_scanned",
-  "odds_mix555_baseline",
   "odds_saved_history_tables_v3",
 ] as const;
 

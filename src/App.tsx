@@ -2753,11 +2753,6 @@ export default function App() {
           prevUnderOdds: "",
         } as ScannedMatch;
       });
-      const withBaseline = applyBaselineToScan(
-        mix555BaselineRef.current as any,
-        merged as any
-      ) as ScannedMatch[];
-
       const prevHistoryForNotice = mix555HistoryRef.current;
       const detectedMoves = detectNewMix555Notices(
         prevHistoryForNotice,
@@ -2804,8 +2799,8 @@ export default function App() {
         }
       }
 
-      setMix555Scanned(withBaseline);
-      safeSetLocalStorage("odds_mix555_scanned", JSON.stringify(withBaseline));
+      setMix555Scanned(merged);
+      safeSetLocalStorage("odds_mix555_scanned", JSON.stringify(merged));
       setMix555History(persistedHistory);
       scheduleLocalStorageWrite("odds_mix555_history", JSON.stringify(persistedHistory));
       setMix555UpdatedAt(updatedAt);
@@ -3774,9 +3769,12 @@ export default function App() {
   }, [anyScanRunning]);
 
   useEffect(() => {
-    // Clean up legacy oversized base64 image keys if present
+    // Clean up legacy oversized base64 image keys and retired baseline data.
     safeRemoveLocalStorage("odds_local_image");
     safeRemoveLocalStorage("odds_online_image");
+    safeRemoveLocalStorage("odds_local_baseline");
+    safeRemoveLocalStorage("odds_online_baseline");
+    safeRemoveLocalStorage("odds_mix555_baseline");
 
     try {
       if (localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1") setSidebarCollapsed(true);
@@ -3987,19 +3985,6 @@ export default function App() {
         setOnlineScanned(normalizeRows(JSON.parse(savedOnlineScanned)));
       } catch {}
     }
-    // A baseline saved before a reload still applies to the next scan.
-    const savedLocalBaseline = localStorage.getItem("odds_local_baseline");
-    if (savedLocalBaseline) {
-      try {
-        setLocalBaseline(normalizeRows(JSON.parse(savedLocalBaseline)));
-      } catch {}
-    }
-    const savedOnlineBaseline = localStorage.getItem("odds_online_baseline");
-    if (savedOnlineBaseline) {
-      try {
-        setOnlineBaseline(normalizeRows(JSON.parse(savedOnlineBaseline)));
-      } catch {}
-    }
     const savedMix555Order = localStorage.getItem(MIX555_ORDER_KEY);
     if (isMix555Order(savedMix555Order)) {
       setMix555Order(savedMix555Order);
@@ -4014,12 +3999,6 @@ export default function App() {
             isMix555Order(savedMix555Order) ? savedMix555Order : MIX555_DEFAULT_ORDER
           )
         );
-      } catch {}
-    }
-    const savedMix555Baseline = localStorage.getItem("odds_mix555_baseline");
-    if (savedMix555Baseline) {
-      try {
-        setMix555Baseline(normalizeRows(JSON.parse(savedMix555Baseline)));
       } catch {}
     }
     const savedMix555History = localStorage.getItem("odds_mix555_history");
@@ -5464,9 +5443,8 @@ export default function App() {
         localRegistry: { schemaVersion: 1, updatedAt: "", leagues: leagueTeamsRef.current },
         userOverrides: teamOverridesRef.current,
       });
-      const compared = applyBaselineToScan(localBaseline, enriched.rows);
-      setLocalScanned(compared);
-      safeSetLocalStorage("odds_local_scanned", JSON.stringify(compared));
+      setLocalScanned(enriched.rows);
+      safeSetLocalStorage("odds_local_scanned", JSON.stringify(enriched.rows));
       setScanSubTab("local");
       setRefImageIdx(0);
       setActiveTab("scan");
@@ -5498,9 +5476,8 @@ export default function App() {
     }
 
     const updated = applyApprovedLocalMix555Matches(localScanned, selectedItems);
-    const compared = applyBaselineToScan(localBaseline, updated);
-    setLocalScanned(compared);
-    safeSetLocalStorage("odds_local_scanned", JSON.stringify(compared));
+    setLocalScanned(updated);
+    safeSetLocalStorage("odds_local_scanned", JSON.stringify(updated));
 
     if (!firebaseUid) {
       setLocalScanReviewOpen(false);
@@ -5630,9 +5607,8 @@ export default function App() {
       const matches = await executeBatchScan(onlineImages, "", "online", (current, total) => {
         if (total > 1) setOnlineBatchStatus({ current, total });
       });
-      const compared = applyBaselineToScan(onlineBaseline, matches);
-      setOnlineScanned(compared);
-      safeSetLocalStorage("odds_online_scanned", JSON.stringify(compared));
+      setOnlineScanned(matches);
+      safeSetLocalStorage("odds_online_scanned", JSON.stringify(matches));
       setScanSubTab("online");
       setRefImageIdx(0);
       setActiveTab("scan");
@@ -5680,12 +5656,10 @@ export default function App() {
         ]);
       }
 
-      const comparedLocal = applyBaselineToScan(localBaseline, localMatches);
-      const comparedOnline = applyBaselineToScan(onlineBaseline, onlineMatches);
-      setLocalScanned(comparedLocal);
-      setOnlineScanned(comparedOnline);
-      safeSetLocalStorage("odds_local_scanned", JSON.stringify(comparedLocal));
-      safeSetLocalStorage("odds_online_scanned", JSON.stringify(comparedOnline));
+      setLocalScanned(localMatches);
+      setOnlineScanned(onlineMatches);
+      safeSetLocalStorage("odds_local_scanned", JSON.stringify(localMatches));
+      safeSetLocalStorage("odds_online_scanned", JSON.stringify(onlineMatches));
 
       setScanSubTab("local");
       setRefImageIdx(0);
@@ -10058,21 +10032,6 @@ export default function App() {
    * prices in its `prev*` slots, so a hand edit straight after saving still
    * shows up as a change.
    */
-  const snapshotBaseline = (subTab: ScanSubTab) => {
-    const side = scanSide(subTab);
-    const stamped = snapshotBaselineRows(side.list as any) as ScannedMatch[];
-    side.saveBaseline(stamped);
-    side.save(stamped);
-    setToastMsg(t("baselineSaved"));
-    setTimeout(() => setToastMsg(null), 2600);
-  };
-
-  const clearChanges = (subTab: ScanSubTab) => {
-    const side = scanSide(subTab);
-    const cleared = side.list.map(({ prevHandicap, prevHomeOdds, prevAwayOdds, prevGoalLine, prevGoalDown, prevOverOdds, prevUnderOdds, ...rest }) => rest);
-    side.save(cleared);
-  };
-
   /**
    * The menu shows whether the selected provider actually has a key. Only a
    * masked tail is ever rendered, so nothing usable leaks on screen.
@@ -11483,12 +11442,19 @@ export default function App() {
           {activeTab === "scan" && (
             <div className="space-y-6 animate-fadeIn">
               <div className="space-y-3">
-                {/* Phone / Tablet compact header (below xl) */}
-                <div className="xl:hidden space-y-2.5">
+                {/* Compact header: title + Tools, full-width tab switch, collapsible actions */}
+                <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <h2 className={`font-bold text-base truncate ${isLight ? "text-slate-900" : "text-white"}`}>
-                      {language === "mm" ? "စကန်ဖတ်ထားသော ဇယား" : "Scan Results"}
-                    </h2>
+                    <div className="min-w-0">
+                      <h2 className={`font-bold text-base truncate ${isLight ? "text-slate-900" : "text-white"}`}>
+                        {language === "mm" ? "စကန်ဖတ်ထားသော ဇယား" : "Scan Results"}
+                      </h2>
+                      <p className={`hidden sm:block text-xs truncate ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                        {language === "mm"
+                          ? "စာရွက်မှားဖတ်မိပါက Edit ကိုနှိပ်၍ အတန်းများကို တိုက်ရိုက်ပြင်ဆင်/ထပ်ထည့်နိုင်သည်"
+                          : "Tap Edit to correct the sheet in place"}
+                      </p>
+                    </div>
                     <button
                       type="button"
                       onClick={() => setScanToolsOpen((open) => !open)}
@@ -11568,16 +11534,15 @@ export default function App() {
                   </div>
 
                   {/* 555mix has no screenshot to scan, so its own pull control
-                      sits under the toggle and appears on that tab only. A
-                      failed pull reports here and never touches the sheets.
-                      The block is shared with the desktop header so the two
-                      never drift apart. */}
+                      sits under the tab switch and appears on that tab only. */}
                   {scanSubTab === "mix555" && mix555PullBlock}
 
                   {/* Collapsible secondary toolbar so match cards sit above the fold */}
                   {scanToolsOpen && (
                     <div
-                      className={`grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl border p-2.5 ${
+                      className={`grid grid-cols-2 ${
+                        currentReferenceImage ? "sm:grid-cols-4" : "sm:grid-cols-3"
+                      } gap-2 rounded-xl border p-2.5 ${
                         isLight ? "bg-white border-slate-200" : "bg-slate-900/90 border-slate-800"
                       }`}
                     >
@@ -11627,17 +11592,23 @@ export default function App() {
 
                       <button
                         type="button"
-                        onClick={() => clearScannedData(scanSubTab === "local" ? "local" : "online")}
+                        onClick={() => clearScannedData(scanSubTab)}
                         disabled={
                           scanSubTab === "local"
                             ? localScanned.length === 0 && localImages.length === 0
-                            : onlineScanned.length === 0 && onlineImages.length === 0
+                            : scanSubTab === "online"
+                            ? onlineScanned.length === 0 && onlineImages.length === 0
+                            : mix555Scanned.length === 0
                         }
                         title={
                           scanSubTab === "local"
                             ? language === "mm"
-                              ? "Local Baseline ဖျက်မည်"
-                              : "Clear Local Baseline"
+                              ? "Local ဒေတာ ဖျက်မည်"
+                              : "Clear Local data"
+                            : scanSubTab === "mix555"
+                            ? language === "mm"
+                              ? "555mix ဒေတာ ဖျက်မည်"
+                              : "Clear 555mix data"
                             : language === "mm"
                             ? "Online Website ဖျက်မည်"
                             : "Clear Online Website"
@@ -11654,6 +11625,10 @@ export default function App() {
                             ? language === "mm"
                               ? "Local ဖျက်"
                               : "Clear Local"
+                            : scanSubTab === "mix555"
+                            ? language === "mm"
+                              ? "555mix ဖျက်"
+                              : "Clear 555mix"
                             : language === "mm"
                             ? "Online ဖျက်"
                             : "Clear Online"}
@@ -11662,237 +11637,7 @@ export default function App() {
                     </div>
                   )}
                 </div>
-
-                {/* Desktop header (xl and up) */}
-                <div className="hidden xl:flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <h2 className={`font-bold text-base ${isLight ? "text-slate-900" : "text-white"}`}>
-                      {language === "mm" ? "စကန်ဖတ်ထားသော ဇယား (Scan Result Table)" : "Scan Result Table"}
-                    </h2>
-                    <p className={`text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                      {language === "mm"
-                        ? "စာရွက်မှားဖတ်မိပါက Edit ကိုနှိပ်၍ အတန်းများကို တိုက်ရိုက်ပြင်ဆင်/ထပ်ထည့်နိုင်သည်"
-                        : "Tap Edit to correct the sheet in place"}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    {currentReferenceImage && (
-                      <button
-                        onClick={() => setShowReferenceImage(!showReferenceImage)}
-                        className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition ${
-                          showReferenceImage
-                            ? "bg-info-fill text-on-info-fill"
-                            : isLight
-                            ? "bg-slate-200 text-slate-700 hover:bg-slate-300"
-                            : "bg-slate-800 text-slate-200 hover:bg-slate-700"
-                        }`}
-                      >
-                        <ZoomIn className="w-4 h-4" />
-                        <span>{language === "mm" ? "မူရင်းပုံကြည့်ရန်" : "Reference Image"}</span>
-                      </button>
-                    )}
-
-                    <button
-                      onClick={() => handleAddMatchRow(scanSubTab)}
-                      className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition ${
-                        isLight
-                          ? "bg-emerald-100 text-good hover:bg-emerald-200"
-                          : "bg-fill/15 text-good hover:bg-fill/25 border border-emerald-500/30"
-                      }`}
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>{language === "mm" ? "ပွဲထည့်မည်" : "Add Match"}</span>
-                    </button>
-
-                    <button
-                      onClick={handleExportScanCsv}
-                      disabled={currentScannedList.length === 0}
-                      className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed ${
-                        isLight
-                          ? "bg-slate-200 text-slate-800 hover:bg-slate-300"
-                          : "bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700"
-                      }`}
-                    >
-                      <Download className="w-4 h-4" />
-                      <span>{language === "mm" ? "CSV ထုတ်ရန်" : "Export CSV"}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => clearScannedData(scanSubTab === "local" ? "local" : "online")}
-                      disabled={
-                        scanSubTab === "local"
-                          ? localScanned.length === 0 && localImages.length === 0
-                          : onlineScanned.length === 0 && onlineImages.length === 0
-                      }
-                      title={
-                        scanSubTab === "local"
-                          ? language === "mm"
-                            ? "Local Baseline ဖျက်မည်"
-                            : "Clear Local Baseline"
-                          : language === "mm"
-                          ? "Online Website ဖျက်မည်"
-                          : "Clear Online Website"
-                      }
-                      className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed ${
-                        isLight
-                          ? "bg-red-100 text-bad hover:bg-red-200"
-                          : "bg-red-950/60 text-bad hover:bg-red-900/60 border border-red-500/30"
-                      }`}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                      <span>
-                        {scanSubTab === "local"
-                          ? language === "mm"
-                            ? "Local ဖျက်မည်"
-                            : "Clear Local"
-                          : language === "mm"
-                          ? "Online ဖျက်မည်"
-                          : "Clear Online"}
-                      </span>
-                    </button>
-
-                    <div
-                      className={`p-1.5 rounded-2xl border flex flex-wrap items-center gap-1.5 ${
-                        isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-800"
-                      }`}
-                    >
-                      <button
-                        onClick={() => {
-                          setScanSubTab("local");
-                          setRefImageIdx(0);
-                        }}
-                        className={`inline-flex items-center justify-center px-4 py-2 rounded-xl text-xs font-bold transition ${
-                          scanSubTab === "local"
-                            ? "bg-fill text-on-fill shadow-sm"
-                            : isLight
-                            ? "text-slate-700 hover:bg-slate-100"
-                            : "text-slate-300 hover:bg-slate-800"
-                        }`}
-                      >
-                        Local Baseline ({localScanned.length})
-                      </button>
-                      <button
-                        onClick={() => {
-                          setScanSubTab("mix555");
-                          setRefImageIdx(0);
-                        }}
-                        className={`inline-flex items-center justify-center px-4 py-2 rounded-xl text-xs font-bold transition ${
-                          scanSubTab === "mix555"
-                            ? "bg-warn-fill text-on-warn-fill shadow-sm"
-                            : isLight
-                            ? "text-slate-700 hover:bg-slate-100"
-                            : "text-slate-300 hover:bg-slate-800"
-                        }`}
-                      >
-                        555mix ({mix555Scanned.length})
-                      </button>
-                      {showOnlineTab && (
-                        <button
-                          onClick={() => {
-                            setScanSubTab("online");
-                            setRefImageIdx(0);
-                          }}
-                          className={`inline-flex items-center justify-center px-4 py-2 rounded-xl text-xs font-bold transition ${
-                            scanSubTab === "online"
-                              ? "bg-info-fill text-on-info-fill shadow-sm"
-                              : isLight
-                              ? "text-slate-700 hover:bg-slate-100"
-                              : "text-slate-300 hover:bg-slate-800"
-                          }`}
-                        >
-                          Online Website ({onlineScanned.length})
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Same 555mix pull row and order switch as the phone header —
-                    without it the 555mix tab had no controls at all on desktop. */}
-                {scanSubTab === "mix555" && <div className="hidden xl:block">{mix555PullBlock}</div>}
-
               </div>
-
-              {missingTeams.length > 0 && (
-                <div
-                  className={`border rounded-xl px-3.5 py-2.5 ${
-                    isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-800"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setMissingTeamsExpanded((open) => !open)}
-                    aria-expanded={missingTeamsExpanded}
-                    className="flex min-h-9 w-full items-center justify-between gap-2 text-left"
-                  >
-                    <span className={`min-w-0 flex items-center gap-1.5 text-xs font-bold ${warnText}`}>
-                      <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                      <span className="truncate">
-                        {language === "mm"
-                          ? `စာရင်းထဲ မပါသေးသော အသင်း ${missingTeams.length} ခု`
-                          : `${missingTeams.length} unlisted team(s)`}
-                      </span>
-                    </span>
-                    <span className={`inline-flex shrink-0 items-center gap-1 text-xs font-semibold ${warnText}`}>
-                      {missingTeamsExpanded
-                        ? language === "mm"
-                          ? "ခေါက်သိမ်း"
-                          : "Hide"
-                        : language === "mm"
-                        ? "ထည့်ရန် ကြည့်"
-                        : "Show"}
-                      <ChevronDown className={`w-3.5 h-3.5 transition-transform ${missingTeamsExpanded ? "rotate-180" : ""}`} />
-                    </span>
-                  </button>
-                  {missingTeamsExpanded && (
-                    <div className="mt-2.5 flex flex-wrap gap-1.5 pt-2.5 border-t border-slate-500/15">
-                      {missingTeams.slice(0, 12).map((team) => {
-                        const addKey = `${teamKey(team.league)}::${teamKey(team.name)}`;
-                        const busy = quickAddingKey === addKey;
-                        return (
-                          <button
-                            key={addKey}
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void handleQuickAddMissingTeam(team.league, team.name)}
-                            title={team.league}
-                            className={`inline-flex min-h-9 items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-lg border transition disabled:opacity-50 ${
-                              isLight
-                                ? "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 hover:border-slate-300"
-                                : "bg-slate-950/60 border-slate-700 text-slate-200 hover:bg-slate-800"
-                            }`}
-                          >
-                            <Plus className={`w-3.5 h-3.5 shrink-0 ${warnText}`} />
-                            <span>{team.name}</span>
-                            <span
-                              className={`text-[10px] font-normal pl-1.5 border-l ${
-                                isLight
-                                  ? "border-slate-200 text-slate-500"
-                                  : "border-slate-700 text-slate-400"
-                              }`}
-                            >
-                              {team.league}
-                            </span>
-                          </button>
-                        );
-                      })}
-                      {missingTeams.length > 12 && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab("teamNames")}
-                          className={`inline-flex min-h-9 items-center text-xs font-semibold underline px-2 py-1 ${warnText}`}
-                        >
-                          {language === "mm"
-                            ? `+${missingTeams.length - 12} အားလုံးကြည့်`
-                            : `+${missingTeams.length - 12} more`}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
 
               {showReferenceImage && currentReferenceImage && (
                 <div
@@ -11903,7 +11648,7 @@ export default function App() {
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-semibold text-info">
-                        {scanSubTab === "local" ? "Local Baseline Image" : "Online Website Image"}
+                        {scanSubTab === "local" ? "Local Reference Image" : "Online Website Image"}
                       </span>
                       {currentReferenceImages.length > 1 && (
                         <div className="flex items-center gap-1">
@@ -12055,7 +11800,7 @@ export default function App() {
                       >
                         <FileText className="w-4 h-4" />
                         {scanSubTab === "local"
-                          ? "Local Baseline Odds Sheet"
+                          ? "Local Odds Sheet"
                           : scanSubTab === "mix555"
                           ? "555mix Odds Sheet"
                           : "Online Website Odds Sheet"}
@@ -12099,57 +11844,6 @@ export default function App() {
                             : "Edit"}
                         </button>
                       </div>
-                    </div>
-
-                    {/* Price-change toolbar: freeze today's prices, re-scan, then
-                        the changed rows are struck through and shown in red. */}
-                    <div
-                      className={`flex flex-wrap items-center justify-between gap-2 mb-3 px-2.5 py-2 rounded-xl border ${
-                        isLight ? "bg-slate-50 border-slate-200" : "bg-slate-950/60 border-slate-800"
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 min-w-0">
-                        <button
-                          type="button"
-                          onClick={() => snapshotBaseline(scanSubTab)}
-                          className="inline-flex h-10 md:h-8 shrink-0 items-center gap-1.5 px-3 rounded-lg bg-amber-500/15 border border-amber-500/40 text-warn text-xs font-semibold hover:bg-amber-500/25 transition-colors"
-                          title={t("baselineHelp")}
-                        >
-                          <History className="w-3.5 h-3.5 shrink-0" />
-                          <span>{t("baselineSave")}</span>
-                        </button>
-                        <span
-                          className={`inline-flex items-center gap-1.5 text-xs font-mono leading-none ${
-                            currentChangedCount > 0
-                              ? "text-bad font-semibold"
-                              : isLight
-                              ? "text-slate-500"
-                              : "text-slate-400"
-                          }`}
-                        >
-                          {currentChangedCount > 0 && (
-                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" aria-hidden="true" />
-                          )}
-                          <span>
-                            {currentChangedCount > 0
-                              ? `${currentChangedCount} ${t("changedRows")}`
-                              : t("noChange")}
-                          </span>
-                        </span>
-                      </div>
-                      {currentChangedCount > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => clearChanges(scanSubTab)}
-                          className={`inline-flex h-10 md:h-8 shrink-0 items-center px-3 rounded-lg border text-xs font-medium transition-colors ${
-                            isLight
-                              ? "bg-white border-slate-300 text-slate-600 hover:bg-slate-100"
-                              : "bg-slate-900/60 border-slate-700 text-slate-300 hover:bg-slate-800"
-                          }`}
-                        >
-                          {t("clearChanges")}
-                        </button>
-                      )}
                     </div>
 
                     {/* Desktop (xl and up): the fixed 8-column grid (avoids cramped sideways scrolling on tablets). */}
@@ -12245,10 +11939,6 @@ export default function App() {
                                 const inputClass = `w-full bg-transparent text-sm focus:outline-none focus:ring-1 focus:ring-focus rounded px-1 ${
                                   isLight ? "text-slate-900" : "text-slate-100"
                                 }`;
-                                const bodyChanged = hasChange(m.handicap, m.prevHandicap);
-                                const priceChanged = hasChange(m.awayOdds, m.prevAwayOdds);
-                                const goalUpChanged = hasChange(m.goalLine, m.prevGoalLine);
-                                const goalDownChanged = hasChange(m.goalDown, m.prevGoalDown);
                                 // Local sheets print both Body cells and both goal lines on
                                 // most rows. A blank cell is legal (some rows truly have no
                                 // G ↑ / G ↓), but a blank Body or a missing ↑ is usually a
@@ -12484,48 +12174,20 @@ export default function App() {
                                         </span>
                                       )}
                                     </td>
-                                    {/* Body 1 — မူလဂိုးလိုင်းကြေး; old price struck through, new one red */}
+                                    {/* Body 1 — မူလဂိုးလိုင်းကြေး */}
                                     <td
                                       className={`py-2.5 px-2 border border-slate-700/20 text-center font-mono whitespace-nowrap ${
                                         isLight ? "text-slate-900" : "text-slate-100"
                                       }`}
                                     >
                                       {isEditMode ? (
-                                        <div className="flex flex-col gap-0.5 w-full min-w-0">
-                                          <input
-                                            type="text"
-                                            value={m.handicap}
-                                            onChange={(e) =>
-                                              handleMatchFieldChange(scanSubTab, globalIndex, "handicap", e.target.value)
-                                            }
-                                            className="w-full bg-transparent text-center font-mono text-sm focus:outline-none focus:ring-1 focus:ring-focus rounded px-1"
-                                          />
-                                          <input
-                                            type="text"
-                                            value={m.prevHandicap || ""}
-                                            placeholder="အရင်"
-                                            title="5:30pm မတိုင်မီ မူလကြေး (ခြစ်ပြရန်)"
-                                            onChange={(e) =>
-                                              handleMatchFieldChange(
-                                                scanSubTab,
-                                                globalIndex,
-                                                "prevHandicap",
-                                                e.target.value
-                                              )
-                                            }
-                                            className={`w-full bg-transparent text-center font-mono text-[11px] line-through opacity-70 focus:outline-none focus:ring-1 focus:ring-red-400 rounded px-1 ${
-                                              isLight ? "text-slate-500" : "text-slate-400"
-                                            }`}
-                                          />
-                                        </div>
-                                      ) : bodyChanged ? (
-                                        // Mirrors the printed sheet: old price struck
-                                        // through on the LEFT, new red price on the
-                                        // RIGHT, on the same line.
-                                        <PriceChange
-                                          previous={m.prevHandicap || ""}
-                                          current={m.handicap || ""}
-                                          isLight={isLight}
+                                        <input
+                                          type="text"
+                                          value={m.handicap}
+                                          onChange={(e) =>
+                                            handleMatchFieldChange(scanSubTab, globalIndex, "handicap", e.target.value)
+                                          }
+                                          className="w-full bg-transparent text-center font-mono text-sm focus:outline-none focus:ring-1 focus:ring-focus rounded px-1"
                                         />
                                       ) : scanSubTab === "mix555" && m.handicap ? (
                                         renderMix555CellValue(
@@ -12544,41 +12206,13 @@ export default function App() {
                                       }`}
                                     >
                                       {isEditMode ? (
-                                        <div className="flex flex-col gap-0.5 w-full min-w-0">
-                                          <input
-                                            type="text"
-                                            value={m.awayOdds}
-                                            onChange={(e) =>
-                                              handleMatchFieldChange(scanSubTab, globalIndex, "awayOdds", e.target.value)
-                                            }
-                                            className={`${inputClass} text-center font-mono`}
-                                          />
-                                          <input
-                                            type="text"
-                                            value={m.prevAwayOdds || ""}
-                                            placeholder="အရင်"
-                                            title="5:30pm မတိုင်မီ မူလကြေး (ခြစ်ပြရန်)"
-                                            onChange={(e) =>
-                                              handleMatchFieldChange(
-                                                scanSubTab,
-                                                globalIndex,
-                                                "prevAwayOdds",
-                                                e.target.value
-                                              )
-                                            }
-                                            className={`w-full bg-transparent text-center font-mono text-[11px] line-through opacity-70 focus:outline-none focus:ring-1 focus:ring-red-400 rounded px-1 ${
-                                              isLight ? "text-slate-500" : "text-slate-400"
-                                            }`}
-                                          />
-                                        </div>
-                                      ) : priceChanged ? (
-                                        // Mirrors the printed sheet: old price struck
-                                        // through on the LEFT, new red price on the
-                                        // RIGHT, on the same line.
-                                        <PriceChange
-                                          previous={m.prevAwayOdds || ""}
-                                          current={m.awayOdds || ""}
-                                          isLight={isLight}
+                                        <input
+                                          type="text"
+                                          value={m.awayOdds}
+                                          onChange={(e) =>
+                                            handleMatchFieldChange(scanSubTab, globalIndex, "awayOdds", e.target.value)
+                                          }
+                                          className={`${inputClass} text-center font-mono`}
                                         />
                                       ) : scanSubTab === "mix555" && m.awayOdds ? (
                                         renderMix555CellValue(
@@ -12597,43 +12231,15 @@ export default function App() {
                                       }`}
                                     >
                                       {isEditMode ? (
-                                        <div className="flex flex-col gap-0.5 w-full min-w-0">
-                                          <input
-                                            type="text"
-                                            value={m.goalLine || ""}
-                                            onChange={(e) =>
-                                              handleMatchFieldChange(scanSubTab, globalIndex, "goalLine", e.target.value)
-                                            }
-                                            className={`w-full bg-transparent text-center font-mono text-sm focus:outline-none focus:ring-1 focus:ring-focus rounded px-1 ${
-                                              isLight ? "text-slate-900" : "text-slate-100"
-                                            }`}
-                                          />
-                                          <input
-                                            type="text"
-                                            value={m.prevGoalLine || ""}
-                                            placeholder="အရင်"
-                                            title="5:30pm မတိုင်မီ မူလကြေး (ခြစ်ပြရန်)"
-                                            onChange={(e) =>
-                                              handleMatchFieldChange(
-                                                scanSubTab,
-                                                globalIndex,
-                                                "prevGoalLine",
-                                                e.target.value
-                                              )
-                                            }
-                                            className={`w-full bg-transparent text-center font-mono text-[11px] line-through opacity-70 focus:outline-none focus:ring-1 focus:ring-red-400 rounded px-1 ${
-                                              isLight ? "text-slate-500" : "text-slate-400"
-                                            }`}
-                                          />
-                                        </div>
-                                      ) : goalUpChanged ? (
-                                        // Mirrors the printed sheet: old price struck
-                                        // through on the LEFT, new red price on the
-                                        // RIGHT, on the same line.
-                                        <PriceChange
-                                          previous={m.prevGoalLine || ""}
-                                          current={m.goalLine || ""}
-                                          isLight={isLight}
+                                        <input
+                                          type="text"
+                                          value={m.goalLine || ""}
+                                          onChange={(e) =>
+                                            handleMatchFieldChange(scanSubTab, globalIndex, "goalLine", e.target.value)
+                                          }
+                                          className={`w-full bg-transparent text-center font-mono text-sm focus:outline-none focus:ring-1 focus:ring-focus rounded px-1 ${
+                                            isLight ? "text-slate-900" : "text-slate-100"
+                                          }`}
                                         />
                                       ) : scanSubTab === "mix555" && m.goalLine ? (
                                         renderMix555CellValue(
@@ -12652,43 +12258,15 @@ export default function App() {
                                       }`}
                                     >
                                       {isEditMode ? (
-                                        <div className="flex flex-col gap-0.5 w-full min-w-0">
-                                          <input
-                                            type="text"
-                                            value={m.goalDown || ""}
-                                            onChange={(e) =>
-                                              handleMatchFieldChange(scanSubTab, globalIndex, "goalDown", e.target.value)
-                                            }
-                                            className={`w-full bg-transparent text-center font-mono text-sm focus:outline-none focus:ring-1 focus:ring-focus rounded px-1 ${
-                                              isLight ? "text-slate-900" : "text-slate-100"
-                                            }`}
-                                          />
-                                          <input
-                                            type="text"
-                                            value={m.prevGoalDown || ""}
-                                            placeholder="အရင်"
-                                            title="5:30pm မတိုင်မီ မူလကြေး (ခြစ်ပြရန်)"
-                                            onChange={(e) =>
-                                              handleMatchFieldChange(
-                                                scanSubTab,
-                                                globalIndex,
-                                                "prevGoalDown",
-                                                e.target.value
-                                              )
-                                            }
-                                            className={`w-full bg-transparent text-center font-mono text-[11px] line-through opacity-70 focus:outline-none focus:ring-1 focus:ring-red-400 rounded px-1 ${
-                                              isLight ? "text-slate-500" : "text-slate-400"
-                                            }`}
-                                          />
-                                        </div>
-                                      ) : goalDownChanged ? (
-                                        // Mirrors the printed sheet: old price struck
-                                        // through on the LEFT, new red price on the
-                                        // RIGHT, on the same line.
-                                        <PriceChange
-                                          previous={m.prevGoalDown || ""}
-                                          current={m.goalDown || ""}
-                                          isLight={isLight}
+                                        <input
+                                          type="text"
+                                          value={m.goalDown || ""}
+                                          onChange={(e) =>
+                                            handleMatchFieldChange(scanSubTab, globalIndex, "goalDown", e.target.value)
+                                          }
+                                          className={`w-full bg-transparent text-center font-mono text-sm focus:outline-none focus:ring-1 focus:ring-focus rounded px-1 ${
+                                            isLight ? "text-slate-900" : "text-slate-100"
+                                          }`}
                                         />
                                       ) : (
                                         m.goalDown || <span className="opacity-40">-</span>
@@ -12949,10 +12527,6 @@ export default function App() {
                                           ? "bg-white border-slate-300 text-slate-900 placeholder:text-slate-400"
                                           : "bg-slate-950/60 border-slate-700 text-slate-100 placeholder:text-slate-500"
                                       }`;
-                                      const bodyChanged = hasChange(m.handicap, m.prevHandicap);
-                                      const priceChanged = hasChange(m.awayOdds, m.prevAwayOdds);
-                                      const goalUpChanged = hasChange(m.goalLine, m.prevGoalLine);
-                                      const goalDownChanged = hasChange(m.goalDown, m.prevGoalDown);
                                       const rowWarnings: string[] = [];
                                       if (scanSubTab === "local") {
                                         if (!m.handicap) rowWarnings.push(language === "mm" ? "B1 ဗလာ" : "B1 blank");
@@ -12982,13 +12556,6 @@ export default function App() {
                                       const editPriceLabelClass = `shrink-0 text-[10px] font-semibold uppercase tracking-wide ${
                                         isLight ? "text-slate-500" : "text-slate-400"
                                       }`;
-                                      const hasBaseline =
-                                        Boolean(m.prevHandicap || m.prevAwayOdds || m.prevGoalLine || m.prevGoalDown) ||
-                                        bodyChanged ||
-                                        priceChanged ||
-                                        goalUpChanged ||
-                                        goalDownChanged;
-                                      const baselineOpen = isEditMode && (prevFieldsOpen.has(globalIndex) || hasBaseline);
                                       const liveHit = liveHits.hits.get(globalIndex);
                                       const isLiveNow = liveHit?.fixture.status === "live";
                                       const liveInfo = liveHit ? describeLiveFixture(liveHit.fixture, language) : null;
@@ -13029,38 +12596,10 @@ export default function App() {
                                         hasOddCount && entryIdx === lastIdx;
 
                                       const oddsItems = [
-                                        {
-                                          label: "B1",
-                                          val: m.handicap,
-                                          prev: m.prevHandicap,
-                                          changed: bodyChanged,
-                                          field: "handicap" as const,
-                                          prevField: "prevHandicap" as const,
-                                        },
-                                        {
-                                          label: "B2",
-                                          val: m.awayOdds,
-                                          prev: m.prevAwayOdds,
-                                          changed: priceChanged,
-                                          field: "awayOdds" as const,
-                                          prevField: "prevAwayOdds" as const,
-                                        },
-                                        {
-                                          label: "G ↑",
-                                          val: m.goalLine,
-                                          prev: m.prevGoalLine,
-                                          changed: goalUpChanged,
-                                          field: "goalLine" as const,
-                                          prevField: "prevGoalLine" as const,
-                                        },
-                                        {
-                                          label: "G ↓",
-                                          val: m.goalDown,
-                                          prev: m.prevGoalDown,
-                                          changed: goalDownChanged,
-                                          field: "goalDown" as const,
-                                          prevField: "prevGoalDown" as const,
-                                        },
+                                        { label: "B1", val: m.handicap, field: "handicap" as const },
+                                        { label: "B2", val: m.awayOdds, field: "awayOdds" as const },
+                                        { label: "G ↑", val: m.goalLine, field: "goalLine" as const },
+                                        { label: "G ↓", val: m.goalDown, field: "goalDown" as const },
                                       ];
 
                                       // Compact inline Live/Result chip for Edit Mode top bar
@@ -13238,82 +12777,29 @@ export default function App() {
                                                   isLight ? "bg-slate-200/80" : "bg-slate-800"
                                                 }`}
                                               >
-                                                {oddsItems.map(({ label, val, prev, field, prevField }) => (
+                                                {oddsItems.map(({ label, val, field }) => (
                                                   <div key={field} className={editPriceCellClass}>
-                                                    <div className="space-y-1.5">
-                                                      <label className="block space-y-0.5">
-                                                        <span className={editPriceLabelClass}>{label}</span>
-                                                        <input
-                                                          type="text"
-                                                          autoComplete="off"
-                                                          spellCheck={false}
-                                                          value={val || ""}
-                                                          onChange={(e) =>
-                                                            handleMatchFieldChange(
-                                                              scanSubTab,
-                                                              globalIndex,
-                                                              field,
-                                                              e.target.value
-                                                            )
-                                                          }
-                                                          className={`${cardInputBase} font-mono`}
-                                                        />
-                                                      </label>
-                                                      {baselineOpen && (
-                                                        <label className="block space-y-0.5">
-                                                          <span className="text-[10px] opacity-70">
-                                                            {language === "mm" ? "အရင်" : "Prev"}
-                                                          </span>
-                                                          <input
-                                                            type="text"
-                                                            autoComplete="off"
-                                                            spellCheck={false}
-                                                            value={prev || ""}
-                                                            placeholder="—"
-                                                            title="5:30pm မတိုင်မီ မူလကြေး (ခြစ်ပြရန်)"
-                                                            onChange={(e) =>
-                                                              handleMatchFieldChange(
-                                                                scanSubTab,
-                                                                globalIndex,
-                                                                prevField,
-                                                                e.target.value
-                                                              )
-                                                            }
-                                                            className={`${cardInputBase} font-mono line-through opacity-80`}
-                                                          />
-                                                        </label>
-                                                      )}
-                                                    </div>
+                                                    <label className="block space-y-0.5">
+                                                      <span className={editPriceLabelClass}>{label}</span>
+                                                      <input
+                                                        type="text"
+                                                        autoComplete="off"
+                                                        spellCheck={false}
+                                                        value={val || ""}
+                                                        onChange={(e) =>
+                                                          handleMatchFieldChange(
+                                                            scanSubTab,
+                                                            globalIndex,
+                                                            field,
+                                                            e.target.value
+                                                          )
+                                                        }
+                                                        className={`${cardInputBase} font-mono`}
+                                                      />
+                                                    </label>
                                                   </div>
                                                 ))}
                                               </div>
-
-                                              {!hasBaseline && (
-                                                <button
-                                                  type="button"
-                                                  onClick={() =>
-                                                    setPrevFieldsOpen((prev) => {
-                                                      const next = new Set(prev);
-                                                      if (next.has(globalIndex)) next.delete(globalIndex);
-                                                      else next.add(globalIndex);
-                                                      return next;
-                                                    })
-                                                  }
-                                                  className={`inline-flex min-h-9 w-full items-center justify-center rounded-lg border border-dashed text-xs font-medium transition-colors ${
-                                                    isLight
-                                                      ? "border-slate-300 text-slate-600 hover:bg-slate-50"
-                                                      : "border-slate-700 text-slate-400 hover:bg-slate-800/60"
-                                                  }`}
-                                                >
-                                                  {prevFieldsOpen.has(globalIndex)
-                                                    ? language === "mm"
-                                                      ? "အရင်ကြေး ပိတ်မည်"
-                                                      : "Hide previous price"
-                                                    : language === "mm"
-                                                      ? "အရင်ကြေး ထည့်ရန်"
-                                                      : "Add previous price"}
-                                                </button>
-                                              )}
                                             </>
                                           ) : (
                                             <>
@@ -13493,7 +12979,7 @@ export default function App() {
                                                   isLight ? "bg-slate-200/80" : "bg-slate-800"
                                                 }`}
                                               >
-                                                {oddsItems.map(({ label, val, prev, changed, field }) => (
+                                                {oddsItems.map(({ label, val, field }) => (
                                                   <div
                                                     key={field}
                                                     className={`flex flex-col items-center justify-center px-1 py-1.5 text-center ${
@@ -13508,19 +12994,11 @@ export default function App() {
                                                       {label}
                                                     </span>
                                                     <div className="mt-1 min-h-[18px] flex items-center justify-center">
-                                                      {changed ? (
-                                                        <PriceChange
-                                                          previous={prev || ""}
-                                                          current={val || ""}
-                                                          isLight={isLight}
-                                                          bold
-                                                          stacked
-                                                        />
-                                                      ) : scanSubTab === "mix555" &&
-                                                        val &&
-                                                        (field === "handicap" ||
-                                                          field === "awayOdds" ||
-                                                          field === "goalLine") ? (
+                                                      {scanSubTab === "mix555" &&
+                                                      val &&
+                                                      (field === "handicap" ||
+                                                        field === "awayOdds" ||
+                                                        field === "goalLine") ? (
                                                         (() => {
                                                           const rowMoves = summarizeMix555Moves(activeMix555History, m);
                                                           const mv =
