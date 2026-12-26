@@ -229,6 +229,7 @@ export async function pushStats(env: PushEnv): Promise<{
   watches: number;
   sent: number;
   vapid: boolean;
+  byProvider: Record<PushProvider, number>;
 }> {
   await ensureBaseSchema(env);
   const tableRows = await env.DB.prepare(
@@ -241,12 +242,26 @@ export async function pushStats(env: PushEnv): Promise<{
     return Number(row?.n ?? 0);
   };
 
-  const [subscriptions, enabled, watches, sent] = await Promise.all([
+  const [subscriptions, enabled, watches, sent, endpointRows] = await Promise.all([
     count("SELECT COUNT(*) AS n FROM push_subscriptions"),
     count("SELECT COUNT(*) AS n FROM push_subscriptions WHERE enabled = 1"),
     count("SELECT COUNT(*) AS n FROM push_watches"),
     count("SELECT COUNT(*) AS n FROM push_sent"),
+    env.DB.prepare("SELECT endpoint FROM push_subscriptions WHERE enabled = 1").all<{
+      endpoint: string;
+    }>(),
   ]);
+
+  const byProvider: Record<PushProvider, number> = {
+    wns: 0,
+    fcm: 0,
+    apns: 0,
+    mozilla: 0,
+    other: 0,
+  };
+  for (const row of endpointRows.results ?? []) {
+    byProvider[detectPushProvider(row.endpoint)] += 1;
+  }
 
   const keyRow = await env.DB.prepare(
     "SELECT value FROM mix555_meta WHERE key = 'vapid_private_jwk'"
@@ -259,6 +274,7 @@ export async function pushStats(env: PushEnv): Promise<{
     watches,
     sent,
     vapid: Boolean(keyRow?.value),
+    byProvider,
   };
 }
 
@@ -674,6 +690,62 @@ export async function createVapidAuthorization(
 
 const DEFAULT_VAPID_SUBJECT = "https://itest-codes-ai-pi.vercel.app";
 
+export type PushProvider = "wns" | "fcm" | "apns" | "mozilla" | "other";
+
+export function detectPushProvider(endpoint: string): PushProvider {
+  let host = "";
+  try {
+    host = new URL(endpoint).hostname.toLowerCase();
+  } catch {
+    return "other";
+  }
+  if (host === "notify.windows.com" || host.endsWith(".notify.windows.com")) return "wns";
+  if (host === "fcm.googleapis.com" || host === "android.googleapis.com") return "fcm";
+  if (host === "web.push.apple.com" || host.endsWith(".push.apple.com")) return "apns";
+  if (host.endsWith(".push.services.mozilla.com")) return "mozilla";
+  return "other";
+}
+
+/**
+ * Builds outbound Web Push request headers.
+ *
+ * Microsoft Edge on Windows delivers through WNS (`*.notify.windows.com`),
+ * which requires `X-WNS-Type: wns/raw` alongside `application/octet-stream`
+ * or it rejects raw encrypted Web Push payloads with HTTP 400.
+ */
+export function buildPushHeaders(params: {
+  endpoint: string;
+  authorization: string;
+  tag?: string;
+  ttlSeconds?: number;
+}): Record<string, string> {
+  const provider = detectPushProvider(params.endpoint);
+  const ttl = Math.max(60, Math.round(params.ttlSeconds ?? 600));
+  const headers: Record<string, string> = {
+    Authorization: params.authorization,
+    "Content-Encoding": "aes128gcm",
+    "Content-Type": "application/octet-stream",
+    TTL: String(ttl),
+    Urgency: "high",
+  };
+  if (provider === "wns") {
+    headers["X-WNS-Type"] = "wns/raw";
+  }
+  if (params.tag) {
+    const topic = params.tag.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 32);
+    if (topic) headers.Topic = topic;
+  }
+  return headers;
+}
+
+export interface SendPushResult {
+  ok: boolean;
+  gone: boolean;
+  status: number;
+  provider: PushProvider;
+  detail?: string;
+}
+
 /**
  * Sends one notification and reports whether the endpoint is still alive.
  *
@@ -685,7 +757,8 @@ export async function sendPush(
   env: PushEnv,
   subscription: { endpoint: string; keys: { p256dh: string; auth: string } },
   message: PushMessageBody
-): Promise<{ ok: boolean; gone: boolean; status: number }> {
+): Promise<SendPushResult> {
+  const provider = detectPushProvider(subscription.endpoint);
   const { privateJwk, publicKey } = await getVapidKeys(env);
   const subject = String(env.VAPID_SUBJECT ?? DEFAULT_VAPID_SUBJECT).trim();
   try {
@@ -699,30 +772,38 @@ export async function sendPush(
       subscription.endpoint,
       subject
     );
-    const headers: Record<string, string> = {
-      Authorization: authorization,
-      "Content-Encoding": "aes128gcm",
-      "Content-Type": "application/octet-stream",
-      TTL: "600",
-      Urgency: "high",
-    };
-    if (message.tag) {
-      const topic = message.tag.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 32);
-      if (topic) headers.Topic = topic;
-    }
+    const headers = buildPushHeaders({
+      endpoint: subscription.endpoint,
+      authorization,
+      tag: message.tag,
+    });
     const response = await fetch(subscription.endpoint, {
       method: "POST",
       headers,
       body: body as unknown as BodyInit,
     });
+    let detail: string | undefined;
+    if (!response.ok) {
+      const wnsStatus = response.headers.get("x-wns-status") || "";
+      const wnsError = response.headers.get("x-wns-error-description") || "";
+      const bodySnippet = (await response.text().catch(() => ""))
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 120);
+      const parts = [wnsStatus, wnsError, bodySnippet].filter(Boolean);
+      if (parts.length > 0) detail = parts.join(" · ");
+    }
     return {
       ok: response.ok,
       gone: response.status === 404 || response.status === 410,
       status: response.status,
+      provider,
+      detail,
     };
   } catch (err) {
-    console.error("push send failed", err instanceof Error ? err.message : String(err));
-    return { ok: false, gone: false, status: 0 };
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("push send failed", provider, msg);
+    return { ok: false, gone: false, status: 0, provider, detail: msg.slice(0, 120) };
   }
 }
 
@@ -893,7 +974,17 @@ export async function evaluateAndSend(
       { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
       message
     );
-    if (result.ok) sent += 1;
+    if (result.ok) {
+      sent += 1;
+    } else {
+      console.warn(
+        "push delivery failed",
+        sub.id.slice(0, 8),
+        result.provider,
+        result.status,
+        result.detail || ""
+      );
+    }
     if (result.gone) gone.push(sub.id);
   }
 

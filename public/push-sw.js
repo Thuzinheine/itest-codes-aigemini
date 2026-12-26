@@ -15,11 +15,19 @@
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
-/* The icons live under /icons/, not at the site root. A 404 image is not a
- * harmless detail on iOS: Safari rejects the whole notification and the alert
- * silently never appears, so these paths must match public/icons exactly. */
-const ICON_URL = "./icons/icon-192.png";
-const BADGE_URL = "./icons/icon-192.png";
+/* Resolve icons against the SW scope so Windows/Edge toast notifications and
+ * iOS Safari always get valid absolute URLs regardless of the active route. */
+function resolveAssetUrl(path) {
+  const base = (self.registration && self.registration.scope) || self.location.href;
+  try {
+    return new URL(path || "./icons/icon-192.png", base).href;
+  } catch {
+    return path || "./icons/icon-192.png";
+  }
+}
+
+const ICON_PATH = "./icons/icon-192.png";
+const BADGE_PATH = "./icons/icon-192.png";
 
 /* PushMessageData.json()/text() are synchronous, so this must be async:
  * returning the object directly made `.then` throw a TypeError and the whole
@@ -45,22 +53,23 @@ self.addEventListener("push", (event) => {
           console.warn("[push-sw] payload had no title", data);
           return;
         }
+        const targetUrl = resolveAssetUrl(data.url || "./");
         return self.registration
           .showNotification(data.title, {
             body: data.body || "",
-            icon: data.icon || ICON_URL,
-            badge: data.badge || BADGE_URL,
+            icon: resolveAssetUrl(data.icon || ICON_PATH),
+            badge: resolveAssetUrl(data.badge || BADGE_PATH),
             tag: data.tag || "odds-alert",
             renotify: Boolean(data.tag),
             lang: data.lang || "my",
-            data: { url: data.url || "./", at: Date.now() },
+            data: { url: targetUrl, at: Date.now() },
             vibrate: [90, 60, 90],
           })
           .then(() => console.log("[push-sw] shown", data.tag || ""));
       })
       .catch((err) => {
         /* A malformed payload must not crash the worker; log the reason so a
-         * silent phone can be diagnosed from DevTools or chrome://inspect. */
+         * silent phone or desktop can be diagnosed from DevTools. */
         console.error(
           "[push-sw] showNotification failed:",
           err && err.message ? err.message : String(err)
@@ -71,11 +80,12 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = (event.notification.data && event.notification.data.url) || "./";
+  const base = (self.registration && self.registration.scope) || self.location.href;
+  const target = resolveAssetUrl((event.notification.data && event.notification.data.url) || "./");
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const client of list) {
-        if ("focus" in client) {
+        if ("focus" in client && typeof client.url === "string" && client.url.startsWith(base)) {
           client.postMessage({ type: "push-open", url: target });
           return client.focus();
         }

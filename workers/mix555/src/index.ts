@@ -754,10 +754,30 @@ export default {
             title: "🔔 စမ်းသပ်မှု — Test push",
             body: "ဖုန်းပိတ်ထားချိန်တောင် alert တက်ပါမယ်။",
             tag: "test",
+            url: "./",
           }
         );
-        console.log("push test", id.slice(0, 8), "ok", result.ok, "status", result.status);
-        return jsonResponse({ ok: result.ok, status: result.status }, result.ok ? 200 : 502, request, env);
+        console.log(
+          "push test",
+          id.slice(0, 8),
+          result.provider,
+          "ok",
+          result.ok,
+          "status",
+          result.status,
+          result.detail || ""
+        );
+        return jsonResponse(
+          {
+            ok: result.ok,
+            status: result.status,
+            provider: result.provider,
+            detail: result.detail,
+          },
+          result.ok ? 200 : 502,
+          request,
+          env
+        );
       }
 
       return jsonResponse({ ok: false, error: "Not found" }, 404, request, env);

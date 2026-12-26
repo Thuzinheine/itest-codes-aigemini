@@ -148,19 +148,66 @@ function decodeKey(base64url: string): Uint8Array {
   return bytes;
 }
 
+function isPushWorkerRegistration(reg: ServiceWorkerRegistration): boolean {
+  const url = reg.active?.scriptURL || reg.waiting?.scriptURL || reg.installing?.scriptURL || "";
+  return /\/push-sw\.js(?:[?#]|$)/.test(url);
+}
+
+async function findPushRegistration(): Promise<ServiceWorkerRegistration | null> {
+  if (!isPushSupported()) return null;
+  try {
+    const scopeUrl = new URL("./", window.location.href).href;
+    const direct = await navigator.serviceWorker.getRegistration(scopeUrl);
+    if (direct && isPushWorkerRegistration(direct)) return direct;
+    if (typeof navigator.serviceWorker.getRegistrations === "function") {
+      const all = await navigator.serviceWorker.getRegistrations();
+      const matched = all.find(isPushWorkerRegistration);
+      if (matched) return matched;
+    }
+    return direct ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function registerWorker(): Promise<ServiceWorkerRegistration> {
-  registrationPromise ??= navigator.serviceWorker.register(SW_URL, {
-    scope: "./",
-    updateViaCache: "none",
-  });
+  if (!registrationPromise) {
+    registrationPromise = navigator.serviceWorker
+      .register(SW_URL, {
+        scope: "./",
+        updateViaCache: "none",
+      })
+      .catch((err) => {
+        registrationPromise = null;
+        throw err;
+      });
+  }
   return registrationPromise;
+}
+
+async function waitForActivation(registration: ServiceWorkerRegistration): Promise<void> {
+  if (registration.active?.state === "activated") return;
+  const worker = registration.installing || registration.waiting || registration.active;
+  if (!worker) return;
+  if (worker.state === "activated") return;
+  await new Promise<void>((resolve) => {
+    const timer = window.setTimeout(resolve, 6_000);
+    const onState = () => {
+      if (worker.state === "activated" || worker.state === "redundant") {
+        window.clearTimeout(timer);
+        worker.removeEventListener("statechange", onState);
+        resolve();
+      }
+    };
+    worker.addEventListener("statechange", onState);
+  });
 }
 
 /** The subscription already on this device, without prompting for permission. */
 export async function existingSubscription(): Promise<PushSubscription | null> {
   if (!isPushSupported()) return null;
   try {
-    const registration = await navigator.serviceWorker.getRegistration("./");
+    const registration = await findPushRegistration();
     if (!registration) return null;
     return await registration.pushManager.getSubscription();
   } catch {
@@ -185,6 +232,7 @@ export async function subscribeToPush(): Promise<PushSubscription> {
   if (permission !== "granted") throw new Error(permission === "denied" ? "denied" : "dismissed");
 
   const registration = await registerWorker();
+  await waitForActivation(registration);
   await navigator.serviceWorker.ready;
 
   const existing = await registration.pushManager.getSubscription();
@@ -303,9 +351,12 @@ export async function sendTestPush(): Promise<TestPushResult> {
     });
     if (response.ok) return { ok: true, status: response.status };
     const body = (await response.json().catch(() => null)) as
-      | { error?: string; status?: number }
+      | { error?: string; status?: number; provider?: string; detail?: string }
       | null;
-    const detail = body?.status ? `push ${body.status}` : body?.error || `HTTP ${response.status}`;
+    const prefix = body?.provider ? `${body.provider} ` : "";
+    const detail = body?.status
+      ? `${prefix}push ${body.status}${body.detail ? ` · ${body.detail}` : ""}`
+      : body?.error || `HTTP ${response.status}`;
     return { ok: false, status: response.status, detail };
   } catch (err) {
     return {

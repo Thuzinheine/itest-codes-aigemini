@@ -4041,14 +4041,22 @@ export default function App() {
           setPushPrefs(enabled);
           savePushPrefs(enabled);
           setPushPerm(pushPermission());
-          setPushMessage(mm ? "ဖွင့်ပြီးပါပြီ" : "Enabled");
           pushSyncSigRef.current = "";
           // Register the device right away: on a fresh tab there is no scan
           // list yet, and the test button needs a stored row to push to.
-          await ensurePushSubscription({
+          const synced = await ensurePushSubscription({
             kinds: pushKinds(enabled),
             uid: firebaseUidRef.current ?? undefined,
           });
+          setPushMessage(
+            synced
+              ? mm
+                ? "ဖွင့်ပြီးပါပြီ"
+                : "Enabled"
+              : mm
+                ? "ခွင့်ပြုပြီးသော်လည်း ဆာဗာနှင့် မချိတ်မိပါ — စမ်းမည်ကို ထပ်နှိပ်ပါ"
+                : "Subscribed locally, but server sync failed — tap Test to retry"
+          );
         } else {
           // Turning off is safe to show immediately: the device stops
           // receiving the moment `unsubscribe` lands, even if the call fails.

@@ -2,7 +2,9 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  buildPushHeaders,
   createVapidAuthorization,
+  detectPushProvider,
   encryptWebPushPayload,
 } from "../workers/mix555/src/push.ts";
 
@@ -195,5 +197,45 @@ describe("VAPID authorization", () => {
       utf8(`${header}.${claims}`) as unknown as BufferSource
     );
     assert.equal(valid, true);
+  });
+});
+
+describe("Push provider headers", () => {
+  it("adds X-WNS-Type: wns/raw only for Microsoft Edge WNS endpoints", () => {
+    const wnsEndpoint = "https://wns2-sg2p.notify.windows.com/w/?token=abc";
+    const fcmEndpoint = "https://fcm.googleapis.com/fcm/send/abc";
+    const apnsEndpoint = "https://web.push.apple.com/abc";
+    const mozEndpoint = "https://updates.push.services.mozilla.com/wpush/v2/abc";
+
+    assert.equal(detectPushProvider(wnsEndpoint), "wns");
+    assert.equal(detectPushProvider(fcmEndpoint), "fcm");
+    assert.equal(detectPushProvider(apnsEndpoint), "apns");
+    assert.equal(detectPushProvider(mozEndpoint), "mozilla");
+
+    const wnsHeaders = buildPushHeaders({
+      endpoint: wnsEndpoint,
+      authorization: "vapid t=abc, k=xyz",
+      tag: "test alert!",
+    });
+    assert.equal(wnsHeaders["X-WNS-Type"], "wns/raw");
+    assert.equal(wnsHeaders["Content-Encoding"], "aes128gcm");
+    assert.equal(wnsHeaders["Content-Type"], "application/octet-stream");
+    assert.equal(wnsHeaders.TTL, "600");
+    assert.equal(wnsHeaders.Urgency, "high");
+    assert.equal(wnsHeaders.Topic, "test-alert-");
+
+    const fcmHeaders = buildPushHeaders({
+      endpoint: fcmEndpoint,
+      authorization: "vapid t=abc, k=xyz",
+      tag: "test",
+    });
+    assert.equal(fcmHeaders["X-WNS-Type"], undefined);
+
+    const apnsHeaders = buildPushHeaders({
+      endpoint: apnsEndpoint,
+      authorization: "vapid t=abc, k=xyz",
+      tag: "test",
+    });
+    assert.equal(apnsHeaders["X-WNS-Type"], undefined);
   });
 });
