@@ -1413,3 +1413,42 @@ body {
   }
 }
 
+/* Smooth GPU-composited entrance for 555mix Result History & Sort Order menus. */
+@keyframes mix555-menu-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.mix555-menu-panel {
+  transform-origin: top right;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.45) transparent;
+  animation: mix555-menu-in 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.mix555-menu-panel::-webkit-scrollbar {
+  width: 6px;
+}
+.mix555-menu-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+.mix555-menu-panel::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.38);
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mix555-menu-panel {
+    animation: none !important;
+  }
+}
+
+

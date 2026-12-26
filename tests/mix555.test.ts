@@ -434,6 +434,23 @@ describe("mix555LeagueTier", () => {
     // with the same words but names a separate division.
     assert.equal(mix555LeagueTier("Italy Serie A2"), 2);
   });
+
+  it("recognizes Burmese names, England domestic cups, Coppa Italia and excludes Bundesliga 2 from tier 0", () => {
+    assert.equal(mix555LeagueTier("အင်္ဂလန် ပရီးမီးယားလိဂ်"), 0);
+    assert.equal(mix555LeagueTier("စပိန် လာလီဂါ"), 0);
+    assert.equal(mix555LeagueTier("အီတလီ စီးရီးအေ"), 0);
+    assert.equal(mix555LeagueTier("ဂျာမန် ဘွန်ဒက်လီဂါ - ၁"), 0);
+    assert.equal(mix555LeagueTier("ဂျာမနီ ဘွန်ဒက်လီဂါ - ၂"), 1);
+    assert.equal(mix555LeagueTier("ပြင်သစ် လီဂူ ၁"), 0);
+    assert.equal(mix555LeagueTier("ယူရိုပါလိဂ်"), 0);
+    assert.equal(mix555LeagueTier("England EFL Cup"), 0);
+    assert.equal(mix555LeagueTier("Carabao Cup"), 0);
+    assert.equal(mix555LeagueTier("England FA Cup"), 0);
+    assert.equal(mix555LeagueTier("Italy Coppa Italia"), 0);
+    assert.equal(mix555LeagueTier("English Premier League"), 0);
+    assert.equal(mix555LeagueTier("Thai FA Cup"), 2);
+    assert.equal(mix555LeagueTier("England Premier League U21"), 2);
+  });
 });
 
 describe("normalizeMix555League", () => {
@@ -509,28 +526,57 @@ describe("orderMix555Rows", () => {
     );
   });
 
-  it("lifts tier 0, then 1, then 2 across all leagues in `headline` mode", () => {
+  it("lifts tier 0 in marquee order, then tier 1, then tier 2 in `headline` mode", () => {
     assert.deepEqual(
       orderMix555Rows(rows, "headline").map((entry) => entry.mix555Id),
-      [2, 4, 3, 1]
+      [4, 2, 3, 1]
     );
   });
 
-  it("puts the earliest kick-off first inside one tier", () => {
-    const sameTier = [
-      row({ mix555Id: 1, league: "Italian Serie A", startTime: "2026-12-22T20:00:00Z" }),
-      row({ mix555Id: 2, league: "England Premier League", startTime: "2026-12-22T18:00:00Z" }),
+  it("orders famous competitions in marquee order ahead of kickoff time in `headline` mode", () => {
+    const marquee = [
+      row({ mix555Id: 1, league: "England EFL Cup", startTime: "2026-12-22T15:00:00Z" }),
+      row({ mix555Id: 2, league: "UEFA Europa League", startTime: "2026-12-22T16:00:00Z" }),
+      row({ mix555Id: 3, league: "UEFA Champions League", startTime: "2026-12-22T17:00:00Z" }),
+      row({ mix555Id: 4, league: "France Ligue 1", startTime: "2026-12-22T18:00:00Z" }),
+      row({ mix555Id: 5, league: "ဂျာမန် ဘွန်ဒက်လီဂါ - ၁", startTime: "2026-12-22T19:00:00Z" }),
+      row({ mix555Id: 6, league: "Italian Serie A", startTime: "2026-12-22T20:00:00Z" }),
+      row({ mix555Id: 7, league: "Spain La Liga", startTime: "2026-12-22T21:00:00Z" }),
+      row({ mix555Id: 8, league: "အင်္ဂလန် ပရီးမီးယားလိဂ်", startTime: "2026-12-22T22:00:00Z" }),
+      row({ mix555Id: 9, league: "ဂျာမန် ဘွန်ဒက်လီဂါ - ၂", startTime: "2026-12-22T14:00:00Z" }),
     ];
     assert.deepEqual(
-      orderMix555Rows(sameTier, "headline").map((entry) => entry.mix555Id),
+      orderMix555Rows(marquee, "headline").map((entry) => entry.mix555Id),
+      [8, 7, 6, 5, 4, 3, 2, 1, 9]
+    );
+  });
+
+  it("uses leagueEn when league is Burmese or unrecognized", () => {
+    const bilingual = [
+      row({ mix555Id: 1, league: "အခြားလိဂ်", leagueEn: "Algeria Ligue 1", startTime: "2026-12-22T12:00:00Z" }),
+      row({ mix555Id: 2, league: "အင်္ဂလန် ပရီးမီးယားလိဂ်", leagueEn: "England Premier League", startTime: "2026-12-22T20:00:00Z" }),
+    ];
+    assert.deepEqual(
+      orderMix555Rows(bilingual, "headline").map((entry) => entry.mix555Id),
       [2, 1]
     );
   });
 
-  it("keeps the source order when two rows share a kick-off", () => {
+  it("puts the earliest kick-off first inside the same league", () => {
+    const sameLeague = [
+      row({ mix555Id: 1, league: "England Premier League", startTime: "2026-12-22T20:00:00Z" }),
+      row({ mix555Id: 2, league: "England Premier League", startTime: "2026-12-22T18:00:00Z" }),
+    ];
+    assert.deepEqual(
+      orderMix555Rows(sameLeague, "headline").map((entry) => entry.mix555Id),
+      [2, 1]
+    );
+  });
+
+  it("keeps the source order when two rows share a league and kick-off", () => {
     const tied = [
       row({ mix555Id: 7, league: "Italian Serie A", startTime: "2026-12-22T18:00:00Z" }),
-      row({ mix555Id: 9, league: "England Premier League", startTime: "2026-12-22T18:00:00Z" }),
+      row({ mix555Id: 9, league: "Italian Serie A", startTime: "2026-12-22T18:00:00Z" }),
     ];
     assert.deepEqual(
       orderMix555Rows(tied, "headline").map((entry) => entry.mix555Id),

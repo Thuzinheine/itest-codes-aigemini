@@ -570,56 +570,254 @@ export function pruneMix555History(
  * Belarus and Kazakhstan each run one — so every entry below is spelled out in
  * full, and anything unrecognised falls to the bottom band.
  */
-const TIER_TOP = [
-  "italian serie a",
-  "italy serie a",
-  "england premier league",
-  "spain laliga",
-  "spain la liga",
-  "germany bundesliga",
-  "france ligue 1",
-  "uefa champions league",
-  "uefa europa league",
-  "uefa conference league",
-  "super coppa italiana",
-  "copa italia",
-  "england fa cup",
-  "spain copa del rey",
-  "germany dfb pokal",
-  "france coupe de france",
+const TIER_TOP_GROUPS: Array<{
+  rank: number;
+  names: string[];
+  exclude?: RegExp;
+}> = [
+  // 1. England Premier League
+  {
+    rank: 1,
+    names: [
+      "england premier league",
+      "english premier league",
+      "epl",
+      "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+      "အင်္ဂလန် ပရီးမီးယား",
+      "အင်္ဂလန်ပရီးမီးယားလိဂ်",
+      "အင်္ဂလန်ပရီးမီးယား",
+    ],
+    exclude: /\b(2|u18|u19|u20|u21|u23|youth|reserve|reserves|cup|shield|southern|northern|isthmian|central|east|west)\b|(?:၂|ယူ|လူငယ်|ဖလား)/i,
+  },
+  // 2. Spain La Liga
+  {
+    rank: 2,
+    names: [
+      "spain laliga",
+      "spain la liga",
+      "spanish laliga",
+      "spanish la liga",
+      "spain primera division",
+      "spain primera liga",
+      "laliga",
+      "la liga",
+      "စပိန် လာလီဂါ",
+      "စပိန်လာလီဂါ",
+      "လာလီဂါ",
+    ],
+    exclude: /\b(2|ii|b|smartbank|hypermotion|adelante|segunda|youth|u19|u21|u23|reserve|reserves)\b|(?:၂)/i,
+  },
+  // 3. Italy Serie A
+  {
+    rank: 3,
+    names: [
+      "italian serie a",
+      "italy serie a",
+      "serie a tim",
+      "အီတလီ စီးရီးအေ",
+      "အီတလီစီးရီးအေ",
+    ],
+    exclude: /\b(a2|2|b|c|d|primavera|u19|u20|u21|u23|youth|reserve|reserves|brazil|ecuador)\b|(?:၂|a၂)/i,
+  },
+  // 4. Germany Bundesliga
+  {
+    rank: 4,
+    names: [
+      "germany bundesliga 1",
+      "german bundesliga 1",
+      "germany 1 bundesliga",
+      "1 bundesliga",
+      "germany bundesliga",
+      "german bundesliga",
+      "ဂျာမန် ဘွန်ဒက်လီဂါ ၁",
+      "ဂျာမနီ ဘွန်ဒက်လီဂါ ၁",
+      "ဂျာမန် ဘွန်ဒက်လီဂါ 1",
+      "ဂျာမနီ ဘွန်ဒက်လီဂါ 1",
+      "ဂျာမန် ဘွန်ဒက်လီဂါ",
+      "ဂျာမနီ ဘွန်ဒက်လီဂါ",
+      "ဂျာမန်ဘွန်ဒက်လီဂါ",
+      "ဂျာမနီဘွန်ဒက်လီဂါ",
+    ],
+    exclude: /\b(2|3|ii|iii|u17|u19|u20|u21|u23|youth|reserve|reserves|austria|austrian)\b|(?:၂|၃|ယူ|လူငယ်)/i,
+  },
+  // 5. France Ligue 1
+  {
+    rank: 5,
+    names: [
+      "france ligue 1",
+      "french ligue 1",
+      "ligue 1",
+      "ပြင်သစ် လီဂူ ၁",
+      "ပြင်သစ် လီဂူ 1",
+      "ပြင်သစ် လိဂ် ၁",
+      "ပြင်သစ် လိဂ် 1",
+      "ပြင်သစ် လီဂူ",
+      "ပြင်သစ်လီဂူ",
+    ],
+    exclude: /\b(2|b|national|u19|u20|u21|u23|youth|reserve|reserves|morocco|tunisia|algeria|ivory|senegal)\b|(?:၂|ယူ|လူငယ်)/i,
+  },
+  // 6. UEFA Champions League
+  {
+    rank: 6,
+    names: [
+      "uefa champions league",
+      "champions league",
+      "ယူအီးအက်ဖ်အေ ချန်ပီယံလိဂ်",
+      "ချန်ပီယံလိဂ်",
+    ],
+    exclude: /\b(afc|caf|concacaf|ofc|asia|asian|africa|african|arab|youth|u19|u21|women|woman|futsal)\b|(?:အာရှ|အာဖရိက|လူငယ်|အမျိုးသမီး)/i,
+  },
+  // 7. UEFA Europa League
+  {
+    rank: 7,
+    names: [
+      "uefa europa league",
+      "europa league",
+      "ယူအီးအက်ဖ်အေ ယူရိုပါလိဂ်",
+      "ယူရိုပါလိဂ်",
+      "ယူရိုပလိဂ်",
+      "ယူရိုပ်လိဂ်",
+    ],
+    exclude: /\b(conference|youth|u19|u21|women|woman)\b|(?:ကွန်ဖရင့်|လူငယ်|အမျိုးသမီး)/i,
+  },
+  // 8. England FA Cup
+  {
+    rank: 8,
+    names: [
+      "england fa cup",
+      "english fa cup",
+      "fa cup",
+      "အင်္ဂလန် fa cup",
+      "အင်္ဂလန် အက်ဖ်အေဖလား",
+      "အင်္ဂလန် အက်ဖ်အေ ဖလား",
+      "အက်ဖ်အေဖလား",
+      "အက်ဖ်အေ ဖလား",
+    ],
+    exclude: /\b(korea|korean|thai|thailand|myanmar|china|chinese|japan|japanese|singapore|malaysia|hong kong|ghana|nigeria|egypt|india|indonesia|vietnam|scotland|scottish|wales|welsh|ireland|irish|u18|u19|u21|youth|women|woman|trophy|vase)\b|(?:ကိုရီးယား|ထိုင်း|မြန်မာ|တရုတ်|ဂျပန်|အမျိုးသမီး|လူငယ်)/i,
+  },
+  // 9. England EFL / Carabao / League Cup & Community Shield
+  {
+    rank: 9,
+    names: [
+      "england efl cup",
+      "english efl cup",
+      "efl cup",
+      "england carabao cup",
+      "english carabao cup",
+      "carabao cup",
+      "england league cup",
+      "english league cup",
+      "england fa community shield",
+      "england community shield",
+      "fa community shield",
+      "community shield",
+      "အင်္ဂလန် လိဂ်ဖလား",
+      "အင်္ဂလန် လိဂ် ဖလား",
+      "အင်္ဂလန် ကာရာဘောင်းဖလား",
+      "အင်္ဂလန် ကာရာဘောင်း",
+      "ကာရာဘောင်းဖလား",
+      "ကာရာဘောင်း",
+      "အင်္ဂလန် efl ဖလား",
+      "အင်္ဂလန် ကွန်မြူနတီဒိုင်း",
+      "ကွန်မြူနတီဒိုင်း",
+    ],
+    exclude: /\b(scotland|scottish|wales|welsh|ireland|irish|japan|japanese|thai|thailand|korea|women|woman|youth|u19|u21|u23|trophy)\b/i,
+  },
+  // 10. UEFA Conference League
+  {
+    rank: 10,
+    names: [
+      "uefa conference league",
+      "uefa europa conference league",
+      "europa conference league",
+      "conference league",
+      "ယူရိုပါ ကွန်ဖရင့်လိဂ်",
+      "ကွန်ဖရင့်လိဂ်",
+    ],
+    exclude: /\b(youth|u19|u21|women|woman)\b|(?:လူငယ်|အမျိုးသမီး)/i,
+  },
+  // 11. Other Big-5 Domestic Cups & Super Cups
+  {
+    rank: 11,
+    names: [
+      "uefa super cup",
+      "spain copa del rey",
+      "copa del rey",
+      "spain super cup",
+      "supercopa de espana",
+      "spain supercopa",
+      "italy coppa italia",
+      "italian coppa italia",
+      "coppa italia",
+      "copa italia",
+      "super coppa italiana",
+      "supercoppa italiana",
+      "italy super cup",
+      "germany dfb pokal",
+      "german dfb pokal",
+      "dfb pokal",
+      "germany super cup",
+      "dfl supercup",
+      "france coupe de france",
+      "french coupe de france",
+      "coupe de france",
+      "france super cup",
+      "trophee des champions",
+      "စပိန် ဘုရင့်ဖလား",
+      "စပိန် ကိုပါဒယ်ရေး",
+      "အီတလီ ကိုပါအီတာလီယာ",
+      "အီတလီ ဖလား",
+      "ဂျာမန် dfb ဖလား",
+      "ဂျာမနီ dfb ဖလား",
+      "ပြင်သစ် ဖလား",
+    ],
+    exclude: /\b(women|woman|youth|u19|u20|u21|u23|primavera|b)\b|(?:အမျိုးသမီး|လူငယ်)/i,
+  },
+  // 12. Major International Tournaments
+  {
+    rank: 12,
+    names: [
+      "fifa world cup",
+      "uefa euro",
+      "uefa european championship",
+      "copa america",
+      "uefa nations league",
+      "ကမ္ဘာ့ဖလား",
+      "ယူရိုဖလား",
+    ],
+    exclude: /\b(u17|u19|u20|u21|u23|women|woman|youth|futsal|beach)\b|(?:အမျိုးသမီး|လူငယ်|ဖူဆယ်)/i,
+  },
 ];
 
-const TIER_SECOND = [
-  "turkey super lig",
-  "turkiye super lig",
-  "türkiye süper lig",
-  "netherlands eredivisie",
-  "portugal primera liga",
-  "england championship",
-  "italian serie b",
-  "spain laliga 2",
-  "germany 2. bundesliga",
-  "france ligue 2",
-  "belgium pro league",
-  "scotland premiership",
-  "greece super league",
-  "switzerland super league",
-  "austria bundesliga",
-  "denmark superliga",
-  "sweden allsvenskan",
-  "norway eliteserien",
-  "poland ekstraklasa",
-  "russia premier league",
-  "ukraine premier league",
-  "saudi professional league",
-  "usa mls",
-  "brazil serie a",
-  "argentina liga profesional",
-  "mexico liga mx",
-  "japan j1 league",
-  "south korea k league 1",
-  "china super league",
-  "australia a-league",
+const TIER_SECOND: Array<{ names: string[] }> = [
+  { names: ["england championship", "english championship", "အင်္ဂလန် ချန်ပီယံရှစ်", "အင်္ဂလန်ချန်ပီယံရှစ်"] },
+  { names: ["netherlands eredivisie", "dutch eredivisie", "eredivisie", "နယ်သာလန် အီရီဒီဗီစီ", "ဟော်လန်"] },
+  { names: ["portugal primera liga", "portugal primeira liga", "liga portugal", "primeira liga", "ပေါ်တူဂီ ပရီမီယာလီဂါ"] },
+  { names: ["turkey super lig", "turkiye super lig", "türkiye süper lig", "တူရကီ စူပါလိဂ်"] },
+  { names: ["italian serie b", "italy serie b", "အီတလီ စီးရီးဘီ"] },
+  { names: ["spain laliga 2", "spain la liga 2", "spain segunda division", "စပိန် လာလီဂါ ၂", "စပိန် လာလီဂါ 2"] },
+  { names: ["germany 2 bundesliga", "germany bundesliga 2", "german 2 bundesliga", "ဂျာမန် ဘွန်ဒက်လီဂါ ၂", "ဂျာမနီ ဘွန်ဒက်လီဂါ ၂", "ဂျာမန် ဘွန်ဒက်လီဂါ 2", "ဂျာမနီ ဘွန်ဒက်လီဂါ 2"] },
+  { names: ["france ligue 2", "french ligue 2", "ပြင်သစ် လီဂူ ၂", "ပြင်သစ် လီဂူ 2"] },
+  { names: ["belgium pro league", "belgium first division a", "ဘယ်လ်ဂျီယံ"] },
+  { names: ["scotland premiership", "scottish premiership", "စကော့တလန် ပရီးမီးယား"] },
+  { names: ["greece super league", "greece super league a", "ဂရိ စူပါလိဂ်"] },
+  { names: ["switzerland super league", "swiss super league", "ဆွစ်ဇာလန်"] },
+  { names: ["austria bundesliga", "austrian bundesliga", "ဩစတြီးယား"] },
+  { names: ["denmark superliga", "ဒိန်းမတ်"] },
+  { names: ["sweden allsvenskan", "ဆွီဒင်"] },
+  { names: ["norway eliteserien", "နော်ဝေ"] },
+  { names: ["poland ekstraklasa", "ပိုလန်"] },
+  { names: ["russia premier league", "russian premier league", "ရုရှား ပရီးမီးယား"] },
+  { names: ["ukraine premier league", "ယူကရိန်း"] },
+  { names: ["saudi professional league", "saudi pro league", "ဆော်ဒီ"] },
+  { names: ["usa mls", "mls", "major league soccer"] },
+  { names: ["brazil serie a", "brazilian serie a", "ဘရာဇီး စီးရီးအေ"] },
+  { names: ["argentina liga profesional", "argentina primera division", "အာဂျင်တီးနား"] },
+  { names: ["mexico liga mx", "မက္ကဆီကို"] },
+  { names: ["japan j1 league", "japan j league", "ဂျပန် ဂျေလိဂ် ၁", "ဂျပန် j1"] },
+  { names: ["south korea k league 1", "korea k league 1", "တောင်ကိုရီးယား k လိဂ် ၁"] },
+  { names: ["china super league", "chinese super league", "တရုတ် စူပါလိဂ်"] },
+  { names: ["australia a league", "australian a league", "ဩစတြေးလျ a လိဂ်"] },
 ];
 
 /** Lowercase, drop bracket notes, collapse punctuation runs. */
@@ -632,18 +830,60 @@ export function normalizeMix555League(value: string): string {
     .trim();
 }
 
+function matchesLeagueName(key: string, candidate: string): boolean {
+  return key === candidate || key.startsWith(`${candidate} `);
+}
+
+function singleMix555LeagueRank(leagueName: string): number {
+  const key = normalizeMix555League(leagueName);
+  if (!key) return 200;
+
+  for (const group of TIER_TOP_GROUPS) {
+    if (group.exclude && group.exclude.test(key)) continue;
+    if (group.names.some((name) => matchesLeagueName(key, normalizeMix555League(name)))) {
+      return group.rank;
+    }
+  }
+
+  for (let i = 0; i < TIER_SECOND.length; i += 1) {
+    if (TIER_SECOND[i].names.some((name) => matchesLeagueName(key, normalizeMix555League(name)))) {
+      return 100 + i;
+    }
+  }
+
+  return 200;
+}
+
+/**
+ * Fine-grained priority rank for headline sorting.
+ *
+ * Lower is more prominent:
+ *  - 1..12: Big 5 European leagues, Champions/Europa/Conference League,
+ *           England domestic cups, other Big-5 cups, major internationals.
+ *  - 100..129: Strong second band (Championship, Eredivisie, Primeira Liga,
+ *              Big-5 second divisions, Saudi Pro, MLS, J1, etc.).
+ *  - 200: Everything else.
+ *
+ * Accepts an optional secondary name (e.g. `leagueEn` alongside Burmese
+ * `league`) and returns the best matching rank.
+ */
+export function mix555LeagueRank(leagueName: string, secondaryLeagueName?: string): number {
+  const primary = singleMix555LeagueRank(leagueName);
+  if (!secondaryLeagueName) return primary;
+  const secondary = singleMix555LeagueRank(secondaryLeagueName);
+  return Math.min(primary, secondary);
+}
+
 /**
  * How prominently a 555mix competition should be listed.
  *
  * 0 is the headline set a reader opens the sheet for, 1 is the strong second
- * band, 2 is everything else. Deliberately coarse, like LiveScores'
- * `leagueTier`: a hard 1..200 ranking would go stale by next season.
+ * band, 2 is everything else.
  */
-export function mix555LeagueTier(leagueName: string): 0 | 1 | 2 {
-  const key = normalizeMix555League(leagueName);
-  if (!key) return 2;
-  if (TIER_TOP.some((name) => key === name || key.startsWith(`${name} `))) return 0;
-  if (TIER_SECOND.some((name) => key === name || key.startsWith(`${name} `))) return 1;
+export function mix555LeagueTier(leagueName: string, secondaryLeagueName?: string): 0 | 1 | 2 {
+  const rank = mix555LeagueRank(leagueName, secondaryLeagueName);
+  if (rank < 100) return 0;
+  if (rank < 200) return 1;
   return 2;
 }
 
@@ -667,19 +907,13 @@ function kickoffMs(row: Partial<ScannedMatchRow>): number {
 /**
  * Reorders the 555mix column without adding, dropping or copying a row.
  *
- * `default` is the feed's own order, untouched: the column is shown exactly the
- * way 555mix sends it, so a reader can compare the app against the site without
- * the app's sorting standing in between. Today the feed happens to arrive
- * chronological, but that is the feed's business, not ours to assume.
- *
- * `time` keeps the sheet's normal layout: earliest kick-off first. `headline`
- * lifts the big competitions to the top across all leagues, so the list reads
- * the way the 555mix site reads; the earliest kick-off still comes first
- * inside one tier.
- *
- * Every order is a pure sort of the same array, so switching back and forth is
- * lossless — and because the array itself is what gets sorted, the row indexes
- * that editing and CSV export depend on stay aligned with what is on screen.
+ * `default` is the feed's own order, untouched.
+ * `time` keeps earliest kick-off first.
+ * `headline` lifts the famous competitions to the top in marquee order
+ * (England Premier League → Spain La Liga → Italy Serie A → Germany Bundesliga
+ * → France Ligue 1 → UEFA Champions/Europa League → England domestic cups →
+ * Conference League → other Big-5 cups → Tier 1 → Tier 2), checking both
+ * `leagueEn` and `league` so Burmese feed names always rank properly.
  */
 export function orderMix555Rows<T extends Partial<ScannedMatchRow>>(
   rows: T[],
@@ -690,11 +924,17 @@ export function orderMix555Rows<T extends Partial<ScannedMatchRow>>(
   const decorated = rows.map((row, index) => ({
     row,
     index,
-    tier: order === "headline" ? mix555LeagueTier(String(row.league ?? "")) : 0,
+    rank:
+      order === "headline"
+        ? mix555LeagueRank(
+            String((row as { leagueEn?: string }).leagueEn ?? ""),
+            String(row.league ?? "")
+          )
+        : 0,
     kickoff: kickoffMs(row),
   }));
   decorated.sort((a, b) => {
-    if (a.tier !== b.tier) return a.tier - b.tier;
+    if (a.rank !== b.rank) return a.rank - b.rank;
     const aOk = Number.isFinite(a.kickoff);
     const bOk = Number.isFinite(b.kickoff);
     // A row the feed sent without a start time sorts last instead of first.
