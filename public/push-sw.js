@@ -21,34 +21,50 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 const ICON_URL = "./icons/icon-192.png";
 const BADGE_URL = "./icons/icon-192.png";
 
-function normalizePayload(raw) {
+/* PushMessageData.json()/text() are synchronous, so this must be async:
+ * returning the object directly made `.then` throw a TypeError and the whole
+ * notification was silently lost. */
+async function normalizePayload(raw) {
   if (!raw) return null;
   try {
     return raw.json();
   } catch {
-    return raw.text().then((text) => ({ title: "Football Odds Matcher", body: text }));
+    return { title: "Football Odds Matcher", body: raw.text() };
   }
 }
 
 self.addEventListener("push", (event) => {
-  if (!event.data) return;
+  if (!event.data) {
+    console.warn("[push-sw] push event had no payload");
+    return;
+  }
   event.waitUntil(
     normalizePayload(event.data)
       .then((data) => {
-        if (!data || !data.title) return;
-        return self.registration.showNotification(data.title, {
-          body: data.body || "",
-          icon: data.icon || ICON_URL,
-          badge: data.badge || BADGE_URL,
-          tag: data.tag || "odds-alert",
-          renotify: Boolean(data.tag),
-          lang: data.lang || "my",
-          data: { url: data.url || "./", at: Date.now() },
-          vibrate: [90, 60, 90],
-        });
+        if (!data || !data.title) {
+          console.warn("[push-sw] payload had no title", data);
+          return;
+        }
+        return self.registration
+          .showNotification(data.title, {
+            body: data.body || "",
+            icon: data.icon || ICON_URL,
+            badge: data.badge || BADGE_URL,
+            tag: data.tag || "odds-alert",
+            renotify: Boolean(data.tag),
+            lang: data.lang || "my",
+            data: { url: data.url || "./", at: Date.now() },
+            vibrate: [90, 60, 90],
+          })
+          .then(() => console.log("[push-sw] shown", data.tag || ""));
       })
-      .catch(() => {
-        /* A malformed payload must not crash the worker; the next push retries. */
+      .catch((err) => {
+        /* A malformed payload must not crash the worker; log the reason so a
+         * silent phone can be diagnosed from DevTools or chrome://inspect. */
+        console.error(
+          "[push-sw] showNotification failed:",
+          err && err.message ? err.message : String(err)
+        );
       })
   );
 });
