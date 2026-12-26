@@ -150,20 +150,6 @@ import {
   type PushPreferences,
 } from "./lib/pushPrefs";
 import {
-  adminLinkFromLocation,
-  adminLinkMatchesLocation,
-  fetchAdminConfig,
-  isAdminDefaultConfig,
-  isAdminUnlocked,
-  loadAdminEmail,
-  loadAdminLink,
-  lockAdmin,
-  normalizeLink,
-  rotateAdminCredentials,
-  setAdminCredentials,
-  unlockAdmin,
-} from "./lib/adminGate";
-import {
   markSyncedNoticeRead,
   pushNewSyncedNotices,
   saveNoticeAppState,
@@ -3371,36 +3357,6 @@ export default function App() {
     () => !getStoredGoogleProfile() && !getGoogleSheetsAccessToken()
   );
   const [needsAuth, setNeedsAuth] = useState(() => !getGoogleSheetsAccessToken());
-  /**
-   * App-level gate, independent of Google.
-   *
-   * The site URL is public, so knowing it must not be enough to open the app.
-   * This lock is checked before anything else renders; Google sign-in stays a
-   * separate concern that only matters once the Sheets panel is used.
-   */
-  const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() =>
-    typeof window === "undefined" ? false : isAdminUnlocked()
-  );
-  const [adminEmailInput, setAdminEmailInput] = useState(() =>
-    typeof window === "undefined" ? "" : loadAdminEmail()
-  );
-  const [adminCodeInput, setAdminCodeInput] = useState("");
-  const [adminError, setAdminError] = useState<string | null>(null);
-  const [adminBusy, setAdminBusy] = useState(false);
-  /** Live link code + default flag, refreshed from the Worker on mount. */
-  const [adminLinkCode, setAdminLinkCode] = useState<string>(() =>
-    typeof window === "undefined" ? "" : loadAdminLink()
-  );
-  const [adminLinkIsDefault, setAdminLinkIsDefault] = useState<boolean>(() =>
-    typeof window === "undefined" ? true : isAdminDefaultConfig()
-  );
-  /**
-   * True once the Worker (or a failed attempt) has answered with the live link
-   * code. The 404 screen must not render before that: a fresh device has no
-   * cached code, so comparing against the shipped default would wrongly reject
-   * the real secret link.
-   */
-  const [adminConfigChecked, setAdminConfigChecked] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [googleAuthLoading, setGoogleAuthLoading] = useState(false);
   const [creatingGoogleSheet, setCreatingGoogleSheet] = useState(false);
@@ -6880,80 +6836,10 @@ export default function App() {
     } catch {}
   };
 
-  /**
-   * App-level gate. The Worker decides: secret link + email + password must all
-   * match the row in D1 before this device is let in.
-   */
-  const handleAdminUnlock = async (event?: { preventDefault: () => void }) => {
-    event?.preventDefault();
-    if (adminUnlocked || adminBusy) return;
-    setAdminBusy(true);
-    setAdminError(null);
-    try {
-      const result = await unlockAdmin(
-        adminEmailInput.trim() || loadAdminEmail(),
-        adminCodeInput,
-        normalizeLink(window.location.hash) || adminLinkCode
-      );
-      if (result.ok) {
-        setAdminCodeInput("");
-        setAdminUnlocked(true);
-        return;
-      }
-      setAdminError(
-        result.offline
-          ? language === "mm"
-            ? "ဆာဗာနှင့် ချိတ်ဆက်၍ မရပါ။ အင်တာနက် စစ်ပြီး ပြန်စမ်းပါ။"
-            : "Cannot reach the server. Check your connection and try again."
-          : language === "mm"
-          ? "လင့်ခ်၊ Email သို့မဟုတ် စကားဝှက် မမှန်ပါ။"
-          : "Wrong link, email or password."
-      );
-    } finally {
-      setAdminBusy(false);
-    }
-  };
-
-  const handleLockAdmin = () => {
-    lockAdmin();
-    setAdminUnlocked(false);
-    setAdminCodeInput("");
-    setAdminError(null);
-  };
-
-  /** Settings → Account: store a new link/email/password on the Worker. */
-  const handleSetAdminCredentials = async (
-    currentPassword: string,
-    next: { linkCode: string; email: string; password: string }
-  ) => {
-    const result = await setAdminCredentials(currentPassword, next);
-    if (result.ok) {
-      setAdminLinkCode(normalizeLink(next.linkCode));
-      setAdminEmailInput(next.email.trim());
-      setAdminCodeInput("");
-      setAdminLinkIsDefault(false);
-    }
-    return { ok: result.ok, error: result.error ?? (result.offline ? "Server unreachable." : undefined) };
-  };
-
-  /** Settings → Account: fresh random link + password, shown once. */
-  const handleRotateAdminCredentials = async (currentPassword: string) => {
-    const result = await rotateAdminCredentials(currentPassword);
-    if (result.ok && result.secrets) {
-      setAdminLinkCode(normalizeLink(result.secrets.linkCode));
-      setAdminEmailInput(result.secrets.email);
-      setAdminLinkIsDefault(false);
-    }
-    return {
-      ok: result.ok,
-      error: result.error ?? (result.offline ? "Server unreachable." : undefined),
-      secrets: result.secrets,
-    };
-  };
-
   const handleGoogleSheetsSignIn = async () => {
     if (googleAuthLoading) return;
-    setGoogleAuthLoading(true);    setTeamSaveError(null);
+    setGoogleAuthLoading(true);
+    setTeamSaveError(null);
     setAuthNotice(null);
     let redirecting = false;
     try {
@@ -9038,40 +8924,6 @@ export default function App() {
 
   const splashExiting = splashMinElapsed && !isCheckingAuth;
 
-  /**
-   * Pull the live link/email/default flag from the Worker once per mount.
-   *
-   * The gate renders from the cached copy first so a reload is instant, and
-   * this refresh corrects it if the code was changed on another device. A
-   * failure is silent: the cached value is good enough to get in with.
-   */
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    let cancelled = false;
-    void fetchAdminConfig().then((config) => {
-      if (cancelled) return;
-      if (config) {
-        const code = normalizeLink(config.linkCode);
-        setAdminLinkCode(code);
-        setAdminEmailInput((current) => current || config.email);
-        setAdminLinkIsDefault(config.isDefault);
-        /**
-         * The cached session is device-local, so it can outlive a code rotated
-         * on another device. Re-check it against the live code: if the address
-         * bar no longer holds the current link, drop the session.
-         */
-        if (!adminLinkMatchesLocation(code)) {
-          lockAdmin();
-          setAdminUnlocked(false);
-        }
-      }
-      setAdminConfigChecked(true);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   useEffect(() => {
     if (!splashExiting) return;
     const prefersReduced =
@@ -9094,194 +8946,6 @@ export default function App() {
       exiting={splashExiting}
     />
   ) : null;
-
-  /**
-   * 404 for everyone who does not hold the secret link. Shown instead of the
-   * login form rather than after it, so a visitor who guesses the domain never
-   * learns that an admin form exists.
-   */
-  /**
-   * Still waiting for the Worker to confirm the live code: show the splash so
-   * a fresh device never flashes the 404 screen before its code loads.
-   */
-  if (!adminConfigChecked) {
-    return splashOverlay ?? null;
-  }
-
-  if (!adminLinkMatchesLocation(adminLinkCode)) {
-    return (
-      <>
-        {splashOverlay}
-        <div
-          inert={splashBlocksApp}
-          className={`relative min-h-dvh flex flex-col items-center justify-center px-4 py-10 transition-colors duration-200 ${
-            isLight ? "bg-slate-50 text-slate-900" : "bg-slate-950 text-slate-100"
-          }`}
-        >
-          <div className="w-full max-w-sm text-center space-y-3">
-            <BrandLogo size={44} className="mx-auto opacity-80" />
-            <p className={`text-5xl font-bold tracking-tight ${isLight ? "text-slate-300" : "text-slate-700"}`}>
-              404
-            </p>
-            <p className={`text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-              {language === "mm" ? "ဤစာမျက်နှာ မရှိပါ။" : "This page could not be found."}
-            </p>
-          </div>
-        </div>
-      </>
-    );
-  }
-
-  /**
-   * The single admin gate. It is the only sign-in screen the app renders, so
-   * the Google Sheets branch below can never show a second copy of this form.
-   * Google stays optional and sits under the password form.
-   */
-  if (!adminUnlocked) {
-    return (
-      <>
-        {splashOverlay}
-        <div
-          inert={splashBlocksApp}
-          className={`relative min-h-dvh flex flex-col items-center justify-center px-4 py-10 transition-colors duration-200 ${
-            isLight ? "bg-slate-50 text-slate-900" : "bg-slate-950 text-slate-100"
-          }`}
-        >
-          <div
-            className={`w-full max-w-sm rounded-2xl border p-5 sm:p-7 shadow-xl backdrop-blur-sm ${
-              isLight
-                ? "bg-white/95 border-slate-200 shadow-slate-200/70"
-                : "bg-slate-900/90 border-slate-800 shadow-black/50"
-            }`}
-          >
-            <div className="flex items-center gap-3 pb-5">
-              <BrandLogo size={40} className="shrink-0 drop-shadow-sm" />
-              <div className="min-w-0">
-                <p className={`truncate text-sm font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
-                  {t("appName")}
-                </p>
-                <p className={`truncate text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                  {language === "mm" ? "Admin ဝင်ရောက်ရန်" : "Admin sign in"}
-                </p>
-              </div>
-            </div>
-
-            <form onSubmit={handleAdminUnlock} className="space-y-3">
-              <label className="block space-y-1.5">
-                <span className={`text-xs font-semibold ${isLight ? "text-slate-600" : "text-slate-300"}`}>
-                  Email
-                </span>
-                <input
-                  type="text"
-                  autoComplete="username"
-                  value={adminEmailInput}
-                  onChange={(e) => {
-                    setAdminEmailInput(e.target.value);
-                    setAdminError(null);
-                  }}
-                  placeholder="admin"
-                  className={`h-11 w-full rounded-xl border px-3.5 text-sm outline-none transition focus:border-emerald-500 ${
-                    isLight
-                      ? "border-slate-300 bg-white text-slate-900 placeholder:text-slate-400"
-                      : "border-slate-700 bg-slate-950/60 text-slate-100 placeholder:text-slate-500"
-                  }`}
-                />
-              </label>
-
-              <label className="block space-y-1.5">
-                <span className={`text-xs font-semibold ${isLight ? "text-slate-600" : "text-slate-300"}`}>
-                  {language === "mm" ? "စကားဝှက်" : "Password"}
-                </span>
-                <input
-                  type="password"
-                  autoComplete="current-password"
-                  value={adminCodeInput}
-                  onChange={(e) => {
-                    setAdminCodeInput(e.target.value);
-                    setAdminError(null);
-                  }}
-                  placeholder="••••••"
-                  className={`h-11 w-full rounded-xl border px-3.5 text-sm outline-none transition focus:border-emerald-500 ${
-                    isLight
-                      ? "border-slate-300 bg-white text-slate-900 placeholder:text-slate-400"
-                      : "border-slate-700 bg-slate-950/60 text-slate-100 placeholder:text-slate-500"
-                  }`}
-                />
-              </label>
-
-              {adminError && (
-                <p
-                  className={`rounded-xl px-3.5 py-2.5 text-xs border ${
-                    isLight
-                      ? "bg-red-50 border-red-200 text-bad"
-                      : "bg-red-500/10 border-red-500/30 text-bad"
-                  }`}
-                >
-                  {adminError}
-                </p>
-              )}
-
-              <button
-                type="submit"
-                disabled={adminBusy}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-emerald-400 active:bg-emerald-600 disabled:opacity-50"
-              >
-                <Key className="w-4 h-4" />
-                <span>
-                  {adminBusy
-                    ? language === "mm"
-                      ? "စစ်ဆေးနေသည်…"
-                      : "Checking…"
-                    : language === "mm"
-                    ? "ဝင်ရောက်ရန်"
-                    : "Unlock"}
-                </span>
-              </button>
-            </form>
-
-            {adminLinkIsDefault && (
-              <p
-                className={`mt-4 rounded-xl border px-3.5 py-2.5 text-[11px] leading-relaxed ${
-                  isLight
-                    ? "bg-amber-50 border-amber-200 text-amber-700"
-                    : "bg-amber-500/10 border-amber-500/30 text-amber-300"
-                }`}
-              >
-                {language === "mm"
-                  ? "မူလ လင့်ခ်/စကားဝှက် ဖြစ်နေသေးသည်။ ဝင်ပြီးတာနှင့် ဆက်တင် → အကောင့် မှာ အသစ်ထုတ်ပါ။"
-                  : "You are on the shipped defaults. Generate new ones in Settings → Account."}
-              </p>
-            )}
-
-            <div
-              className={`flex items-center gap-3 pt-1 text-[11px] font-semibold uppercase tracking-wider ${
-                isLight ? "text-slate-400" : "text-slate-500"
-              }`}
-            >
-              <span className={`h-px flex-1 ${isLight ? "bg-slate-200" : "bg-slate-800"}`} />
-              <span>{language === "mm" ? "ရွေးချယ်နိုင်" : "Optional"}</span>
-              <span className={`h-px flex-1 ${isLight ? "bg-slate-200" : "bg-slate-800"}`} />
-            </div>
-
-            <GoogleSignInButton
-              onClick={() => void handleGoogleSheetsSignIn()}
-              disabled={googleAuthLoading}
-              label={
-                googleAuthLoading
-                  ? language === "mm"
-                    ? "ဝင်ရောက်နေသည်…"
-                    : "Signing in…"
-                  : language === "mm"
-                  ? "Google ဖြင့် ဝင်ရောက်ရန်"
-                  : "Sign in with Google"
-              }
-              className="mt-3 w-full h-11 text-sm font-semibold shadow-sm hover:shadow-md"
-            />
-          </div>
-        </div>
-      </>
-    );
-  }
 
   if (isCheckingAuth) {
     return (
@@ -9434,20 +9098,26 @@ export default function App() {
               >
                 <div className="space-y-1.5">
                   <h2 className={`text-xl sm:text-2xl font-bold tracking-tight ${isLight ? "text-slate-900" : "text-white"}`}>
-                    {t("appName")}
+                    {language === "mm" ? "အကောင့်ဝင်ရောက်ရန်" : "Sign in"}
                   </h2>
                   <p className={`text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                     {language === "mm"
-                      ? "Google Sheets ချိတ်ဆက်ရန် Google ဖြင့် ဝင်ပါ။"
-                      : "Sign in with Google to connect Google Sheets."}
+                      ? "Google Account ဖြင့် ဆက်လုပ်ပါ"
+                      : "Continue with your Google Account"}
                   </p>
                 </div>
 
-                <p className={`text-xs leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                  {language === "mm"
-                    ? "ဤဝင်ပေါက်သည် Google Sheets ချိတ်ဆက်မှုအတွက်သာ ဖြစ်သည် — လိုအပ်မှသာ ဝင်ပါ။"
-                    : "This screen only connects Google Sheets — skip it until you need the sheet."}
-                </p>
+                {authNotice && (
+                  <p
+                    className={`rounded-xl px-3.5 py-2.5 text-xs border ${
+                      isLight
+                        ? "bg-red-50 border-red-200 text-bad"
+                        : "bg-red-500/10 border-red-500/30 text-bad"
+                    }`}
+                  >
+                    {authNotice}
+                  </p>
+                )}
 
                 <GoogleSignInButton
                   onClick={() => void handleGoogleSheetsSignIn()}
@@ -14767,12 +14437,6 @@ export default function App() {
               googleAuthLoading={googleAuthLoading}
               onGoogleSignIn={() => void handleGoogleSheetsSignIn()}
               onGoogleSignOut={requestGoogleSignOut}
-              adminEmail={adminEmailInput || loadAdminEmail()}
-              adminLink={adminLinkCode || loadAdminLink()}
-              adminIsDefault={adminLinkIsDefault}
-              onSetAdminCredentials={handleSetAdminCredentials}
-              onRotateAdminCredentials={handleRotateAdminCredentials}
-              onLockAdmin={handleLockAdmin}
               totalNoticesCount={allNotices.length}
               unreadNoticesCount={mix555UnreadCount}
               onMarkAllRead={markAllMix555NoticesRead}

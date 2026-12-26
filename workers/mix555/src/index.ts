@@ -34,12 +34,6 @@ import {
   type PushEnv,
   type PushSyncBody,
 } from "./push.ts";
-import {
-  getAdminConfig,
-  rotateAdminAccess,
-  setAdminAccess,
-  verifyAdminAccess,
-} from "./admin.ts";
 
 interface D1Result<T = Record<string, unknown>> {
   results: T[];
@@ -755,57 +749,6 @@ export default {
           }
         );
         return jsonResponse({ ok: result.ok, status: result.status }, result.ok ? 200 : 502, request, env);
-      }
-
-      /* ---------------- Admin link + password gate ---------------- */
-
-      if (request.method === "GET" && path === "/api/admin/config") {
-        const config = await getAdminConfig(env);
-        return jsonResponse(config, 200, request, env);
-      }
-
-      if (request.method === "POST" && path === "/api/admin/verify") {
-        const body = (await request.json().catch(() => null)) as
-          | { linkCode?: string; email?: string; password?: string }
-          | null;
-        const allowed = await verifyAdminAccess(env, {
-          linkCode: String(body?.linkCode ?? ""),
-          email: String(body?.email ?? ""),
-          password: String(body?.password ?? ""),
-        });
-        if (!allowed) {
-          return jsonResponse({ ok: false, error: "Wrong link, email or password." }, 401, request, env);
-        }
-        return jsonResponse({ ok: true }, 200, request, env);
-      }
-
-      if (request.method === "POST" && path === "/api/admin/set") {
-        const body = (await request.json().catch(() => null)) as
-          | {
-              currentPassword?: string;
-              linkCode?: string;
-              email?: string;
-              password?: string;
-            }
-          | null;
-        const result = await setAdminAccess(env, String(body?.currentPassword ?? ""), {
-          linkCode: String(body?.linkCode ?? ""),
-          email: String(body?.email ?? ""),
-          password: String(body?.password ?? ""),
-        });
-        if (!result.ok) {
-          return jsonResponse({ ok: false, error: result.error }, 400, request, env);
-        }
-        return jsonResponse({ ok: true }, 200, request, env);
-      }
-
-      if (request.method === "POST" && path === "/api/admin/rotate") {
-        const body = (await request.json().catch(() => null)) as { currentPassword?: string } | null;
-        const result = await rotateAdminAccess(env, String(body?.currentPassword ?? ""));
-        if (!result.ok || !result.secrets) {
-          return jsonResponse({ ok: false, error: result.error }, 400, request, env);
-        }
-        return jsonResponse({ ok: true, ...result.secrets }, 200, request, env);
       }
 
       return jsonResponse({ ok: false, error: "Not found" }, 404, request, env);

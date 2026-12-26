@@ -23,7 +23,6 @@ import type { NoticeFilter } from "./Mix555NoticePanel";
 import type { MatchAlertPreferences } from "../lib/matchAlerts";
 import type { PushPreferences } from "../lib/pushPrefs";
 import type { PushPermissionState } from "../lib/pushAlerts";
-import { normalizeLink as normalizeAdminLink } from "../lib/adminGate";
 import {
   NOTICE_SOUND_OPTIONS,
   playNoticeSound,
@@ -91,18 +90,6 @@ interface SettingsViewProps {
   googleAuthLoading: boolean;
   onGoogleSignIn: () => void;
   onGoogleSignOut: () => void;
-  /** Admin gate: live link/email from the Worker, and whether defaults remain */
-  adminEmail: string;
-  adminLink: string;
-  adminIsDefault: boolean;
-  onSetAdminCredentials: (
-    currentPassword: string,
-    next: { linkCode: string; email: string; password: string }
-  ) => Promise<{ ok: boolean; error?: string }>;
-  onRotateAdminCredentials: (
-    currentPassword: string
-  ) => Promise<{ ok: boolean; error?: string; secrets?: { linkCode: string; email: string; password: string } }>;
-  onLockAdmin: () => void;
   /** Notice history counts & immediate actions */
   totalNoticesCount: number;
   unreadNoticesCount: number;
@@ -229,12 +216,6 @@ export function SettingsView({
   googleAuthLoading,
   onGoogleSignIn,
   onGoogleSignOut,
-  adminEmail,
-  adminLink,
-  adminIsDefault,
-  onSetAdminCredentials,
-  onRotateAdminCredentials,
-  onLockAdmin,
   totalNoticesCount,
   unreadNoticesCount,
   onMarkAllRead,
@@ -266,18 +247,6 @@ export function SettingsView({
 }: SettingsViewProps) {
   const mm = language === "mm";
   const [confirmClear, setConfirmClear] = useState(false);
-  const [adminEmailDraft, setAdminEmailDraft] = useState(adminEmail);
-  const [adminLinkDraft, setAdminLinkDraft] = useState(adminLink);
-  const [adminPasswordDraft, setAdminPasswordDraft] = useState("");
-  const [adminCurrentDraft, setAdminCurrentDraft] = useState("");
-  const [adminBusy, setAdminBusy] = useState(false);
-  const [adminMessage, setAdminMessage] = useState<string | null>(null);
-  const [adminCopied, setAdminCopied] = useState(false);
-  const [adminSecrets, setAdminSecrets] = useState<{
-    linkCode: string;
-    email: string;
-    password: string;
-  } | null>(null);
 
   const dirtySectionsCount = Object.values(dirty).filter(Boolean).length;
   const hasUnsavedChanges = dirtySectionsCount > 0;
@@ -293,15 +262,6 @@ export function SettingsView({
   const sectionLabelClass = `px-1.5 text-[11px] font-semibold uppercase tracking-wider ${
     isLight ? "text-slate-500" : "text-slate-400"
   }`;
-
-  /**
-   * The full URL a second device needs. Built from `location.origin` at render
-   * time so a localhost check and the deployed site each show their own host.
-   */
-  const adminLinkUrl =
-    typeof window === "undefined"
-      ? adminLink
-      : `${window.location.origin.replace(/\/+$/, "")}/#/${normalizeAdminLink(adminLink || adminLinkDraft)}`;
 
   // Desktop always displays a section on the right pane.
   const desktopSection: SettingsSectionId = activeSection ?? "preferences";
@@ -531,224 +491,6 @@ export function SettingsView({
               </button>
             </div>
           )}
-
-          {/* Admin access — link + password, verified by the Worker (D1) */}
-          <div className={`rounded-2xl border p-4 sm:p-5 space-y-3 ${surfaceCard}`}>
-            <div className="flex items-center gap-2.5">
-              <Key className="w-5 h-5 text-emerald-500" />
-              <div className="min-w-0">
-                <p className={`text-sm font-bold ${titleText}`}>
-                  {mm ? "Admin ဝင်ရောက်ရန်" : "Admin access"}
-                </p>
-                <p className={`text-[11px] sm:text-xs mt-0.5 ${mutedText}`}>
-                  {mm
-                    ? "လင့်ခ် + Email + စကားဝှက် သုံးခုလုံး မှန်မှ ဝင်နိုင်သည်။"
-                    : "All three — link, email and password — must match."}
-                </p>
-              </div>
-            </div>
-
-            {adminIsDefault && (
-              <p
-                className={`rounded-xl border px-3.5 py-2.5 text-[11px] leading-relaxed ${
-                  isLight
-                    ? "bg-amber-50 border-amber-200 text-amber-700"
-                    : "bg-amber-500/10 border-amber-500/30 text-amber-300"
-                }`}
-              >
-                {mm
-                  ? "မူလ လင့်ခ်/စကားဝှက် (ADMIN / admin) ကို မပြောင်းရသေးပါ။ အောက်က ခလုတ်နှိပ်ပြီး အသစ်ထုတ်ပါ။"
-                  : "You are still on the shipped defaults (ADMIN / admin). Generate new ones below."}
-              </p>
-            )}
-
-            {/* Current link — the one thing every device must type */}
-            <div className={`rounded-xl border px-3.5 py-2.5 ${isLight ? "border-slate-200 bg-slate-50" : "border-slate-800 bg-slate-950/60"}`}>
-              <p className={`text-[10px] font-semibold uppercase tracking-wider ${mutedText}`}>
-                {mm ? "ဝင်ရောက်ရန် လင့်ခ်" : "Entry link"}
-              </p>
-              <p className={`mt-1 break-all font-mono text-[11px] sm:text-xs ${titleText}`}>
-                {adminLinkUrl}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(adminLinkUrl).then(
-                    () => setAdminCopied(true),
-                    () => setAdminCopied(false)
-                  );
-                }}
-                className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-500 hover:text-emerald-400"
-              >
-                <Check className="w-3.5 h-3.5" />
-                <span>{adminCopied ? (mm ? "ကူးပြီး" : "Copied") : mm ? "လင့်ခ် ကူးမည်" : "Copy link"}</span>
-              </button>
-            </div>
-
-            <label className="block space-y-1.5">
-              <span className={`text-[11px] font-semibold ${mutedText}`}>Email</span>
-              <input
-                type="text"
-                value={adminEmailDraft}
-                onChange={(e) => {
-                  setAdminEmailDraft(e.target.value);
-                  setAdminMessage(null);
-                }}
-                autoComplete="username"
-                className={`h-11 w-full rounded-xl border px-3.5 text-sm outline-none transition focus:border-emerald-500 ${
-                  isLight
-                    ? "border-slate-300 bg-white text-slate-900"
-                    : "border-slate-700 bg-slate-950/60 text-slate-100"
-                }`}
-              />
-            </label>
-
-            <label className="block space-y-1.5">
-              <span className={`text-[11px] font-semibold ${mutedText}`}>
-                {mm ? "စကားဝှက် အသစ်" : "New password"}
-              </span>
-              <input
-                type="password"
-                value={adminPasswordDraft}
-                onChange={(e) => {
-                  setAdminPasswordDraft(e.target.value);
-                  setAdminMessage(null);
-                }}
-                autoComplete="new-password"
-                placeholder={mm ? "မပြောင်းလိုပါက ဗလာထားပါ" : "Leave blank to keep the current one"}
-                className={`h-11 w-full rounded-xl border px-3.5 text-sm outline-none transition focus:border-emerald-500 ${
-                  isLight
-                    ? "border-slate-300 bg-white text-slate-900 placeholder:text-slate-400"
-                    : "border-slate-700 bg-slate-950/60 text-slate-100 placeholder:text-slate-500"
-                }`}
-              />
-            </label>
-
-            <label className="block space-y-1.5">
-              <span className={`text-[11px] font-semibold ${mutedText}`}>
-                {mm ? "လက်ရှိ စကားဝှက် (အတည်ပြုရန်)" : "Current password (to confirm)"}
-              </span>
-              <input
-                type="password"
-                value={adminCurrentDraft}
-                onChange={(e) => {
-                  setAdminCurrentDraft(e.target.value);
-                  setAdminMessage(null);
-                }}
-                autoComplete="current-password"
-                className={`h-11 w-full rounded-xl border px-3.5 text-sm outline-none transition focus:border-emerald-500 ${
-                  isLight
-                    ? "border-slate-300 bg-white text-slate-900"
-                    : "border-slate-700 bg-slate-950/60 text-slate-100"
-                }`}
-              />
-            </label>
-
-            <div className="flex flex-col sm:flex-row gap-2">
-              <button
-                type="button"
-                disabled={adminBusy || !adminCurrentDraft.trim()}
-                onClick={() => {
-                  if (adminBusy) return;
-                  setAdminBusy(true);
-                  setAdminMessage(null);
-                  void onRotateAdminCredentials(adminCurrentDraft.trim())
-                    .then((res) => {
-                      if (res.ok && res.secrets) {
-                        setAdminLinkDraft(res.secrets.linkCode);
-                        setAdminEmailDraft(res.secrets.email);
-                        setAdminSecrets(res.secrets);
-                        setAdminCurrentDraft("");
-                        setAdminPasswordDraft("");
-                        setAdminMessage(
-                          mm
-                            ? "အသစ် ထုတ်ပြီးပါပြီ — အောက်က လင့်ခ်နဲ့ စကားဝှက်ကို သိမ်းထားပါ။"
-                            : "Regenerated. Save the link and password below."
-                        );
-                      } else {
-                        setAdminMessage(res.error ?? (mm ? "မအောင်မြင်ပါ။" : "Failed."));
-                      }
-                    })
-                    .finally(() => setAdminBusy(false));
-                }}
-                className={`inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border text-sm font-semibold transition disabled:opacity-40 ${
-                  isLight
-                    ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-                    : "border-slate-700 bg-slate-950/40 text-slate-200 hover:bg-slate-800/60"
-                }`}
-              >
-                <Zap className="w-4 h-4" />
-                <span>{mm ? "အသစ် ထုတ်မည်" : "Generate new"}</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={adminBusy || !adminCurrentDraft.trim()}
-                onClick={() => {
-                  if (adminBusy) return;
-                  setAdminBusy(true);
-                  setAdminMessage(null);
-                  void onSetAdminCredentials(adminCurrentDraft.trim(), {
-                    linkCode: normalizeAdminLink(adminLinkDraft || adminLink),
-                    email: adminEmailDraft.trim(),
-                    password: adminPasswordDraft.trim() || adminCurrentDraft.trim(),
-                  })
-                    .then((res) => {
-                      if (res.ok) {
-                        setAdminCurrentDraft("");
-                        setAdminPasswordDraft("");
-                        setAdminSecrets(null);
-                        setAdminMessage(mm ? "သိမ်းပြီးပါပြီ။" : "Saved.");
-                      } else {
-                        setAdminMessage(res.error ?? (mm ? "မအောင်မြင်ပါ။" : "Failed."));
-                      }
-                    })
-                    .finally(() => setAdminBusy(false));
-                }}
-                className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <Save className="w-4 h-4" />
-                <span>{mm ? "သိမ်းမည်" : "Save"}</span>
-              </button>
-            </div>
-
-            {adminMessage && (
-              <p className={`text-[11px] font-semibold ${adminSecrets ? "text-good" : "text-amber-500"}`}>
-                {adminMessage}
-              </p>
-            )}
-
-            {adminSecrets && (
-              <div
-                className={`space-y-2 rounded-xl border px-3.5 py-3 ${
-                  isLight ? "border-emerald-200 bg-emerald-50" : "border-emerald-500/30 bg-emerald-500/10"
-                }`}
-              >
-                <p className={`text-[10px] font-semibold uppercase tracking-wider ${mutedText}`}>
-                  {mm ? "တစ်ခါပဲ ပြမည်" : "Shown once"}
-                </p>
-                <p className={`break-all font-mono text-[11px] ${titleText}`}>
-                  {adminSecrets.linkCode}
-                </p>
-                <p className={`break-all font-mono text-[11px] ${titleText}`}>
-                  {adminSecrets.password}
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className={`rounded-2xl border overflow-hidden ${surfaceCard}`}>
-            <button
-              type="button"
-              onClick={onLockAdmin}
-              className={`flex min-h-[48px] w-full items-center justify-center gap-2 px-4 text-sm font-semibold text-bad transition ${
-                isLight ? "hover:bg-red-50" : "hover:bg-red-500/10"
-              }`}
-            >
-              <LogOut className="w-4 h-4" />
-              <span>{mm ? "ထွက်ပြီး Lock လုပ်မည်" : "Sign out & lock"}</span>
-            </button>
-          </div>
         </div>
       );
     }
