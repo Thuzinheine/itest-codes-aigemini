@@ -301,7 +301,7 @@ export function SettingsView({
   const adminLinkUrl =
     typeof window === "undefined"
       ? adminLink
-      : `${window.location.origin.replace(/\/+$/, "")}/${normalizeAdminLink(adminLink || adminLinkDraft)}`;
+      : `${window.location.origin.replace(/\/+$/, "")}/#/${normalizeAdminLink(adminLink || adminLinkDraft)}`;
 
   // Desktop always displays a section on the right pane.
   const desktopSection: SettingsSectionId = activeSection ?? "preferences";

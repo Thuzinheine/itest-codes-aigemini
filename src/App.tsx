@@ -150,6 +150,7 @@ import {
   type PushPreferences,
 } from "./lib/pushPrefs";
 import {
+  adminLinkFromLocation,
   adminLinkMatchesLocation,
   fetchAdminConfig,
   isAdminDefaultConfig,
@@ -3393,6 +3394,13 @@ export default function App() {
   const [adminLinkIsDefault, setAdminLinkIsDefault] = useState<boolean>(() =>
     typeof window === "undefined" ? true : isAdminDefaultConfig()
   );
+  /**
+   * True once the Worker (or a failed attempt) has answered with the live link
+   * code. The 404 screen must not render before that: a fresh device has no
+   * cached code, so comparing against the shipped default would wrongly reject
+   * the real secret link.
+   */
+  const [adminConfigChecked, setAdminConfigChecked] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [googleAuthLoading, setGoogleAuthLoading] = useState(false);
   const [creatingGoogleSheet, setCreatingGoogleSheet] = useState(false);
@@ -6885,7 +6893,7 @@ export default function App() {
       const result = await unlockAdmin(
         adminEmailInput.trim() || loadAdminEmail(),
         adminCodeInput,
-        normalizeLink(window.location.pathname) || adminLinkCode
+        normalizeLink(window.location.hash) || adminLinkCode
       );
       if (result.ok) {
         setAdminCodeInput("");
@@ -9041,10 +9049,23 @@ export default function App() {
     if (typeof window === "undefined") return;
     let cancelled = false;
     void fetchAdminConfig().then((config) => {
-      if (cancelled || !config) return;
-      setAdminLinkCode(normalizeLink(config.linkCode));
-      setAdminEmailInput((current) => current || config.email);
-      setAdminLinkIsDefault(config.isDefault);
+      if (cancelled) return;
+      if (config) {
+        const code = normalizeLink(config.linkCode);
+        setAdminLinkCode(code);
+        setAdminEmailInput((current) => current || config.email);
+        setAdminLinkIsDefault(config.isDefault);
+        /**
+         * The cached session is device-local, so it can outlive a code rotated
+         * on another device. Re-check it against the live code: if the address
+         * bar no longer holds the current link, drop the session.
+         */
+        if (!adminLinkMatchesLocation(code)) {
+          lockAdmin();
+          setAdminUnlocked(false);
+        }
+      }
+      setAdminConfigChecked(true);
     });
     return () => {
       cancelled = true;
@@ -9079,7 +9100,15 @@ export default function App() {
    * login form rather than after it, so a visitor who guesses the domain never
    * learns that an admin form exists.
    */
-  if (!adminLinkMatchesLocation()) {
+  /**
+   * Still waiting for the Worker to confirm the live code: show the splash so
+   * a fresh device never flashes the 404 screen before its code loads.
+   */
+  if (!adminConfigChecked) {
+    return splashOverlay ?? null;
+  }
+
+  if (!adminLinkMatchesLocation(adminLinkCode)) {
     return (
       <>
         {splashOverlay}

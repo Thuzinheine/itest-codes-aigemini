@@ -81,7 +81,7 @@ function remove(key: string) {
 export function normalizeLink(value: string): string {
   return value
     .trim()
-    .replace(/^#/, "")
+    .replace(/^#!?\/?/, "")
     .replace(/^\/+|\/+$/g, "")
     .toUpperCase();
 }
@@ -113,12 +113,21 @@ export function isAdminDefaultConfig(): boolean {
 }
 
 /**
- * The path the visitor actually opened. Read from the real location rather
- * than a router so a reload and a pasted link behave identically.
+ * The link segment the visitor actually opened.
+ *
+ * Static hosts (Vercel, GitHub Pages) answer a bare `/CODE` with their own
+ * 404 page before the app is ever loaded, so the secret lives after `#`,
+ * which only the browser sees: `https://host/#/8TGV-JK9Y-R9XU`. A plain path
+ * is still read first, so localhost dev and any future rewrite keep working.
  */
 export function adminLinkFromLocation(): string {
   if (typeof window === "undefined") return "";
-  return normalizeLink(window.location.pathname);
+  const { hash, pathname } = window.location;
+  if (hash && hash.length > 1) {
+    const fromHash = normalizeLink(hash);
+    if (fromHash) return fromHash;
+  }
+  return normalizeLink(pathname);
 }
 
 export function matchesAdminLink(candidate: string, expected = loadAdminLink()): boolean {
@@ -132,12 +141,17 @@ export function adminLinkMatchesLocation(expected = loadAdminLink()): boolean {
   return matchesAdminLink(adminLinkFromLocation(), expected);
 }
 
-/** Full URL a second device needs, e.g. `https://host/8TGV-JK9Y-R9XU`. */
+/**
+ * Full URL a second device needs, e.g. `https://host/#/8TGV-JK9Y-R9XU`.
+ *
+ * The code sits after `#` so a static host never sees it and never answers
+ * with its own 404 before the app has a chance to run.
+ */
 export function buildAdminLink(
   linkCode = loadAdminLink(),
   baseUrl = typeof window === "undefined" ? "" : window.location.origin
 ): string {
-  return `${baseUrl.replace(/\/+$/, "")}/${normalizeLink(linkCode)}`;
+  return `${baseUrl.replace(/\/+$/, "")}/#/${normalizeLink(linkCode)}`;
 }
 
 export function isAdminSession(): boolean {
@@ -169,14 +183,18 @@ export function lockAdmin() {
 }
 
 async function postJson<T>(path: string, body: unknown): Promise<T | null> {
+  const url = `${resolveBase()}${path}`;
+  console.log("[admin] postJson ->", url);
   try {
-    const res = await fetch(`${resolveBase()}${path}`, {
+    const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
+    console.log("[admin] postJson status", res.status);
     return (await res.json().catch(() => null)) as T | null;
-  } catch {
+  } catch (error) {
+    console.log("[admin] postJson threw", String(error));
     return null;
   }
 }
