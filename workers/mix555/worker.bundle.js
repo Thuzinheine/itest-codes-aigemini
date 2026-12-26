@@ -340,6 +340,7 @@ var SCHEMA_STATEMENTS = [
      finished INTEGER NOT NULL DEFAULT 1,
       odds INTEGER NOT NULL DEFAULT 0,
       templates_json TEXT NOT NULL DEFAULT '',
+      device_id TEXT NOT NULL DEFAULT '',
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
     )`,
@@ -435,6 +436,18 @@ async function ensurePushSchema(env) {
   try {
     await env.DB.prepare(
       "ALTER TABLE push_subscriptions ADD COLUMN templates_json TEXT NOT NULL DEFAULT ''"
+    ).run();
+  } catch {
+  }
+  try {
+    await env.DB.prepare(
+      "ALTER TABLE push_subscriptions ADD COLUMN device_id TEXT NOT NULL DEFAULT ''"
+    ).run();
+  } catch {
+  }
+  try {
+    await env.DB.prepare(
+      "CREATE INDEX IF NOT EXISTS idx_push_subs_device ON push_subscriptions(device_id)"
     ).run();
   } catch {
   }
@@ -545,12 +558,13 @@ async function savePushSubscription(env, input) {
   const now = Date.now();
   const id = await pushIdFor(input.endpoint);
   const kinds = input.kinds ?? {};
+  const deviceId = String(input.deviceId ?? "").trim().slice(0, 80);
   const hasTemplates = Boolean(input.templates && typeof input.templates === "object");
   const templatesJson = hasTemplates ? JSON.stringify(normalizeAlertTemplates(input.templates, DEFAULT_ALERT_TEMPLATES_MM)) : "";
   await env.DB.prepare(
     `INSERT INTO push_subscriptions
-       (id, endpoint, p256dh, auth, uid, enabled, kickoff, score, finished, odds, templates_json, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)
+       (id, endpoint, p256dh, auth, uid, enabled, kickoff, score, finished, odds, templates_json, device_id, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        p256dh = excluded.p256dh,
        auth = excluded.auth,
@@ -561,6 +575,7 @@ async function savePushSubscription(env, input) {
        finished = excluded.finished,
        odds = excluded.odds,
        templates_json = CASE WHEN excluded.templates_json != '' THEN excluded.templates_json ELSE push_subscriptions.templates_json END,
+       device_id = CASE WHEN excluded.device_id != '' THEN excluded.device_id ELSE push_subscriptions.device_id END,
        updated_at = excluded.updated_at`
   ).bind(
     id,
@@ -573,9 +588,26 @@ async function savePushSubscription(env, input) {
     kinds.finished === false ? 0 : 1,
     kinds.odds ? 1 : 0,
     templatesJson,
+    deviceId,
     now,
     now
   ).run();
+  if (deviceId) {
+    const duplicates = await env.DB.prepare(
+      "SELECT id FROM push_subscriptions WHERE device_id = ? AND id != ?"
+    ).bind(deviceId, id).all();
+    const staleIds = (duplicates.results ?? []).map((row) => row.id);
+    if (staleIds.length > 0) {
+      const cleanup = [];
+      for (const staleId of staleIds) {
+        cleanup.push(
+          env.DB.prepare("DELETE FROM push_watches WHERE subscription_id = ?").bind(staleId)
+        );
+        cleanup.push(env.DB.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(staleId));
+      }
+      await env.DB.batch(cleanup);
+    }
+  }
   if (!Array.isArray(input.watches)) {
     const existing = await env.DB.prepare(
       "SELECT COUNT(*) AS n FROM push_watches WHERE subscription_id = ?"
@@ -897,6 +929,7 @@ async function evaluateAndSend(env, nowMs = Date.now(), opts = {}) {
         };
         pushes.push({
           sub,
+          sentKey: `${sub.id}:ko:${watch.watch_key}`,
           message: {
             title: renderAlertTemplate(templates.kickoffTitle, koVars) || `\u26BD \u1005\u1010\u1004\u103A\u1015\u103C\u102E\u1038 \u2014 ${homeTeam} vs ${awayTeam}`,
             body: renderAlertTemplate(templates.kickoffBody, koVars),
@@ -918,6 +951,7 @@ async function evaluateAndSend(env, nowMs = Date.now(), opts = {}) {
         };
         pushes.push({
           sub,
+          sentKey: `${sub.id}:sc:${watch.watch_key}:${fromText}>${liveScore}`,
           message: {
             title: renderAlertTemplate(templates.scoreTitle, scVars) || `\u{1F945} \u1002\u102D\u102F\u1038 \u2014 ${homeTeam} vs ${awayTeam}`,
             body: renderAlertTemplate(templates.scoreBody, scVars),
@@ -938,6 +972,7 @@ async function evaluateAndSend(env, nowMs = Date.now(), opts = {}) {
         };
         pushes.push({
           sub,
+          sentKey: `${sub.id}:ft:${watch.watch_key}`,
           message: {
             title: renderAlertTemplate(templates.finishedTitle, ftVars) || `\u{1F3C1} \u1015\u103C\u102E\u1038\u1006\u102F\u1036\u1038 \u2014 ${homeTeam} vs ${awayTeam}`,
             body: renderAlertTemplate(templates.finishedBody, ftVars),
@@ -959,7 +994,8 @@ async function evaluateAndSend(env, nowMs = Date.now(), opts = {}) {
   }
   let sent = 0;
   const gone = [];
-  for (const { sub, message } of pushes.slice(0, 20)) {
+  const ledger = [];
+  for (const { sub, message, sentKey } of pushes.slice(0, 20)) {
     const result = await sendPush(
       env,
       { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
@@ -967,6 +1003,11 @@ async function evaluateAndSend(env, nowMs = Date.now(), opts = {}) {
     );
     if (result.ok) {
       sent += 1;
+      ledger.push(
+        env.DB.prepare(
+          "INSERT OR REPLACE INTO push_sent (id, at_ms) VALUES (?, ?)"
+        ).bind(sentKey, nowMs)
+      );
     } else {
       console.warn(
         "push delivery failed",
@@ -984,6 +1025,17 @@ async function evaluateAndSend(env, nowMs = Date.now(), opts = {}) {
       gone.map((id) => env.DB.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(id))
     );
     pruned = gone.length;
+  }
+  ledger.push(
+    env.DB.prepare("DELETE FROM push_sent WHERE at_ms < ?").bind(nowMs - 7 * 864e5)
+  );
+  ledger.push(
+    env.DB.prepare(
+      "DELETE FROM push_watches WHERE subscription_id NOT IN (SELECT id FROM push_subscriptions)"
+    )
+  );
+  for (let i = 0; i < ledger.length; i += 80) {
+    await env.DB.batch(ledger.slice(i, i + 80));
   }
   return { sent, pruned, watched: watches.length };
 }
@@ -1704,6 +1756,7 @@ var index_default = {
           p256dh: sub.keys.p256dh,
           auth: sub.keys.auth,
           uid: String(body?.uid ?? ""),
+          deviceId: typeof body?.deviceId === "string" ? body.deviceId : void 0,
           kinds: body?.kinds,
           // Absent means "keep the stored watch list"; an array replaces it.
           watches: Array.isArray(body?.watches) ? body.watches : void 0,

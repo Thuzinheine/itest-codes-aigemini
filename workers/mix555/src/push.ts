@@ -92,6 +92,7 @@ const SCHEMA_STATEMENTS = [
      finished INTEGER NOT NULL DEFAULT 1,
       odds INTEGER NOT NULL DEFAULT 0,
       templates_json TEXT NOT NULL DEFAULT '',
+      device_id TEXT NOT NULL DEFAULT '',
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
     )`,
@@ -220,13 +221,27 @@ export async function ensurePushSchema(env: PushEnv): Promise<void> {
   for (const statement of SCHEMA_STATEMENTS) {
     await env.DB.prepare(statement).run();
   }
-  // Safe additive migration for existing live D1 databases created before templates_json existed.
+  // Safe additive migrations for existing live D1 databases created before these columns existed.
   try {
     await env.DB.prepare(
       "ALTER TABLE push_subscriptions ADD COLUMN templates_json TEXT NOT NULL DEFAULT ''"
     ).run();
   } catch {
     /* Column already exists on upgraded databases. */
+  }
+  try {
+    await env.DB.prepare(
+      "ALTER TABLE push_subscriptions ADD COLUMN device_id TEXT NOT NULL DEFAULT ''"
+    ).run();
+  } catch {
+    /* Column already exists on upgraded databases. */
+  }
+  try {
+    await env.DB.prepare(
+      "CREATE INDEX IF NOT EXISTS idx_push_subs_device ON push_subscriptions(device_id)"
+    ).run();
+  } catch {
+    /* Index creation is best-effort on older sqlite builds. */
   }
   schemaReady = true;
 }
@@ -400,6 +415,8 @@ export interface PushSyncBody {
   watches?: PushSyncWatch[];
   kinds?: { kickoff?: boolean; score?: boolean; finished?: boolean; odds?: boolean };
   uid?: string;
+  /** Random id kept in localStorage so a re-subscribed browser replaces its old row. */
+  deviceId?: string;
   templates?: Record<string, unknown>;
 }
 
@@ -437,6 +454,7 @@ export async function savePushSubscription(
     p256dh: string;
     auth: string;
     uid: string;
+    deviceId?: string;
     kinds?: { kickoff?: boolean; score?: boolean; finished?: boolean; odds?: boolean };
     /**
      * The full fixture list to follow. Omit it to register the device without
@@ -451,6 +469,7 @@ export async function savePushSubscription(
   const now = Date.now();
   const id = await pushIdFor(input.endpoint);
   const kinds = input.kinds ?? {};
+  const deviceId = String(input.deviceId ?? "").trim().slice(0, 80);
   const hasTemplates = Boolean(input.templates && typeof input.templates === "object");
   const templatesJson = hasTemplates
     ? JSON.stringify(normalizeAlertTemplates(input.templates, DEFAULT_ALERT_TEMPLATES_MM))
@@ -458,8 +477,8 @@ export async function savePushSubscription(
 
   await env.DB.prepare(
     `INSERT INTO push_subscriptions
-       (id, endpoint, p256dh, auth, uid, enabled, kickoff, score, finished, odds, templates_json, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)
+       (id, endpoint, p256dh, auth, uid, enabled, kickoff, score, finished, odds, templates_json, device_id, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        p256dh = excluded.p256dh,
        auth = excluded.auth,
@@ -470,6 +489,7 @@ export async function savePushSubscription(
        finished = excluded.finished,
        odds = excluded.odds,
        templates_json = CASE WHEN excluded.templates_json != '' THEN excluded.templates_json ELSE push_subscriptions.templates_json END,
+       device_id = CASE WHEN excluded.device_id != '' THEN excluded.device_id ELSE push_subscriptions.device_id END,
        updated_at = excluded.updated_at`
   )
     .bind(
@@ -483,10 +503,32 @@ export async function savePushSubscription(
       kinds.finished === false ? 0 : 1,
       kinds.odds ? 1 : 0,
       templatesJson,
+      deviceId,
       now,
       now
     )
     .run();
+
+  // A re-subscribed browser produces a fresh endpoint. Drop the same device's
+  // previous row (and its watches) so one phone or PC never gets every alert twice.
+  if (deviceId) {
+    const duplicates = await env.DB.prepare(
+      "SELECT id FROM push_subscriptions WHERE device_id = ? AND id != ?"
+    )
+      .bind(deviceId, id)
+      .all<{ id: string }>();
+    const staleIds = (duplicates.results ?? []).map((row) => row.id);
+    if (staleIds.length > 0) {
+      const cleanup: unknown[] = [];
+      for (const staleId of staleIds) {
+        cleanup.push(
+          env.DB.prepare("DELETE FROM push_watches WHERE subscription_id = ?").bind(staleId)
+        );
+        cleanup.push(env.DB.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(staleId));
+      }
+      await env.DB.batch(cleanup);
+    }
+  }
 
   if (!Array.isArray(input.watches)) {
     const existing = await env.DB.prepare(
@@ -906,7 +948,11 @@ export async function evaluateAndSend(
 
   const subById = new Map(subs.map((sub) => [sub.id, sub]));
   const updates: unknown[] = [];
-  const pushes: Array<{ sub: PushSubscriptionRow; message: PushMessageBody }> = [];
+  const pushes: Array<{
+    sub: PushSubscriptionRow;
+    message: PushMessageBody;
+    sentKey: string;
+  }> = [];
 
   for (const watch of watches) {
     const sub = subById.get(watch.subscription_id);
@@ -946,6 +992,7 @@ export async function evaluateAndSend(
         };
         pushes.push({
           sub,
+          sentKey: `${sub.id}:ko:${watch.watch_key}`,
           message: {
             title:
               renderAlertTemplate(templates.kickoffTitle, koVars) ||
@@ -978,6 +1025,7 @@ export async function evaluateAndSend(
         };
         pushes.push({
           sub,
+          sentKey: `${sub.id}:sc:${watch.watch_key}:${fromText}>${liveScore}`,
           message: {
             title:
               renderAlertTemplate(templates.scoreTitle, scVars) ||
@@ -1002,6 +1050,7 @@ export async function evaluateAndSend(
         };
         pushes.push({
           sub,
+          sentKey: `${sub.id}:ft:${watch.watch_key}`,
           message: {
             title:
               renderAlertTemplate(templates.finishedTitle, ftVars) ||
@@ -1029,7 +1078,8 @@ export async function evaluateAndSend(
 
   let sent = 0;
   const gone: string[] = [];
-  for (const { sub, message } of pushes.slice(0, 20)) {
+  const ledger: unknown[] = [];
+  for (const { sub, message, sentKey } of pushes.slice(0, 20)) {
     const result = await sendPush(
       env,
       { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
@@ -1037,6 +1087,11 @@ export async function evaluateAndSend(
     );
     if (result.ok) {
       sent += 1;
+      ledger.push(
+        env.DB.prepare(
+          "INSERT OR REPLACE INTO push_sent (id, at_ms) VALUES (?, ?)"
+        ).bind(sentKey, nowMs)
+      );
     } else {
       console.warn(
         "push delivery failed",
@@ -1056,6 +1111,19 @@ export async function evaluateAndSend(
       gone.map((id) => env.DB.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(id))
     );
     pruned = gone.length;
+  }
+
+  // Housekeeping: stale ledger rows, watches left behind by a removed device.
+  ledger.push(
+    env.DB.prepare("DELETE FROM push_sent WHERE at_ms < ?").bind(nowMs - 7 * 86_400_000)
+  );
+  ledger.push(
+    env.DB.prepare(
+      "DELETE FROM push_watches WHERE subscription_id NOT IN (SELECT id FROM push_subscriptions)"
+    )
+  );
+  for (let i = 0; i < ledger.length; i += 80) {
+    await env.DB.batch(ledger.slice(i, i + 80));
   }
 
   return { sent, pruned, watched: watches.length };

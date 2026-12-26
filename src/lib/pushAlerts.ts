@@ -41,6 +41,33 @@ const SW_URL = "push-sw.js";
 /** Set by the Worker on first use; cached so the panel renders without a round trip. */
 const VAPID_CACHE_KEY = "odds_push_vapid_public_v1";
 const VAPID_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const DEVICE_ID_KEY = "odds_push_device_v1";
+
+/**
+ * Stable per-browser id sent with every sync.
+ *
+ * A re-subscribe produces a new endpoint, which used to leave the old row in
+ * D1 and deliver every alert twice. The Worker deletes other rows carrying the
+ * same device id, so this browser replaces its own previous subscription.
+ */
+export function pushDeviceId(): string {
+  try {
+    const raw = localStorage.getItem(DEVICE_ID_KEY);
+    if (raw && /^[A-Za-z0-9_-]{8,80}$/.test(raw)) return raw;
+  } catch {
+    /* Fall through and mint a per-tab id that at least dedupes this session. */
+  }
+  let id = "";
+  try {
+    const bytes = new Uint8Array(12);
+    crypto.getRandomValues(bytes);
+    id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    localStorage.setItem(DEVICE_ID_KEY, id);
+  } catch {
+    id = `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+  }
+  return id;
+}
 
 let registrationPromise: Promise<ServiceWorkerRegistration> | null = null;
 
@@ -363,6 +390,7 @@ interface SyncPayload {
   watches?: PushWatch[];
   kinds: PushAlertKinds;
   uid?: string;
+  deviceId?: string;
   templates?: Partial<Record<string, string>>;
 }
 
@@ -399,6 +427,7 @@ export async function syncPushWatches(payload: Omit<SyncPayload, "subscription">
     watches: payload.watches,
     kinds: payload.kinds,
     uid: payload.uid,
+    deviceId: payload.deviceId ?? pushDeviceId(),
     templates: payload.templates,
   });
 }
@@ -426,6 +455,7 @@ export async function ensurePushSubscription(payload: {
     subscription: { endpoint: json.endpoint, keys: { p256dh, auth } },
     kinds: payload.kinds,
     uid: payload.uid,
+    deviceId: pushDeviceId(),
     templates: payload.templates,
   });
 }

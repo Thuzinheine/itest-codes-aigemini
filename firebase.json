@@ -1,0 +1,6 @@
+{
+  "firestore": {
+    "database": "ai-studio-footballoddsmatc-de60958c-3143-4b99-9d30-2ba8dd4978ba",
+    "rules": "firestore.rules"
+  }
+}

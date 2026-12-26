@@ -916,6 +916,7 @@ export default {
           p256dh: sub.keys.p256dh,
           auth: sub.keys.auth,
           uid: String(body?.uid ?? ""),
+          deviceId: typeof body?.deviceId === "string" ? body.deviceId : undefined,
           kinds: body?.kinds,
           // Absent means "keep the stored watch list"; an array replaces it.
           watches: Array.isArray(body?.watches) ? body.watches : undefined,
