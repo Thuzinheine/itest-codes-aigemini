@@ -9055,9 +9055,12 @@ export default function App() {
    * registry stay unlinked rather than guessed, and the Today card lists them
    * so a short spelling can be taught once and fix every later sheet.
    */
+  // The base registry stays first so its canonical spellings always win;
+  // 555mix's bilingual catalog is appended as a fallback for clubs the base
+  // registry has not learned yet (mainly lower English divisions).
   const activeLiveRegistry = useMemo(
-    () => (scanSubTab === "mix555" ? [...mix555Registry, ...leagueTeams] : leagueTeams),
-    [scanSubTab, mix555Registry, leagueTeams]
+    () => [...leagueTeams, ...mix555Registry],
+    [mix555Registry, leagueTeams]
   );
 
   const activeLiveDay =
@@ -9077,8 +9080,9 @@ export default function App() {
       registry: activeLiveRegistry,
       fixtures: activeLiveDay.matches,
       leagues: activeLiveDay.leagues,
+      companions: scanSubTab === "local" ? mix555Scanned : undefined,
     });
-  }, [activeLiveDay, liveSettledList, activeLiveRegistry]);
+  }, [activeLiveDay, liveSettledList, activeLiveRegistry, scanSubTab, mix555Scanned]);
 
   const hasLiveNow = useMemo(() => {
     for (const hit of liveHits.hits.values()) {

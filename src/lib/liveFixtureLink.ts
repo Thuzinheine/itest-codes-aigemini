@@ -24,6 +24,8 @@ export interface ScannedFixtureLike {
   awayTeam?: string;
   awayTeamEn?: string;
   startTime?: string;
+  /** Sheet clock, e.g. "9:30" or "9:30 PM". */
+  time?: string;
 }
 
 export interface LiveTeamLike {
@@ -172,6 +174,34 @@ function parseKickoffMs(raw: string | null | undefined): number {
   if (!trimmed) return NaN;
   const ms = Date.parse(trimmed);
   return Number.isFinite(ms) ? ms : NaN;
+}
+
+/**
+ * A row's kick-off as minutes since midnight in Myanmar time, where the sheet
+ * and the 555mix feed both print it. Local rows only carry a 12-hour clock
+ * without AM/PM ("9:30", "2:15"), so hours 6–11 are read as evening; rows with
+ * a full timestamp use the absolute time instead.
+ */
+function rowClockMinutes(row: ScannedFixtureLike): number | null {
+  const startMs = parseKickoffMs(row.startTime);
+  if (Number.isFinite(startMs)) {
+    const myanmar = new Date(startMs + 6.5 * 60 * 60_000);
+    return myanmar.getUTCHours() * 60 + myanmar.getUTCMinutes();
+  }
+  const match = /^(\d{1,2}):(\d{2})\s*(AM|PM)?/i.exec(String(row.time ?? "").trim());
+  if (!match) return null;
+  let hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute) || minute > 59 || hour > 23) return null;
+  const suffix = (match[3] || "").toUpperCase();
+  if (suffix === "AM") {
+    if (hour === 12) hour = 0;
+  } else if (suffix === "PM") {
+    if (hour !== 12) hour += 12;
+  } else if (hour >= 6 && hour < 12) {
+    hour += 12;
+  }
+  return hour * 60 + minute;
 }
 
 const TIME_ANCHOR_WINDOW_MS = 90 * 60_000;
@@ -628,6 +658,59 @@ interface FixtureMeta {
 
 const FIXTURE_INDEX_CACHE = new WeakMap<object, { leagues: unknown; index: unknown }>();
 
+const CLUB_TOKEN_ABBREVIATIONS: Record<string, string> = {
+  utd: "united",
+  wed: "wednesday",
+};
+
+function dedupeTokensMatch(a: string, b: string): boolean {
+  if (a === b) return true;
+  const left = CLUB_TOKEN_ABBREVIATIONS[a] ?? a;
+  const right = CLUB_TOKEN_ABBREVIATIONS[b] ?? b;
+  if (left === right) return true;
+  return left.length >= 3 && right.length >= 3 && (left.startsWith(right) || right.startsWith(left));
+}
+
+/**
+ * Whether two feed spellings name the same club.
+ *
+ * LiveScore and Flashscore fill the same day, and they abbreviate clubs
+ * differently ("Sheffield United" / "Sheffield Utd", "Sheffield Wednesday" /
+ * "Sheffield Wed"). Without this the same real fixture appears twice and the
+ * linker reports the row as ambiguous instead of showing the score.
+ */
+function sameClubForDedupe(a: string | undefined, b: string | undefined): boolean {
+  const left = String(a ?? "");
+  const right = String(b ?? "");
+  if (!left || !right) return false;
+  if (liveNameKey(left) === liveNameKey(right)) return true;
+  if (liveTeamMatchesKeys(left, [right])) return true;
+  if (nameSimilarity(left, right) >= 0.8) return true;
+  const lt = liveNameTokens(left);
+  const rt = liveNameTokens(right);
+  if (lt.length === 0 || rt.length === 0) return false;
+  if (lt.length === rt.length) {
+    const used = new Set<number>();
+    for (const token of lt) {
+      let found = false;
+      for (let i = 0; i < rt.length; i += 1) {
+        if (used.has(i)) continue;
+        if (!dedupeTokensMatch(token, rt[i])) continue;
+        used.add(i);
+        found = true;
+        break;
+      }
+      if (!found) return false;
+    }
+    return true;
+  }
+  // Shorter feed name against a fuller one: "West Brom" / "West Bromwich Albion".
+  const [shorter, longer] = lt.length < rt.length ? [lt, rt] : [rt, lt];
+  return shorter.every((token) => longer.some((candidate) => dedupeTokensMatch(token, candidate)));
+}
+
+const DEDUPE_KICKOFF_WINDOW_MS = 15 * 60_000;
+
 function pushTo<T>(map: Map<string, T[]>, key: string, value: T): void {
   if (!key) return;
   const bucket = map.get(key);
@@ -649,21 +732,55 @@ function buildFixtureIndex<T extends LiveFixtureLike>(
 
   // Keep every fixture tagged with its strict category (senior/U19/U21/U23/W/R)
   // so matching categories link cleanly while senior rows never cross-match.
-  const senior = shared;
+  // The two upstream feeds can both carry the same match with slightly different
+  // spellings, so the first copy (LiveScore) is kept and later duplicates are
+  // dropped before scoring.
+  const senior: T[] = [];
   const meta = new Map<T, FixtureMeta>();
   const byKey = new Map<string, T[]>();
   const byFirstToken = new Map<string, T[]>();
   const byToken = new Map<string, T[]>();
   const byLeagueKey = new Map<string, T[]>();
+  const accepted: Array<{ fixture: T; meta: FixtureMeta }> = [];
 
-  for (const fixture of senior) {
+  for (const fixture of shared) {
     const league = leagueById.get(fixture.leagueId);
     const leagueKey = liveLeagueSignature(league);
-    meta.set(fixture, {
+    const fixtureMeta: FixtureMeta = {
       leagueKey,
       ageGroup: fixtureCategory(fixture, league),
       kickoffMs: parseKickoffMs(fixture.kickoff),
+    };
+    const duplicate = accepted.some(({ fixture: other, meta: otherMeta }) => {
+      if (otherMeta.leagueKey !== leagueKey || otherMeta.ageGroup !== fixtureMeta.ageGroup) {
+        return false;
+      }
+      if (
+        Number.isFinite(fixtureMeta.kickoffMs) &&
+        Number.isFinite(otherMeta.kickoffMs) &&
+        Math.abs(fixtureMeta.kickoffMs - otherMeta.kickoffMs) > DEDUPE_KICKOFF_WINDOW_MS
+      ) {
+        return false;
+      }
+      // An exact repeat (same two spellings) is how tests and rare feeds
+      // represent two equally likely fixtures; keep it for the ambiguity check.
+      // Cross-feed duplicates spell at least one club differently.
+      const exactRepeat =
+        liveNameKey(fixture.home?.name) === liveNameKey(other.home?.name) &&
+        liveNameKey(fixture.away?.name) === liveNameKey(other.away?.name);
+      if (exactRepeat) return false;
+      const direct =
+        sameClubForDedupe(fixture.home?.name, other.home?.name) &&
+        sameClubForDedupe(fixture.away?.name, other.away?.name);
+      const swapped =
+        sameClubForDedupe(fixture.home?.name, other.away?.name) &&
+        sameClubForDedupe(fixture.away?.name, other.home?.name);
+      return direct || swapped;
     });
+    if (duplicate) continue;
+    accepted.push({ fixture, meta: fixtureMeta });
+    senior.push(fixture);
+    meta.set(fixture, fixtureMeta);
     pushTo(byLeagueKey, leagueKey, fixture);
 
     for (const side of [fixture.home?.name, fixture.away?.name]) {
@@ -767,6 +884,13 @@ export interface LinkOptions<T extends LiveFixtureLike> {
   fixtures: T[];
   /** Leagues of those fixtures, so a country can be checked. */
   leagues?: LiveLeagueLike[];
+  /**
+   * Optional bilingual rows (the 555mix tab) that already carry English club
+   * names. Used only to rescue `registry` rows whose own English fields are
+   * blank: a same-clock companion with clearly similar club names lends its
+   * English spelling for the match, leaving the displayed row untouched.
+   */
+  companions?: ScannedFixtureLike[];
 }
 
 export interface LinkResult<T extends LiveFixtureLike = LiveFixtureLike> {
@@ -828,11 +952,36 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
 
   const resolveSide = (burmese?: string, english?: string): TeamNameIndex | undefined => {
     const byPrimary = nameIndex.get(liveNameKey(burmese));
-    if (byPrimary) return byPrimary;
     const en = String(english ?? "").trim();
-    if (!en) return undefined;
-    const byEn = nameIndex.get(liveNameKey(en));
+    const byEn = en ? nameIndex.get(liveNameKey(en)) : undefined;
+    if (byPrimary && byEn && byPrimary !== byEn) {
+      // The sheet's Burmese cell and its English companion point at two
+      // different registry clubs (e.g. an OCR misread "Wrexham" written against
+      // a Burmese name the registry knows as West Ham). Keep both sets of
+      // spellings and let the fixture decide which club was meant, instead of
+      // throwing the row away because the Burmese lookup won first.
+      return {
+        burmese: byPrimary.burmese || en,
+        english: Array.from(new Set([...byPrimary.english, ...byEn.english])),
+        spellings: Array.from(new Set([...byPrimary.spellings, ...byEn.spellings])),
+        league: byPrimary.league === byEn.league ? byPrimary.league : "",
+        ambiguous: true,
+      };
+    }
+    if (byPrimary) {
+      if (!en || !liveNameKey(en)) return byPrimary;
+      const extraKey = liveNameKey(en);
+      if (byPrimary.english.some((name) => liveNameKey(name) === extraKey)) return byPrimary;
+      // The companion English name is not in the registry (or resolves to no
+      // entry) but the fixture may still print it verbatim. Keep both.
+      return {
+        ...byPrimary,
+        english: [...byPrimary.english, en],
+        ambiguous: true,
+      };
+    }
     if (byEn) return byEn;
+    if (!en) return undefined;
     // Synthetic entry from a bilingual feed (e.g. 555mix API `engName`).
     // Keep `league` empty so a minor wording mismatch between feeds never
     // vetoes an exact English club pairing.
@@ -1254,6 +1403,90 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
     const at = unresolved.indexOf(index);
     if (at >= 0) unresolved.splice(at, 1);
   });
+
+  /**
+   * Fifth pass: borrow English names from a bilingual same-clock companion.
+   *
+   * A Local row is sometimes read without its English club names ("3န်ဒ်ဒီး"
+   * stays blank while the 555mix tab already prints "Dundee FC" for the very
+   * same 9:30 fixture). When both sides of a same-clock 555mix row are clearly
+   * similar to the Local pair — or one side matches and the competition agrees
+   * — its English spelling is used for linking only. The Local row itself is
+   * never rewritten.
+   */
+  const companions = Array.isArray(options.companions) ? options.companions : [];
+  if (companions.length > 0) {
+    const companionMeta = companions
+      .map((row) => ({
+        row,
+        clock: rowClockMinutes(row),
+      }))
+      .filter((entry) => entry.clock !== null) as Array<{ row: ScannedFixtureLike; clock: number }>;
+
+    rows.forEach((row, index) => {
+      if (reasons.get(index) !== "registry") return;
+      const clock = rowClockMinutes(row);
+      if (clock === null) return;
+      const rowResolved = resolveRowLeagueBest(row);
+      let best: { row: ScannedFixtureLike; total: number; home: number; away: number; leagueAgrees: boolean } | null = null;
+      let runnerUp = 0;
+
+      for (const entry of companionMeta) {
+        if (entry.clock !== clock) continue;
+        const companion = entry.row;
+        const homeSim = Math.max(
+          myanmarSimilarity(String(row.homeTeam ?? ""), String(companion.homeTeam ?? "")),
+          row.homeTeamEn && companion.homeTeamEn
+            ? nameSimilarity(row.homeTeamEn, companion.homeTeamEn)
+            : 0
+        );
+        const awaySim = Math.max(
+          myanmarSimilarity(String(row.awayTeam ?? ""), String(companion.awayTeam ?? "")),
+          row.awayTeamEn && companion.awayTeamEn
+            ? nameSimilarity(row.awayTeamEn, companion.awayTeamEn)
+            : 0
+        );
+        const companionResolved = resolveRowLeagueBest(companion);
+        const leagueAgrees =
+          rowResolved.confident &&
+          companionResolved.confident &&
+          !!rowResolved.signature &&
+          leaguesLikelySame(rowResolved.signature, companionResolved.signature);
+        const total = homeSim + awaySim;
+        const bothSimilar =
+          total >= 0.85 && Math.min(homeSim, awaySim) >= 0.35;
+        const leagueBacked =
+          leagueAgrees && total >= 0.85 && Math.max(homeSim, awaySim) >= 0.6 && Math.min(homeSim, awaySim) >= 0.15;
+        if (!bothSimilar && !leagueBacked) continue;
+        if (!best || total > best.total) {
+          runnerUp = best ? best.total : 0;
+          best = { row: companion, total, home: homeSim, away: awaySim, leagueAgrees };
+        } else if (total > runnerUp) {
+          runnerUp = total;
+        }
+      }
+      if (!best || best.total - runnerUp < 0.15) return;
+      const companion = best.row;
+      const enriched: ScannedFixtureLike = {
+        ...row,
+        homeTeamEn: row.homeTeamEn || companion.homeTeamEn || companion.homeTeam,
+        awayTeamEn: row.awayTeamEn || companion.awayTeamEn || companion.awayTeam,
+        startTime: row.startTime || companion.startTime,
+      };
+      const retry = linkScannedFixtures<T>({
+        rows: [enriched],
+        registry,
+        fixtures,
+        leagues: options.leagues,
+      });
+      const hit = retry.hits.get(0);
+      if (!hit) return;
+      hits.set(index, hit);
+      reasons.delete(index);
+      const at = unresolved.indexOf(index);
+      if (at >= 0) unresolved.splice(at, 1);
+    });
+  }
 
   // Classify why remaining `no-fixture` rows didn't appear in the fetched days.
   const reasonMeta = new Map<number, "upcoming" | "non-senior" | "missing">();

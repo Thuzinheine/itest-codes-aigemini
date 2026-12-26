@@ -258,14 +258,24 @@ function editDistance(a: string, b: string): number {
  * The consonant skeleton is only trusted when it has three letters, so tiny
  * names like "Ali" / "Aali" cannot collapse into each other.
  */
+const CLUB_WORD_ALIASES: Record<string, string> = {
+  utd: "united",
+  wed: "wednesday",
+};
+
 function clubWordsMatch(a: string, b: string): boolean {
   if (a === b) return true;
-  if (a.length < 3 || b.length < 3) return false;
-  const skeletonA = a.replace(/[aeiouy]/g, "");
-  const skeletonB = b.replace(/[aeiouy]/g, "");
+  const left = CLUB_WORD_ALIASES[a] ?? a;
+  const right = CLUB_WORD_ALIASES[b] ?? b;
+  if (left === right) return true;
+  if (left.length < 3 || right.length < 3) return false;
+  // Feed abbreviations: "Burton" / "Burton Albion", "Sheffield Wed" / "Wednesday".
+  if (left.startsWith(right) || right.startsWith(left)) return true;
+  const skeletonA = left.replace(/[aeiouy]/g, "");
+  const skeletonB = right.replace(/[aeiouy]/g, "");
   if (skeletonA.length >= 3 && skeletonA === skeletonB) return true;
-  const longest = Math.max(a.length, b.length);
-  if (Math.min(a.length, b.length) >= 4 && 1 - editDistance(a, b) / longest >= 0.78) {
+  const longest = Math.max(left.length, right.length);
+  if (Math.min(left.length, right.length) >= 4 && 1 - editDistance(left, right) / longest >= 0.78) {
     return true;
   }
   return false;

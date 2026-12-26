@@ -304,4 +304,79 @@ describe("mergeLiveScorePayloads", () => {
     assert.equal(added?.leagueId, "uae");
     assert.equal(merged.matches.some((match) => match.id === "fs-dup"), false);
   });
+
+  it("drops a fallback duplicate that abbreviates a club (Utd / United, Wed / Wednesday)", () => {
+    const team = (name: string) => ({
+      name,
+      short: name.slice(0, 3).toUpperCase(),
+      color: null,
+      logo: null,
+      score: null,
+    });
+    const primary: LiveScoresPayload = {
+      ok: true,
+      date: "2026-12-26",
+      updatedAt: 1000,
+      leagues: [
+        { id: "eng", name: "Championship", country: "England", order: 0, badgeUrl: null },
+      ],
+      matches: [
+        {
+          id: "ls-1",
+          leagueId: "eng",
+          status: "live",
+          statusLabel: "12'",
+          minute: 12,
+          kickoff: "2026-12-26T12:30:00.000Z",
+          home: team("Sheffield United"),
+          away: team("Middlesbrough"),
+        },
+        {
+          id: "ls-2",
+          leagueId: "eng",
+          status: "scheduled",
+          statusLabel: "NS",
+          minute: null,
+          kickoff: "2026-12-26T15:00:00.000Z",
+          home: team("Burton Albion"),
+          away: team("Sheffield Wednesday"),
+        },
+      ],
+    };
+    const fallback: LiveScoresPayload = {
+      ok: true,
+      date: "2026-12-26",
+      updatedAt: 2000,
+      leagues: [
+        { id: "fs-eng", name: "Championship", country: "England", order: 0, badgeUrl: null },
+      ],
+      matches: [
+        {
+          id: "fs-1",
+          leagueId: "fs-eng",
+          status: "live",
+          statusLabel: "12'",
+          minute: 12,
+          kickoff: "2026-12-26T12:30:00.000Z",
+          home: team("Sheffield Utd"),
+          away: team("Middlesbrough"),
+        },
+        {
+          id: "fs-2",
+          leagueId: "fs-eng",
+          status: "scheduled",
+          statusLabel: "NS",
+          minute: null,
+          kickoff: "2026-12-26T15:00:00.000Z",
+          home: team("Burton"),
+          away: team("Sheffield Wed"),
+        },
+      ],
+    };
+    const merged = mergeLiveScorePayloads(primary, fallback);
+    assert.deepEqual(
+      merged.matches.map((match) => match.id),
+      ["ls-1", "ls-2"]
+    );
+  });
 });

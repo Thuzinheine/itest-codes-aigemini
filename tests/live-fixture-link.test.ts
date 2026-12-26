@@ -448,6 +448,103 @@ describe("linkScannedFixtures", () => {
     // A club cannot play itself, so the dash must blame the sheet, not the feed.
     assert.equal(reasons.get(0), "duplicate");
   });
+
+  it("does not treat LiveScore and Flashscore spellings of one fixture as ambiguous", () => {
+    const { hits, reasons } = linkScannedFixtures({
+      rows: [{ league: "အင်္ဂလန် ပရီးမီးယားလိဂ်", homeTeam: "ဘရိုက်တန်", awayTeam: "အစ်ပွစ်ချ်" }],
+      registry,
+      fixtures: [
+        fixture({
+          id: "ls",
+          home: { name: "Brighton & Hove Albion", score: 1 },
+          away: { name: "Ipswich Town", score: 0 },
+        }),
+        fixture({
+          id: "fs",
+          home: { name: "Brighton", score: 1 },
+          away: { name: "Ipswich", score: 0 },
+        }),
+      ],
+      leagues,
+    });
+    assert.equal(reasons.get(0), undefined);
+    assert.equal(hits.get(0)?.fixture.id, "ls");
+  });
+
+  it("keeps both spellings when the Burmese cell and English companion point at different clubs", () => {
+    const { hits } = linkScannedFixtures({
+      rows: [
+        {
+          league: "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+          homeTeam: "ဘရိုက်တန်",
+          awayTeam: "အာဆင်နယ်",
+          awayTeamEn: "Ipswich Town",
+        },
+      ],
+      registry,
+      fixtures: [fixture()],
+      leagues,
+    });
+    assert.equal(hits.get(0)?.fixture.away.name, "Ipswich Town");
+  });
+
+  it("borrows English names from a same-clock bilingual companion for a blank Local row", () => {
+    const { hits, reasons } = linkScannedFixtures({
+      rows: [
+        {
+          league: "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+          homeTeam: "ဘရိုက်တန်",
+          awayTeam: "အစ်ပွစ်ချ်",
+          time: "7:00",
+        },
+      ],
+      registry: [],
+      fixtures: [fixture({ kickoff: "2026-12-26T12:30:00.000Z" })],
+      leagues,
+      companions: [
+        {
+          league: "England Premier League",
+          homeTeam: "ဘရိုက်တန်",
+          homeTeamEn: "Brighton & Hove Albion",
+          awayTeam: "အစ်ပွစ်ချ်",
+          awayTeamEn: "Ipswich Town",
+          startTime: "2026-12-26T12:30:00.000Z",
+          time: "7:00 PM",
+        },
+      ],
+    });
+    assert.equal(reasons.get(0), undefined);
+    assert.equal(hits.get(0)?.fixture.home.name, "Brighton & Hove Albion");
+  });
+
+  it("does not borrow from a companion at another kick-off clock", () => {
+    const { hits, reasons } = linkScannedFixtures({
+      rows: [
+        {
+          league: "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+          homeTeam: "ဘရိုက်တန်",
+          awayTeam: "အစ်ပွစ်ချ်",
+          time: "9:30",
+        },
+      ],
+      registry: [],
+      fixtures: [fixture({ kickoff: "2026-12-26T12:30:00.000Z" })],
+      leagues,
+      companions: [
+        {
+          league: "England Premier League",
+          homeTeam: "ဘရိုက်တန်",
+          homeTeamEn: "Brighton & Hove Albion",
+          awayTeam: "အစ်ပွစ်ချ်",
+          awayTeamEn: "Ipswich Town",
+          startTime: "2026-12-26T12:30:00.000Z",
+          time: "7:00 PM",
+        },
+      ],
+    });
+    assert.equal(hits.size, 0);
+    assert.equal(reasons.get(0), "registry");
+  });
 });
 
 describe("linkScannedFixtures — both clubs misread", () => {

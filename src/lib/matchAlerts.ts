@@ -97,7 +97,8 @@ export function buildTrackedFixturesMap(params: {
   const addMatches = (
     rows: ScannedFixtureLike[],
     registry: ScannedLeagueLike[],
-    source: "local" | "mix555"
+    source: "local" | "mix555",
+    companions?: ScannedFixtureLike[]
   ) => {
     if (!Array.isArray(rows) || rows.length === 0) return;
     const result = linkScannedFixtures({
@@ -105,6 +106,7 @@ export function buildTrackedFixturesMap(params: {
       registry,
       fixtures,
       leagues,
+      companions,
     });
     for (const [rowIndex, hit] of result.hits.entries()) {
       const fixture = hit?.fixture;
@@ -132,7 +134,7 @@ export function buildTrackedFixturesMap(params: {
     }
   };
 
-  addMatches(localRows, localRegistry, "local");
+  addMatches(localRows, [...localRegistry, ...mix555Registry], "local", mix555Rows);
   addMatches(mix555Rows, [...mix555Registry, ...localRegistry], "mix555");
   return tracked;
 }

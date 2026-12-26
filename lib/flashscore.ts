@@ -250,15 +250,27 @@ function teamTokens(value: string | undefined): string[] {
  * against "Manchester City": the extra token has to be a real part of the
  * longer name, not a replacement for one.
  */
+const FEED_TOKEN_ALIASES: Record<string, string> = {
+  utd: "united",
+  wed: "wednesday",
+};
+
+/** Feed abbreviations/prefixes of one club word ("utd" / "united", "wed" / "wednesday"). */
+function feedTokenMatches(a: string, b: string): boolean {
+  if (a === b) return true;
+  const left = FEED_TOKEN_ALIASES[a] ?? a;
+  const right = FEED_TOKEN_ALIASES[b] ?? b;
+  if (left === right) return true;
+  return left.length >= 3 && right.length >= 3 && (left.startsWith(right) || right.startsWith(left));
+}
+
 function teamNamesOverlap(a: string | undefined, b: string | undefined): boolean {
   const left = teamTokens(a);
   const right = teamTokens(b);
   if (left.length === 0 || right.length === 0) return false;
-  const leftSet = new Set(left);
-  const rightSet = new Set(right);
-  const [shorter, longerSet] =
-    leftSet.size <= rightSet.size ? [leftSet, rightSet] : [rightSet, leftSet];
-  return Array.from(shorter).every((token) => longerSet.has(token));
+  const [shorter, longer] =
+    left.length <= right.length ? [left, right] : [right, left];
+  return shorter.every((token) => longer.some((candidate) => feedTokenMatches(token, candidate)));
 }
 
 const OVERLAP_KICKOFF_WINDOW_MS = 30 * 60_000;
