@@ -171,6 +171,20 @@ import {
   type NoticeAppState,
 } from "./lib/noticeSyncStore";
 import {
+  limitPayload,
+  PREF_KEYS,
+  SCAN_KEYS,
+  HISTORY_KEYS,
+  SETTINGS_KEY as APP_SETTINGS_SYNC_KEY,
+  readAppData,
+  restoreLocalKeys,
+  snapshotLocalKeys,
+  subscribeAppData,
+  writeAppData,
+  type AppDataSlot,
+  type AppDataSnapshot,
+} from "./lib/appDataSync";
+import {
   createBroadcastNotice,
   deleteBroadcastNotice,
   isBroadcastAdminEmail,
@@ -6368,6 +6382,386 @@ export default function App() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firebaseUid]);
+
+  /**
+   * Cross-device mirror for scan results, settings, prefs and rolling history.
+   *
+   * On sign-in each slot is read once; a slot the cloud already has replaces
+   * what this device held (cloud wins), and a slot the cloud has never seen is
+   * created from this device. After that, local edits are pushed after a short
+   * debounce and saves from another device are applied live, so phone and
+   * desktop stay on the same sheet without a reload.
+   */
+  const appDataExistsRef = useRef<Record<AppDataSlot, boolean>>({
+    scan: false,
+    settings: false,
+    prefs: false,
+    history: false,
+  });
+  const appDataLastPushedRef = useRef<Record<AppDataSlot, string>>({
+    scan: "",
+    settings: "",
+    prefs: "",
+    history: "",
+  });
+  const appDataLastWriteMsRef = useRef<Record<AppDataSlot, number>>({
+    scan: 0,
+    settings: 0,
+    prefs: 0,
+    history: 0,
+  });
+  const appDataTimersRef = useRef<Partial<Record<AppDataSlot, number>>>({});
+  const appDataHydratedRef = useRef(false);
+
+  const appDataKeysForSlot = (slot: AppDataSlot): readonly string[] => {
+    if (slot === "scan") return SCAN_KEYS;
+    if (slot === "prefs") return PREF_KEYS;
+    if (slot === "history") return HISTORY_KEYS;
+    return [APP_SETTINGS_SYNC_KEY];
+  };
+
+  /** Keep only the keys a slot owns, in a fixed order, so equal content compares equal. */
+  const normalizeAppDataSnapshot = (
+    slot: AppDataSlot,
+    snapshot: AppDataSnapshot
+  ): AppDataSnapshot => {
+    const out: AppDataSnapshot = {};
+    for (const key of appDataKeysForSlot(slot)) {
+      if (key in snapshot && snapshot[key] !== undefined) out[key] = snapshot[key];
+    }
+    return out;
+  };
+
+  /** Read the current local state of a slot; settings are rebuilt from React state. */
+  const snapshotAppDataSlot = (slot: AppDataSlot): AppDataSnapshot => {
+    if (slot !== "settings") return snapshotLocalKeys(appDataKeysForSlot(slot));
+    const allowed = new Set([
+      "apiProvider",
+      "language",
+      "theme",
+      "fontScale",
+      "scanMode",
+      "rememberApiKey",
+    ]);
+    let parsed: Record<string, unknown> = {};
+    try {
+      const raw = localStorage.getItem(APP_SETTINGS_SYNC_KEY);
+      if (raw) {
+        const value = JSON.parse(raw);
+        if (value && typeof value === "object" && !Array.isArray(value)) {
+          parsed = value as Record<string, unknown>;
+        }
+      }
+    } catch {}
+    const picked: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (allowed.has(key)) picked[key] = value;
+    }
+    return picked && Object.keys(picked).length > 0
+      ? { [APP_SETTINGS_SYNC_KEY]: JSON.stringify(picked) }
+      : {};
+  };
+
+  /** Write one slot's current local state to Firestore. */
+  const pushAppDataSlot = async (slot: AppDataSlot, onlyIfChanged = true) => {
+    const uid = firebaseUidRef.current;
+    if (!uid) return;
+    const raw = snapshotAppDataSlot(slot);
+    const snapshot = normalizeAppDataSnapshot(slot, raw);
+    const serialized = JSON.stringify(snapshot);
+    if (onlyIfChanged && serialized === appDataLastPushedRef.current[slot]) return;
+    const limited = limitPayload(snapshot);
+    const exists = appDataExistsRef.current[slot];
+    appDataLastPushedRef.current[slot] = JSON.stringify(limited);
+    appDataLastWriteMsRef.current[slot] = Date.now();
+    await writeAppData(uid, slot, limited, !exists);
+    appDataExistsRef.current[slot] = true;
+  };
+
+  /** Put a cloud slot into localStorage and the matching React state. */
+  const applyAppDataSlot = (slot: AppDataSlot, snapshot: AppDataSnapshot) => {
+    const normalized = normalizeAppDataSnapshot(slot, snapshot);
+    restoreLocalKeys(normalized);
+    const readJson = (key: string): any => {
+      const value = normalized[key];
+      if (typeof value !== "string") return null;
+      try {
+        return JSON.parse(value);
+      } catch {
+        return null;
+      }
+    };
+
+    if (slot === "settings") {
+      const parsed = readJson(APP_SETTINGS_SYNC_KEY);
+      if (parsed && typeof parsed === "object") {
+        if (parsed.apiProvider === "gemini" || parsed.apiProvider === "openrouter") {
+          setApiProvider(parsed.apiProvider);
+          setDraftApiProvider(parsed.apiProvider);
+        }
+        if (parsed.language === "mm" || parsed.language === "en") {
+          setLanguage(parsed.language);
+          setDraftLanguage(parsed.language);
+        }
+        if (
+          parsed.theme === "light" ||
+          parsed.theme === "dark" ||
+          parsed.theme === "system"
+        ) {
+          setTheme(parsed.theme);
+          setDraftTheme(parsed.theme);
+        }
+        if (typeof parsed.fontScale === "number" && Number.isFinite(parsed.fontScale)) {
+          const nextScale = clampFontScale(parsed.fontScale);
+          setFontScale(nextScale);
+          setDraftFontScale(nextScale);
+        }
+        if (
+          parsed.scanMode === "fast" ||
+          parsed.scanMode === "balanced" ||
+          parsed.scanMode === "accurate"
+        ) {
+          setScanMode(parsed.scanMode);
+          setDraftScanMode(parsed.scanMode);
+        }
+        if (typeof parsed.rememberApiKey === "boolean") {
+          setRememberApiKey(parsed.rememberApiKey);
+          setDraftRememberApiKey(parsed.rememberApiKey);
+        }
+      }
+      return;
+    }
+
+    if (slot === "prefs") {
+      const savedOrder = localStorage.getItem(MIX555_ORDER_KEY);
+      if (isMix555Order(savedOrder)) {
+        setMix555Order(savedOrder);
+        mix555OrderRef.current = savedOrder;
+      }
+      const aliases = readJson(MIX555_ALIASES_KEY);
+      if (aliases) {
+        const migrated = migrateMix555CustomAliases(aliases);
+        mix555AliasesRef.current = migrated;
+        setMix555CustomAliases(migrated);
+      } else if (normalized[MIX555_ALIASES_KEY] === null) {
+        mix555AliasesRef.current = {};
+        setMix555CustomAliases({});
+      }
+      const aliasesUpdatedAt = Number(normalized[MIX555_ALIASES_UPDATED_KEY]);
+      if (Number.isFinite(aliasesUpdatedAt) && aliasesUpdatedAt > 0) {
+        mix555AliasesUpdatedRef.current = aliasesUpdatedAt;
+        setMix555LocalAliasesUpdatedAt(aliasesUpdatedAt);
+      }
+      const firstSeen = readJson(MIX555_FIRST_SEEN_KEY);
+      if (firstSeen && typeof firstSeen === "object" && !Array.isArray(firstSeen)) {
+        setMix555LocalFirstSeen(firstSeen as Record<string, number>);
+      } else if (normalized[MIX555_FIRST_SEEN_KEY] === null) {
+        setMix555LocalFirstSeen({});
+      }
+      const dismissed = readJson("odds_dismissed_missing_teams");
+      if (Array.isArray(dismissed)) {
+        setDismissedMissingKeys(dismissed.filter((k): k is string => typeof k === "string"));
+      } else if (normalized["odds_dismissed_missing_teams"] === null) {
+        setDismissedMissingKeys([]);
+      }
+      const leagueAliases = readJson("odds_league_aliases");
+      if (leagueAliases && typeof leagueAliases === "object" && !Array.isArray(leagueAliases)) {
+        const out: Record<string, string> = {};
+        for (const [k, v] of Object.entries(leagueAliases)) {
+          if (typeof v === "string" && k.trim() && v.trim()) out[k] = v;
+        }
+        setLeagueAliasesMap(out);
+      } else if (normalized["odds_league_aliases"] === null) {
+        setLeagueAliasesMap({});
+      }
+      const viewMode = normalized[TEAM_VIEW_KEY];
+      if (viewMode === "list" || viewMode === "grid") setTeamViewMode(viewMode);
+      else if (viewMode === null) setTeamViewMode("list");
+      const collapsed = normalized[SIDEBAR_COLLAPSED_KEY];
+      if (collapsed === "1" || collapsed === "0") setSidebarCollapsed(collapsed === "1");
+      else if (collapsed === null) setSidebarCollapsed(false);
+      return;
+    }
+
+    if (slot === "scan") {
+      const isEmpty = (key: string) => normalized[key] === null;
+      const localRows = readJson("odds_local_scanned");
+      if (Array.isArray(localRows)) setLocalScanned(normalizeRows(localRows));
+      else if (isEmpty("odds_local_scanned")) setLocalScanned([]);
+      const localBaselineRows = readJson("odds_local_baseline");
+      if (Array.isArray(localBaselineRows)) setLocalBaseline(normalizeRows(localBaselineRows));
+      else if (isEmpty("odds_local_baseline")) setLocalBaseline(null);
+      const onlineRows = readJson("odds_online_scanned");
+      if (Array.isArray(onlineRows)) setOnlineScanned(normalizeRows(onlineRows));
+      else if (isEmpty("odds_online_scanned")) setOnlineScanned([]);
+      const onlineBaselineRows = readJson("odds_online_baseline");
+      if (Array.isArray(onlineBaselineRows)) setOnlineBaseline(normalizeRows(onlineBaselineRows));
+      else if (isEmpty("odds_online_baseline")) setOnlineBaseline(null);
+      const mix555Rows = readJson("odds_mix555_scanned");
+      if (Array.isArray(mix555Rows)) {
+        const savedOrder = localStorage.getItem(MIX555_ORDER_KEY);
+        const order = isMix555Order(savedOrder) ? savedOrder : mix555OrderRef.current;
+        setMix555Scanned(orderMix555Rows(normalizeRows(mix555Rows), order));
+      } else if (isEmpty("odds_mix555_scanned")) setMix555Scanned([]);
+      const mix555BaselineRows = readJson("odds_mix555_baseline");
+      if (Array.isArray(mix555BaselineRows)) {
+        setMix555Baseline(normalizeRows(mix555BaselineRows));
+      } else if (isEmpty("odds_mix555_baseline")) setMix555Baseline(null);
+      const savedHistory = readJson("odds_saved_history_tables_v3");
+      if (Array.isArray(savedHistory)) setHistory(savedHistory);
+      else if (isEmpty("odds_saved_history_tables_v3")) setHistory([]);
+      return;
+    }
+
+    if (slot === "history") {
+      const mix555HistoryValue = readJson("odds_mix555_history");
+      if (mix555HistoryValue && typeof mix555HistoryValue === "object") {
+        setMix555History(mix555HistoryValue as Mix555History);
+      } else if (normalized["odds_mix555_history"] === null) {
+        setMix555History({});
+      }
+      const compareResult = readJson("odds_compare_result");
+      if (compareResult && Array.isArray(compareResult.matches)) {
+        setResult(compareResult as ComparisonResult);
+      } else if (normalized["odds_compare_result"] === null) {
+        setResult(null);
+      }
+    }
+  };
+
+  useEffect(() => {
+    appDataHydratedRef.current = false;
+    const timers = appDataTimersRef.current;
+    for (const slot of Object.keys(timers) as AppDataSlot[]) {
+      if (timers[slot]) window.clearTimeout(timers[slot]);
+      delete timers[slot];
+    }
+    appDataLastPushedRef.current = { scan: "", settings: "", prefs: "", history: "" };
+    appDataLastWriteMsRef.current = { scan: 0, settings: 0, prefs: 0, history: 0 };
+    appDataExistsRef.current = {
+      scan: false,
+      settings: false,
+      prefs: false,
+      history: false,
+    };
+    if (!firebaseUid) return;
+
+    const uid = firebaseUid;
+    const slots: AppDataSlot[] = ["prefs", "settings", "scan", "history"];
+    const unsubscribers: Array<() => void> = [];
+    let cancelled = false;
+
+    const load = async () => {
+      const remoteSlots: Array<{
+        slot: AppDataSlot;
+        remote: Awaited<ReturnType<typeof readAppData>>;
+      }> = [];
+      for (const slot of slots) {
+        const remote = await readAppData(uid, slot);
+        remoteSlots.push({ slot, remote });
+      }
+      if (cancelled) return;
+
+      for (const { slot, remote } of remoteSlots) {
+        if (remote) {
+          const normalized = normalizeAppDataSnapshot(slot, remote.payload);
+          appDataExistsRef.current[slot] = true;
+          appDataLastPushedRef.current[slot] = JSON.stringify(normalized);
+          appDataLastWriteMsRef.current[slot] = remote.savedAtMs || 0;
+          applyAppDataSlot(slot, normalized);
+        } else {
+          appDataExistsRef.current[slot] = false;
+          const snapshot = normalizeAppDataSnapshot(slot, snapshotAppDataSlot(slot));
+          if (Object.keys(snapshot).length > 0) {
+            appDataLastPushedRef.current[slot] = JSON.stringify(snapshot);
+            appDataLastWriteMsRef.current[slot] = Date.now();
+            void writeAppData(uid, slot, limitPayload(snapshot), true).then(() => {
+              appDataExistsRef.current[slot] = true;
+            });
+          } else {
+            appDataLastPushedRef.current[slot] = JSON.stringify(snapshot);
+          }
+        }
+      }
+      if (cancelled) return;
+      appDataHydratedRef.current = true;
+
+      for (const slot of slots) {
+        unsubscribers.push(
+          subscribeAppData(uid, slot, (remote) => {
+            if (remote.savedAtMs > 0 && remote.savedAtMs <= appDataLastWriteMsRef.current[slot]) {
+              return;
+            }
+            const normalized = normalizeAppDataSnapshot(
+              slot,
+              limitPayload(normalizeAppDataSnapshot(slot, remote.payload))
+            );
+            const serialized = JSON.stringify(normalized);
+            if (serialized === appDataLastPushedRef.current[slot]) return;
+            appDataExistsRef.current[slot] = true;
+            appDataLastPushedRef.current[slot] = serialized;
+            appDataLastWriteMsRef.current[slot] = remote.savedAtMs;
+            applyAppDataSlot(slot, normalized);
+          })
+        );
+      }
+    };
+    void load();
+
+    return () => {
+      cancelled = true;
+      for (const unsubscribe of unsubscribers) unsubscribe();
+      const activeTimers = appDataTimersRef.current;
+      for (const slot of Object.keys(activeTimers) as AppDataSlot[]) {
+        if (activeTimers[slot]) window.clearTimeout(activeTimers[slot]);
+        delete activeTimers[slot];
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firebaseUid]);
+
+  /** Debounced push of every slot whose local content changed after hydration. */
+  useEffect(() => {
+    if (!firebaseUid || !appDataHydratedRef.current) return;
+    const slots: AppDataSlot[] = ["scan", "settings", "prefs", "history"];
+    for (const slot of slots) {
+      const snapshot = normalizeAppDataSnapshot(slot, snapshotAppDataSlot(slot));
+      const serialized = JSON.stringify(snapshot);
+      if (serialized === appDataLastPushedRef.current[slot]) continue;
+      const existingTimer = appDataTimersRef.current[slot];
+      if (existingTimer) window.clearTimeout(existingTimer);
+      appDataTimersRef.current[slot] = window.setTimeout(() => {
+        delete appDataTimersRef.current[slot];
+        void pushAppDataSlot(slot);
+      }, 1500);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    firebaseUid,
+    localScanned,
+    localBaseline,
+    onlineScanned,
+    onlineBaseline,
+    mix555Scanned,
+    mix555Baseline,
+    history,
+    mix555History,
+    result,
+    mix555Order,
+    mix555CustomAliases,
+    mix555LocalAliasesUpdatedAt,
+    mix555LocalFirstSeen,
+    dismissedMissingKeys,
+    leagueAliasesMap,
+    teamViewMode,
+    sidebarCollapsed,
+    language,
+    theme,
+    fontScale,
+    scanMode,
+    apiProvider,
+    rememberApiKey,
+  ]);
 
   /**
    * Real-time custom broadcast notices from Admin to Web and Users App.

@@ -343,6 +343,46 @@ service cloud.firestore {
       allow delete: if isOwner(userId) && isValidId(stateId) && stateId == 'notices';
     }
 
+    // Cross-device mirror for scan results and preferences. The payload is an
+    // opaque JSON string so adding a setting never needs a rules change; the
+    // owner check below is what keeps one account's sheets out of another's.
+    function isValidAppData(data, userId) {
+      return data.keys().hasAll(['ownerId', 'version', 'payload', 'savedAtMs', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'version', 'payload', 'savedAtMs', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.version is int
+        && data.version >= 1
+        && data.version <= 64
+        && data.payload is string
+        && data.payload.size() <= 900000
+        && data.savedAtMs is int
+        && data.savedAtMs >= 0
+        && data.savedAtMs <= 9999999999999
+        && data.updatedAt is timestamp
+        && (!data.keys().hasAny(['createdAt']) || data.createdAt is timestamp);
+    }
+
+    match /users/{userId}/app_data/{slotId} {
+      allow get: if isOwner(userId) && isValidId(slotId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(slotId)
+        && slotId in ['scan', 'settings', 'prefs', 'history']
+        && isValidAppData(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(slotId)
+        && slotId in ['scan', 'settings', 'prefs', 'history']
+        && isValidAppData(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isOwner(userId) && isValidId(slotId);
+    }
+
     match /broadcast_notices/{noticeId} {
       allow get: if isValidId(noticeId) && (
         isAdmin() || (isSignedInVerified() && existing().active == true)
