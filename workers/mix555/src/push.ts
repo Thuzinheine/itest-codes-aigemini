@@ -999,3 +999,84 @@ export async function evaluateAndSend(
 
   return { sent, pruned, watched: watches.length };
 }
+
+export interface BroadcastPushResult {
+  sent: number;
+  failed: number;
+  pruned: number;
+  total: number;
+}
+
+/**
+ * Fans out an admin custom broadcast notice to all enabled subscribed devices.
+ * Runs in small parallel batches to stay inside Worker time limits and prunes
+ * 404/410 dead endpoints automatically.
+ */
+export async function sendBroadcastPush(
+  env: PushEnv,
+  message: PushMessageBody
+): Promise<BroadcastPushResult> {
+  await ensureBaseSchema(env);
+  const subsRes = await env.DB.prepare(
+    `SELECT id, endpoint, p256dh, auth, uid, enabled, kickoff, score, finished, odds
+     FROM push_subscriptions
+     WHERE enabled = 1
+     ORDER BY updated_at DESC
+     LIMIT 200`
+  ).all<PushSubscriptionRow>();
+
+  const subs = subsRes.results ?? [];
+  if (subs.length === 0) {
+    return { sent: 0, failed: 0, pruned: 0, total: 0 };
+  }
+
+  let sent = 0;
+  let failed = 0;
+  const gone: string[] = [];
+  const BATCH_SIZE = 10;
+
+  for (let i = 0; i < subs.length; i += BATCH_SIZE) {
+    const chunk = subs.slice(i, i + BATCH_SIZE);
+    const results = await Promise.all(
+      chunk.map(async (sub) => ({
+        id: sub.id,
+        res: await sendPush(
+          env,
+          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+          message
+        ),
+      }))
+    );
+    for (const item of results) {
+      if (item.res.ok) {
+        sent += 1;
+      } else {
+        failed += 1;
+        console.warn(
+          "broadcast push failed",
+          item.id.slice(0, 8),
+          item.res.provider,
+          item.res.status,
+          item.res.detail || ""
+        );
+      }
+      if (item.res.gone) gone.push(item.id);
+    }
+  }
+
+  let pruned = 0;
+  if (gone.length > 0) {
+    const stmts: unknown[] = [];
+    for (const id of gone) {
+      stmts.push(env.DB.prepare("DELETE FROM push_watches WHERE subscription_id = ?").bind(id));
+      stmts.push(env.DB.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(id));
+    }
+    for (let i = 0; i < stmts.length; i += 80) {
+      await env.DB.batch(stmts.slice(i, i + 80));
+    }
+    pruned = gone.length;
+  }
+
+  return { sent, failed, pruned, total: subs.length };
+}
+

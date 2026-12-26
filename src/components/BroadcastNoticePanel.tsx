@@ -32,7 +32,7 @@ export interface BroadcastNoticePanelProps {
   loading: boolean;
   isAdmin: boolean;
   signedInEmail?: string | null;
-  onCreate: (input: CreateBroadcastInput) => Promise<void>;
+  onCreate: (input: CreateBroadcastInput, opts?: { sendPush: boolean }) => Promise<string | void>;
   onTogglePin: (notice: BroadcastNotice) => Promise<void>;
   onToggleActive: (notice: BroadcastNotice) => Promise<void>;
   onDelete: (noticeId: string) => Promise<void>;
@@ -112,6 +112,7 @@ export function BroadcastNoticePanel({
   const [audience, setAudience] = useState<BroadcastAudience>("all");
   const [linkUrl, setLinkUrl] = useState("");
   const [pinned, setPinned] = useState(false);
+  const [sendWebPush, setSendWebPush] = useState(true);
 
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
@@ -200,23 +201,28 @@ export function BroadcastNoticePanel({
 
     setSubmitting(true);
     try {
-      await onCreate({
-        title: cleanTitle,
-        body: cleanBody,
-        tone,
-        audience,
-        linkUrl: urlCheck.url,
-        pinned,
-      });
+      const pushSummary = await onCreate(
+        {
+          title: cleanTitle,
+          body: cleanBody,
+          tone,
+          audience,
+          linkUrl: urlCheck.url,
+          pinned,
+        },
+        { sendPush: sendWebPush }
+      );
       setTitle("");
       setBody("");
       setLinkUrl("");
       setPinned(false);
       setFeedback({
         kind: "ok",
-        text: mm
-          ? "Users App နဲ့ Web အားလုံးဆီ ပို့ပြီးပါပြီ။"
-          : "Sent live to Users App and Web.",
+        text: pushSummary
+          ? pushSummary
+          : mm
+          ? "Notice ခေါင်းလောင်း၊ Users App နဲ့ Web အားလုံးဆီ ပို့ပြီးပါပြီ။"
+          : "Sent live to Notice Bell, Users App, and Web.",
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -436,6 +442,36 @@ export function BroadcastNoticePanel({
                 <span
                   className={`inline-block h-[26px] w-[26px] rounded-full bg-white shadow-sm transition-transform ${
                     pinned ? "translate-x-[20px]" : "translate-x-0"
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* Closed-app Web Push toggle */}
+            <div className={`flex items-center justify-between gap-3 pt-3 border-t ${dividerClass}`}>
+              <div className="min-w-0">
+                <p className={`text-sm font-semibold ${titleText}`}>
+                  {mm ? "App ပိတ်ထားချိန်ပါ Push ပို့မည်" : "Send closed-app Web Push"}
+                </p>
+                <p className={`text-[11px] ${mutedText}`}>
+                  {mm
+                    ? "ဖုန်း/ကွန်ပျူတာ ပိတ်ထားလည်း အသိပေးချက် တက်စေရန်"
+                    : "Also alerts subscribed devices when the app is closed"}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={sendWebPush}
+                aria-label={mm ? "Closed-app Push ပို့ရန်" : "Send Web Push"}
+                onClick={() => setSendWebPush((prev) => !prev)}
+                className={`relative inline-flex h-[30px] w-[50px] shrink-0 items-center rounded-full p-[2px] transition-colors ${
+                  sendWebPush ? "bg-emerald-500" : isLight ? "bg-slate-200" : "bg-slate-700"
+                }`}
+              >
+                <span
+                  className={`inline-block h-[26px] w-[26px] rounded-full bg-white shadow-sm transition-transform ${
+                    sendWebPush ? "translate-x-[20px]" : "translate-x-0"
                   }`}
                 />
               </button>

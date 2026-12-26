@@ -12,6 +12,8 @@
  * server-side merge step.
  */
 
+import { getFirebaseIdToken } from "./googleSheetsAuth";
+
 /** A fixture the reader wants alerts for. */
 export interface PushWatch {
   /** `live:<fixtureId>` or `mix:<mix555Id>`. */
@@ -530,3 +532,115 @@ export async function showLocalDesktopNotification(
     return false;
   }
 }
+
+export interface BroadcastPushPayload {
+  id: string;
+  title: string;
+  body: string;
+  tone: "info" | "important" | "promo" | "alert";
+  linkUrl?: string;
+}
+
+export interface BroadcastPushResponse {
+  ok: boolean;
+  sent: number;
+  failed: number;
+  pruned: number;
+  total: number;
+  status: number;
+  error?: string;
+}
+
+/**
+ * Triggers a closed-app Web Push fan-out for an admin custom broadcast notice.
+ * Authenticated exclusively via the signed-in admin's Firebase Auth ID token
+ * (no shared secret is shipped in client JavaScript).
+ */
+export async function sendBroadcastPush(
+  payload: BroadcastPushPayload
+): Promise<BroadcastPushResponse> {
+  const attempt = async (forceRefresh: boolean): Promise<BroadcastPushResponse> => {
+    const idToken = await getFirebaseIdToken(forceRefresh);
+    if (!idToken) {
+      return {
+        ok: false,
+        sent: 0,
+        failed: 0,
+        pruned: 0,
+        total: 0,
+        status: 401,
+        error: "not-signed-in",
+      };
+    }
+
+    try {
+      const response = await withTimeout(
+        fetch(endpoint("/api/push/broadcast"), {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({
+            id: payload.id,
+            title: payload.title,
+            body: payload.body,
+            tone: payload.tone,
+            linkUrl: payload.linkUrl || "",
+          }),
+        }),
+        20_000,
+        "broadcast-timeout"
+      );
+
+      const data = (await response.json().catch(() => null)) as
+        | {
+            ok?: boolean;
+            sent?: number;
+            failed?: number;
+            pruned?: number;
+            total?: number;
+            error?: string;
+          }
+        | null;
+
+      if (!response.ok || !data?.ok) {
+        return {
+          ok: false,
+          sent: Number(data?.sent ?? 0),
+          failed: Number(data?.failed ?? 0),
+          pruned: Number(data?.pruned ?? 0),
+          total: Number(data?.total ?? 0),
+          status: response.status,
+          error: data?.error || `HTTP ${response.status}`,
+        };
+      }
+
+      return {
+        ok: true,
+        sent: Number(data.sent ?? 0),
+        failed: Number(data.failed ?? 0),
+        pruned: Number(data.pruned ?? 0),
+        total: Number(data.total ?? 0),
+        status: response.status,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        sent: 0,
+        failed: 0,
+        pruned: 0,
+        total: 0,
+        status: 0,
+        error: err instanceof Error ? err.message : "network",
+      };
+    }
+  };
+
+  const first = await attempt(false);
+  if (!first.ok && first.status === 401 && first.error !== "not-signed-in") {
+    return attempt(true);
+  }
+  return first;
+}
+

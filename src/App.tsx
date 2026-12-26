@@ -139,6 +139,7 @@ import {
   isPushSupported,
   pushPermission,
   pushUnavailableReason,
+  sendBroadcastPush,
   sendTestPush,
   showLocalDesktopNotification,
   subscribeToPush,
@@ -168,7 +169,9 @@ import {
   deleteBroadcastNotice,
   isBroadcastAdminEmail,
   loadDismissedBroadcastIds,
+  loadReadBroadcastIds,
   saveDismissedBroadcastIds,
+  saveReadBroadcastIds,
   subscribeBroadcastNotices,
   updateBroadcastNotice,
   type BroadcastNotice,
@@ -2908,26 +2911,59 @@ export default function App() {
     }
   }, [mix555Order, mix555SelectedSlateId]);
 
+  const [broadcastNotices, setBroadcastNotices] = useState<BroadcastNotice[]>([]);
+  const [broadcastLoading, setBroadcastLoading] = useState(false);
+  const [dismissedBroadcastIds, setDismissedBroadcastIds] = useState<Set<string>>(() =>
+    loadDismissedBroadcastIds()
+  );
+  const [readBroadcastIds, setReadBroadcastIds] = useState<Set<string>>(() =>
+    loadReadBroadcastIds()
+  );
+  const [liveBroadcastToast, setLiveBroadcastToast] = useState<BroadcastNotice | null>(null);
+  const liveBroadcastToastTimerRef = useRef<number | null>(null);
+  const broadcastReadyRef = useRef(false);
+  const broadcastSeenIdsRef = useRef<Set<string>>(new Set());
+
   const allNotices = useMemo<UnifiedNoticeItem[]>(() => {
     return [...matchNotices, ...mix555Notices]
       .sort((a, b) => b.at - a.at)
       .slice(0, 150);
   }, [matchNotices, mix555Notices]);
 
-  const mix555UnreadCount = useMemo(
+  const bellBroadcasts = useMemo(
     () =>
-      allNotices.reduce((sum, item) => {
-        if (item.read) return sum;
-        if (mix555NoticeFilter === "match") {
-          return isMatchNoticeItem(item) ? sum + 1 : sum;
-        }
-        if (mix555NoticeFilter !== "all") {
-          return !isMatchNoticeItem(item) && item.kind === mix555NoticeFilter ? sum + 1 : sum;
-        }
-        return sum + 1;
-      }, 0),
-    [allNotices, mix555NoticeFilter]
+      broadcastNotices
+        .filter(
+          (n) =>
+            n.active &&
+            (n.audience === "all" ||
+              n.audience === "web" ||
+              n.audience === "app" ||
+              n.audience === "vip")
+        )
+        .map((n) => ({
+          ...n,
+          read:
+            readBroadcastIds.has(n.id) ||
+            (noticeAppState.readAtMs > 0 && n.atMs <= noticeAppState.readAtMs),
+        })),
+    [broadcastNotices, readBroadcastIds, noticeAppState.readAtMs]
   );
+
+  const mix555UnreadCount = useMemo(() => {
+    const baseUnread = allNotices.reduce((sum, item) => {
+      if (item.read) return sum;
+      if (mix555NoticeFilter === "match") {
+        return isMatchNoticeItem(item) ? sum + 1 : sum;
+      }
+      if (mix555NoticeFilter !== "all") {
+        return !isMatchNoticeItem(item) && item.kind === mix555NoticeFilter ? sum + 1 : sum;
+      }
+      return sum + 1;
+    }, 0);
+    const broadcastUnread = bellBroadcasts.reduce((sum, n) => sum + (n.read ? 0 : 1), 0);
+    return baseUnread + broadcastUnread;
+  }, [allNotices, bellBroadcasts, mix555NoticeFilter]);
 
   const toggleMix555NoticeEnabled = () => {
     const next = !mix555NoticeEnabledRef.current;
@@ -2974,6 +3010,14 @@ export default function App() {
       scheduleLocalStorageWrite("odds_match_notices", JSON.stringify(next));
       return next;
     });
+    if (broadcastNotices.length > 0) {
+      setReadBroadcastIds((prev) => {
+        const next = new Set(prev);
+        for (const n of broadcastNotices) next.add(n.id);
+        saveReadBroadcastIds(next);
+        return next;
+      });
+    }
     pushNoticeAppState({ readAtMs: now });
   };
 
@@ -3445,15 +3489,6 @@ export default function App() {
     if (storedProfile) return storedProfile;
     return getGoogleSheetsAccessToken() ? { displayName: null, email: null, photoURL: null } : null;
   });
-  const [broadcastNotices, setBroadcastNotices] = useState<BroadcastNotice[]>([]);
-  const [broadcastLoading, setBroadcastLoading] = useState(false);
-  const [dismissedBroadcastIds, setDismissedBroadcastIds] = useState<Set<string>>(() =>
-    loadDismissedBroadcastIds()
-  );
-  const [liveBroadcastToast, setLiveBroadcastToast] = useState<BroadcastNotice | null>(null);
-  const liveBroadcastToastTimerRef = useRef<number | null>(null);
-  const broadcastReadyRef = useRef(false);
-  const broadcastSeenIdsRef = useRef<Set<string>>(new Set());
   const isBroadcastAdmin = isBroadcastAdminEmail(googleAuthUser?.email);
   const activeBroadcastCount = useMemo(
     () => broadcastNotices.filter((n) => n.active).length,
@@ -6347,12 +6382,51 @@ export default function App() {
     };
   }, [firebaseUid, isBroadcastAdmin]);
 
-  const handleCreateBroadcast = async (input: CreateBroadcastInput) => {
+  const handleCreateBroadcast = async (
+    input: CreateBroadcastInput,
+    opts?: { sendPush: boolean }
+  ): Promise<string | void> => {
     if (!firebaseUid) {
       throw new Error("not-signed-in");
     }
     const created = await createBroadcastNotice(firebaseUid, input);
     broadcastSeenIdsRef.current.add(created.id);
+
+    const mm = languageRef.current === "mm";
+    if (!opts?.sendPush) {
+      return mm
+        ? "Notice ခေါင်းလောင်း၊ Users App နဲ့ Web ဆီ ပို့ပြီးပါပြီ။"
+        : "Sent live to Notice Bell, Users App, and Web.";
+    }
+
+    const pushRes = await sendBroadcastPush({
+      id: created.id,
+      title: created.title,
+      body: created.body,
+      tone: created.tone,
+      linkUrl: created.linkUrl,
+    });
+
+    if (pushRes.ok) {
+      if (pushRes.total === 0) {
+        return mm
+          ? "Notice ခေါင်းလောင်းနဲ့ App/Web ထဲ ပို့ပြီးပါပြီ (Push စာရင်းသွင်းထားတဲ့စက် မရှိသေးပါ)။"
+          : "Sent to Notice Bell and App/Web (no subscribed push devices yet).";
+      }
+      return mm
+        ? `In-App နဲ့ Web Push ပို့ပြီးပါပြီ (${pushRes.sent}/${pushRes.total} စက်)။`
+        : `Sent to Notice Bell, App/Web, and Web Push (${pushRes.sent}/${pushRes.total} devices).`;
+    }
+
+    if (pushRes.status === 404) {
+      return mm
+        ? "Notice ခေါင်းလောင်းနဲ့ App/Web ထဲ ပို့ပြီးပါပြီ — Closed-app Push ရဖို့ Worker bundle အသစ်ကို ပြန်တင်ပေးပါ။"
+        : "Sent to Notice Bell and App/Web — redeploy the Cloudflare Worker bundle to enable closed-app push.";
+    }
+
+    return mm
+      ? `Notice ခေါင်းလောင်းနဲ့ App/Web ထဲ ပို့ပြီးပါပြီ (Web Push မရသေး: ${pushRes.error || pushRes.status})။`
+      : `Sent to Notice Bell and App/Web (Web Push skipped: ${pushRes.error || pushRes.status}).`;
   };
 
   const handleToggleBroadcastPin = async (notice: BroadcastNotice) => {
@@ -6367,6 +6441,16 @@ export default function App() {
     await deleteBroadcastNotice(noticeId);
     broadcastSeenIdsRef.current.delete(noticeId);
     setLiveBroadcastToast((prev) => (prev?.id === noticeId ? null : prev));
+  };
+
+  const handleSelectBroadcastFromBell = (notice: BroadcastNotice) => {
+    setReadBroadcastIds((prev) => {
+      const next = new Set(prev);
+      next.add(notice.id);
+      saveReadBroadcastIds(next);
+      return next;
+    });
+    setLiveBroadcastToast((prev) => (prev?.id === notice.id ? null : prev));
   };
 
   const handleDismissBroadcast = (id: string) => {
@@ -16282,6 +16366,7 @@ export default function App() {
         isLight={isLight}
         language={language}
         items={allNotices}
+        broadcasts={bellBroadcasts}
         enabled={mix555NoticeEnabled}
         matchAlertsEnabled={matchAlertPrefs.enabled}
         filter={mix555NoticeFilter}
@@ -16291,6 +16376,8 @@ export default function App() {
           setActiveTab("settings");
         }}
         onSelectNotice={handleSelectMix555Notice}
+        onSelectBroadcast={handleSelectBroadcastFromBell}
+        onMarkAllRead={markAllMix555NoticesRead}
       />
 
       {mix555NoticeToast && mix555NoticeToast.items.length > 0 && (() => {

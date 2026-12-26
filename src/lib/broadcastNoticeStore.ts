@@ -234,3 +234,26 @@ export function saveDismissedBroadcastIds(ids: ReadonlySet<string>): void {
     /* Private mode may refuse writes. */
   }
 }
+
+const READ_KEY = "odds_read_broadcast_ids_v1";
+
+export function loadReadBroadcastIds(): Set<string> {
+  try {
+    const raw = window.localStorage.getItem(READ_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return new Set(Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string").slice(-150) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function saveReadBroadcastIds(ids: ReadonlySet<string>): void {
+  try {
+    const list = Array.from(ids).slice(-150);
+    window.localStorage.setItem(READ_KEY, JSON.stringify(list));
+  } catch {
+    /* Private mode may refuse writes. */
+  }
+}
+

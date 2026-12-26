@@ -1,5 +1,5 @@
-import React, { useMemo } from "react";
-import { Bell, Settings as SettingsIcon, X } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Bell, CheckCheck, ExternalLink, Megaphone, Pin, Settings as SettingsIcon, X } from "lucide-react";
 import { formatMix555ClockFromMs, type Mix555NoticeItem } from "../../lib/mix555";
 import {
   formatMatchAlertSource,
@@ -7,20 +7,31 @@ import {
   type MatchNoticeItem,
   type UnifiedNoticeItem,
 } from "../lib/matchAlerts";
+import type { BroadcastNotice } from "../lib/broadcastNoticeStore";
 
 export type NoticeFilter = "all" | "body" | "goal" | "match";
+type PanelFilter = NoticeFilter | "admin";
+
+export type BellBroadcastNotice = BroadcastNotice & { read: boolean };
+
+type CombinedNoticeEntry =
+  | { entryKind: "notice"; key: string; at: number; read: boolean; pinned: false; notice: UnifiedNoticeItem }
+  | { entryKind: "broadcast"; key: string; at: number; read: boolean; pinned: boolean; broadcast: BellBroadcastNotice };
 
 interface Mix555NoticePanelProps {
   open: boolean;
   isLight: boolean;
   language: "mm" | "en";
   items: UnifiedNoticeItem[];
+  broadcasts?: BellBroadcastNotice[];
   enabled: boolean;
   matchAlertsEnabled: boolean;
   filter: NoticeFilter;
   onClose: () => void;
   onOpenSettings: () => void;
   onSelectNotice: (item: UnifiedNoticeItem) => void;
+  onSelectBroadcast?: (notice: BellBroadcastNotice) => void;
+  onMarkAllRead?: () => void;
 }
 
 export function Mix555NoticePanel({
@@ -28,21 +39,91 @@ export function Mix555NoticePanel({
   isLight,
   language,
   items,
+  broadcasts = [],
   enabled,
   matchAlertsEnabled,
   filter,
   onClose,
   onOpenSettings,
   onSelectNotice,
+  onSelectBroadcast,
+  onMarkAllRead,
 }: Mix555NoticePanelProps) {
+  const [panelFilter, setPanelFilter] = useState<PanelFilter>(filter);
+
+  useEffect(() => {
+    if (open) {
+      setPanelFilter(filter);
+    }
+  }, [open, filter]);
+
+  const combinedEntries = useMemo<CombinedNoticeEntry[]>(() => {
+    const noticeEntries: CombinedNoticeEntry[] = items.map((item) => ({
+      entryKind: "notice",
+      key: `n:${item.id}`,
+      at: item.at,
+      read: item.read,
+      pinned: false,
+      notice: item,
+    }));
+    const broadcastEntries: CombinedNoticeEntry[] = broadcasts.map((bc) => ({
+      entryKind: "broadcast",
+      key: `b:${bc.id}`,
+      at: bc.atMs,
+      read: bc.read,
+      pinned: bc.pinned,
+      broadcast: bc,
+    }));
+    return [...broadcastEntries, ...noticeEntries].sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      return b.at - a.at;
+    });
+  }, [items, broadcasts]);
+
+  const tabUnread = useMemo(() => {
+    const counts: Record<PanelFilter, number> = {
+      all: 0,
+      body: 0,
+      goal: 0,
+      match: 0,
+      admin: 0,
+    };
+    for (const entry of combinedEntries) {
+      if (entry.read) continue;
+      counts.all += 1;
+      if (entry.entryKind === "broadcast") {
+        counts.admin += 1;
+      } else if (isMatchNoticeItem(entry.notice)) {
+        counts.match += 1;
+      } else if (entry.notice.kind === "body") {
+        counts.body += 1;
+      } else if (entry.notice.kind === "goal") {
+        counts.goal += 1;
+      }
+    }
+    return counts;
+  }, [combinedEntries]);
+
   const filtered = useMemo(() => {
-    if (filter === "all") return items;
-    if (filter === "match") return items.filter((item) => isMatchNoticeItem(item));
-    return items.filter((item) => !isMatchNoticeItem(item) && item.kind === filter);
-  }, [items, filter]);
+    if (panelFilter === "all") return combinedEntries;
+    if (panelFilter === "admin") {
+      return combinedEntries.filter((entry) => entry.entryKind === "broadcast");
+    }
+    if (panelFilter === "match") {
+      return combinedEntries.filter(
+        (entry) => entry.entryKind === "notice" && isMatchNoticeItem(entry.notice)
+      );
+    }
+    return combinedEntries.filter(
+      (entry) =>
+        entry.entryKind === "notice" &&
+        !isMatchNoticeItem(entry.notice) &&
+        entry.notice.kind === panelFilter
+    );
+  }, [combinedEntries, panelFilter]);
 
   const unreadCount = useMemo(
-    () => filtered.reduce((sum, item) => sum + (item.read ? 0 : 1), 0),
+    () => filtered.reduce((sum, entry) => sum + (entry.read ? 0 : 1), 0),
     [filtered]
   );
 
@@ -105,18 +186,57 @@ export function Mix555NoticePanel({
     return mm ? "ပွဲပြီး" : "FT";
   };
 
+  const broadcastDotClass = (tone: BroadcastNotice["tone"]) => {
+    if (tone === "alert") return isLight ? "bg-rose-600" : "bg-rose-500";
+    if (tone === "important") return isLight ? "bg-amber-600" : "bg-amber-400";
+    if (tone === "promo") return isLight ? "bg-emerald-600" : "bg-emerald-400";
+    return isLight ? "bg-sky-600" : "bg-sky-400";
+  };
+
+  const broadcastTagClass = (tone: BroadcastNotice["tone"]) => {
+    if (tone === "alert") {
+      return isLight ? "bg-rose-50 text-rose-700" : "bg-rose-500/15 text-rose-300";
+    }
+    if (tone === "important") {
+      return isLight ? "bg-amber-50 text-amber-700" : "bg-amber-500/15 text-amber-300";
+    }
+    if (tone === "promo") {
+      return isLight ? "bg-emerald-50 text-emerald-700" : "bg-emerald-500/15 text-emerald-300";
+    }
+    return isLight ? "bg-sky-50 text-sky-700" : "bg-sky-500/15 text-sky-300";
+  };
+
+  const broadcastToneLabel = (tone: BroadcastNotice["tone"]) => {
+    if (tone === "alert") return mm ? "သတိပေး" : "Alert";
+    if (tone === "important") return mm ? "အရေးကြီး" : "Important";
+    if (tone === "promo") return mm ? "Promo" : "Promo";
+    return mm ? "Admin" : "Admin";
+  };
+
   const filterLabel =
-    filter === "body"
+    panelFilter === "body"
       ? "Body"
-      : filter === "goal"
+      : panelFilter === "goal"
       ? "Goal"
-      : filter === "match"
+      : panelFilter === "match"
       ? mm
         ? "ပွဲစဉ်"
         : "Match"
+      : panelFilter === "admin"
+      ? mm
+        ? "Admin သတင်း"
+        : "Admin"
       : mm
       ? "အားလုံး"
       : "All";
+
+  const filterTabs: Array<{ id: PanelFilter; label: string }> = [
+    { id: "all", label: mm ? "အားလုံး" : "All" },
+    { id: "admin", label: "Admin" },
+    { id: "match", label: mm ? "ပွဲစဉ်" : "Match" },
+    { id: "body", label: "Body" },
+    { id: "goal", label: "Goal" },
+  ];
 
   const activeSummary =
     enabled || matchAlertsEnabled
@@ -173,6 +293,21 @@ export function Mix555NoticePanel({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
+            {onMarkAllRead && tabUnread.all > 0 && (
+              <button
+                type="button"
+                onClick={onMarkAllRead}
+                aria-label={mm ? "အားလုံး ဖတ်ပြီးမှတ်ရန်" : "Mark all as read"}
+                title={mm ? "အားလုံး ဖတ်ပြီးမှတ်ရန်" : "Mark all read"}
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
+                  isLight
+                    ? "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800"
+                    : "bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white"
+                }`}
+              >
+                <CheckCheck className="w-4 h-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenSettings}
@@ -201,6 +336,55 @@ export function Mix555NoticePanel({
           </div>
         </div>
 
+        {/* Interactive filter bar */}
+        <div
+          role="tablist"
+          aria-label={mm ? "အသိပေးချက် စစ်ထုတ်ရန်" : "Filter notices"}
+          className={`flex shrink-0 items-center gap-1 overflow-x-auto border-b px-3 py-2 sm:px-4 ${
+            isLight ? "border-slate-200/80 bg-white/80" : "border-slate-800/80 bg-slate-900/60"
+          }`}
+        >
+          {filterTabs.map((tab) => {
+            const selected = panelFilter === tab.id;
+            const count = tabUnread[tab.id];
+            return (
+              <button
+                key={tab.id}
+                role="tab"
+                type="button"
+                aria-selected={selected}
+                onClick={() => setPanelFilter(tab.id)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition ${
+                  selected
+                    ? isLight
+                      ? "bg-slate-900 text-white"
+                      : "bg-slate-100 text-slate-950"
+                    : isLight
+                    ? "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    : "text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                }`}
+              >
+                <span>{tab.label}</span>
+                {count > 0 && (
+                  <span
+                    className={`font-mono text-[10px] font-bold tabular-nums leading-none ${
+                      selected
+                        ? isLight
+                          ? "text-amber-300"
+                          : "text-amber-700"
+                        : isLight
+                        ? "text-amber-700"
+                        : "text-warn"
+                    }`}
+                  >
+                    {count > 99 ? "99+" : count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
         {/* Notice list */}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[max(1rem,env(safe-area-inset-bottom))]">
           {filtered.length === 0 ? (
@@ -223,13 +407,111 @@ export function Mix555NoticePanel({
             </div>
           ) : (
             <ul className={`divide-y ${isLight ? "divide-slate-200/70" : "divide-slate-800/80"}`}>
-              {filtered.map((item) => {
+              {filtered.map((entry) => {
+                if (entry.entryKind === "broadcast") {
+                  const bc = entry.broadcast;
+                  return (
+                    <li key={entry.key}>
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => onSelectBroadcast?.(bc)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            onSelectBroadcast?.(bc);
+                          }
+                        }}
+                        className={`w-full cursor-pointer text-left px-4 py-3 sm:px-5 transition flex items-start gap-3 ${
+                          bc.read
+                            ? isLight
+                              ? "bg-transparent hover:bg-white"
+                              : "bg-transparent hover:bg-slate-900/70"
+                            : isLight
+                            ? "bg-white hover:bg-slate-50"
+                            : "bg-slate-900/70 hover:bg-slate-900"
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${broadcastDotClass(bc.tone)} ${
+                            bc.read ? "opacity-45" : ""
+                          }`}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <p
+                              className={`text-[13px] font-semibold leading-snug break-words ${
+                                isLight ? "text-slate-900" : "text-slate-100"
+                              }`}
+                            >
+                              {bc.title}
+                            </p>
+                            <span
+                              className={`shrink-0 font-mono text-[10px] tabular-nums mt-0.5 ${
+                                isLight ? "text-slate-400" : "text-slate-500"
+                              }`}
+                            >
+                              {formatMix555ClockFromMs(bc.atMs)}
+                            </span>
+                          </div>
+                          <p
+                            className={`mt-0.5 text-[12px] leading-relaxed line-clamp-3 whitespace-pre-line break-words ${
+                              isLight ? "text-slate-600" : "text-slate-300"
+                            }`}
+                          >
+                            {bc.body}
+                          </p>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold leading-none ${broadcastTagClass(
+                                bc.tone
+                              )}`}
+                            >
+                              <Megaphone className="h-2.5 w-2.5" />
+                              {broadcastToneLabel(bc.tone)}
+                            </span>
+                            {bc.pinned && (
+                              <span
+                                className={`inline-flex items-center gap-0.5 text-[10px] font-medium ${
+                                  isLight ? "text-amber-700" : "text-amber-300"
+                                }`}
+                              >
+                                <Pin className="h-2.5 w-2.5" />
+                                {mm ? "Pin" : "Pinned"}
+                              </span>
+                            )}
+                            {bc.linkUrl && (
+                              <a
+                                href={bc.linkUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onSelectBroadcast?.(bc);
+                                }}
+                                className={`inline-flex items-center gap-1 text-[10.5px] font-semibold underline underline-offset-2 ${
+                                  isLight ? "text-sky-700 hover:text-sky-900" : "text-sky-400 hover:text-sky-200"
+                                }`}
+                              >
+                                {mm ? "ဆက်ကြည့်ရန်" : "Open link"}
+                                <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                }
+
+                const item = entry.notice;
                 if (isMatchNoticeItem(item)) {
                   const sourceText = formatMatchAlertSource(item.source, language);
                   const homeScored = item.kind === "score" && (item.scorerSide === "home" || item.scorerSide === "both");
                   const awayScored = item.kind === "score" && (item.scorerSide === "away" || item.scorerSide === "both");
                   return (
-                    <li key={item.id}>
+                    <li key={entry.key}>
                       <button
                         type="button"
                         onClick={() => onSelectNotice(item)}
@@ -319,7 +601,7 @@ export function Mix555NoticePanel({
                 const toLabel = item.kind === "side" ? formatSide(item.to) : item.to || "—";
                 const marketLabel = item.kind === "body" ? "Body" : item.kind === "goal" ? "Goal" : "Side";
                 return (
-                  <li key={item.id}>
+                  <li key={entry.key}>
                     <button
                       type="button"
                       onClick={() => onSelectNotice(item)}

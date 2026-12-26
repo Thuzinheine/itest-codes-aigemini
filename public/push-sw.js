@@ -81,13 +81,25 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const base = (self.registration && self.registration.scope) || self.location.href;
-  const target = resolveAssetUrl((event.notification.data && event.notification.data.url) || "./");
+  const resolved = resolveAssetUrl((event.notification.data && event.notification.data.url) || "./");
+  let target = base;
+  try {
+    const parsed = new URL(resolved);
+    if (parsed.protocol === "https:" || parsed.origin === self.location.origin) {
+      target = parsed.href;
+    }
+  } catch {
+    target = base;
+  }
+  const sameApp = target.startsWith(base);
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
-      for (const client of list) {
-        if ("focus" in client && typeof client.url === "string" && client.url.startsWith(base)) {
-          client.postMessage({ type: "push-open", url: target });
-          return client.focus();
+      if (sameApp) {
+        for (const client of list) {
+          if ("focus" in client && typeof client.url === "string" && client.url.startsWith(base)) {
+            client.postMessage({ type: "push-open", url: target });
+            return client.focus();
+          }
         }
       }
       return self.clients.openWindow(target);

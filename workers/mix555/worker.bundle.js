@@ -888,6 +888,65 @@ async function evaluateAndSend(env, nowMs = Date.now(), opts = {}) {
   }
   return { sent, pruned, watched: watches.length };
 }
+async function sendBroadcastPush(env, message) {
+  await ensureBaseSchema(env);
+  const subsRes = await env.DB.prepare(
+    `SELECT id, endpoint, p256dh, auth, uid, enabled, kickoff, score, finished, odds
+     FROM push_subscriptions
+     WHERE enabled = 1
+     ORDER BY updated_at DESC
+     LIMIT 200`
+  ).all();
+  const subs = subsRes.results ?? [];
+  if (subs.length === 0) {
+    return { sent: 0, failed: 0, pruned: 0, total: 0 };
+  }
+  let sent = 0;
+  let failed = 0;
+  const gone = [];
+  const BATCH_SIZE = 10;
+  for (let i = 0; i < subs.length; i += BATCH_SIZE) {
+    const chunk = subs.slice(i, i + BATCH_SIZE);
+    const results = await Promise.all(
+      chunk.map(async (sub) => ({
+        id: sub.id,
+        res: await sendPush(
+          env,
+          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+          message
+        )
+      }))
+    );
+    for (const item of results) {
+      if (item.res.ok) {
+        sent += 1;
+      } else {
+        failed += 1;
+        console.warn(
+          "broadcast push failed",
+          item.id.slice(0, 8),
+          item.res.provider,
+          item.res.status,
+          item.res.detail || ""
+        );
+      }
+      if (item.res.gone) gone.push(item.id);
+    }
+  }
+  let pruned = 0;
+  if (gone.length > 0) {
+    const stmts = [];
+    for (const id of gone) {
+      stmts.push(env.DB.prepare("DELETE FROM push_watches WHERE subscription_id = ?").bind(id));
+      stmts.push(env.DB.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(id));
+    }
+    for (let i = 0; i < stmts.length; i += 80) {
+      await env.DB.batch(stmts.slice(i, i + 80));
+    }
+    pruned = gone.length;
+  }
+  return { sent, failed, pruned, total: subs.length };
+}
 
 // workers/mix555/src/index.ts
 function constantTimeEqual(a, b) {
@@ -925,6 +984,165 @@ function jsonResponse(body, status, request, env, cacheSeconds = 0) {
     "Cache-Control": cacheSeconds > 0 ? `public, max-age=${cacheSeconds}, s-maxage=${cacheSeconds}` : "no-store"
   };
   return new Response(JSON.stringify(body), { status, headers });
+}
+var DEFAULT_FIREBASE_PROJECT_ID = "gen-lang-client-0479900943";
+var DEFAULT_ADMIN_EMAIL = "xtmm.live@gmail.com";
+var FIREBASE_JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+var cachedJwks = null;
+function decodeB64UrlBytes(value) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  const binary = atob(padded);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+  return out;
+}
+function isTrustedBroadcastOrigin(origin, env) {
+  if (!origin) return false;
+  const configured = String(env.ALLOWED_ORIGINS ?? "").trim();
+  if (configured && configured !== "*") {
+    const allowed = configured.split(",").map((item) => item.trim()).filter(Boolean);
+    return allowed.includes(origin);
+  }
+  try {
+    const parsed = new URL(origin);
+    const host = parsed.hostname.toLowerCase();
+    if (parsed.protocol === "https:") {
+      return host === "itest-codes-ai-pi.vercel.app" || host.endsWith(".run.app") || host.endsWith(".vercel.app");
+    }
+    if (parsed.protocol === "http:") {
+      return host === "localhost" || host === "127.0.0.1";
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+function authCorsHeaders(request, env) {
+  const origin = request.headers.get("Origin") ?? "";
+  const headers = {
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "X-Content-Type-Options": "nosniff",
+    Vary: "Origin"
+  };
+  if (isTrustedBroadcastOrigin(origin, env)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+  }
+  return headers;
+}
+function authJsonResponse(body, status, request, env) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      ...authCorsHeaders(request, env)
+    }
+  });
+}
+function sanitizeBroadcastLinkUrl(raw) {
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed) return { url: "", valid: true };
+  if (trimmed.length > 300 || /\s/.test(trimmed)) return { url: "", valid: false };
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:") return { url: "", valid: false };
+    return { url: trimmed, valid: true };
+  } catch {
+    return { url: "", valid: false };
+  }
+}
+async function fetchFirebaseJwks(forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && cachedJwks && cachedJwks.expiresAt > now) {
+    return cachedJwks.keys;
+  }
+  const response = await fetch(FIREBASE_JWKS_URL, { cache: "no-store" });
+  if (!response.ok) {
+    throw new Error(`jwks fetch ${response.status}`);
+  }
+  const data = await response.json();
+  const keys = Array.isArray(data?.keys) ? data.keys : [];
+  if (keys.length === 0) {
+    throw new Error("jwks empty");
+  }
+  const cc = response.headers.get("Cache-Control") || "";
+  const match = cc.match(/max-age=(\d+)/i);
+  const maxAgeSec = match ? Math.max(300, Math.min(21600, Number(match[1]))) : 3600;
+  cachedJwks = { keys, expiresAt: now + maxAgeSec * 1e3 };
+  return keys;
+}
+async function verifyFirebaseAdminRequest(request, env) {
+  const authHeader = request.headers.get("Authorization") ?? "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  if (!token) {
+    return { ok: false, status: 401, error: "Authorization token required" };
+  }
+  const parts = token.split(".");
+  if (parts.length !== 3) {
+    return { ok: false, status: 401, error: "Malformed token" };
+  }
+  let header;
+  let payload;
+  try {
+    const dec = new TextDecoder();
+    header = JSON.parse(dec.decode(decodeB64UrlBytes(parts[0])));
+    payload = JSON.parse(dec.decode(decodeB64UrlBytes(parts[1])));
+  } catch {
+    return { ok: false, status: 401, error: "Invalid token encoding" };
+  }
+  if (header.alg !== "RS256" || !header.kid) {
+    return { ok: false, status: 401, error: "Unsupported token algorithm" };
+  }
+  let keys = await fetchFirebaseJwks(false);
+  let jwk = keys.find((k) => k.kid === header.kid);
+  if (!jwk) {
+    keys = await fetchFirebaseJwks(true);
+    jwk = keys.find((k) => k.kid === header.kid);
+  }
+  if (!jwk) {
+    return { ok: false, status: 401, error: "Unknown signing key" };
+  }
+  const cryptoKey = await crypto.subtle.importKey(
+    "jwk",
+    jwk,
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["verify"]
+  );
+  const sigValid = await crypto.subtle.verify(
+    "RSASSA-PKCS1-v1_5",
+    cryptoKey,
+    decodeB64UrlBytes(parts[2]),
+    new TextEncoder().encode(`${parts[0]}.${parts[1]}`)
+  );
+  if (!sigValid) {
+    return { ok: false, status: 401, error: "Invalid token signature" };
+  }
+  const projectId = String(env.FIREBASE_PROJECT_ID ?? DEFAULT_FIREBASE_PROJECT_ID).trim();
+  const adminEmail = String(env.ADMIN_EMAIL ?? DEFAULT_ADMIN_EMAIL).trim().toLowerCase();
+  const nowSec = Math.floor(Date.now() / 1e3);
+  if (payload.iss !== `https://securetoken.google.com/${projectId}`) {
+    return { ok: false, status: 401, error: "Invalid token issuer" };
+  }
+  if (payload.aud !== projectId) {
+    return { ok: false, status: 401, error: "Invalid token audience" };
+  }
+  if (typeof payload.exp !== "number" || payload.exp <= nowSec) {
+    return { ok: false, status: 401, error: "Token expired" };
+  }
+  if (typeof payload.iat !== "number" || payload.iat > nowSec + 60) {
+    return { ok: false, status: 401, error: "Invalid token issue time" };
+  }
+  if (!payload.sub || typeof payload.sub !== "string") {
+    return { ok: false, status: 401, error: "Missing subject" };
+  }
+  const email = String(payload.email ?? "").trim().toLowerCase();
+  if (payload.email_verified !== true || email !== adminEmail) {
+    return { ok: false, status: 403, error: "Admin access required" };
+  }
+  return { ok: true, uid: payload.sub, email };
 }
 async function getMeta(env, key) {
   const row = await env.DB.prepare("SELECT value FROM mix555_meta WHERE key = ?").bind(key).first();
@@ -1295,6 +1513,10 @@ var index_default = {
   },
   async fetch(request, env) {
     if (request.method === "OPTIONS") {
+      const preflightPath = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
+      if (preflightPath === "/api/push/broadcast") {
+        return new Response(null, { status: 204, headers: authCorsHeaders(request, env) });
+      }
       return new Response(null, { status: 204, headers: corsHeaders(request, env) });
     }
     try {
@@ -1453,6 +1675,61 @@ var index_default = {
           request,
           env
         );
+      }
+      if (request.method === "POST" && path === "/api/push/broadcast") {
+        await ensureBaseSchema(env);
+        const authCheck = await verifyFirebaseAdminRequest(request, env);
+        if (!authCheck.ok) {
+          return authJsonResponse(
+            { ok: false, error: authCheck.error },
+            authCheck.status,
+            request,
+            env
+          );
+        }
+        const payload = await request.json().catch(() => null);
+        const title = String(payload?.title ?? "").trim().slice(0, 100);
+        const body = String(payload?.body ?? "").trim().slice(0, 600);
+        if (!title || !body) {
+          return authJsonResponse(
+            { ok: false, error: "title and body are required" },
+            400,
+            request,
+            env
+          );
+        }
+        const linkCheck = sanitizeBroadcastLinkUrl(payload?.linkUrl);
+        if (!linkCheck.valid) {
+          return authJsonResponse(
+            { ok: false, error: "linkUrl must be an https:// URL" },
+            400,
+            request,
+            env
+          );
+        }
+        const rawTone = String(payload?.tone ?? "info");
+        const prefix = rawTone === "alert" ? "\u26A0\uFE0F " : rawTone === "important" ? "\u{1F4E2} " : rawTone === "promo" ? "\u{1F389} " : "\u{1F514} ";
+        const rawId = String(payload?.id ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32);
+        const result = await sendBroadcastPush(env, {
+          title: `${prefix}${title}`,
+          body,
+          tag: rawId ? `bc-${rawId}` : `bc-${Date.now()}`,
+          url: linkCheck.url || "./",
+          lang: "my"
+        });
+        console.log(
+          "push broadcast",
+          authCheck.uid.slice(0, 8),
+          "sent",
+          result.sent,
+          "failed",
+          result.failed,
+          "pruned",
+          result.pruned,
+          "total",
+          result.total
+        );
+        return authJsonResponse({ ok: true, ...result }, 200, request, env);
       }
       return jsonResponse({ ok: false, error: "Not found" }, 404, request, env);
     } catch (err) {
