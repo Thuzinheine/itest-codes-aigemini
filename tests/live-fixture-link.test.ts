@@ -5,6 +5,7 @@ import {
   buildLiveTeamNameIndex,
   describeLiveFixture,
   isNonSeniorFixture,
+  leaguesConflict,
   leaguesLikelySame,
   linkScannedFixtures,
   resolveRowLeague,
@@ -574,6 +575,118 @@ describe("linkScannedFixtures", () => {
     });
     assert.equal(hits.size, 0);
     assert.equal(reasons.get(0), "registry");
+  });
+
+  it("does not treat Italy Serie B as a reserve league", () => {
+    const serieBRegistry: ScannedLeagueLike[] = [
+      {
+        league: "Italy Serie B",
+        leagueAliases: ["Serie B"],
+        teams: [
+          { name: "Avellino", aliases: ["US Avellino"] },
+          { name: "Juve Stabia", aliases: ["SS Juve Stabia"] },
+        ],
+      },
+    ];
+    const { hits } = linkScannedFixtures({
+      rows: [
+        {
+          league: "Italy Serie B",
+          homeTeam: "Avellino",
+          awayTeam: "Juve Stabia",
+          startTime: "2026-12-26T16:15:00Z",
+        },
+      ],
+      registry: serieBRegistry,
+      fixtures: [
+        fixture({
+          id: "serie-b",
+          leagueId: "serie-b",
+          home: { name: "Avellino", score: null },
+          away: { name: "Juve Stabia", score: null },
+        }),
+      ],
+      leagues: [{ id: "serie-b", name: "Serie B", country: "Italy" }],
+    });
+    assert.equal(hits.get(0)?.fixture.id, "serie-b");
+  });
+
+  it("treats Welsh Premier League and Wales JD Cymru Premier as the same competition", () => {
+    assert.equal(leaguesLikelySame("Welsh Premier League", "Wales JD Cymru Premier"), true);
+    assert.equal(leaguesConflict("Welsh Premier League", "Wales JD Cymru Premier"), false);
+  });
+
+  it("links acronyms such as TNS to The New Saints", () => {
+    const welshRegistry: ScannedLeagueLike[] = [
+      {
+        league: "Welsh Premier League",
+        leagueAliases: ["Wales JD Cymru Premier"],
+        teams: [
+          { name: "Connahs Quay Nomads FC", aliases: ["Connah's Quay"] },
+          { name: "The New Saints", aliases: ["TNS"] },
+        ],
+      },
+    ];
+    const { hits } = linkScannedFixtures({
+      rows: [
+        {
+          league: "Welsh Premier League",
+          homeTeam: "Connahs Quay Nomads FC",
+          homeTeamEn: "Connahs Quay Nomads FC",
+          awayTeam: "The New Saints",
+          awayTeamEn: "The New Saints",
+          startTime: "2026-12-26T14:30:00Z",
+        },
+      ],
+      registry: welshRegistry,
+      fixtures: [
+        fixture({
+          id: "cymru",
+          leagueId: "cymru",
+          home: { name: "Connah's Quay", score: null },
+          away: { name: "TNS", score: null },
+        }),
+      ],
+      leagues: [{ id: "cymru", name: "JD Cymru Premier", country: "Wales" }],
+    });
+    assert.equal(hits.get(0)?.fixture.id, "cymru");
+  });
+
+  it("links a renamed/placeholder opponent when the other club, league and kick-off match", () => {
+    const belgianRegistry: ScannedLeagueLike[] = [
+      {
+        league: "Belgium Pro League",
+        leagueAliases: ["Belgian Pro League"],
+        teams: [
+          { name: "LaLouviere", aliases: ["LaLouviere"] },
+          { name: "Red Star Waasland", aliases: ["Red Star Waasland"] },
+        ],
+      },
+    ];
+    const { hits } = linkScannedFixtures({
+      rows: [
+        {
+          league: "Belgian Pro League",
+          homeTeam: "LaLouviere",
+          homeTeamEn: "LaLouviere",
+          awayTeam: "Red Star Waasland",
+          awayTeamEn: "Red Star Waasland",
+          startTime: "2026-12-26T19:45:00Z",
+        },
+      ],
+      registry: belgianRegistry,
+      fixtures: [
+        fixture({
+          id: "bel",
+          leagueId: "bel",
+          kickoff: "2026-12-26T19:45:00.000Z",
+          home: { name: "Raal La Louviere", score: null },
+          away: { name: "SK Beveren", score: null },
+        }),
+      ],
+      leagues: [{ id: "bel", name: "Belgian Pro League", country: "Belgium" }],
+    });
+    assert.equal(hits.get(0)?.fixture.id, "bel");
   });
 });
 

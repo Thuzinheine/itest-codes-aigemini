@@ -100,7 +100,7 @@ export function isNonSeniorFixture(fixture: LiveFixtureLike): boolean {
 
 const AGE_GROUP_PATTERN = /\bU-?(\d{2})\b/i;
 const WOMEN_PATTERN = /\b(women|womens|women's|femenino|feminine|frauen)\b|\sW$/i;
-const RESERVE_PATTERN = /\b(academy|reserves?|youth|primavera|juvenil)\b|\sII$|\sB$/i;
+const RESERVE_PATTERN = /\b(academy|reserves?|youth|primavera|juvenil)\b|\sII$/i;
 const BURMESE_WOMEN_PATTERN = /အမျိုးသမီး/;
 const BURMESE_RESERVE_PATTERN = /အရန်|လူငယ်/;
 const BURMESE_AGE_PATTERN = /ယူ\s*-?\s*([0-9၀-၉]{2})/;
@@ -299,7 +299,14 @@ const ORDINAL_TOKENS: Record<string, string> = {
   "3rd": "3",
   fourth: "4",
   "4th": "4",
+  // League-name equivalences between the two feeds: Wales is listed as
+  // "JD Cymru Premier" by LiveScore and "Welsh Premier League" by 555mix.
+  welsh: "wales",
+  cymru: "league",
 };
+
+/** Sponsor prefixes that are not part of a competition's identity. */
+const LEAGUE_SPONSOR_TOKENS = new Set(["jd"]);
 
 /**
  * League signature the feed and the registry share. The feed splits a
@@ -310,6 +317,7 @@ const ORDINAL_TOKENS: Record<string, string> = {
 function leagueSignature(text?: string): string {
   return liveNameKey(String(text ?? "").replace(/\b(and|&)\b/gi, " "))
     .split(" ")
+    .filter((token) => token && !LEAGUE_SPONSOR_TOKENS.has(token))
     .map((token) => ORDINAL_TOKENS[token] ?? token)
     .join(" ");
 }
@@ -711,6 +719,15 @@ function sameClubForDedupe(a: string | undefined, b: string | undefined): boolea
 
 const DEDUPE_KICKOFF_WINDOW_MS = 15 * 60_000;
 
+function fixturesShareWord(a: string | undefined, b: string | undefined): boolean {
+  const left = new Set(liveNameTokens(a));
+  if (left.size === 0) return false;
+  for (const token of liveNameTokens(b)) {
+    if (left.has(token)) return true;
+  }
+  return false;
+}
+
 function pushTo<T>(map: Map<string, T[]>, key: string, value: T): void {
   if (!key) return;
   const bucket = map.get(key);
@@ -765,10 +782,17 @@ function buildFixtureIndex<T extends LiveFixtureLike>(
       // An exact repeat (same two spellings) is how tests and rare feeds
       // represent two equally likely fixtures; keep it for the ambiguity check.
       // Cross-feed duplicates spell at least one club differently.
-      const exactRepeat =
-        liveNameKey(fixture.home?.name) === liveNameKey(other.home?.name) &&
-        liveNameKey(fixture.away?.name) === liveNameKey(other.away?.name);
-      if (exactRepeat) return false;
+      const homeExact = liveNameKey(fixture.home?.name) === liveNameKey(other.home?.name);
+      const awayExact = liveNameKey(fixture.away?.name) === liveNameKey(other.away?.name);
+      if (homeExact && awayExact) return false;
+      // One identical club plus a shared word for the other club in the same
+      // competition at the same kick-off is the same match under two spellings
+      // ("MAT Tetouan" / "Moghreb Tetouan" both against "FAR Rabat").
+      if (homeExact || awayExact) {
+        return homeExact
+          ? fixturesShareWord(fixture.away?.name, other.away?.name)
+          : fixturesShareWord(fixture.home?.name, other.home?.name);
+      }
       const direct =
         sameClubForDedupe(fixture.home?.name, other.home?.name) &&
         sameClubForDedupe(fixture.away?.name, other.away?.name);
@@ -1376,16 +1400,72 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
           : (rATok >= 2 || rASim >= 0.85) && (rHTok >= 1 || rHSim >= 0.45);
       const revBothSoft = rHSim >= 0.52 && rASim >= 0.52 && rHSim + rASim >= 1.35;
 
-      const normalOk = normStrong || normBothSoft;
-      const revOk = revStrong || revBothSoft;
+      // A shared distinctive word on both sides plus an agreeing league and
+      // the exact same kick-off is enough for old/abbreviated feed names
+      // ("Maghrib Association Tetouan" / "MAT Tetouan", "FAR Forces Armee
+      // Royales" / "FAR Rabat"). Never when the kick-offs differ, so a team
+      // playing at another time can never be grabbed by this rule.
+      const sameKickoff =
+        Number.isFinite(rowKickoffMs) &&
+        Number.isFinite(meta.kickoffMs) &&
+        Math.abs(rowKickoffMs - meta.kickoffMs) <= 5 * 60_000;
+      const sharesToken = (feedName: string | undefined, names: string[]): boolean => {
+        const feedTokens = new Set(liveNameTokens(feedName));
+        if (feedTokens.size === 0) return false;
+        for (const name of names) {
+          for (const token of liveNameTokens(name)) {
+            if (feedTokens.has(token)) return true;
+          }
+        }
+        return false;
+      };
+      const tokenAnchor =
+        sameKickoff &&
+        resolved.confident &&
+        !!rowLeague &&
+        !!leagueKey &&
+        leaguesLikelySame(rowLeague, leagueKey) &&
+        sharesToken(fixture.home?.name, homeNames) &&
+        sharesToken(fixture.away?.name, awayNames);
+      const reverseTokenAnchor =
+        sameKickoff &&
+        resolved.confident &&
+        !!rowLeague &&
+        !!leagueKey &&
+        leaguesLikelySame(rowLeague, leagueKey) &&
+        sharesToken(fixture.away?.name, homeNames) &&
+        sharesToken(fixture.home?.name, awayNames);
+
+      const leagueAgreesForAnchor =
+        sameKickoff &&
+        resolved.confident &&
+        !!rowLeague &&
+        !!leagueKey &&
+        leaguesLikelySame(rowLeague, leagueKey);
+      // One unequivocal club at the exact kick-off in the same competition is
+      // enough when the other feed prints a renamed/placeholder opponent
+      // ("LaLouviere v Red Star Waasland" vs "Raal La Louviere v SK Beveren").
+      const oneSideAnchor =
+        leagueAgreesForAnchor &&
+        (hTok >= 2 || hSim >= 0.85 || aTok >= 2 || aSim >= 0.85);
+      const reverseOneSideAnchor =
+        leagueAgreesForAnchor &&
+        (rHTok >= 2 || rHSim >= 0.85 || rATok >= 2 || rASim >= 0.85);
+
+      const normalOk = normStrong || normBothSoft || tokenAnchor || oneSideAnchor;
+      const revOk = revStrong || revBothSoft || reverseTokenAnchor || reverseOneSideAnchor;
       if (!normalOk && !revOk) continue;
 
       const leagueBonus =
         resolved.confident && rowLeague && leagueKey && leaguesLikelySame(rowLeague, leagueKey)
           ? 0.25
           : 0;
-      const normalScore = normalOk ? hSim + aSim + (hTok + aTok) * 0.1 + leagueBonus : 0;
-      const revScore = revOk ? rHSim + rASim + (rHTok + rATok) * 0.1 + leagueBonus : 0;
+      const normalScore = normalOk
+        ? hSim + aSim + (hTok + aTok) * 0.1 + leagueBonus + (tokenAnchor ? 0.5 : 0)
+        : 0;
+      const revScore = revOk
+        ? rHSim + rASim + (rHTok + rATok) * 0.1 + leagueBonus + (reverseTokenAnchor ? 0.5 : 0)
+        : 0;
       const total = Math.max(normalScore, revScore);
 
       if (!best || total > best.total) {

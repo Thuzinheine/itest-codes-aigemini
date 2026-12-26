@@ -302,6 +302,15 @@ export function liveTeamMatchesKeys(
   const set = keys instanceof Set ? keys : new Set(keys);
   if (set.size === 0) return false;
   if (set.has(key)) return true;
+  const compact = key.replace(/\s+/g, "");
+  if (compact.length >= 3 && compact.length <= 5) {
+    for (const candidate of set) {
+      const words = liveNameKey(candidate).split(" ").filter(Boolean);
+      if (words.length >= 2 && words.map((word) => word[0]).join("") === compact) {
+        return true;
+      }
+    }
+  }
   const tokens = liveNameTokens(teamName);
   if (tokens.length === 0) return false;
   for (const candidate of set) {
