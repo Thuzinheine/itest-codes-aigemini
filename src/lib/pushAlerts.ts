@@ -32,6 +32,9 @@ export interface PushAlertKinds {
 
 export type PushPermissionState = "unsupported" | "default" | "granted" | "denied";
 
+/** Why this browser cannot do Web Push, or null when it can. */
+export type PushUnavailableReason = "https" | "ios-home-screen" | "unsupported";
+
 const SW_URL = "push-sw.js";
 /** Set by the Worker on first use; cached so the panel renders without a round trip. */
 const VAPID_CACHE_KEY = "odds_push_vapid_public_v1";
@@ -50,6 +53,35 @@ export function pushPermission(): PushPermissionState {
   const state = Notification.permission;
   if (state === "granted" || state === "denied") return state;
   return "default";
+}
+
+/**
+ * Names the real obstacle when push is unavailable.
+ *
+ * An iPhone Safari tab is HTTPS yet still has no PushManager — Apple only
+ * exposes Web Push inside a Home Screen web app. Calling that "HTTPS required"
+ * on an https page sends the reader in circles, so tell the two apart.
+ */
+export function pushUnavailableReason(): PushUnavailableReason | null {
+  if (typeof window === "undefined") return "unsupported";
+  if (isPushSupported()) return null;
+  const secure =
+    window.isSecureContext === true ||
+    window.location.protocol === "https:" ||
+    /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
+  if (!secure) return "https";
+  const ua = navigator.userAgent || "";
+  const iOS =
+    /iPad|iPhone|iPod/.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (iOS) {
+    const standalone =
+      (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+      (typeof window.matchMedia === "function" &&
+        window.matchMedia("(display-mode: standalone)").matches);
+    if (!standalone) return "ios-home-screen";
+  }
+  return "unsupported";
 }
 
 /**

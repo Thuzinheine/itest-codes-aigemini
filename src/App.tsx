@@ -136,11 +136,13 @@ import {
   existingSubscription,
   isPushSupported,
   pushPermission,
+  pushUnavailableReason,
   sendTestPush,
   subscribeToPush,
   syncPushWatches,
   unsubscribeFromPush,
   type PushPermissionState,
+  type PushUnavailableReason,
 } from "./lib/pushAlerts";
 import {
   DEFAULT_PUSH_PREFS,
@@ -2097,6 +2099,9 @@ export default function App() {
   );
   const [pushSupported] = useState<boolean>(() =>
     typeof window === "undefined" ? false : isPushSupported()
+  );
+  const [pushUnavailable] = useState<PushUnavailableReason | null>(() =>
+    typeof window === "undefined" ? "unsupported" : pushUnavailableReason()
   );
   const [pushPerm, setPushPerm] = useState<PushPermissionState>(() =>
     typeof window === "undefined" ? "unsupported" : pushPermission()
@@ -4071,7 +4076,19 @@ export default function App() {
                 : "Permission was not granted"
           );
         } else if (reason === "unsupported") {
-          setPushMessage(mm ? "ဒီ browser မှာ push မရပါ" : "Push is unsupported here");
+          setPushMessage(
+            pushUnavailable === "https"
+              ? mm
+                ? "HTTPS လိုအပ်သည် — https:// လိပ်စာနဲ့ ဖွင့်ပါ"
+                : "HTTPS is required — open the site over https://"
+              : pushUnavailable === "ios-home-screen"
+                ? mm
+                  ? "iPhone Safari ထဲကနေ push မရပါ — Home Screen app ကနေ ဖွင့်ပါ"
+                  : "iPhone Safari can't push — open the app from your Home Screen"
+                : mm
+                  ? "ဒီ browser မှာ push မရပါ — Chrome/Edge ဒါမှမဟုတ် ဖုန်း home-screen app မှာ စမ်းပါ"
+                  : "Push is unavailable here — use Chrome/Edge or the phone's home-screen app"
+          );
         } else if (/push service|Registration failed/i.test(reason)) {
           // Chromium builds without Google's push service (in-app browsers,
           // some embedded webviews) reject every subscription locally. No
@@ -14500,6 +14517,7 @@ export default function App() {
               onChangeDraftMix555NoticeSoundTone={setDraftMix555NoticeSoundTone}
               pushPrefs={pushPrefs}
               pushSupported={pushSupported}
+              pushUnavailableReason={pushUnavailable}
               pushPermission={pushPerm}
               pushBusy={pushBusy}
               pushMessage={pushMessage}

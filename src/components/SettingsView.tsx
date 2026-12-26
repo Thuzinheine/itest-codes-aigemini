@@ -22,7 +22,7 @@ import {
 import type { NoticeFilter } from "./Mix555NoticePanel";
 import type { MatchAlertPreferences } from "../lib/matchAlerts";
 import type { PushPreferences } from "../lib/pushPrefs";
-import type { PushPermissionState } from "../lib/pushAlerts";
+import type { PushPermissionState, PushUnavailableReason } from "../lib/pushAlerts";
 import {
   NOTICE_SOUND_OPTIONS,
   playNoticeSound,
@@ -111,6 +111,7 @@ interface SettingsViewProps {
   /** Closed-app push (Web Push) state */
   pushPrefs: PushPreferences;
   pushSupported: boolean;
+  pushUnavailableReason: PushUnavailableReason | null;
   pushPermission: PushPermissionState;
   pushBusy: boolean;
   pushMessage: string | null;
@@ -233,6 +234,7 @@ export function SettingsView({
   onChangeDraftMix555NoticeSoundTone,
   pushPrefs,
   pushSupported,
+  pushUnavailableReason,
   pushPermission,
   pushBusy,
   pushMessage,
@@ -940,9 +942,17 @@ export function SettingsView({
                   </p>
                   <p className={`text-xs mt-0.5 leading-snug ${mutedText}`}>
                     {!pushSupported
-                      ? mm
-                        ? "ဒီ browser မှာ push မရပါ (HTTPS လိုအပ်သည်)"
-                        : "Push is unavailable in this browser (HTTPS required)"
+                      ? pushUnavailableReason === "https"
+                        ? mm
+                          ? "Push အတွက် HTTPS လိုအပ်သည် — https:// လိပ်စာနဲ့ ဖွင့်ပါ"
+                          : "Push needs HTTPS — open this site over https://"
+                        : pushUnavailableReason === "ios-home-screen"
+                          ? mm
+                            ? "iPhone Safari ထဲကနေ push မရပါ — Share → Add to Home Screen လုပ်ပြီး Home Screen app ကနေ ဖွင့်ပါ"
+                            : "iPhone Safari can't push — Share → Add to Home Screen, then open the app from Home Screen"
+                          : mm
+                            ? "ဒီ browser မှာ push မရပါ — Chrome/Edge ဒါမှမဟုတ် ဖုန်း home-screen app မှာ စမ်းပါ"
+                            : "Push is unavailable in this browser — use Chrome/Edge or the phone's home-screen app"
                       : pushPermission === "denied"
                         ? mm
                           ? "Browser မှာ ခွင့်ပြုချက် ပိတ်ထားသည် — Settings မှာ ပြန်ဖွင့်ပါ"
