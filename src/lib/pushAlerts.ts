@@ -363,6 +363,7 @@ interface SyncPayload {
   watches?: PushWatch[];
   kinds: PushAlertKinds;
   uid?: string;
+  templates?: Partial<Record<string, string>>;
 }
 
 async function sendSync(body: SyncPayload): Promise<boolean> {
@@ -398,6 +399,7 @@ export async function syncPushWatches(payload: Omit<SyncPayload, "subscription">
     watches: payload.watches,
     kinds: payload.kinds,
     uid: payload.uid,
+    templates: payload.templates,
   });
 }
 
@@ -411,6 +413,7 @@ export async function syncPushWatches(payload: Omit<SyncPayload, "subscription">
 export async function ensurePushSubscription(payload: {
   kinds: PushAlertKinds;
   uid?: string;
+  templates?: Partial<Record<string, string>>;
 }): Promise<boolean> {
   const subscription = await existingSubscription();
   if (!subscription) return false;
@@ -423,6 +426,7 @@ export async function ensurePushSubscription(payload: {
     subscription: { endpoint: json.endpoint, keys: { p256dh, auth } },
     kinds: payload.kinds,
     uid: payload.uid,
+    templates: payload.templates,
   });
 }
 

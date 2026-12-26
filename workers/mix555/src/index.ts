@@ -919,6 +919,10 @@ export default {
           kinds: body?.kinds,
           // Absent means "keep the stored watch list"; an array replaces it.
           watches: Array.isArray(body?.watches) ? body.watches : undefined,
+          templates:
+            body?.templates && typeof body.templates === "object" && !Array.isArray(body.templates)
+              ? body.templates
+              : undefined,
         });
         console.log("push sync", saved.subscriptionId.slice(0, 8), "watches", saved.watches, "kinds", JSON.stringify(body?.kinds ?? {}));
         return jsonResponse({ ok: true, ...saved }, 200, request, env);

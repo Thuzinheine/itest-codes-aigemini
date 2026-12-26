@@ -151,11 +151,17 @@ import {
 import {
   DEFAULT_PUSH_PREFS,
   buildPushWatches,
+  loadAlertTemplates,
   loadPushPrefs,
   pushKinds,
+  saveAlertTemplates,
   savePushPrefs,
   type PushPreferences,
 } from "./lib/pushPrefs";
+import {
+  renderAlertTemplate,
+  type AlertTemplates,
+} from "../lib/alertTemplates";
 import {
   markSyncedNoticeRead,
   pushNewSyncedNotices,
@@ -2229,22 +2235,60 @@ export default function App() {
   const matchAlertSnapshotsRef = useRef<Map<string, FixtureSnapshot>>(initialMatchSnapshotsRef.current);
   const matchNoticeSeenIdsRef = useRef<Set<string>>(new Set());
 
+  const [alertTemplates, setAlertTemplates] = useState<AlertTemplates>(() => loadAlertTemplates());
+  const alertTemplatesRef = useRef<AlertTemplates>(alertTemplates);
+  useEffect(() => {
+    alertTemplatesRef.current = alertTemplates;
+  }, [alertTemplates]);
+
   const formatDesktopNotice = (items: UnifiedNoticeItem[], isMm: boolean) => {
     const first = items[0];
-    const matchLabel = `${first.homeTeam} vs ${first.awayTeam}`;
+    const tpl = alertTemplatesRef.current;
     let title: string;
     let bodyLine: string;
     if (isMatchNoticeItem(first)) {
       if (first.kind === "kickoff") {
-        title = isMm ? `⚽ စတင်ပြီး — ${matchLabel}` : `⚽ Kick-off — ${matchLabel}`;
-        bodyLine = [first.league, first.to || "LIVE"].filter(Boolean).join(" · ");
+        const vars = {
+          home: first.homeTeam,
+          away: first.awayTeam,
+          league: first.league,
+          score: first.to || "LIVE",
+          minute: first.minute ? `${first.minute}'` : "LIVE",
+          kind: isMm ? "ပွဲစ" : "Kick-off",
+        };
+        title =
+          renderAlertTemplate(tpl.kickoffTitle, vars) ||
+          (isMm ? `⚽ စတင်ပြီး — ${first.homeTeam} vs ${first.awayTeam}` : `⚽ Kick-off — ${first.homeTeam} vs ${first.awayTeam}`);
+        bodyLine = renderAlertTemplate(tpl.kickoffBody, vars);
       } else if (first.kind === "score") {
-        title = isMm ? `🥅 ဂိုး — ${matchLabel}` : `🥅 Goal — ${matchLabel}`;
         const minText = first.minute ? `${first.minute}'` : "";
-        bodyLine = [first.league, `${first.from} → ${first.to}`, minText].filter(Boolean).join(" · ");
+        const vars = {
+          home: first.homeTeam,
+          away: first.awayTeam,
+          league: first.league,
+          from: first.from,
+          to: first.to,
+          score: first.to,
+          minute: minText,
+          kind: isMm ? "ဂိုး" : "Goal",
+        };
+        title =
+          renderAlertTemplate(tpl.scoreTitle, vars) ||
+          (isMm ? `🥅 ဂိုး — ${first.homeTeam} vs ${first.awayTeam}` : `🥅 Goal — ${first.homeTeam} vs ${first.awayTeam}`);
+        bodyLine = renderAlertTemplate(tpl.scoreBody, vars);
       } else {
-        title = isMm ? `🏁 ပြီးဆုံး — ${matchLabel}` : `🏁 Full-time — ${matchLabel}`;
-        bodyLine = [first.league, first.to].filter(Boolean).join(" · ");
+        const vars = {
+          home: first.homeTeam,
+          away: first.awayTeam,
+          league: first.league,
+          score: first.to,
+          minute: "FT",
+          kind: isMm ? "ပွဲပြီး" : "FT",
+        };
+        title =
+          renderAlertTemplate(tpl.finishedTitle, vars) ||
+          (isMm ? `🏁 ပြီးဆုံး — ${first.homeTeam} vs ${first.awayTeam}` : `🏁 Full-time — ${first.homeTeam} vs ${first.awayTeam}`);
+        bodyLine = renderAlertTemplate(tpl.finishedBody, vars);
       }
     } else {
       const kindLabel =
@@ -2259,8 +2303,18 @@ export default function App() {
             : isMm
               ? "အပေါ်/အောက်"
               : "Side";
-      title = isMm ? `📊 ${kindLabel} ပြောင်း — ${matchLabel}` : `📊 ${kindLabel} move — ${matchLabel}`;
-      bodyLine = [first.league, `${first.from} → ${first.to}`].filter(Boolean).join(" · ");
+      const vars = {
+        home: first.homeTeam,
+        away: first.awayTeam,
+        league: first.league,
+        from: first.from,
+        to: first.to,
+        kind: kindLabel,
+      };
+      title =
+        renderAlertTemplate(tpl.oddsTitle, vars) ||
+        (isMm ? `📊 ${kindLabel} ပြောင်း — ${first.homeTeam} vs ${first.awayTeam}` : `📊 ${kindLabel} move — ${first.homeTeam} vs ${first.awayTeam}`);
+      bodyLine = renderAlertTemplate(tpl.oddsBody, vars);
     }
     const extra = items.length > 1 ? (isMm ? ` (+${items.length - 1} ခု)` : ` (+${items.length - 1} more)`) : "";
     return {
@@ -4166,6 +4220,7 @@ export default function App() {
       watches,
       kinds: pushKinds(pushPrefs),
       uid: firebaseUidRef.current ?? undefined,
+      templates: alertTemplatesRef.current as unknown as Record<string, string>,
     });
   }, [
     pushPrefs.enabled,
@@ -4220,6 +4275,7 @@ export default function App() {
           const synced = await ensurePushSubscription({
             kinds: pushKinds(enabled),
             uid: firebaseUidRef.current ?? undefined,
+            templates: alertTemplatesRef.current as unknown as Record<string, string>,
           });
           setPushMessage(
             synced
@@ -4369,6 +4425,7 @@ export default function App() {
         await ensurePushSubscription({
           kinds: pushKinds(pushPrefs),
           uid: firebaseUidRef.current ?? undefined,
+          templates: alertTemplatesRef.current as unknown as Record<string, string>,
         });
         const result = await sendTestPush();
         // Surface the reason on failure: "nothing arrived" is unactionable,
@@ -15015,6 +15072,21 @@ export default function App() {
               onTogglePushEnabled={handleTogglePushEnabled}
               onTogglePushKind={handleTogglePushKind}
               onSendTestPush={handleSendTestPush}
+              alertTemplates={alertTemplates}
+              onSaveAlertTemplates={async (next) => {
+                setAlertTemplates(next);
+                alertTemplatesRef.current = next;
+                saveAlertTemplates(next);
+                pushSyncSigRef.current = "";
+                if (pushPrefsRef.current.enabled && !pushPrefsRef.current.desktopFallback) {
+                  return ensurePushSubscription({
+                    kinds: pushKinds(pushPrefsRef.current),
+                    uid: firebaseUidRef.current ?? undefined,
+                    templates: next as unknown as Record<string, string>,
+                  });
+                }
+                return false;
+              }}
               dirty={dirtySettings}
               settingsSavedMsg={settingsSavedMsg}
               onSaveAll={handleSaveAllSettings}
@@ -16455,64 +16527,82 @@ export default function App() {
                 className="min-w-0 flex-1 text-left"
               >
                 {count === 1 ? (
-                  firstIsMatch ? (
-                    <>
-                      <p className="text-xs font-bold truncate">
-                        {first.homeTeam}{" "}
-                        <span className="font-normal opacity-50">Vs</span>{" "}
-                        {first.awayTeam}
-                      </p>
-                      <p className="mt-0.5 text-[11px] font-mono tabular-nums">
-                        <span className="font-sans opacity-65 mr-1.5">
-                          {first.kind === "kickoff"
-                            ? language === "mm" ? "ပွဲစ" : "Kick-off"
-                            : first.kind === "score"
-                            ? language === "mm" ? "ဂိုး" : "Goal"
-                            : language === "mm" ? "ပွဲပြီး" : "FT"}:
-                        </span>
-                        {first.kind === "score" && first.from ? (
-                          <>
-                            <span className="opacity-60">{first.from}</span>
-                            <span className="mx-1 opacity-40">→</span>
-                            <span className={`font-bold ${dirColor}`}>{first.to}</span>
-                          </>
-                        ) : (
-                          <span className={`font-bold ${dirColor}`}>{first.to || "0 - 0"}</span>
-                        )}
-                        <span className="font-sans opacity-55 ml-1.5">
-                          · {formatMatchAlertSource(first.source, language)}
-                        </span>
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <p className="text-xs font-bold truncate">
-                        {first.homeTeam}{" "}
-                        <span className="font-normal opacity-50">Vs</span>{" "}
-                        {first.awayTeam}
-                      </p>
-                      <p className="mt-0.5 text-[11px] font-mono tabular-nums">
-                        <span className="font-sans opacity-60 mr-1.5">
-                          {first.kind === "body" ? "Body" : first.kind === "goal" ? "Goal" : "Side"}:
-                        </span>
-                        <span className="opacity-60">
-                          {first.kind === "side"
-                            ? first.from === "home"
-                              ? language === "mm" ? "အိမ် ↑" : "Home ↑"
-                              : language === "mm" ? "ဧည့် ↑" : "Away ↑"
-                            : first.from || "—"}
-                        </span>
-                        <span className="mx-1 opacity-40">→</span>
-                        <span className={`font-bold ${dirColor}`}>
-                          {first.kind === "side"
-                            ? first.to === "home"
-                              ? language === "mm" ? "အိမ် ↑" : "Home ↑"
-                              : language === "mm" ? "ဧည့် ↑" : "Away ↑"
-                            : first.to || "—"}
-                        </span>
-                      </p>
-                    </>
-                  )
+                  firstIsMatch ? (() => {
+                    const tplVars = {
+                      home: first.homeTeam,
+                      away: first.awayTeam,
+                      league: first.league,
+                      from: first.from,
+                      to: first.to,
+                      score: first.to || "0 - 0",
+                      minute: first.minute ? `${first.minute}'` : "",
+                      kind:
+                        first.kind === "kickoff"
+                          ? language === "mm" ? "ပွဲစ" : "Kick-off"
+                          : first.kind === "score"
+                          ? language === "mm" ? "ဂိုး" : "Goal"
+                          : language === "mm" ? "ပွဲပြီး" : "FT",
+                    };
+                    const tplTitle = renderAlertTemplate(
+                      first.kind === "kickoff"
+                        ? alertTemplates.kickoffTitle
+                        : first.kind === "score"
+                        ? alertTemplates.scoreTitle
+                        : alertTemplates.finishedTitle,
+                      tplVars
+                    );
+                    const tplBody = renderAlertTemplate(
+                      first.kind === "kickoff"
+                        ? alertTemplates.kickoffBody
+                        : first.kind === "score"
+                        ? alertTemplates.scoreBody
+                        : alertTemplates.finishedBody,
+                      tplVars
+                    );
+                    return (
+                      <>
+                        <p className="text-xs font-bold truncate">{tplTitle || `${first.homeTeam} Vs ${first.awayTeam}`}</p>
+                        <p className="mt-0.5 text-[11px] font-mono tabular-nums truncate">
+                          <span className={dirColor}>{tplBody || first.to || "0 - 0"}</span>
+                          <span className="font-sans opacity-55 ml-1.5">
+                            · {formatMatchAlertSource(first.source, language)}
+                          </span>
+                        </p>
+                      </>
+                    );
+                  })() : (() => {
+                    const fromFmt =
+                      first.kind === "side"
+                        ? first.from === "home"
+                          ? language === "mm" ? "အိမ် ↑" : "Home ↑"
+                          : language === "mm" ? "ဧည့် ↑" : "Away ↑"
+                        : first.from || "—";
+                    const toFmt =
+                      first.kind === "side"
+                        ? first.to === "home"
+                          ? language === "mm" ? "အိမ် ↑" : "Home ↑"
+                          : language === "mm" ? "ဧည့် ↑" : "Away ↑"
+                        : first.to || "—";
+                    const kindFmt = first.kind === "body" ? "Body" : first.kind === "goal" ? "Goal" : "Side";
+                    const tplVars = {
+                      home: first.homeTeam,
+                      away: first.awayTeam,
+                      league: first.league,
+                      from: fromFmt,
+                      to: toFmt,
+                      kind: kindFmt,
+                    };
+                    const tplTitle = renderAlertTemplate(alertTemplates.oddsTitle, tplVars);
+                    const tplBody = renderAlertTemplate(alertTemplates.oddsBody, tplVars);
+                    return (
+                      <>
+                        <p className="text-xs font-bold truncate">{tplTitle || `${first.homeTeam} Vs ${first.awayTeam}`}</p>
+                        <p className="mt-0.5 text-[11px] font-mono tabular-nums truncate">
+                          <span className={`font-bold ${dirColor}`}>{tplBody || `${fromFmt} → ${toFmt}`}</span>
+                        </p>
+                      </>
+                    );
+                  })()
                 ) : (
                   <>
                     <p className="text-xs font-bold">

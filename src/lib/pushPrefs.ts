@@ -12,6 +12,11 @@
  */
 import type { TrackedFixtureEntry } from "./matchAlerts";
 import type { PushAlertKinds, PushWatch } from "./pushAlerts";
+import {
+  DEFAULT_ALERT_TEMPLATES_MM,
+  normalizeAlertTemplates,
+  type AlertTemplates,
+} from "../../lib/alertTemplates";
 
 export interface PushPreferences {
   /** Master switch. Off means "do not subscribe this device". */
@@ -111,3 +116,28 @@ export function buildPushWatches(tracked: Map<string, TrackedFixtureEntry>): Pus
   }
   return out;
 }
+
+const TEMPLATES_STORAGE_KEY = "odds_alert_templates_v1";
+
+export function loadAlertTemplates(): AlertTemplates {
+  try {
+    const raw = window.localStorage.getItem(TEMPLATES_STORAGE_KEY);
+    return raw
+      ? normalizeAlertTemplates(JSON.parse(raw), DEFAULT_ALERT_TEMPLATES_MM)
+      : { ...DEFAULT_ALERT_TEMPLATES_MM };
+  } catch {
+    return { ...DEFAULT_ALERT_TEMPLATES_MM };
+  }
+}
+
+export function saveAlertTemplates(templates: AlertTemplates): void {
+  try {
+    window.localStorage.setItem(
+      TEMPLATES_STORAGE_KEY,
+      JSON.stringify(normalizeAlertTemplates(templates, DEFAULT_ALERT_TEMPLATES_MM))
+    );
+  } catch {
+    /* Private mode may refuse writes. */
+  }
+}
+

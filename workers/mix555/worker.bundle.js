@@ -270,6 +270,62 @@ function normalizeLiveScores(raw, date) {
   };
 }
 
+// lib/alertTemplates.ts
+var DEFAULT_ALERT_TEMPLATES_MM = {
+  kickoffTitle: "\u26BD \u1005\u1010\u1004\u103A\u1015\u103C\u102E\u1038 \u2014 {home} vs {away}",
+  kickoffBody: "{league} \xB7 {score}",
+  scoreTitle: "\u{1F945} \u1002\u102D\u102F\u1038 \u2014 {home} vs {away}",
+  scoreBody: "{league} \xB7 {from} \u2192 {to} \xB7 {minute}",
+  finishedTitle: "\u{1F3C1} \u1015\u103C\u102E\u1038\u1006\u102F\u1036\u1038 \u2014 {home} vs {away}",
+  finishedBody: "{league} \xB7 {score}",
+  oddsTitle: "\u{1F4CA} {kind} \u1015\u103C\u1031\u102C\u1004\u103A\u1038 \u2014 {home} vs {away}",
+  oddsBody: "{league} \xB7 {from} \u2192 {to}"
+};
+var MAX_TITLE_LEN = 120;
+var MAX_BODY_LEN = 180;
+function cleanLine(value, maxLen) {
+  return String(value ?? "").replace(/[\r\n\t]+/g, " ").replace(/\u0000/g, "").trim().slice(0, maxLen);
+}
+function normalizeAlertTemplates(raw, fallback = DEFAULT_ALERT_TEMPLATES_MM) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { ...fallback };
+  }
+  const src = raw;
+  const pick = (key, maxLen) => {
+    const cleaned = cleanLine(src[key], maxLen);
+    return cleaned || fallback[key];
+  };
+  return {
+    kickoffTitle: pick("kickoffTitle", MAX_TITLE_LEN),
+    kickoffBody: pick("kickoffBody", MAX_BODY_LEN),
+    scoreTitle: pick("scoreTitle", MAX_TITLE_LEN),
+    scoreBody: pick("scoreBody", MAX_BODY_LEN),
+    finishedTitle: pick("finishedTitle", MAX_TITLE_LEN),
+    finishedBody: pick("finishedBody", MAX_BODY_LEN),
+    oddsTitle: pick("oddsTitle", MAX_TITLE_LEN),
+    oddsBody: pick("oddsBody", MAX_BODY_LEN)
+  };
+}
+function renderAlertTemplate(template, vars) {
+  const safeTemplate = cleanLine(template, MAX_BODY_LEN);
+  if (!safeTemplate) return "";
+  const replaced = safeTemplate.replace(/\{(home|away|league|score|from|to|minute|kind)\}/g, (_m, key) => {
+    const val = vars[key];
+    return val ? String(val).trim() : "";
+  });
+  return replaced.replace(/\s*·\s*(?=·|$)/g, "").replace(/^\s*·\s*/g, "").replace(/\s*·\s*$/g, "").replace(/\s{2,}/g, " ").replace(/\s*—\s*$/g, "").trim();
+}
+function parseAlertTemplatesJson(rawJson, fallback = DEFAULT_ALERT_TEMPLATES_MM) {
+  if (typeof rawJson !== "string" || !rawJson.trim()) {
+    return { ...fallback };
+  }
+  try {
+    return normalizeAlertTemplates(JSON.parse(rawJson), fallback);
+  } catch {
+    return { ...fallback };
+  }
+}
+
 // workers/mix555/src/push.ts
 var SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS push_subscriptions (
@@ -282,10 +338,11 @@ var SCHEMA_STATEMENTS = [
      kickoff INTEGER NOT NULL DEFAULT 1,
      score INTEGER NOT NULL DEFAULT 1,
      finished INTEGER NOT NULL DEFAULT 1,
-     odds INTEGER NOT NULL DEFAULT 0,
-     created_at INTEGER NOT NULL,
-     updated_at INTEGER NOT NULL
-   )`,
+      odds INTEGER NOT NULL DEFAULT 0,
+      templates_json TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    )`,
   `CREATE INDEX IF NOT EXISTS idx_push_subs_uid ON push_subscriptions(uid)`,
   `CREATE TABLE IF NOT EXISTS push_watches (
      subscription_id TEXT NOT NULL,
@@ -374,6 +431,12 @@ async function ensurePushSchema(env) {
   }
   for (const statement of SCHEMA_STATEMENTS) {
     await env.DB.prepare(statement).run();
+  }
+  try {
+    await env.DB.prepare(
+      "ALTER TABLE push_subscriptions ADD COLUMN templates_json TEXT NOT NULL DEFAULT ''"
+    ).run();
+  } catch {
   }
   schemaReady = true;
 }
@@ -482,10 +545,12 @@ async function savePushSubscription(env, input) {
   const now = Date.now();
   const id = await pushIdFor(input.endpoint);
   const kinds = input.kinds ?? {};
+  const hasTemplates = Boolean(input.templates && typeof input.templates === "object");
+  const templatesJson = hasTemplates ? JSON.stringify(normalizeAlertTemplates(input.templates, DEFAULT_ALERT_TEMPLATES_MM)) : "";
   await env.DB.prepare(
     `INSERT INTO push_subscriptions
-       (id, endpoint, p256dh, auth, uid, enabled, kickoff, score, finished, odds, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
+       (id, endpoint, p256dh, auth, uid, enabled, kickoff, score, finished, odds, templates_json, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        p256dh = excluded.p256dh,
        auth = excluded.auth,
@@ -495,6 +560,7 @@ async function savePushSubscription(env, input) {
        score = excluded.score,
        finished = excluded.finished,
        odds = excluded.odds,
+       templates_json = CASE WHEN excluded.templates_json != '' THEN excluded.templates_json ELSE push_subscriptions.templates_json END,
        updated_at = excluded.updated_at`
   ).bind(
     id,
@@ -506,6 +572,7 @@ async function savePushSubscription(env, input) {
     kinds.score === false ? 0 : 1,
     kinds.finished === false ? 0 : 1,
     kinds.odds ? 1 : 0,
+    templatesJson,
     now,
     now
   ).run();
@@ -762,7 +829,7 @@ function scoreText(match) {
 async function evaluateAndSend(env, nowMs = Date.now(), opts = {}) {
   await ensurePushSchema(env);
   const subsRes = await env.DB.prepare(
-    `SELECT id, endpoint, p256dh, auth, uid, enabled, kickoff, score, finished, odds
+    `SELECT id, endpoint, p256dh, auth, uid, enabled, kickoff, score, finished, odds, templates_json
      FROM push_subscriptions WHERE enabled = 1`
   ).all();
   const subs = subsRes.results ?? [];
@@ -812,36 +879,68 @@ async function evaluateAndSend(env, nowMs = Date.now(), opts = {}) {
     const prevAway = watch.last_away;
     const homeTeam = watch.home || match.home.name;
     const awayTeam = watch.away || match.away.name;
-    const title = `${homeTeam} vs ${awayTeam}`;
     const league = watch.league || "";
+    const templates = parseAlertTemplatesJson(sub.templates_json, DEFAULT_ALERT_TEMPLATES_MM);
+    const liveScore = scoreText(match);
+    const minLabel = label(status, minute);
     if (seeded) {
       if (prevStatus !== "live" && prevStatus !== "finished" && status === "live" && sub.kickoff) {
+        const koVars = {
+          home: homeTeam,
+          away: awayTeam,
+          league,
+          score: `${minLabel} \xB7 ${liveScore}`,
+          from: "",
+          to: liveScore,
+          minute: minLabel,
+          kind: "Kick-off"
+        };
         pushes.push({
           sub,
           message: {
-            title: `\u26BD \u1005\u1010\u1004\u103A\u1015\u103C\u102E\u1038 \u2014 ${title}`,
-            body: [league, `${label(status, minute)} \xB7 ${scoreText(match)}`].filter(Boolean).join(" \xB7 "),
+            title: renderAlertTemplate(templates.kickoffTitle, koVars) || `\u26BD \u1005\u1010\u1004\u103A\u1015\u103C\u102E\u1038 \u2014 ${homeTeam} vs ${awayTeam}`,
+            body: renderAlertTemplate(templates.kickoffBody, koVars),
             tag: `ko-${watch.watch_key}`
           }
         });
       }
       if (sub.score && status !== "scheduled" && home !== null && away !== null && (prevHome !== null && prevAway !== null && (home !== prevHome || away !== prevAway) || prevHome === null && prevAway === null && prevStatus === "live" && (home > 0 || away > 0))) {
         const fromText = `${prevHome ?? 0} - ${prevAway ?? 0}`;
+        const scVars = {
+          home: homeTeam,
+          away: awayTeam,
+          league,
+          score: liveScore,
+          from: fromText,
+          to: liveScore,
+          minute: minLabel,
+          kind: "Goal"
+        };
         pushes.push({
           sub,
           message: {
-            title: `\u{1F945} \u1002\u102D\u102F\u1038 \u2014 ${title}`,
-            body: [league, `${fromText} \u2192 ${scoreText(match)}`, label(status, minute)].filter(Boolean).join(" \xB7 "),
+            title: renderAlertTemplate(templates.scoreTitle, scVars) || `\u{1F945} \u1002\u102D\u102F\u1038 \u2014 ${homeTeam} vs ${awayTeam}`,
+            body: renderAlertTemplate(templates.scoreBody, scVars),
             tag: `sc-${watch.watch_key}`
           }
         });
       }
       if (prevStatus !== "finished" && status === "finished" && sub.finished) {
+        const ftVars = {
+          home: homeTeam,
+          away: awayTeam,
+          league,
+          score: liveScore,
+          from: "",
+          to: liveScore,
+          minute: "FT",
+          kind: "FT"
+        };
         pushes.push({
           sub,
           message: {
-            title: `\u{1F3C1} \u1015\u103C\u102E\u1038\u1006\u102F\u1036\u1038 \u2014 ${title}`,
-            body: [league, scoreText(match)].filter(Boolean).join(" \xB7 "),
+            title: renderAlertTemplate(templates.finishedTitle, ftVars) || `\u{1F3C1} \u1015\u103C\u102E\u1038\u1006\u102F\u1036\u1038 \u2014 ${homeTeam} vs ${awayTeam}`,
+            body: renderAlertTemplate(templates.finishedBody, ftVars),
             tag: `ft-${watch.watch_key}`
           }
         });
@@ -1607,7 +1706,8 @@ var index_default = {
           uid: String(body?.uid ?? ""),
           kinds: body?.kinds,
           // Absent means "keep the stored watch list"; an array replaces it.
-          watches: Array.isArray(body?.watches) ? body.watches : void 0
+          watches: Array.isArray(body?.watches) ? body.watches : void 0,
+          templates: body?.templates && typeof body.templates === "object" && !Array.isArray(body.templates) ? body.templates : void 0
         });
         console.log("push sync", saved.subscriptionId.slice(0, 8), "watches", saved.watches, "kinds", JSON.stringify(body?.kinds ?? {}));
         return jsonResponse({ ok: true, ...saved }, 200, request, env);

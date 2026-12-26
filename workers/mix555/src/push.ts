@@ -24,6 +24,12 @@ import {
   type LiveMatch,
   type LiveScoresPayload,
 } from "../../../lib/livescores.ts";
+import {
+  DEFAULT_ALERT_TEMPLATES_MM,
+  normalizeAlertTemplates,
+  parseAlertTemplatesJson,
+  renderAlertTemplate,
+} from "../../../lib/alertTemplates.ts";
 
 /** The subset of the D1 binding this module needs. */
 export interface PushDatabase {
@@ -70,6 +76,7 @@ export interface PushSubscriptionRow {
   score: number;
   finished: number;
   odds: number;
+  templates_json?: string;
 }
 
 const SCHEMA_STATEMENTS = [
@@ -83,10 +90,11 @@ const SCHEMA_STATEMENTS = [
      kickoff INTEGER NOT NULL DEFAULT 1,
      score INTEGER NOT NULL DEFAULT 1,
      finished INTEGER NOT NULL DEFAULT 1,
-     odds INTEGER NOT NULL DEFAULT 0,
-     created_at INTEGER NOT NULL,
-     updated_at INTEGER NOT NULL
-   )`,
+      odds INTEGER NOT NULL DEFAULT 0,
+      templates_json TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    )`,
   `CREATE INDEX IF NOT EXISTS idx_push_subs_uid ON push_subscriptions(uid)`,
   `CREATE TABLE IF NOT EXISTS push_watches (
      subscription_id TEXT NOT NULL,
@@ -211,6 +219,14 @@ export async function ensurePushSchema(env: PushEnv): Promise<void> {
   }
   for (const statement of SCHEMA_STATEMENTS) {
     await env.DB.prepare(statement).run();
+  }
+  // Safe additive migration for existing live D1 databases created before templates_json existed.
+  try {
+    await env.DB.prepare(
+      "ALTER TABLE push_subscriptions ADD COLUMN templates_json TEXT NOT NULL DEFAULT ''"
+    ).run();
+  } catch {
+    /* Column already exists on upgraded databases. */
   }
   schemaReady = true;
 }
@@ -384,6 +400,7 @@ export interface PushSyncBody {
   watches?: PushSyncWatch[];
   kinds?: { kickoff?: boolean; score?: boolean; finished?: boolean; odds?: boolean };
   uid?: string;
+  templates?: Record<string, unknown>;
 }
 
 /**
@@ -427,16 +444,22 @@ export async function savePushSubscription(
      * a phone buzzes can never wipe the fixtures it was watching.
      */
     watches?: PushSyncWatch[];
+    /** Optional per-device custom text & emoji templates for auto alerts. */
+    templates?: Record<string, unknown>;
   }
 ): Promise<PushSaveResult> {
   const now = Date.now();
   const id = await pushIdFor(input.endpoint);
   const kinds = input.kinds ?? {};
+  const hasTemplates = Boolean(input.templates && typeof input.templates === "object");
+  const templatesJson = hasTemplates
+    ? JSON.stringify(normalizeAlertTemplates(input.templates, DEFAULT_ALERT_TEMPLATES_MM))
+    : "";
 
   await env.DB.prepare(
     `INSERT INTO push_subscriptions
-       (id, endpoint, p256dh, auth, uid, enabled, kickoff, score, finished, odds, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
+       (id, endpoint, p256dh, auth, uid, enabled, kickoff, score, finished, odds, templates_json, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        p256dh = excluded.p256dh,
        auth = excluded.auth,
@@ -446,6 +469,7 @@ export async function savePushSubscription(
        score = excluded.score,
        finished = excluded.finished,
        odds = excluded.odds,
+       templates_json = CASE WHEN excluded.templates_json != '' THEN excluded.templates_json ELSE push_subscriptions.templates_json END,
        updated_at = excluded.updated_at`
   )
     .bind(
@@ -458,6 +482,7 @@ export async function savePushSubscription(
       kinds.score === false ? 0 : 1,
       kinds.finished === false ? 0 : 1,
       kinds.odds ? 1 : 0,
+      templatesJson,
       now,
       now
     )
@@ -839,7 +864,7 @@ export async function evaluateAndSend(
   await ensurePushSchema(env);
 
   const subsRes = await env.DB.prepare(
-    `SELECT id, endpoint, p256dh, auth, uid, enabled, kickoff, score, finished, odds
+    `SELECT id, endpoint, p256dh, auth, uid, enabled, kickoff, score, finished, odds, templates_json
      FROM push_subscriptions WHERE enabled = 1`
   ).all<PushSubscriptionRow>();
   const subs = subsRes.results ?? [];
@@ -901,17 +926,31 @@ export async function evaluateAndSend(
 
     const homeTeam = watch.home || match.home.name;
     const awayTeam = watch.away || match.away.name;
-    const title = `${homeTeam} vs ${awayTeam}`;
     const league = watch.league || "";
+    const templates = parseAlertTemplatesJson(sub.templates_json, DEFAULT_ALERT_TEMPLATES_MM);
+    const liveScore = scoreText(match);
+    const minLabel = label(status, minute);
 
     if (seeded) {
       // Kick-off
       if (prevStatus !== "live" && prevStatus !== "finished" && status === "live" && sub.kickoff) {
+        const koVars = {
+          home: homeTeam,
+          away: awayTeam,
+          league,
+          score: `${minLabel} · ${liveScore}`,
+          from: "",
+          to: liveScore,
+          minute: minLabel,
+          kind: "Kick-off",
+        };
         pushes.push({
           sub,
           message: {
-            title: `⚽ စတင်ပြီး — ${title}`,
-            body: [league, `${label(status, minute)} · ${scoreText(match)}`].filter(Boolean).join(" · "),
+            title:
+              renderAlertTemplate(templates.kickoffTitle, koVars) ||
+              `⚽ စတင်ပြီး — ${homeTeam} vs ${awayTeam}`,
+            body: renderAlertTemplate(templates.kickoffBody, koVars),
             tag: `ko-${watch.watch_key}`,
           },
         });
@@ -927,13 +966,23 @@ export async function evaluateAndSend(
           (prevHome === null && prevAway === null && prevStatus === "live" && (home > 0 || away > 0)))
       ) {
         const fromText = `${prevHome ?? 0} - ${prevAway ?? 0}`;
+        const scVars = {
+          home: homeTeam,
+          away: awayTeam,
+          league,
+          score: liveScore,
+          from: fromText,
+          to: liveScore,
+          minute: minLabel,
+          kind: "Goal",
+        };
         pushes.push({
           sub,
           message: {
-            title: `🥅 ဂိုး — ${title}`,
-            body: [league, `${fromText} → ${scoreText(match)}`, label(status, minute)]
-              .filter(Boolean)
-              .join(" · "),
+            title:
+              renderAlertTemplate(templates.scoreTitle, scVars) ||
+              `🥅 ဂိုး — ${homeTeam} vs ${awayTeam}`,
+            body: renderAlertTemplate(templates.scoreBody, scVars),
             tag: `sc-${watch.watch_key}`,
           },
         });
@@ -941,11 +990,23 @@ export async function evaluateAndSend(
 
       // Full time
       if (prevStatus !== "finished" && status === "finished" && sub.finished) {
+        const ftVars = {
+          home: homeTeam,
+          away: awayTeam,
+          league,
+          score: liveScore,
+          from: "",
+          to: liveScore,
+          minute: "FT",
+          kind: "FT",
+        };
         pushes.push({
           sub,
           message: {
-            title: `🏁 ပြီးဆုံး — ${title}`,
-            body: [league, scoreText(match)].filter(Boolean).join(" · "),
+            title:
+              renderAlertTemplate(templates.finishedTitle, ftVars) ||
+              `🏁 ပြီးဆုံး — ${homeTeam} vs ${awayTeam}`,
+            body: renderAlertTemplate(templates.finishedBody, ftVars),
             tag: `ft-${watch.watch_key}`,
           },
         });
