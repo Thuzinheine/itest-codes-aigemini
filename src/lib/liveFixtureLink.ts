@@ -760,7 +760,14 @@ function buildFixtureIndex<T extends LiveFixtureLike>(
   const byLeagueKey = new Map<string, T[]>();
   const accepted: Array<{ fixture: T; meta: FixtureMeta }> = [];
 
-  for (const fixture of shared) {
+  // When two feeds list the same match, keep the fuller spelling ("Standard
+  // Liege v Union St.Gilloise" over "St. Liege v Royale Union SG") by visiting
+  // longer club names first. Stable sort keeps the original order on ties.
+  const nameWeight = (fixture: T): number =>
+    liveNameKey(fixture.home?.name).length + liveNameKey(fixture.away?.name).length;
+  const ordered = [...shared].sort((a, b) => nameWeight(b) - nameWeight(a));
+
+  for (const fixture of ordered) {
     const league = leagueById.get(fixture.leagueId);
     const leagueKey = liveLeagueSignature(league);
     const fixtureMeta: FixtureMeta = {
@@ -1508,7 +1515,14 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
     const COMPANION_CLOCK_TOLERANCE_MIN = 30;
 
     rows.forEach((row, index) => {
-      if (reasons.get(index) !== "registry") return;
+      const currentReason = reasons.get(index);
+      const missingEnglish =
+        !String(row.homeTeamEn ?? "").trim() || !String(row.awayTeamEn ?? "").trim();
+      // Registry failures are the usual case; a no-fixture row that is still
+      // missing one English side can also be a spelling the companion knows.
+      if (currentReason !== "registry" && !(currentReason === "no-fixture" && missingEnglish)) {
+        return;
+      }
       const clock = rowClockMinutes(row);
       if (clock === null) return;
       const rowResolved = resolveRowLeagueBest(row);

@@ -652,6 +652,65 @@ describe("linkScannedFixtures", () => {
     assert.equal(hits.get(0)?.fixture.id, "cymru");
   });
 
+  it("rescues a Standard Liege row whose learned alias shadows the richer registry spelling", () => {
+    const belgianRegistry: ScannedLeagueLike[] = [
+      {
+        league: "Belgium Pro League",
+        leagueAliases: ["Belgian Pro League", "ဘယ်လ်ဂျီယံလိဂ်"],
+        teams: [
+          { name: "စတန်းဒက် လိဒ်", aliases: ["Standard Liege"] },
+          { name: "စိန့်ဂဲလွိုက်", aliases: ["Saint Gilloise", "Union St.Gilloise"] },
+        ],
+      },
+      {
+        league: "",
+        teams: [{ name: "ယူနီယံစိန့်", aliases: ["Saint Gilloise"] }],
+      },
+    ];
+    const { hits, bridged } = linkScannedFixtures({
+      rows: [
+        {
+          league: "ဘယ်လ်ဂျီယံလိဂ်",
+          homeTeam: "စတန်းဒက် လိဒ်",
+          homeTeamEn: "Standard Liege",
+          awayTeam: "ယူနီယံစိန့်",
+          time: "2:15",
+        },
+      ],
+      registry: belgianRegistry,
+      fixtures: [
+        fixture({
+          id: "short",
+          leagueId: "bel",
+          kickoff: "2026-12-26T19:45:00.000Z",
+          home: { name: "St. Liege", score: null },
+          away: { name: "Royale Union SG", score: null },
+        }),
+        fixture({
+          id: "full",
+          leagueId: "bel",
+          kickoff: "2026-12-26T19:45:00.000Z",
+          home: { name: "Standard Liege", score: null },
+          away: { name: "Union St.Gilloise", score: null },
+        }),
+      ],
+      leagues: [{ id: "bel", name: "Belgian Pro League", country: "Belgium" }],
+      companions: [
+        {
+          league: "Belgian Pro League",
+          homeTeam: "စတန်းဒက်လီဂီ",
+          homeTeamEn: "Standard Liege",
+          awayTeam: "စိန့်ဂဲလွိုက်",
+          awayTeamEn: "Saint Gilloise",
+          startTime: "2026-12-26T19:45:00Z",
+          time: "2:15 AM",
+        },
+      ],
+    });
+    assert.equal(hits.get(0)?.fixture.id, "full");
+    assert.equal(bridged?.get(0)?.awayTeamEn, "Saint Gilloise");
+  });
+
   it("links a renamed/placeholder opponent when the other club, league and kick-off match", () => {
     const belgianRegistry: ScannedLeagueLike[] = [
       {

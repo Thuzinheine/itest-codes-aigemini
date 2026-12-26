@@ -9097,11 +9097,29 @@ export default function App() {
    * so a short spelling can be taught once and fix every later sheet.
    */
   const localAliasRegistry = useMemo(() => {
+    // Expand each learned English name with every spelling the other registries
+    // already know for that club ("Saint Gilloise" -> also "Union St.Gilloise").
+    const knownEnglish = new Map<string, string[]>();
+    for (const group of [...leagueTeams, ...mix555Registry]) {
+      for (const team of group.teams ?? []) {
+        const englishNames = [team.name, ...(team.aliases ?? [])].filter(
+          (value) => value && /[a-z]/i.test(value)
+        );
+        if (englishNames.length === 0) continue;
+        for (const english of englishNames) {
+          const key = liveNameKey(english);
+          if (key && !knownEnglish.has(key)) knownEnglish.set(key, englishNames);
+        }
+      }
+    }
     const teams = Object.entries(localTeamAliases)
       .filter(([name, english]) => name.trim() && english.trim())
-      .map(([name, english]) => ({ name, aliases: [english] }));
+      .map(([name, english]) => {
+        const extra = knownEnglish.get(liveNameKey(english)) ?? [];
+        return { name, aliases: Array.from(new Set([english, ...extra])) };
+      });
     return teams.length > 0 ? [{ league: "", leagueAliases: [], teams }] : [];
-  }, [localTeamAliases]);
+  }, [localTeamAliases, leagueTeams, mix555Registry]);
 
   // The base registry stays first so its canonical spellings always win;
   // 555mix's bilingual catalog and the self-learned Local aliases are appended
