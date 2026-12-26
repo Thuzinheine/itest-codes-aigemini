@@ -720,7 +720,8 @@ export async function sendPush(
       gone: response.status === 404 || response.status === 410,
       status: response.status,
     };
-  } catch {
+  } catch (err) {
+    console.error("push send failed", err instanceof Error ? err.message : String(err));
     return { ok: false, gone: false, status: 0 };
   }
 }

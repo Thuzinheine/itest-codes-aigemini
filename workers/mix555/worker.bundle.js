@@ -693,7 +693,8 @@ async function sendPush(env, subscription, message) {
       gone: response.status === 404 || response.status === 410,
       status: response.status
     };
-  } catch {
+  } catch (err) {
+    console.error("push send failed", err instanceof Error ? err.message : String(err));
     return { ok: false, gone: false, status: 0 };
   }
 }
@@ -1326,6 +1327,7 @@ var index_default = {
           // Absent means "keep the stored watch list"; an array replaces it.
           watches: Array.isArray(body?.watches) ? body.watches : void 0
         });
+        console.log("push sync", saved.subscriptionId.slice(0, 8), "watches", saved.watches, "kinds", JSON.stringify(body?.kinds ?? {}));
         return jsonResponse({ ok: true, ...saved }, 200, request, env);
       }
       if (request.method === "POST" && path === "/api/push/unsubscribe") {
@@ -1369,6 +1371,7 @@ var index_default = {
             tag: "test"
           }
         );
+        console.log("push test", id.slice(0, 8), "ok", result.ok, "status", result.status);
         return jsonResponse({ ok: result.ok, status: result.status }, result.ok ? 200 : 502, request, env);
       }
       return jsonResponse({ ok: false, error: "Not found" }, 404, request, env);

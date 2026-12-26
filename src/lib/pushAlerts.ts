@@ -252,18 +252,34 @@ export async function ensurePushSubscription(payload: {
   });
 }
 
+export interface TestPushResult {
+  ok: boolean;
+  /** HTTP status from the collector; 0 means the request never landed. */
+  status: number;
+  detail?: string;
+}
+
 /** Test push so the reader can confirm the phone actually buzzes. */
-export async function sendTestPush(): Promise<boolean> {
+export async function sendTestPush(): Promise<TestPushResult> {
   const subscription = await existingSubscription();
-  if (!subscription) return false;
+  if (!subscription) return { ok: false, status: 0, detail: "no-subscription" };
   try {
     const response = await fetch(endpoint("/api/push/test"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ endpoint: subscription.endpoint }),
     });
-    return response.ok;
-  } catch {
-    return false;
+    if (response.ok) return { ok: true, status: response.status };
+    const body = (await response.json().catch(() => null)) as
+      | { error?: string; status?: number }
+      | null;
+    const detail = body?.status ? `push ${body.status}` : body?.error || `HTTP ${response.status}`;
+    return { ok: false, status: response.status, detail };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 0,
+      detail: err instanceof Error ? err.message : "network",
+    };
   }
 }

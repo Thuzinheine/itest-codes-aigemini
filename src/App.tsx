@@ -4073,7 +4073,11 @@ export default function App() {
         } else if (reason === "unsupported") {
           setPushMessage(mm ? "ဒီ browser မှာ push မရပါ" : "Push is unsupported here");
         } else {
-          setPushMessage(mm ? "မအောင်မြင်ပါ — ထပ်ကြိုးစားပါ" : "Failed — try again");
+          setPushMessage(
+            mm
+              ? `မအောင်မြင်ပါ (${reason}) — ထပ်ကြိုးစားပါ`
+              : `Failed (${reason}) — try again`
+          );
         }
         setPushPerm(pushPermission());
       } finally {
@@ -4106,18 +4110,22 @@ export default function App() {
           kinds: pushKinds(pushPrefs),
           uid: firebaseUidRef.current ?? undefined,
         });
-        const ok = await sendTestPush();
+        const result = await sendTestPush();
+        // Surface the reason on failure: "nothing arrived" is unactionable,
+        // while "no-subscription" or "push 403" says what to fix.
+        const reason = result.detail ? ` (${result.detail})` : "";
         setPushMessage(
-          ok
+          result.ok
             ? mm
               ? "ပို့ပြီးပါပြီ — notification ကို စစ်ပါ"
               : "Sent — check your notifications"
             : mm
-              ? "မရောက်ပါ — ခဏနေမှ ထပ်စမ်းပါ"
-              : "Not delivered — try again shortly"
+              ? `မပို့နိုင်ပါ${reason} — ခဏနေမှ ထပ်စမ်းပါ`
+              : `Not delivered${reason} — try again shortly`
         );
-      } catch {
-        setPushMessage(mm ? "မအောင်မြင်ပါ" : "Failed");
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : String(err);
+        setPushMessage(mm ? `မအောင်မြင်ပါ (${reason})` : `Failed (${reason})`);
       } finally {
         setPushBusy(false);
       }
