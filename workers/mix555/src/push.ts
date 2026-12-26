@@ -193,12 +193,74 @@ export async function ensureBaseSchema(env: PushEnv): Promise<void> {
   await ensurePushSchema(env);
 }
 
+/**
+ * Creates the push tables and verifies they really exist.
+ *
+ * The `schemaReady` flag is per isolate, and an isolate can be reused after the
+ * database behind the binding changed - a deploy that swaps the D1 database
+ * leaves the flag true while the new database has no tables at all. Every
+ * caller then fails on the first query, so the flag is only trusted after a
+ * cheap read confirms the tables are there.
+ */
 export async function ensurePushSchema(env: PushEnv): Promise<void> {
-  if (schemaReady) return;
+  if (schemaReady) {
+    const probe = await env.DB.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'push_subscriptions'"
+    ).first<{ name: string }>();
+    if (probe?.name) return;
+    schemaReady = false;
+  }
   for (const statement of SCHEMA_STATEMENTS) {
     await env.DB.prepare(statement).run();
   }
   schemaReady = true;
+}
+
+/**
+ * Read-only health report for the push layer.
+ *
+ * The browser cannot tell whether its subscription actually reached D1, and a
+ * missing table looks exactly like a missing subscription from the outside.
+ * This exposes the table list and the row counts so a failure names itself.
+ */
+export async function pushStats(env: PushEnv): Promise<{
+  tables: string[];
+  subscriptions: number;
+  enabled: number;
+  watches: number;
+  sent: number;
+  vapid: boolean;
+}> {
+  await ensureBaseSchema(env);
+  const tableRows = await env.DB.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'push_%' ORDER BY name"
+  ).all<{ name: string }>();
+  const tables = (tableRows.results ?? []).map((row) => row.name);
+
+  const count = async (sql: string): Promise<number> => {
+    const row = await env.DB.prepare(sql).first<{ n: number }>();
+    return Number(row?.n ?? 0);
+  };
+
+  const [subscriptions, enabled, watches, sent] = await Promise.all([
+    count("SELECT COUNT(*) AS n FROM push_subscriptions"),
+    count("SELECT COUNT(*) AS n FROM push_subscriptions WHERE enabled = 1"),
+    count("SELECT COUNT(*) AS n FROM push_watches"),
+    count("SELECT COUNT(*) AS n FROM push_sent"),
+  ]);
+
+  const keyRow = await env.DB.prepare(
+    "SELECT value FROM mix555_meta WHERE key = 'vapid_private_jwk'"
+  ).first<{ value: string }>();
+
+  return {
+    tables,
+    subscriptions,
+    enabled,
+    watches,
+    sent,
+    vapid: Boolean(keyRow?.value),
+  };
 }
 
 /* ------------------------------------------------------------------ */

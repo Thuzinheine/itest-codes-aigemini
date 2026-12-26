@@ -29,6 +29,7 @@ import {
   evaluateAndSend,
   getVapidKeys,
   pushIdFor,
+  pushStats,
   savePushSubscription,
   sendPush,
   type PushEnv,
@@ -721,6 +722,11 @@ export default {
           env.DB.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(id),
         ]);
         return jsonResponse({ ok: true, removed: 1 }, 200, request, env);
+      }
+
+      if (request.method === "GET" && path === "/api/push/stats") {
+        const stats = await pushStats(env as unknown as PushEnv);
+        return jsonResponse({ ok: true, ...stats }, 200, request, env, 0);
       }
 
       if (request.method === "POST" && path === "/api/push/test") {

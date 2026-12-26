@@ -15,5 +15,5 @@ ALLOWED_ORIGINS = "*"
 [[d1_databases]]
 binding = "DB"
 database_name = "mix555-odds"
-# Replace with the ID printed by: npx wrangler d1 create mix555-odds
-database_id = "cb00ce68-0b53-4472-b3a9-01c1e0ac0ebe"
+# Live database in the Thuzinnheine account (the one mix555-odds-api binds as DB).
+database_id = "d899a8c2-3bbe-41be-a7d1-6395ce408f1c"

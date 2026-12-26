@@ -679,11 +679,45 @@ async function ensureBaseSchema(env) {
   await ensurePushSchema(env);
 }
 async function ensurePushSchema(env) {
-  if (schemaReady) return;
+  if (schemaReady) {
+    const probe = await env.DB.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'push_subscriptions'"
+    ).first();
+    if (probe?.name) return;
+    schemaReady = false;
+  }
   for (const statement of SCHEMA_STATEMENTS) {
     await env.DB.prepare(statement).run();
   }
   schemaReady = true;
+}
+async function pushStats(env) {
+  await ensureBaseSchema(env);
+  const tableRows = await env.DB.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'push_%' ORDER BY name"
+  ).all();
+  const tables = (tableRows.results ?? []).map((row) => row.name);
+  const count = async (sql) => {
+    const row = await env.DB.prepare(sql).first();
+    return Number(row?.n ?? 0);
+  };
+  const [subscriptions, enabled, watches, sent] = await Promise.all([
+    count("SELECT COUNT(*) AS n FROM push_subscriptions"),
+    count("SELECT COUNT(*) AS n FROM push_subscriptions WHERE enabled = 1"),
+    count("SELECT COUNT(*) AS n FROM push_watches"),
+    count("SELECT COUNT(*) AS n FROM push_sent")
+  ]);
+  const keyRow = await env.DB.prepare(
+    "SELECT value FROM mix555_meta WHERE key = 'vapid_private_jwk'"
+  ).first();
+  return {
+    tables,
+    subscriptions,
+    enabled,
+    watches,
+    sent,
+    vapid: Boolean(keyRow?.value)
+  };
 }
 function b64url(bytes) {
   let binary = "";
@@ -1478,6 +1512,10 @@ var index_default = {
           env.DB.prepare("DELETE FROM push_subscriptions WHERE id = ?").bind(id)
         ]);
         return jsonResponse({ ok: true, removed: 1 }, 200, request, env);
+      }
+      if (request.method === "GET" && path === "/api/push/stats") {
+        const stats = await pushStats(env);
+        return jsonResponse({ ok: true, ...stats }, 200, request, env, 0);
       }
       if (request.method === "POST" && path === "/api/push/test") {
         await ensureBaseSchema(env);
