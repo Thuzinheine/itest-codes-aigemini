@@ -24,6 +24,7 @@ import {
   History,
   Key,
   LayoutDashboard,
+  Megaphone,
   PanelLeftClose,
   PanelLeftOpen,
   Radio,
@@ -46,6 +47,7 @@ export type AppTab =
   | "teamNames"
   | "liveScores"
   | "users"
+  | "broadcast"
   | "userPreview"
   | "settings";
 
@@ -83,6 +85,7 @@ export interface SidebarProps {
   teamCount: number;
   usersCount?: number;
   usersPendingCount?: number;
+  broadcastCount?: number;
   apiProvider: "gemini" | "openrouter";
   keyActive: boolean;
   maskedKey: string;
@@ -122,6 +125,7 @@ export function Sidebar({
   teamCount,
   usersCount = 0,
   usersPendingCount = 0,
+  broadcastCount = 0,
   apiProvider,
   keyActive,
   maskedKey,
@@ -151,6 +155,14 @@ export function Sidebar({
       count: usersPendingCount > 0 ? usersPendingCount : usersCount > 0 ? usersCount : undefined,
       tone: usersPendingCount > 0 ? "amber" : "neutral",
       chevron: usersPendingCount === 0 && usersCount === 0,
+    },
+    {
+      id: "broadcast",
+      icon: Megaphone,
+      labelText: language === "mm" ? "Notice ပို့ရန်" : "Send Notice",
+      count: broadcastCount > 0 ? broadcastCount : undefined,
+      tone: "emerald",
+      chevron: broadcastCount === 0,
     },
     {
       id: "userPreview",

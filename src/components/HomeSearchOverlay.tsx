@@ -23,6 +23,7 @@ import {
   FileText,
   History as HistoryIcon,
   LayoutDashboard,
+  Megaphone,
   Radio,
   Scale,
   ScanText,
@@ -67,6 +68,7 @@ const TAB_ICON: Record<AppTab, LucideIcon> = {
   teamNames: Users,
   liveScores: Radio,
   users: ShieldCheck,
+  broadcast: Megaphone,
   userPreview: Smartphone,
   settings: SettingsIcon,
 };

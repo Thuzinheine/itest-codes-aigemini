@@ -48,7 +48,8 @@ import {
   Trophy,
   SlidersHorizontal,
   Bell,
-  Calendar
+  Calendar,
+  Megaphone
 } from "lucide-react";
 import { Sidebar, type AppTab } from "./components/Sidebar";
 import { Mix555NoticePanel, type NoticeFilter } from "./components/Mix555NoticePanel";
@@ -64,6 +65,7 @@ import {
   type NoticeSoundTone,
 } from "./lib/noticeSound";
 import { UsersAccessPanel } from "./components/UsersAccessPanel";
+import { BroadcastNoticePanel } from "./components/BroadcastNoticePanel";
 import { UserAppPreview } from "./components/UserAppPreview";
 import {
   cloneDefaultRolePermissions,
@@ -161,6 +163,17 @@ import {
   subscribeSyncedNotices,
   type NoticeAppState,
 } from "./lib/noticeSyncStore";
+import {
+  createBroadcastNotice,
+  deleteBroadcastNotice,
+  isBroadcastAdminEmail,
+  loadDismissedBroadcastIds,
+  saveDismissedBroadcastIds,
+  subscribeBroadcastNotices,
+  updateBroadcastNotice,
+  type BroadcastNotice,
+  type CreateBroadcastInput,
+} from "./lib/broadcastNoticeStore";
 import {
   registerLiveLeagueBadges,
   rememberLeagueBadge,
@@ -3432,6 +3445,30 @@ export default function App() {
     if (storedProfile) return storedProfile;
     return getGoogleSheetsAccessToken() ? { displayName: null, email: null, photoURL: null } : null;
   });
+  const [broadcastNotices, setBroadcastNotices] = useState<BroadcastNotice[]>([]);
+  const [broadcastLoading, setBroadcastLoading] = useState(false);
+  const [dismissedBroadcastIds, setDismissedBroadcastIds] = useState<Set<string>>(() =>
+    loadDismissedBroadcastIds()
+  );
+  const [liveBroadcastToast, setLiveBroadcastToast] = useState<BroadcastNotice | null>(null);
+  const liveBroadcastToastTimerRef = useRef<number | null>(null);
+  const broadcastReadyRef = useRef(false);
+  const broadcastSeenIdsRef = useRef<Set<string>>(new Set());
+  const isBroadcastAdmin = isBroadcastAdminEmail(googleAuthUser?.email);
+  const activeBroadcastCount = useMemo(
+    () => broadcastNotices.filter((n) => n.active).length,
+    [broadcastNotices]
+  );
+  const dashboardBroadcast = useMemo(
+    () =>
+      broadcastNotices.find(
+        (n) =>
+          n.active &&
+          (n.audience === "all" || n.audience === "web" || n.audience === "vip") &&
+          !dismissedBroadcastIds.has(n.id)
+      ) ?? null,
+    [broadcastNotices, dismissedBroadcastIds]
+  );
   const [googleAccessToken, setGoogleAccessToken] = useState<string | null>(() => getGoogleSheetsAccessToken());
   const [isCheckingAuth, setIsCheckingAuth] = useState(
     () => !getStoredGoogleProfile() && !getGoogleSheetsAccessToken()
@@ -6213,6 +6250,134 @@ export default function App() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firebaseUid]);
+
+  /**
+   * Real-time custom broadcast notices from Admin to Web and Users App.
+   * Non-admins receive active-only notices enforced by Firestore rules.
+   */
+  useEffect(() => {
+    if (!firebaseUid) {
+      setBroadcastNotices([]);
+      setBroadcastLoading(false);
+      broadcastReadyRef.current = false;
+      broadcastSeenIdsRef.current.clear();
+      if (liveBroadcastToastTimerRef.current) {
+        window.clearTimeout(liveBroadcastToastTimerRef.current);
+        liveBroadcastToastTimerRef.current = null;
+      }
+      setLiveBroadcastToast(null);
+      return;
+    }
+
+    setBroadcastLoading(true);
+    broadcastReadyRef.current = false;
+    broadcastSeenIdsRef.current.clear();
+
+    const unsub = subscribeBroadcastNotices(
+      { isAdmin: isBroadcastAdmin },
+      (items) => {
+        setBroadcastLoading(false);
+        setBroadcastNotices(items);
+
+        if (!broadcastReadyRef.current) {
+          for (const item of items) broadcastSeenIdsRef.current.add(item.id);
+          broadcastReadyRef.current = true;
+          return;
+        }
+
+        const fresh: BroadcastNotice[] = [];
+        for (const item of items) {
+          if (!broadcastSeenIdsRef.current.has(item.id)) {
+            broadcastSeenIdsRef.current.add(item.id);
+            if (
+              item.active &&
+              (item.audience === "all" ||
+                item.audience === "web" ||
+                item.audience === "app" ||
+                item.audience === "vip")
+            ) {
+              fresh.push(item);
+            }
+          }
+        }
+
+        if (fresh.length > 0) {
+          const newest = fresh[0];
+          setLiveBroadcastToast(newest);
+          if (liveBroadcastToastTimerRef.current) {
+            window.clearTimeout(liveBroadcastToastTimerRef.current);
+          }
+          liveBroadcastToastTimerRef.current = window.setTimeout(() => {
+            setLiveBroadcastToast(null);
+            liveBroadcastToastTimerRef.current = null;
+          }, 7000);
+
+          if (mix555NoticeSoundRef.current) {
+            playNoticeSound(
+              mix555NoticeSoundToneRef.current,
+              newest.tone === "alert" ? "down" : newest.tone === "important" ? "up" : "flat"
+            );
+          }
+
+          if (
+            typeof window !== "undefined" &&
+            "Notification" in window &&
+            Notification.permission === "granted"
+          ) {
+            void showLocalDesktopNotification({
+              title: newest.title,
+              body: newest.body,
+              tag: `broadcast-${newest.id}`.slice(0, 64),
+              lang: languageRef.current === "mm" ? "my" : "en",
+            });
+          }
+        }
+      },
+      () => {
+        setBroadcastLoading(false);
+      }
+    );
+
+    return () => {
+      unsub();
+      if (liveBroadcastToastTimerRef.current) {
+        window.clearTimeout(liveBroadcastToastTimerRef.current);
+        liveBroadcastToastTimerRef.current = null;
+      }
+    };
+  }, [firebaseUid, isBroadcastAdmin]);
+
+  const handleCreateBroadcast = async (input: CreateBroadcastInput) => {
+    if (!firebaseUid) {
+      throw new Error("not-signed-in");
+    }
+    const created = await createBroadcastNotice(firebaseUid, input);
+    broadcastSeenIdsRef.current.add(created.id);
+  };
+
+  const handleToggleBroadcastPin = async (notice: BroadcastNotice) => {
+    await updateBroadcastNotice(notice, { pinned: !notice.pinned });
+  };
+
+  const handleToggleBroadcastActive = async (notice: BroadcastNotice) => {
+    await updateBroadcastNotice(notice, { active: !notice.active });
+  };
+
+  const handleDeleteBroadcast = async (noticeId: string) => {
+    await deleteBroadcastNotice(noticeId);
+    broadcastSeenIdsRef.current.delete(noticeId);
+    setLiveBroadcastToast((prev) => (prev?.id === noticeId ? null : prev));
+  };
+
+  const handleDismissBroadcast = (id: string) => {
+    setDismissedBroadcastIds((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      saveDismissedBroadcastIds(next);
+      return next;
+    });
+    setLiveBroadcastToast((prev) => (prev?.id === id ? null : prev));
+  };
 
   const findOverrideForTeam = (league: string, teamName: string): TeamOverride | undefined => {
     const lk = teamKey(league);
@@ -9017,6 +9182,10 @@ export default function App() {
       ? language === "mm"
         ? "Users & ခွင့်ပြုချက်"
         : "Users & Access"
+      : activeTab === "broadcast"
+      ? language === "mm"
+        ? "Notice ပို့ရန်"
+        : "Send Notice"
       : activeTab === "userPreview"
       ? language === "mm"
         ? "User App Preview"
@@ -9069,6 +9238,10 @@ export default function App() {
       ? language === "mm"
         ? `အဖွဲ့ဝင် ${managedMembers.length} ဦး · စောင့်ဆိုင်း ${pendingUsersCount}`
         : `${managedMembers.length} members · ${pendingUsersCount} pending`
+      : activeTab === "broadcast"
+      ? language === "mm"
+        ? `လက်ရှိပြသနေသော Notice ${activeBroadcastCount} ခု`
+        : `${activeBroadcastCount} active broadcast notices`
       : activeTab === "userPreview"
       ? language === "mm"
         ? "Users အတွက် Web & APK UI အစမ်းမြင်ကွင်း"
@@ -9399,6 +9572,7 @@ export default function App() {
         teamCount={leagueTeams.reduce((sum, g) => sum + g.teams.length, 0)}
         usersCount={managedMembers.length}
         usersPendingCount={pendingUsersCount}
+        broadcastCount={activeBroadcastCount}
         apiProvider={apiProvider}
         keyActive={keyActive}
         maskedKey={maskedKey}
@@ -9595,9 +9769,11 @@ export default function App() {
                           ? language === "mm" ? "အသင်းနာမည်များ" : "Team names"
                           : activeTab === "users"
                             ? language === "mm" ? "Users & ခွင့်ပြုချက်" : "Users & Access"
-                            : activeTab === "userPreview"
-                              ? language === "mm" ? "User App Preview" : "User App Preview"
-                              : language === "mm" ? "ဆက်တင်" : "Settings"
+                            : activeTab === "broadcast"
+                              ? language === "mm" ? "Notice ပို့ရန်" : "Send Notice"
+                              : activeTab === "userPreview"
+                                ? language === "mm" ? "User App Preview" : "User App Preview"
+                                : language === "mm" ? "ဆက်တင်" : "Settings"
             }
             language={language}
             isLight={isLight}
@@ -9657,6 +9833,56 @@ export default function App() {
                 }
               />
               </div>
+              {dashboardBroadcast && (
+                <div
+                  role="region"
+                  aria-label={language === "mm" ? "Admin အသိပေးချက်" : "Announcement"}
+                  className={`flex items-start gap-3 rounded-2xl border px-4 py-3 ${
+                    dashboardBroadcast.tone === "alert"
+                      ? isLight
+                        ? "border-rose-200 bg-rose-50/90 text-rose-950"
+                        : "border-rose-500/35 bg-rose-950/35 text-rose-50"
+                      : dashboardBroadcast.tone === "important"
+                      ? isLight
+                        ? "border-amber-200 bg-amber-50/90 text-amber-950"
+                        : "border-amber-500/35 bg-amber-950/30 text-amber-50"
+                      : dashboardBroadcast.tone === "promo"
+                      ? isLight
+                        ? "border-emerald-200 bg-emerald-50/90 text-emerald-950"
+                        : "border-emerald-500/35 bg-emerald-950/30 text-emerald-50"
+                      : isLight
+                      ? "border-sky-200 bg-sky-50/90 text-sky-950"
+                      : "border-sky-500/35 bg-sky-950/30 text-sky-50"
+                  }`}
+                >
+                  <Megaphone className="mt-0.5 h-4 w-4 shrink-0 opacity-80" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold leading-snug break-words">{dashboardBroadcast.title}</p>
+                    <p className="mt-0.5 text-xs leading-relaxed opacity-85 whitespace-pre-line break-words">
+                      {dashboardBroadcast.body}
+                    </p>
+                    {dashboardBroadcast.linkUrl && (
+                      <a
+                        href={dashboardBroadcast.linkUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2 opacity-90 hover:opacity-100"
+                      >
+                        {language === "mm" ? "ဆက်ကြည့်ရန်" : "Open link"}
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDismissBroadcast(dashboardBroadcast.id)}
+                    aria-label={language === "mm" ? "ပိတ်ရန်" : "Dismiss"}
+                    className="shrink-0 rounded-lg p-1.5 opacity-65 transition hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
                 {/* Local Upload */}
                 <div
@@ -14604,6 +14830,22 @@ export default function App() {
             />
           )}
 
+          {activeTab === "broadcast" && (
+            <BroadcastNoticePanel
+              isLight={isLight}
+              language={language}
+              notices={broadcastNotices}
+              loading={broadcastLoading}
+              isAdmin={isBroadcastAdmin}
+              signedInEmail={googleAuthUser?.email ?? null}
+              onCreate={handleCreateBroadcast}
+              onTogglePin={handleToggleBroadcastPin}
+              onToggleActive={handleToggleBroadcastActive}
+              onDelete={handleDeleteBroadcast}
+              onOpenSignIn={() => setActiveTab("settings")}
+            />
+          )}
+
           {activeTab === "userPreview" && (
             <UserAppPreview
               language={language}
@@ -14625,6 +14867,9 @@ export default function App() {
               onToggleOddsAlerts={toggleMix555NoticeEnabled}
               onToggleMatchAlert={toggleMatchAlertPref}
               onBackToAdmin={() => setActiveTab("dashboard")}
+              broadcasts={broadcastNotices}
+              dismissedBroadcastIds={dismissedBroadcastIds}
+              onDismissBroadcast={handleDismissBroadcast}
             />
           )}
 
@@ -15423,6 +15668,7 @@ export default function App() {
               activeTab === "history" ||
               activeTab === "teamNames" ||
               activeTab === "users" ||
+              activeTab === "broadcast" ||
               activeTab === "userPreview" ||
               activeTab === "settings";
             return (
@@ -16211,6 +16457,62 @@ export default function App() {
           </div>
         );
       })()}
+      {liveBroadcastToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed left-3 right-3 sm:left-auto sm:right-5 ${
+            mix555NoticeToast
+              ? "top-[max(5.5rem,calc(env(safe-area-inset-top)+4.75rem))] md:top-auto md:bottom-28"
+              : "top-[max(0.75rem,env(safe-area-inset-top))] md:top-auto md:bottom-6"
+          } z-50 sm:w-96 rounded-2xl border shadow-2xl overflow-hidden animate-fadeIn ${
+            liveBroadcastToast.tone === "alert"
+              ? isLight
+                ? "bg-rose-50/95 border-rose-300 text-rose-950 backdrop-blur-md"
+                : "bg-rose-950/95 border-rose-500/45 text-rose-50 backdrop-blur-md"
+              : liveBroadcastToast.tone === "important"
+              ? isLight
+                ? "bg-amber-50/95 border-amber-300 text-amber-950 backdrop-blur-md"
+                : "bg-amber-950/95 border-amber-500/45 text-amber-50 backdrop-blur-md"
+              : liveBroadcastToast.tone === "promo"
+              ? isLight
+                ? "bg-emerald-50/95 border-emerald-300 text-emerald-950 backdrop-blur-md"
+                : "bg-emerald-950/95 border-emerald-500/45 text-emerald-50 backdrop-blur-md"
+              : isLight
+              ? "bg-white/95 border-sky-200 text-slate-900 backdrop-blur-md"
+              : "bg-slate-900/95 border-sky-500/40 text-slate-100 backdrop-blur-md"
+          }`}
+        >
+          <div className="flex items-start gap-2.5 px-3.5 py-3">
+            <Megaphone className="mt-0.5 h-4 w-4 shrink-0 opacity-80" />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold leading-snug break-words">{liveBroadcastToast.title}</p>
+              <p className="mt-0.5 text-[11px] leading-relaxed opacity-85 line-clamp-3 break-words">
+                {liveBroadcastToast.body}
+              </p>
+              {liveBroadcastToast.linkUrl && (
+                <a
+                  href={liveBroadcastToast.linkUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold underline underline-offset-2 opacity-90 hover:opacity-100"
+                >
+                  {language === "mm" ? "ဆက်ကြည့်ရန်" : "Open link"}
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setLiveBroadcastToast(null)}
+              aria-label={language === "mm" ? "ပိတ်ရန်" : "Dismiss"}
+              className="shrink-0 rounded-full p-1 opacity-65 transition hover:opacity-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
     </>
   );

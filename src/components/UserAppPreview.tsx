@@ -5,8 +5,10 @@ import {
   ArrowRight,
   Bell,
   Clock,
+  ExternalLink,
   Home,
   Layers,
+  Megaphone,
   Radio,
   Search,
   Sparkles,
@@ -31,6 +33,7 @@ import {
 import { liveNameKey } from "../lib/liveTeamFilter";
 import { LeagueBadge } from "./LeagueBadge";
 import type { MatchAlertPreferences } from "../lib/matchAlerts";
+import type { BroadcastNotice } from "../lib/broadcastNoticeStore";
 
 export interface PreviewMatchRow {
   league?: string;
@@ -73,6 +76,9 @@ interface UserAppPreviewProps {
   onToggleOddsAlerts: () => void;
   onToggleMatchAlert: (key: keyof MatchAlertPreferences) => void;
   onBackToAdmin: () => void;
+  broadcasts?: BroadcastNotice[];
+  dismissedBroadcastIds?: ReadonlySet<string>;
+  onDismissBroadcast?: (id: string) => void;
 }
 
 type PreviewTab = "home" | "live" | "local" | "gap" | "result" | "account";
@@ -220,6 +226,9 @@ export function UserAppPreview({
   onToggleOddsAlerts,
   onToggleMatchAlert,
   onBackToAdmin,
+  broadcasts = [],
+  dismissedBroadcastIds,
+  onDismissBroadcast,
 }: UserAppPreviewProps) {
   const mm = language === "mm";
   const [tab, setTab] = useState<PreviewTab>("home");
@@ -1081,6 +1090,61 @@ export function UserAppPreview({
           </button>
         </div>
       </header>
+
+      {/* Live Admin Broadcast Banner */}
+      {(() => {
+        const latest = broadcasts.find(
+          (item) =>
+            item.active &&
+            (item.audience === "all" || item.audience === "app" || item.audience === "vip") &&
+            !(dismissedBroadcastIds && dismissedBroadcastIds.has(item.id))
+        );
+        if (!latest) return null;
+        return (
+          <div
+            className={`shrink-0 border-b px-4 py-2.5 flex items-start gap-2.5 ${subtleBorder} ${
+              isLight ? "bg-amber-50/70" : "bg-amber-500/10"
+            }`}
+          >
+            <Megaphone
+              className={`h-4 w-4 mt-0.5 shrink-0 ${
+                isLight ? "text-amber-700" : "text-amber-400"
+              }`}
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold leading-snug">{latest.title}</p>
+              <p className={`text-[11px] mt-0.5 leading-snug line-clamp-2 ${mutedText}`}>
+                {latest.body}
+              </p>
+              {latest.linkUrl && (
+                <a
+                  href={latest.linkUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold underline underline-offset-2 ${
+                    isLight ? "text-sky-700" : "text-sky-400"
+                  }`}
+                >
+                  <ExternalLink className="h-3 w-3 shrink-0" />
+                  <span>{mm ? "ဖွင့်ကြည့်ရန်" : "Open link"}</span>
+                </a>
+              )}
+            </div>
+            {onDismissBroadcast && (
+              <button
+                type="button"
+                onClick={() => onDismissBroadcast(latest.id)}
+                aria-label={mm ? "ပိတ်" : "Dismiss"}
+                className={`rounded-md p-1 shrink-0 transition ${
+                  isLight ? "text-slate-500 hover:bg-slate-200/70" : "text-slate-400 hover:bg-white/10"
+                }`}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Expandable Search Bar */}
       {searchOpen && (

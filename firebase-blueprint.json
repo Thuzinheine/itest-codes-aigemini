@@ -91,6 +91,37 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "BroadcastNotice": {
+      "title": "Broadcast Notice",
+      "description": "Admin-authored custom announcement sent in real time to Users App and Web clients.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "tone": { "type": "string", "enum": ["info", "important", "promo", "alert"] },
+        "audience": { "type": "string", "enum": ["all", "vip", "web", "app"] },
+        "linkUrl": { "type": "string", "maxLength": 300, "pattern": "^$|^https://[^\\s]+$" },
+        "pinned": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "atMs": { "type": "integer", "description": "Unix epoch milliseconds." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "authorId",
+        "title",
+        "body",
+        "tone",
+        "audience",
+        "linkUrl",
+        "pinned",
+        "active",
+        "atMs",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -105,6 +136,10 @@
     "/users/{userId}/app_state/{stateId}": {
       "schema": { "$ref": "#/entities/NoticeAppState" },
       "description": "Private per-user notice watermarks and alert preferences."
+    },
+    "/broadcast_notices/{noticeId}": {
+      "schema": { "$ref": "#/entities/BroadcastNotice" },
+      "description": "Admin-published custom announcements delivered to Users App and Web clients."
     }
   }
 }

@@ -18,10 +18,20 @@ service cloud.firestore {
       return resource.data;
     }
 
+    function isSignedInVerified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedInVerified()
+        && (
+          request.auth.token.email == 'xtmm.live@gmail.com'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
     function isOwner(userId) {
-      return request.auth != null
-        && request.auth.token.email_verified == true
-        && request.auth.uid == userId;
+      return isSignedInVerified() && request.auth.uid == userId;
     }
 
     function isValidTeamOverride(data, userId) {
@@ -202,6 +212,60 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidBroadcastNotice(data) {
+      return data.keys().hasAll([
+          'authorId',
+          'title',
+          'body',
+          'tone',
+          'audience',
+          'linkUrl',
+          'pinned',
+          'active',
+          'atMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'authorId',
+          'title',
+          'body',
+          'tone',
+          'audience',
+          'linkUrl',
+          'pinned',
+          'active',
+          'atMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.authorId is string
+        && data.authorId.size() >= 1
+        && data.authorId.size() <= 128
+        && data.authorId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.authorId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 100
+        && data.body is string
+        && data.body.size() >= 1
+        && data.body.size() <= 600
+        && data.tone is string
+        && data.tone in ['info', 'important', 'promo', 'alert']
+        && data.audience is string
+        && data.audience in ['all', 'vip', 'web', 'app']
+        && data.linkUrl is string
+        && data.linkUrl.size() <= 300
+        && (data.linkUrl == '' || data.linkUrl.matches('^https://[^\\s]+$'))
+        && data.pinned is bool
+        && data.active is bool
+        && data.atMs is int
+        && data.atMs >= 0
+        && data.atMs <= 9999999999999
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /users/{userId}/team_overrides/{overrideId} {
       allow get: if isOwner(userId) && isValidId(overrideId);
       allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
@@ -277,6 +341,35 @@ service cloud.firestore {
           'updatedAt'
         ]);
       allow delete: if isOwner(userId) && isValidId(stateId) && stateId == 'notices';
+    }
+
+    match /broadcast_notices/{noticeId} {
+      allow get: if isValidId(noticeId) && (
+        isAdmin() || (isSignedInVerified() && existing().active == true)
+      );
+      allow list: if isAdmin() || (isSignedInVerified() && existing().active == true);
+      allow create: if isAdmin()
+        && isValidId(noticeId)
+        && isValidBroadcastNotice(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(noticeId)
+        && isValidBroadcastNotice(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'body',
+          'tone',
+          'audience',
+          'linkUrl',
+          'pinned',
+          'active',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(noticeId);
     }
   }
 }
