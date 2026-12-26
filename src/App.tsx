@@ -226,6 +226,7 @@ import {
   mergeMix555Catalogs,
   migrateMix555CustomAliases,
   mix555CatalogToRegistry,
+  mix555TeamAliasKey,
   mix555TeamSeenKey,
   normalizeMix555SyncBase,
   orderMix555Rows,
@@ -2937,10 +2938,20 @@ export default function App() {
         );
         const matches: any[] = [];
         const leagues: any[] = [];
+        const seenMatchIds = new Set<string>();
+        const seenLeagueIds = new Set<string>();
         for (const payload of payloads) {
           if (!payload?.ok) continue;
-          matches.push(...(payload.matches ?? []));
-          leagues.push(...(payload.leagues ?? []));
+          for (const m of payload.matches ?? []) {
+            if (!m?.id || seenMatchIds.has(m.id)) continue;
+            seenMatchIds.add(m.id);
+            matches.push(m);
+          }
+          for (const l of payload.leagues ?? []) {
+            if (!l?.id || seenLeagueIds.has(l.id)) continue;
+            seenLeagueIds.add(l.id);
+            leagues.push(l);
+          }
         }
         if (matches.length > 0) {
           registerLiveLeagueBadges(leagues);
@@ -4017,7 +4028,8 @@ export default function App() {
     };
 
     const pull = async () => {
-      const days = [localDay(0), localDay(-1)];
+      // Yesterday, today, and tomorrow so cross-midnight and pre-opened 555mix fixtures link automatically.
+      const days = [localDay(-1), localDay(0), localDay(1)];
       try {
         const payloads = await Promise.all(
           days.map((day) =>
@@ -4029,14 +4041,24 @@ export default function App() {
         if (cancelled) return;
         const matches: any[] = [];
         const leagues: any[] = [];
+        const seenMatchIds = new Set<string>();
+        const seenLeagueIds = new Set<string>();
         for (const payload of payloads) {
           if (!payload?.ok) continue;
-          matches.push(...(payload.matches ?? []));
-          leagues.push(...(payload.leagues ?? []));
+          for (const m of payload.matches ?? []) {
+            if (!m?.id || seenMatchIds.has(m.id)) continue;
+            seenMatchIds.add(m.id);
+            matches.push(m);
+          }
+          for (const l of payload.leagues ?? []) {
+            if (!l?.id || seenLeagueIds.has(l.id)) continue;
+            seenLeagueIds.add(l.id);
+            leagues.push(l);
+          }
         }
         if (matches.length === 0) return;
         registerLiveLeagueBadges(leagues);
-        setLiveDay({ date: days[0], matches, leagues });
+        setLiveDay({ date: days[1], matches, leagues });
       } catch {
         // A failed pull leaves the last scores on screen; it never blanks them.
       }
@@ -8652,7 +8674,9 @@ export default function App() {
       return {
         hits: new Map(),
         unresolved: [] as number[],
-        reasons: new Map<number, "registry" | "no-fixture" | "ambiguous">(),
+        reasons: new Map<number, "registry" | "no-fixture" | "ambiguous" | "duplicate">(),
+        reasonMeta: new Map<number, "upcoming" | "non-senior" | "missing">(),
+        timeMatched: new Set<number>(),
       };
     return linkScannedFixtures({
       rows: liveSettledList,
@@ -8674,6 +8698,61 @@ export default function App() {
    * the answer differs: the club may simply not be taught to the registry yet,
    * which is fixable by editing the row and saving the spelling once.
    */
+  // Automatically remember safe English aliases discovered via kickoff-time matching on 555mix.
+  const autoLearnedAliasSigRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (scanSubTab !== "mix555" || mix555IsArchive) return;
+    if (!liveHits.timeMatched || liveHits.timeMatched.size === 0) return;
+    const additions: Array<{ key: string; alias: string }> = [];
+    for (const idx of liveHits.timeMatched) {
+      const row = liveSettledList[idx];
+      const hit = liveHits.hits.get(idx);
+      if (!row || !hit) continue;
+      const hEn = String(row.homeTeamEn ?? "").trim();
+      const aEn = String(row.awayTeamEn ?? "").trim();
+      const fHome = String(hit.fixture.home?.name ?? "").trim();
+      const fAway = String(hit.fixture.away?.name ?? "").trim();
+      if (!hEn || !aEn || !fHome || !fAway) continue;
+      // Only learn when the orientation matches normally (never risk swapping home/away aliases).
+      const hKey = liveNameKey(hEn);
+      const aKey = liveNameKey(aEn);
+      const fhKey = liveNameKey(fHome);
+      const faKey = liveNameKey(fAway);
+      const leagueLabel = String(row.leagueEn || row.league || "").trim();
+      const samePairLikely =
+        (hKey === fhKey && aKey !== faKey) || (aKey === faKey && hKey !== fhKey);
+      if (!samePairLikely) continue;
+      if (hKey !== fhKey) {
+        const aliasKey = mix555TeamAliasKey(leagueLabel, String(row.homeTeam ?? ""), hEn);
+        const dedupe = `${aliasKey}|${fhKey}`;
+        if (!autoLearnedAliasSigRef.current.has(dedupe)) {
+          autoLearnedAliasSigRef.current.add(dedupe);
+          additions.push({ key: aliasKey, alias: fHome });
+        }
+      }
+      if (aKey !== faKey) {
+        const aliasKey = mix555TeamAliasKey(leagueLabel, String(row.awayTeam ?? ""), aEn);
+        const dedupe = `${aliasKey}|${faKey}`;
+        if (!autoLearnedAliasSigRef.current.has(dedupe)) {
+          autoLearnedAliasSigRef.current.add(dedupe);
+          additions.push({ key: aliasKey, alias: fAway });
+        }
+      }
+    }
+    if (additions.length === 0) return;
+    updateMix555CustomAliases((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const { key, alias } of additions) {
+        const list = next[key] ?? [];
+        if (list.some((item) => item.toLowerCase() === alias.toLowerCase())) continue;
+        next[key] = [...list, alias];
+        changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [scanSubTab, mix555IsArchive, liveHits, liveSettledList]);
+
   const liveEmptyReason = (index: number) => {
     const reason = liveHits.reasons.get(index);
     if (reason === "registry")
@@ -8684,10 +8763,22 @@ export default function App() {
       return language === "mm"
         ? "တူတဲ့ပွဲ နှစ်ပွဲ တွေ့နေလို့ မည်သည့်ပွဲမှန် မသေချာပါ"
         : "Two fixtures look equally likely, so no score is shown";
-    if (reason === "no-fixture")
+    if (reason === "no-fixture") {
+      const detail = liveHits.reasonMeta?.get(index);
+      if (detail === "upcoming") {
+        return language === "mm"
+          ? "မနက်ဖြန်/မစသေးသော ပွဲဖြစ်၍ Live feed တွင် မတင်သေးပါ"
+          : "Upcoming match not yet listed in the Live feed";
+      }
+      if (detail === "non-senior") {
+        return language === "mm"
+          ? "လူငယ် / အမျိုးသမီး / အရန်ပွဲဖြစ်၍ LiveScore/Flashscore တွင် မတွေ့ပါ"
+          : "Youth / women's / reserve match not found in LiveScore or Flashscore";
+      }
       return language === "mm"
-        ? "ဒီနေ့ ဤပွဲစဉ်ကို Live ဒေတာမှာ မတွေ့ပါ"
-        : "No live fixture for this pair today";
+        ? "LiveScore နဲ့ Flashscore နှစ်ခုလုံးတွင် ဤပွဲစဉ် မပါသေးပါ"
+        : "Not listed in LiveScore or Flashscore right now";
+    }
     if (reason === "duplicate")
       return language === "mm"
         ? "အိမ်ရှင်နဲ့ ဧည့်သည် အသင်းနာမည် တူနေပါတယ် — စာဖတ်မှားထားလို့ ပြင်ပါ"

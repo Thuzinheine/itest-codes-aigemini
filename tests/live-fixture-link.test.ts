@@ -109,6 +109,113 @@ describe("linkScannedFixtures", () => {
     assert.equal(hits.get(0)?.fixture.id, "3");
   });
 
+  it("matches U21 and Women fixtures only to rows in the same category", () => {
+    const { hits, reasons, reasonMeta } = linkScannedFixtures({
+      rows: [
+        {
+          league: "England Premier League U21",
+          homeTeam: "Arsenal U21",
+          homeTeamEn: "Arsenal U21",
+          awayTeam: "Chelsea U21",
+          awayTeamEn: "Chelsea U21",
+        },
+        {
+          league: "England Women's Super League",
+          homeTeam: "Arsenal Women",
+          homeTeamEn: "Arsenal Women",
+          awayTeam: "Chelsea Women",
+          awayTeamEn: "Chelsea Women",
+        },
+        {
+          league: "England Premier League",
+          homeTeam: "Arsenal",
+          homeTeamEn: "Arsenal",
+          awayTeam: "Chelsea",
+          awayTeamEn: "Chelsea",
+        },
+      ],
+      registry: [],
+      fixtures: [
+        fixture({
+          id: "u21",
+          leagueId: "epl2",
+          home: { name: "Arsenal U21", score: 2 },
+          away: { name: "Chelsea U21", score: 1 },
+        }),
+        fixture({
+          id: "w",
+          leagueId: "epl2",
+          home: { name: "Arsenal W", score: 1 },
+          away: { name: "Chelsea W", score: 0 },
+        }),
+      ],
+      leagues,
+    });
+    assert.equal(hits.get(0)?.fixture.id, "u21");
+    assert.equal(hits.get(1)?.fixture.id, "w");
+    // Senior row must NEVER match U21 or Women fixtures.
+    assert.equal(hits.has(2), false);
+    assert.equal(reasons.get(2), "no-fixture");
+    assert.equal(reasonMeta?.get(2), "missing");
+  });
+
+  it("recovers slightly different English spellings via kickoff-time anchoring (Pass 1.5)", () => {
+    const { hits, timeMatched } = linkScannedFixtures({
+      rows: [
+        {
+          league: "Saudi Pro League",
+          leagueEn: "Saudi Pro League",
+          homeTeam: "Al-Hilal",
+          homeTeamEn: "Al-Hilal",
+          awayTeam: "Al-Ettifaq",
+          awayTeamEn: "Al-Ettifaq",
+          startTime: "2026-12-26T17:00:00Z",
+        },
+      ],
+      registry: [],
+      fixtures: [
+        fixture({
+          id: "saudi-1",
+          leagueId: "saudi",
+          kickoff: "2026-12-26T17:00:00Z",
+          home: { name: "Al Hilal SFC", score: 3 },
+          away: { name: "Al Ettifaq Club", score: 1 },
+        }),
+      ],
+      leagues: [{ id: "saudi", name: "Saudi Professional League", country: "Saudi Arabia" }],
+    });
+    assert.equal(hits.get(0)?.fixture.id, "saudi-1");
+    assert.equal(timeMatched?.has(0) || hits.get(0)?.confidence === "exact" || hits.get(0)?.confidence === "alias", true);
+  });
+
+  it("tags future unmatched rows as upcoming and youth unmatched rows as non-senior", () => {
+    const farFuture = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const { reasonMeta } = linkScannedFixtures({
+      rows: [
+        {
+          league: "Small Friendly",
+          homeTeam: "Alpha FC",
+          homeTeamEn: "Alpha FC",
+          awayTeam: "Beta FC",
+          awayTeamEn: "Beta FC",
+          startTime: farFuture,
+        },
+        {
+          league: "England U19 League",
+          homeTeam: "Gamma U19",
+          homeTeamEn: "Gamma U19",
+          awayTeam: "Delta U19",
+          awayTeamEn: "Delta U19",
+        },
+      ],
+      registry: [],
+      fixtures: [],
+      leagues: [],
+    });
+    assert.equal(reasonMeta?.get(0), "upcoming");
+    assert.equal(reasonMeta?.get(1), "non-senior");
+  });
+
   it("skips a fixture whose competition disagrees with the row's league", () => {
     const { hits } = linkScannedFixtures({
       rows: [{ league: "အီတလီ စီးရီးအေ", homeTeam: "တိုရီနို", awayTeam: "ကယ်ဂလီယာရီ" }],

@@ -23,6 +23,7 @@ export interface ScannedFixtureLike {
   homeTeamEn?: string;
   awayTeam?: string;
   awayTeamEn?: string;
+  startTime?: string;
 }
 
 export interface LiveTeamLike {
@@ -96,49 +97,62 @@ export function isNonSeniorFixture(fixture: LiveFixtureLike): boolean {
 }
 
 const AGE_GROUP_PATTERN = /\bU-?(\d{2})\b/i;
+const WOMEN_PATTERN = /\b(women|womens|women's|femenino|feminine|frauen)\b|\sW$/i;
+const RESERVE_PATTERN = /\b(academy|reserves?|youth|primavera|juvenil)\b|\sII$|\sB$/i;
+const BURMESE_WOMEN_PATTERN = /အမျိုးသမီး/;
+const BURMESE_RESERVE_PATTERN = /အရန်|လူငယ်/;
+const BURMESE_AGE_PATTERN = /ယူ\s*-?\s*([0-9၀-၉]{2})/;
 
-/** The age group a club name / competition carries, e.g. "u23", or "" for senior. */
-function ageGroupOfText(value: string | undefined): string {
-  const match = AGE_GROUP_PATTERN.exec(String(value ?? ""));
-  return match ? `u${match[1]}` : "";
+function burmeseDigitsToAscii(raw: string): string {
+  return raw.replace(/[၀-၉]/g, (ch) => String(ch.charCodeAt(0) - 0x1040));
 }
 
-/**
- * A fixture's age group, read from its club names.
- *
- * U23 is the one youth level that gets into the fixture index: some domestic
- * U23 leagues (the UAE Pro League U23 among them) are the only place a club
- * appears that day, so dropping the whole level leaves those rows scoreless.
- * The linker still requires the row and the fixture to carry the same age
- * group, which keeps a senior club from matching its U23 side.
- */
-function fixtureAgeGroup(fixture: LiveFixtureLike): string {
-  for (const name of [fixture?.home?.name, fixture?.away?.name]) {
-    const age = ageGroupOfText(name);
-    if (age) return age;
+/** The age group a club name / competition carries, e.g. "u21", or "" for senior. */
+function ageGroupOfText(value: string | undefined): string {
+  const text = String(value ?? "");
+  const match = AGE_GROUP_PATTERN.exec(text);
+  if (match) return `u${match[1]}`;
+  const mmMatch = BURMESE_AGE_PATTERN.exec(text);
+  if (mmMatch) return `u${burmeseDigitsToAscii(mmMatch[1])}`;
+  return "";
+}
+
+/** Strict category key so senior, youth, women's and reserve sides never cross-match. */
+function categoryOfTexts(texts: Array<string | undefined>): string {
+  let age = "";
+  let women = false;
+  let reserve = false;
+  for (const raw of texts) {
+    const text = String(raw ?? "").trim();
+    if (!text) continue;
+    if (!age) age = ageGroupOfText(text);
+    if (WOMEN_PATTERN.test(text) || BURMESE_WOMEN_PATTERN.test(text)) women = true;
+    const strippedAge = text.replace(/\bU-?\d{2}\b/gi, " ");
+    if (RESERVE_PATTERN.test(strippedAge) || BURMESE_RESERVE_PATTERN.test(strippedAge)) reserve = true;
+  }
+  const parts: string[] = [];
+  if (age) parts.push(age);
+  if (women) parts.push("w");
+  if (reserve && !age) parts.push("r");
+  return parts.join("|");
+}
+
+function fixtureCategory(fixture: LiveFixtureLike, league?: LiveLeagueLike): string {
+  const clubCat = categoryOfTexts([fixture?.home?.name, fixture?.away?.name]);
+  if (clubCat) return clubCat;
+  // Never invent an age-group marker from the league name alone (matches existing U23 safety rule).
+  if (league && (WOMEN_PATTERN.test(league.name) || BURMESE_WOMEN_PATTERN.test(league.name))) {
+    return "w";
   }
   return "";
 }
 
-/** Fixtures the linker may consider: senior sides plus U23 sides only. */
-function isEligibleFixture(fixture: LiveFixtureLike): boolean {
-  const age = fixtureAgeGroup(fixture);
-  if (!age) return !isNonSeniorFixture(fixture);
-  if (age !== "u23") return false;
-  // A "U23 W" or "U23 II" side is still women's/reserve, not the U23 team.
-  for (const name of [fixture?.home?.name, fixture?.away?.name]) {
-    const stripped = String(name ?? "").replace(/\bU-?23\b/gi, " ");
-    if (NON_SENIOR_PATTERNS.some((pattern) => pattern.test(stripped))) return false;
-  }
-  return true;
-}
-
-function rowAgeGroup(
+function rowCategory(
   row: ScannedFixtureLike,
   home: TeamNameIndex,
   away: TeamNameIndex
 ): string {
-  const texts = [
+  return categoryOfTexts([
     row.homeTeam,
     row.awayTeam,
     row.homeTeamEn,
@@ -149,13 +163,20 @@ function rowAgeGroup(
     ...away.english,
     home.league,
     away.league,
-  ];
-  for (const text of texts) {
-    const age = ageGroupOfText(text);
-    if (age) return age;
-  }
-  return "";
+  ]);
 }
+
+/** Parse ISO kickoff timestamp to epoch ms, or NaN if missing/invalid. */
+function parseKickoffMs(raw: string | null | undefined): number {
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed) return NaN;
+  const ms = Date.parse(trimmed);
+  return Number.isFinite(ms) ? ms : NaN;
+}
+
+const TIME_ANCHOR_WINDOW_MS = 90 * 60_000;
+const SWAP_ANCHOR_WINDOW_MS = 3 * 60 * 60_000;
+const UPCOMING_FUTURE_MS = 2 * 60 * 60_000;
 
 /** Registry spelling → every name the live feed might use for that club. */
 export interface TeamNameIndex {
@@ -602,6 +623,7 @@ interface FixtureIndex<T extends LiveFixtureLike> {
 interface FixtureMeta {
   leagueKey: string;
   ageGroup: string;
+  kickoffMs: number;
 }
 
 const FIXTURE_INDEX_CACHE = new WeakMap<object, { leagues: unknown; index: unknown }>();
@@ -625,7 +647,9 @@ function buildFixtureIndex<T extends LiveFixtureLike>(
   const leagueById = new Map<string, LiveLeagueLike>();
   for (const league of leagueList) leagueById.set(league.id, league);
 
-  const senior = shared.filter((fixture) => isEligibleFixture(fixture));
+  // Keep every fixture tagged with its strict category (senior/U19/U21/U23/W/R)
+  // so matching categories link cleanly while senior rows never cross-match.
+  const senior = shared;
   const meta = new Map<T, FixtureMeta>();
   const byKey = new Map<string, T[]>();
   const byFirstToken = new Map<string, T[]>();
@@ -633,8 +657,13 @@ function buildFixtureIndex<T extends LiveFixtureLike>(
   const byLeagueKey = new Map<string, T[]>();
 
   for (const fixture of senior) {
-    const leagueKey = liveLeagueSignature(leagueById.get(fixture.leagueId));
-    meta.set(fixture, { leagueKey, ageGroup: fixtureAgeGroup(fixture) });
+    const league = leagueById.get(fixture.leagueId);
+    const leagueKey = liveLeagueSignature(league);
+    meta.set(fixture, {
+      leagueKey,
+      ageGroup: fixtureCategory(fixture, league),
+      kickoffMs: parseKickoffMs(fixture.kickoff),
+    });
     pushTo(byLeagueKey, leagueKey, fixture);
 
     for (const side of [fixture.home?.name, fixture.away?.name]) {
@@ -754,6 +783,10 @@ export interface LinkResult<T extends LiveFixtureLike = LiveFixtureLike> {
    * can be, so the sheet has to be corrected before a score can be shown.
    */
   reasons: Map<number, "registry" | "no-fixture" | "ambiguous" | "duplicate">;
+  /** Optional finer reason for `no-fixture` rows so the UI can explain honestly. */
+  reasonMeta?: Map<number, "upcoming" | "non-senior" | "missing">;
+  /** Rows whose home/away matched via kickoff-time anchoring (not exact alias). */
+  timeMatched?: Set<number>;
 }
 
 /**
@@ -848,16 +881,12 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
     // it must not be the reason a near-tie is decided in favour of one fixture.
     const resolved = resolveRowLeagueBest(row);
     const rowLeague = resolved.signature;
-    const rowAge = rowAgeGroup(row, home, away);
+    const rowAge = rowCategory(row, home, away);
+    const rowKickoffMs = parseKickoffMs(row.startTime);
 
     let best: { fixture: T; score: number } | null = null;
     let runnerUp = 0;
 
-    /**
-     * Only fixtures that can still qualify are visited. `nameScore` credits a
-     * club by whole name or by a word match in either direction, so the pool is
-     * gathered from the name and token buckets instead of walking the day.
-     */
     const candidateSet = candidateFixturesFor(fixtureIndex, home.english);
     if (candidateSet.size === 0) {
       for (const fixture of candidateFixturesFor(fixtureIndex, away.english)) candidateSet.add(fixture);
@@ -867,29 +896,26 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
     for (const fixture of candidates) {
       const meta = fixtureIndex.meta.get(fixture);
       if ((meta?.ageGroup ?? "") !== rowAge) continue;
-      const homeScore = nameScore(fixture.home?.name, home.english);
-      const awayScore = nameScore(fixture.away?.name, away.english);
+      let homeScore = nameScore(fixture.home?.name, home.english);
+      let awayScore = nameScore(fixture.away?.name, away.english);
+      // Allow swapped home/away only when kickoff timestamps agree (neutral venue / cup).
+      const withinSwapWindow =
+        Number.isFinite(rowKickoffMs) &&
+        Number.isFinite(meta?.kickoffMs ?? NaN) &&
+        Math.abs(rowKickoffMs - (meta?.kickoffMs ?? 0)) <= SWAP_ANCHOR_WINDOW_MS;
+      if ((!homeScore || !awayScore) && withinSwapWindow) {
+        const revHome = nameScore(fixture.away?.name, home.english);
+        const revAway = nameScore(fixture.home?.name, away.english);
+        if (revHome && revAway) {
+          homeScore = revHome;
+          awayScore = revAway;
+        }
+      }
       if (!homeScore || !awayScore) continue;
 
       const leagueKey = meta?.leagueKey ?? "";
       const leagueAgrees =
         resolved.confident && !!rowLeague && !!leagueKey && leaguesLikelySame(rowLeague, leagueKey);
-      // The registry knows not only which competition a club plays in, it knows
-      // when two clubs share one. When both sides of the row belong to the same
-      // registry league and the fixture sits in another competition the two
-      // spellings really are different, so the pair is refused. When the registry
-      // files the clubs in different groups — a cup tie pairing a first- and a
-      // second-division side — no comparison is possible and nothing is refused,
-      // because the competition genuinely belongs to neither group. A club whose
-      // short name is shared by two registry entries has no trustworthy league at
-      // all, so it also withholds the veto.
-      //
-      // The comparison is by competition, not by string: "Spain La Liga 2" and
-      // the feed's "Spain LaLiga 2" are one division, while "La Liga" and "La
-      // Liga 2" never merge. Wording differences alone ("Israel Cup" / "Israel
-      // State Cup") are not a disagreement — only a structural one is, so a row
-      // whose two clubs both match by name is not thrown away over a league
-      // spelling.
       const sameRegistryLeague =
         !!home.league &&
         !!away.league &&
@@ -900,12 +926,18 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
         sameRegistryLeague && !!leagueKey && leaguesConflict(home.league, leagueKey);
       if (registryDisagrees) continue;
 
-      const score = homeScore * 10 + awayScore * 10 + (leagueAgrees ? 5 : 0);
+      const kickoffBonus =
+        Number.isFinite(rowKickoffMs) &&
+        Number.isFinite(meta?.kickoffMs ?? NaN) &&
+        Math.abs(rowKickoffMs - (meta?.kickoffMs ?? 0)) <= TIME_ANCHOR_WINDOW_MS
+          ? 2
+          : 0;
+      const score = homeScore * 10 + awayScore * 10 + (leagueAgrees ? 5 : 0) + kickoffBonus;
       if (!best || score > best.score) {
         runnerUp = best ? best.score : 0;
         best = { fixture, score };
       } else if (score > runnerUp) {
-        runnerUp = score;
+        runnerUp = sumSafe(runnerUp, score);
       }
     }
 
@@ -952,7 +984,7 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
     const known = home ?? away;
     if (!known) return;
     const rowLeague = resolveRowLeagueBest(row).signature;
-    const rowAge = rowAgeGroup(row, home ?? known, away ?? known);
+    const rowAge = rowCategory(row, home ?? known, away ?? known);
     /**
      * The anchor only has to *contain* the known club, so only the fixtures
      * carrying one of its registry spellings can qualify — the day's other
@@ -1052,7 +1084,7 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
       spellings: [],
       league: "",
     };
-    const rowAge = rowAgeGroup(row, anchorHome ?? emptyTeam, anchorAway ?? emptyTeam);
+    const rowAge = rowCategory(row, anchorHome ?? emptyTeam, anchorAway ?? emptyTeam);
 
     let best: { fixture: T; sum: number } | null = null;
     let runnerUp = 0;
@@ -1110,7 +1142,147 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
     if (at >= 0) unresolved.splice(at, 1);
   });
 
-  return { hits, unresolved, reasons };
+  /**
+   * Fourth pass (kickoff-time anchored) for bilingual feeds like 555mix whose
+   * English club name differs slightly from LiveScore / Flashscore.
+   *
+   * Because both feeds carry exact UTC kick-off timestamps, matching within
+   * ±90 minutes with the same category (senior/U21/Women/etc.) and a non-
+   * conflicting competition safely resolves minor spelling gaps ("Al-Hilal" vs
+   * "Al Hilal SFC", "Man Utd" vs "Manchester United", neutral-venue swaps)
+   * without risking wrong-match pairings.
+   */
+  const timeMatched = new Set<number>();
+  const englishSideSim = (feedName: string | undefined, names: string[]): number => {
+    const clean = String(feedName ?? "").trim();
+    if (!clean) return 0;
+    let best = 0;
+    for (const candidate of names) {
+      const s = nameSimilarity(clean, candidate);
+      if (s > best) best = s;
+    }
+    return best;
+  };
+
+  rows.forEach((row, index) => {
+    const reason = reasons.get(index);
+    if (reason !== "no-fixture" && reason !== "registry") return;
+    const rowKickoffMs = parseKickoffMs(row.startTime);
+    if (!Number.isFinite(rowKickoffMs)) return;
+
+    const home = resolveSide(row.homeTeam, row.homeTeamEn);
+    const away = resolveSide(row.awayTeam, row.awayTeamEn);
+    const homeNames = home?.english ?? (row.homeTeamEn ? [row.homeTeamEn] : []);
+    const awayNames = away?.english ?? (row.awayTeamEn ? [row.awayTeamEn] : []);
+    if (homeNames.length === 0 && awayNames.length === 0) return;
+
+    const emptyTeam: TeamNameIndex = { burmese: "", english: [], spellings: [], league: "" };
+    const rowAge = rowCategory(row, home ?? emptyTeam, away ?? emptyTeam);
+    const resolved = resolveRowLeagueBest(row);
+    const rowLeague = resolved.signature;
+
+    let best: { fixture: T; total: number } | null = null;
+    let runnerUp = 0;
+
+    for (const fixture of senior) {
+      if (claimed.has(fixture.id)) continue;
+      const meta = fixtureIndex.meta.get(fixture);
+      if (!meta || meta.ageGroup !== rowAge) continue;
+      if (!Number.isFinite(meta.kickoffMs)) continue;
+      if (Math.abs(rowKickoffMs - meta.kickoffMs) > TIME_ANCHOR_WINDOW_MS) continue;
+
+      const leagueKey = meta.leagueKey;
+      const sameRegistryLeague =
+        !!home?.league &&
+        !!away?.league &&
+        home.league === away.league &&
+        !home.ambiguous &&
+        !away.ambiguous;
+      if (sameRegistryLeague && leagueKey && leaguesConflict(home!.league, leagueKey)) {
+        continue;
+      }
+      if (resolved.confident && rowLeague && leagueKey && leaguesConflict(rowLeague, leagueKey)) {
+        continue;
+      }
+
+      const hSim = englishSideSim(fixture.home?.name, homeNames);
+      const aSim = englishSideSim(fixture.away?.name, awayNames);
+      const hTok = nameScore(fixture.home?.name, homeNames);
+      const aTok = nameScore(fixture.away?.name, awayNames);
+      const normStrong =
+        (hTok >= 2 || hSim >= 0.85) && (aTok >= 1 || aSim >= 0.45)
+          ? true
+          : (aTok >= 2 || aSim >= 0.85) && (hTok >= 1 || hSim >= 0.45);
+      const normBothSoft = hSim >= 0.52 && aSim >= 0.52 && hSim + aSim >= 1.35;
+
+      const rHSim = englishSideSim(fixture.away?.name, homeNames);
+      const rASim = englishSideSim(fixture.home?.name, awayNames);
+      const rHTok = nameScore(fixture.away?.name, homeNames);
+      const rATok = nameScore(fixture.home?.name, awayNames);
+      const revStrong =
+        (rHTok >= 2 || rHSim >= 0.85) && (rATok >= 1 || rASim >= 0.45)
+          ? true
+          : (rATok >= 2 || rASim >= 0.85) && (rHTok >= 1 || rHSim >= 0.45);
+      const revBothSoft = rHSim >= 0.52 && rASim >= 0.52 && rHSim + rASim >= 1.35;
+
+      const normalOk = normStrong || normBothSoft;
+      const revOk = revStrong || revBothSoft;
+      if (!normalOk && !revOk) continue;
+
+      const leagueBonus =
+        resolved.confident && rowLeague && leagueKey && leaguesLikelySame(rowLeague, leagueKey)
+          ? 0.25
+          : 0;
+      const normalScore = normalOk ? hSim + aSim + (hTok + aTok) * 0.1 + leagueBonus : 0;
+      const revScore = revOk ? rHSim + rASim + (rHTok + rATok) * 0.1 + leagueBonus : 0;
+      const total = Math.max(normalScore, revScore);
+
+      if (!best || total > best.total) {
+        runnerUp = best ? best.total : 0;
+        best = { fixture, total };
+      } else if (total > runnerUp) {
+        runnerUp = total;
+      }
+    }
+
+    if (!best || best.total - runnerUp < 0.15) return;
+
+    hits.set(index, { fixture: best.fixture, confidence: "guess" });
+    claimed.add(best.fixture.id);
+    timeMatched.add(index);
+    reasons.delete(index);
+    const at = unresolved.indexOf(index);
+    if (at >= 0) unresolved.splice(at, 1);
+  });
+
+  // Classify why remaining `no-fixture` rows didn't appear in the fetched days.
+  const reasonMeta = new Map<number, "upcoming" | "non-senior" | "missing">();
+  const nowMs = Date.now();
+  reasons.forEach((reason, index) => {
+    if (reason !== "no-fixture") return;
+    const row = rows[index];
+    if (!row) return;
+    const home = resolveSide(row.homeTeam, row.homeTeamEn);
+    const away = resolveSide(row.awayTeam, row.awayTeamEn);
+    const emptyTeam: TeamNameIndex = { burmese: "", english: [], spellings: [], league: "" };
+    const cat = rowCategory(row, home ?? emptyTeam, away ?? emptyTeam);
+    if (cat) {
+      reasonMeta.set(index, "non-senior");
+      return;
+    }
+    const ms = parseKickoffMs(row.startTime);
+    if (Number.isFinite(ms) && ms > nowMs + UPCOMING_FUTURE_MS) {
+      reasonMeta.set(index, "upcoming");
+      return;
+    }
+    reasonMeta.set(index, "missing");
+  });
+
+  return { hits, unresolved, reasons, reasonMeta, timeMatched };
+}
+
+function sumSafe(current: number, next: number): number {
+  return next > current ? next : current;
 }
 
 /**

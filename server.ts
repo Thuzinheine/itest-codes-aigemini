@@ -2449,6 +2449,13 @@ export async function createApp(
         res.json({ ...payload, stale: true });
         return;
       }
+      const flashOnly = await resolveFlash();
+      if (flashOnly && flashOnly.matches.length > 0) {
+        res.setHeader("Cache-Control", "no-store");
+        res.setHeader("X-Cache", "flashscore-fallback");
+        res.json({ ...flashOnly, stale: true });
+        return;
+      }
       res.status(502).json({
         error: "Live scores are unavailable right now. Please try again shortly.",
         code: "upstream-unavailable",
