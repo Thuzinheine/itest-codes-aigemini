@@ -3750,6 +3750,8 @@ export default function App() {
   // Real elapsed time so a long scan looks like progress, not a hang.
   const [scanElapsed, setScanElapsed] = useState(0);
   const anyScanRunning = loadingLocal || loadingOnline || loadingBoth || compareLoading;
+  /** While a Local scan is in flight, the result area shows shimmer rows. */
+  const localScanLoading = scanSubTab === "local" && (loadingLocal || loadingBoth);
 
   useEffect(() => {
     if (!anyScanRunning) {
@@ -11926,7 +11928,85 @@ export default function App() {
                 </div>
               )}
 
+              {localScanLoading && (
+                <div
+                  className={`rounded-2xl border overflow-hidden shadow-xs ${
+                    isLight
+                      ? "bg-white border-emerald-200/80"
+                      : "bg-slate-900/80 border-emerald-500/25"
+                  }`}
+                  aria-busy="true"
+                  aria-live="polite"
+                >
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b ${
+                      isLight ? "border-slate-200 bg-emerald-50/50" : "border-slate-800 bg-emerald-500/5"
+                    }`}
+                  >
+                    <span className={`inline-flex items-center gap-2 text-xs font-bold ${goodText}`}>
+                      <Sparkles className="w-4 h-4 animate-spin shrink-0" />
+                      {language === "mm" ? "Local ဒေတာ ဖတ်နေသည်..." : "Loading Local data..."}
+                      {localBatchStatus ? ` (${localBatchStatus.current}/${localBatchStatus.total})` : ""}
+                    </span>
+                    <span className={`font-mono text-xs ${goodSoftText}`}>{scanElapsed}s</span>
+                  </div>
+                  <div className="px-4 py-1">
+                    {[0, 1, 2, 3, 4, 5].map((i) => (
+                      <div
+                        key={i}
+                        className={`flex items-center gap-3 py-3 border-b last:border-b-0 ${
+                          isLight ? "border-slate-100" : "border-slate-800/70"
+                        }`}
+                      >
+                        <div
+                          className={`shimmer-bone h-4 w-12 sm:w-16 rounded-md shrink-0 ${
+                            isLight ? "bg-slate-200" : "bg-slate-700/70"
+                          }`}
+                        />
+                        <div className="flex-1 min-w-0 space-y-2">
+                          <div className="flex items-center gap-2">
+                            <div
+                              className={`shimmer-bone h-3.5 rounded-md ${
+                                ["w-[38%]", "w-[46%]", "w-[42%]", "w-[50%]", "w-[36%]", "w-[44%]"][i]
+                              } ${isLight ? "bg-slate-200" : "bg-slate-700/70"}`}
+                            />
+                            <div
+                              className={`shimmer-bone h-3 w-9 rounded-full shrink-0 ${
+                                isLight ? "bg-slate-200/80" : "bg-slate-700/50"
+                              }`}
+                            />
+                          </div>
+                          <div
+                            className={`shimmer-bone h-3 rounded-md ${
+                              ["w-[30%]", "w-[36%]", "w-[28%]", "w-[40%]", "w-[32%]", "w-[34%]"][i]
+                            } ${isLight ? "bg-slate-100" : "bg-slate-800"}`}
+                          />
+                        </div>
+                        <div className="hidden sm:flex items-center gap-2 shrink-0">
+                          <div
+                            className={`shimmer-bone h-7 w-14 sm:w-16 rounded-lg ${
+                              isLight ? "bg-slate-200" : "bg-slate-700/70"
+                            }`}
+                          />
+                          <div
+                            className={`shimmer-bone h-7 w-14 sm:w-16 rounded-lg ${
+                              isLight ? "bg-slate-200/80" : "bg-slate-700/50"
+                            }`}
+                          />
+                        </div>
+                        <div
+                          className={`shimmer-bone h-8 w-14 sm:w-20 rounded-xl shrink-0 ${
+                            isLight ? "bg-emerald-100/80" : "bg-emerald-500/15"
+                          }`}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {currentScannedList.length === 0 ? (
+                localScanLoading ? null : (
                 <div
                   className={`text-center px-5 sm:px-8 py-12 sm:py-20 rounded-2xl border ${
                     isLight ? "bg-white border-slate-200" : "bg-slate-900/40 border-slate-800"
@@ -11942,6 +12022,7 @@ export default function App() {
                       : "Scan from Dashboard or click 'Add Match'."}
                   </p>
                 </div>
+                )
               ) : (
                 <div className="space-y-4 xl:space-y-6">
                   <div
