@@ -4072,6 +4072,15 @@ export default function App() {
           );
         } else if (reason === "unsupported") {
           setPushMessage(mm ? "ဒီ browser မှာ push မရပါ" : "Push is unsupported here");
+        } else if (/push service|Registration failed/i.test(reason)) {
+          // Chromium builds without Google's push service (in-app browsers,
+          // some embedded webviews) reject every subscription locally. No
+          // server change can fix that, so name the browser, not the network.
+          setPushMessage(
+            mm
+              ? "ဒီ browser က push service မရပါ — Chrome/Edge ဒါမှမဟုတ် ဖုန်း home-screen app မှာ စမ်းပါ"
+              : "This browser has no push service — use Chrome/Edge or the phone's home-screen app"
+          );
         } else {
           setPushMessage(
             mm
