@@ -101,31 +101,70 @@ function endpoint(path: string): string {
   return `${resolveBase()}${path}`;
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error(label)), ms);
+    promise.then(
+      (value) => {
+        window.clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+function resolveSwConfig(): { url: string; scope: string } {
+  const rawBase = String(import.meta.env?.BASE_URL ?? "./").trim();
+  if (rawBase && rawBase !== "./" && rawBase !== "." && rawBase.startsWith("/")) {
+    const normalized = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
+    return { url: `${normalized}${SW_URL}`, scope: normalized };
+  }
+  if (typeof window !== "undefined" && window.location?.origin) {
+    return { url: `${window.location.origin}/${SW_URL}`, scope: "/" };
+  }
+  return { url: SW_URL, scope: "./" };
+}
+
 /**
  * The VAPID public key. Safe to cache: it is public by design and only
  * identifies this app to the push service. A rotated key is picked up when the
- * cached copy expires, and a subscription made with the old one simply fails
- * to send instead of silently misrouting.
+ * cached copy expires, or when `forceRefresh` is passed after a key mismatch.
  */
-async function readVapidKey(): Promise<string> {
-  try {
-    const raw = localStorage.getItem(VAPID_CACHE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as { key?: string; at?: number };
-      if (
-        typeof parsed?.key === "string" &&
-        parsed.key.length > 40 &&
-        typeof parsed.at === "number" &&
-        Date.now() - parsed.at < VAPID_CACHE_TTL_MS
-      ) {
-        return parsed.key;
-      }
+async function readVapidKey(forceRefresh = false): Promise<string> {
+  if (forceRefresh) {
+    try {
+      localStorage.removeItem(VAPID_CACHE_KEY);
+    } catch {
+      /* Private mode may refuse storage writes. */
     }
-  } catch {
-    /* A corrupt cache entry is not worth reporting; refetch below. */
+  } else {
+    try {
+      const raw = localStorage.getItem(VAPID_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { key?: string; at?: number };
+        if (
+          typeof parsed?.key === "string" &&
+          parsed.key.length > 40 &&
+          typeof parsed.at === "number" &&
+          Date.now() - parsed.at < VAPID_CACHE_TTL_MS
+        ) {
+          return parsed.key;
+        }
+      }
+    } catch {
+      /* A corrupt cache entry is not worth reporting; refetch below. */
+    }
   }
 
-  const response = await fetch(endpoint("/api/push/config"), { cache: "no-store" });
+  const response = await withTimeout(
+    fetch(endpoint("/api/push/config"), { cache: "no-store" }),
+    10_000,
+    "config-timeout"
+  );
   if (!response.ok) throw new Error(`push config ${response.status}`);
   const body = (await response.json()) as { publicKey?: string };
   const key = String(body?.publicKey ?? "").trim();
@@ -156,7 +195,8 @@ function isPushWorkerRegistration(reg: ServiceWorkerRegistration): boolean {
 async function findPushRegistration(): Promise<ServiceWorkerRegistration | null> {
   if (!isPushSupported()) return null;
   try {
-    const scopeUrl = new URL("./", window.location.href).href;
+    const { scope } = resolveSwConfig();
+    const scopeUrl = new URL(scope, window.location.href).href;
     const direct = await navigator.serviceWorker.getRegistration(scopeUrl);
     if (direct && isPushWorkerRegistration(direct)) return direct;
     if (typeof navigator.serviceWorker.getRegistrations === "function") {
@@ -172,9 +212,10 @@ async function findPushRegistration(): Promise<ServiceWorkerRegistration | null>
 
 function registerWorker(): Promise<ServiceWorkerRegistration> {
   if (!registrationPromise) {
+    const { url, scope } = resolveSwConfig();
     registrationPromise = navigator.serviceWorker
-      .register(SW_URL, {
-        scope: "./",
+      .register(url, {
+        scope,
         updateViaCache: "none",
       })
       .catch((err) => {
@@ -215,6 +256,8 @@ export async function existingSubscription(): Promise<PushSubscription | null> {
   }
 }
 
+export type PushSubscribeStage = "permission" | "register" | "subscribe";
+
 /**
  * Asks for permission, registers the worker and creates the subscription.
  *
@@ -222,29 +265,78 @@ export async function existingSubscription(): Promise<PushSubscription | null> {
  * no" (`denied`) apart from "the browser could not do it" — the panel shows a
  * different sentence for each.
  */
-export async function subscribeToPush(): Promise<PushSubscription> {
+export async function subscribeToPush(
+  onStage?: (stage: PushSubscribeStage) => void
+): Promise<PushSubscription> {
   if (!isPushSupported()) throw new Error("unsupported");
 
-  const permission =
-    Notification.permission === "granted"
-      ? "granted"
-      : await Notification.requestPermission();
-  if (permission !== "granted") throw new Error(permission === "denied" ? "denied" : "dismissed");
+  if (Notification.permission === "denied") {
+    throw new Error("denied");
+  }
 
-  const registration = await registerWorker();
+  let permission: NotificationPermission = Notification.permission;
+  if (permission !== "granted") {
+    onStage?.("permission");
+    permission = await Notification.requestPermission();
+  }
+  if (permission !== "granted") {
+    throw new Error(permission === "denied" ? "denied" : "dismissed");
+  }
+
+  onStage?.("register");
+  const registration = await withTimeout(registerWorker(), 10_000, "sw-register-timeout");
   await waitForActivation(registration);
-  await navigator.serviceWorker.ready;
+  if (!registration.active) {
+    await withTimeout(navigator.serviceWorker.ready, 6_000, "sw-not-active");
+  }
+  if (!registration.active) {
+    registrationPromise = null;
+    throw new Error("sw-not-active");
+  }
 
-  const existing = await registration.pushManager.getSubscription();
+  const existing = await withTimeout(
+    registration.pushManager.getSubscription(),
+    6_000,
+    "sw-not-active"
+  );
   if (existing) return existing;
 
-  const key = await readVapidKey();
-  return registration.pushManager.subscribe({
-    userVisibleOnly: true,
-    // A plain ArrayBuffer: the newer typings reject a Uint8Array view whose
-    // buffer is typed as possibly shared.
-    applicationServerKey: decodeKey(key).buffer as ArrayBuffer,
-  });
+  onStage?.("subscribe");
+  const subscribeWithKey = (key: string) =>
+    withTimeout(
+      registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        // A plain ArrayBuffer: the newer typings reject a Uint8Array view whose
+        // buffer is typed as possibly shared.
+        applicationServerKey: decodeKey(key).buffer as ArrayBuffer,
+      }),
+      15_000,
+      "subscribe-timeout"
+    );
+
+  const key = await readVapidKey(false);
+  try {
+    return await subscribeWithKey(key);
+  } catch (err) {
+    const name = err instanceof Error ? err.name : "";
+    const msg = err instanceof Error ? err.message : String(err);
+    const keyMismatch =
+      name === "InvalidAccessError" ||
+      name === "InvalidStateError" ||
+      /applicationServerKey|different.*key/i.test(msg);
+    if (!keyMismatch) throw err;
+
+    // A stale cached VAPID key or mismatched local subscription blocks Edge
+    // from re-subscribing; clear both once and retry with the live key.
+    try {
+      const stale = await registration.pushManager.getSubscription();
+      if (stale) await stale.unsubscribe();
+    } catch {
+      /* Continue with fresh key retry even if old subscription already cleared. */
+    }
+    const freshKey = await readVapidKey(true);
+    return subscribeWithKey(freshKey);
+  }
 }
 
 /** Drops the subscription locally and tells the collector to forget it. */

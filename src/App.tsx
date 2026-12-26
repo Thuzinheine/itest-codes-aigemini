@@ -4026,6 +4026,7 @@ export default function App() {
 
   /** Master switch: buys the browser subscription, or drops it. */
   const handleTogglePushEnabled = () => {
+    if (pushBusy) return;
     const turningOn = !pushPrefs.enabled;
     setPushMessage(null);
     setPushBusy(true);
@@ -4036,7 +4037,23 @@ export default function App() {
           /* Only report "on" once the browser really holds a subscription.
            * Writing the flag up front is what left devices claiming push was
            * enabled while the permission prompt was still unanswered. */
-          await subscribeToPush();
+          await subscribeToPush((stage) => {
+            if (stage === "permission") {
+              setPushMessage(
+                mm
+                  ? "ခွင့်ပြုချက် တောင်းနေသည် — address bar မှာ Allow နှိပ်ပါ"
+                  : "Waiting for permission — click Allow in the address bar"
+              );
+            } else if (stage === "register") {
+              setPushMessage(
+                mm ? "Service Worker ပြင်ဆင်နေသည်…" : "Registering service worker…"
+              );
+            } else {
+              setPushMessage(
+                mm ? "Push service နှင့် ချိတ်ဆက်နေသည်…" : "Connecting to push service…"
+              );
+            }
+          });
           const enabled: PushPreferences = { ...pushPrefs, enabled: true };
           setPushPrefs(enabled);
           savePushPrefs(enabled);
@@ -4077,11 +4094,11 @@ export default function App() {
           setPushMessage(
             reason === "denied"
               ? mm
-                ? "Browser မှာ ခွင့်ပြုချက် ပိတ်ထားပါတယ်"
-                : "Notifications are blocked in the browser"
+                ? "Browser မှာ ခွင့်ပြုချက် ပိတ်ထားပါတယ် — address bar icon → Notifications မှာ Allow ပြောင်းပါ"
+                : "Notifications are blocked — click the address bar icon and set Notifications to Allow"
               : mm
-                ? "ခွင့်ပြုချက် မပေးလိုက်ပါ"
-                : "Permission was not granted"
+                ? "ခွင့်ပြုချက် မပေးလိုက်ပါ — Allow နှိပ်ပြီး ပြန်ဖွင့်ပါ"
+                : "Permission was not granted — click Allow to enable"
           );
         } else if (reason === "unsupported") {
           setPushMessage(
@@ -4097,14 +4114,22 @@ export default function App() {
                   ? "ဒီ browser မှာ push မရပါ — Chrome/Edge ဒါမှမဟုတ် ဖုန်း home-screen app မှာ စမ်းပါ"
                   : "Push is unavailable here — use Chrome/Edge or the phone's home-screen app"
           );
-        } else if (/push service|Registration failed/i.test(reason)) {
-          // Chromium builds without Google's push service (in-app browsers,
-          // some embedded webviews) reject every subscription locally. No
-          // server change can fix that, so name the browser, not the network.
+        } else if (
+          reason === "sw-register-timeout" ||
+          reason === "sw-not-active" ||
+          reason === "subscribe-timeout" ||
+          reason === "config-timeout"
+        ) {
           setPushMessage(
             mm
-              ? "ဒီ browser က push service မရပါ — Chrome/Edge ဒါမှမဟုတ် ဖုန်း home-screen app မှာ စမ်းပါ"
-              : "This browser has no push service — use Chrome/Edge or the phone's home-screen app"
+              ? `ချိတ်ဆက်ချိန် ကြာလွန်သွားပါသည် (${reason}) — page refresh လုပ်ပြီး ထပ်စမ်းပါ`
+              : `Timed out (${reason}) — refresh the page and try again`
+          );
+        } else if (/push service|Registration failed/i.test(reason)) {
+          setPushMessage(
+            mm
+              ? `Push service မချိတ်မိပါ (${reason}) — VPN/InPrivate ပိတ်ပြီး Edge Notifications ခွင့်ပြုထားလား စစ်ပါ`
+              : `Push service failed (${reason}) — check Edge Notifications, VPN/proxy, and avoid InPrivate mode`
           );
         } else {
           setPushMessage(

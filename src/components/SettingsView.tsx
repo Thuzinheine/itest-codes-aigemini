@@ -131,11 +131,13 @@ function IosSwitch({
   checked,
   isLight,
   ariaLabel,
+  disabled = false,
   onChange,
 }: {
   checked: boolean;
   isLight: boolean;
   ariaLabel: string;
+  disabled?: boolean;
   onChange: () => void;
 }) {
   return (
@@ -144,8 +146,9 @@ function IosSwitch({
       role="switch"
       aria-checked={checked}
       aria-label={ariaLabel}
+      disabled={disabled}
       onClick={onChange}
-      className={`relative inline-flex h-[30px] w-[50px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 ${
+      className={`relative inline-flex h-[30px] w-[50px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 disabled:opacity-60 disabled:cursor-wait ${
         checked
           ? "bg-emerald-500"
           : isLight
@@ -961,10 +964,24 @@ export function SettingsView({
                           ? "ဖုန်း/ကွန်ပျူတာ ပိတ်ထားလည်း ပွဲစ/ဂိုး/ပြီးဆုံး အသိပေးမည်"
                           : "Kick-off, goal and full-time alerts arrive with the app closed"}
                   </p>
+                  {pushMessage && (!pushPrefs.enabled || pushBusy) && (
+                    <p
+                      className={`text-[11px] mt-1 leading-snug font-medium ${
+                        pushBusy || pushMessage === "Disabled" || pushMessage === "ပိတ်ပြီးပါပြီ"
+                          ? mutedText
+                          : isLight
+                            ? "text-rose-600"
+                            : "text-rose-400"
+                      }`}
+                    >
+                      {pushMessage}
+                    </p>
+                  )}
                 </div>
                 <IosSwitch
                   checked={pushPrefs.enabled}
                   isLight={isLight}
+                  disabled={pushBusy}
                   ariaLabel={mm ? "ဖုန်းပိတ်ထားချိန် သတိပေး ဖွင့်/ပိတ်" : "Toggle closed-app push"}
                   onChange={onTogglePushEnabled}
                 />
@@ -1016,7 +1033,7 @@ export function SettingsView({
                     {mm ? "စမ်းသပ် push ပို့" : "Send a test push"}
                   </p>
                   <p className={`text-[11px] leading-snug ${mutedText}`}>
-                    {pushMessage ??
+                    {(pushPrefs.enabled ? pushMessage : null) ??
                       (mm
                         ? "ဖုန်းပေါ် notification တက်လား စမ်းကြည့်"
                         : "Checks that this device really receives one")}
