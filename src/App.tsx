@@ -9583,26 +9583,6 @@ export default function App() {
                   className="w-full h-12 text-sm font-semibold shadow-sm hover:shadow-md"
                 />
               </div>
-
-              {/* Dev-only escape hatch: `npm run dev` is how the odds tools and
-                  the push panel get tested on a machine that has no authorised
-                  Google account. `import.meta.env.DEV` is false in every built
-                  bundle, so this control never reaches a deploy. */}
-              {import.meta.env.DEV && (
-                <div className={`pt-1 border-t ${isLight ? "border-slate-200" : "border-slate-800"}`}>
-                  <button
-                    type="button"
-                    onClick={() => setNeedsAuth(false)}
-                    className={`mt-3 w-full h-10 rounded-xl border text-xs font-semibold transition ${
-                      isLight
-                        ? "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
-                        : "border-slate-700 bg-slate-800/60 text-slate-300 hover:bg-slate-800"
-                    }`}
-                  >
-                    {mm ? "Dev အတွက် Google ကျော်မယ်" : "Skip for dev (no Google)"}
-                  </button>
-                </div>
-              )}
             </div>
           </div>
         </main>
