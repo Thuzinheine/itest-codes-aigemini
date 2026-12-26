@@ -458,3 +458,75 @@ export async function sendTestPush(): Promise<TestPushResult> {
     };
   }
 }
+
+export interface LocalDesktopNotificationInput {
+  title: string;
+  body: string;
+  tag?: string;
+  lang?: string;
+}
+
+/**
+ * Displays an OS-level desktop notification while this tab is open, without
+ * needing a PushManager/WNS/FCM subscription. Prefers the active Service Worker
+ * registration's `showNotification` and falls back to `new Notification(...)`.
+ */
+export async function showLocalDesktopNotification(
+  input: LocalDesktopNotificationInput
+): Promise<boolean> {
+  if (typeof window === "undefined" || !("Notification" in window)) return false;
+  if (Notification.permission !== "granted") return false;
+
+  const icon = (() => {
+    try {
+      return new URL("icons/icon-192.png", `${window.location.origin}/`).href;
+    } catch {
+      return undefined;
+    }
+  })();
+
+  const targetUrl = (() => {
+    try {
+      return new URL("./", window.location.href).href;
+    } catch {
+      return undefined;
+    }
+  })();
+
+  const options: NotificationOptions = {
+    body: input.body,
+    icon,
+    badge: icon,
+    tag: input.tag || "odds-local-alert",
+    lang: input.lang || "my",
+    data: targetUrl ? { url: targetUrl, at: Date.now() } : undefined,
+  };
+
+  try {
+    const registration = await findPushRegistration();
+    if (registration && typeof registration.showNotification === "function") {
+      await registration.showNotification(input.title, {
+        ...options,
+        ...(input.tag ? { renotify: true } : {}),
+      } as NotificationOptions);
+      return true;
+    }
+  } catch {
+    /* Fall through to the window Notification constructor. */
+  }
+
+  try {
+    const note = new Notification(input.title, options);
+    note.onclick = () => {
+      try {
+        window.focus();
+      } catch {
+        /* Ignore focus restrictions. */
+      }
+      note.close();
+    };
+    return true;
+  } catch {
+    return false;
+  }
+}

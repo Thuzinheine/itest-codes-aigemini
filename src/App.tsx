@@ -138,6 +138,7 @@ import {
   pushPermission,
   pushUnavailableReason,
   sendTestPush,
+  showLocalDesktopNotification,
   subscribeToPush,
   syncPushWatches,
   unsubscribeFromPush,
@@ -2108,6 +2109,10 @@ export default function App() {
   );
   const [pushBusy, setPushBusy] = useState(false);
   const [pushMessage, setPushMessage] = useState<string | null>(null);
+  const pushPrefsRef = useRef<PushPreferences>(pushPrefs);
+  useEffect(() => {
+    pushPrefsRef.current = pushPrefs;
+  }, [pushPrefs]);
   const pushSyncSigRef = useRef("");
   const MATCH_ALERT_SNAPSHOTS_KEY = "odds_match_alert_snapshots_v1";
   const NOTICE_APP_STATE_KEY = "odds_notice_app_state_v1";
@@ -2208,6 +2213,47 @@ export default function App() {
   const matchAlertSnapshotsRef = useRef<Map<string, FixtureSnapshot>>(initialMatchSnapshotsRef.current);
   const matchNoticeSeenIdsRef = useRef<Set<string>>(new Set());
 
+  const formatDesktopNotice = (items: UnifiedNoticeItem[], isMm: boolean) => {
+    const first = items[0];
+    const matchLabel = `${first.homeTeam} vs ${first.awayTeam}`;
+    let title: string;
+    let bodyLine: string;
+    if (isMatchNoticeItem(first)) {
+      if (first.kind === "kickoff") {
+        title = isMm ? `⚽ စတင်ပြီး — ${matchLabel}` : `⚽ Kick-off — ${matchLabel}`;
+        bodyLine = [first.league, first.to || "LIVE"].filter(Boolean).join(" · ");
+      } else if (first.kind === "score") {
+        title = isMm ? `🥅 ဂိုး — ${matchLabel}` : `🥅 Goal — ${matchLabel}`;
+        const minText = first.minute ? `${first.minute}'` : "";
+        bodyLine = [first.league, `${first.from} → ${first.to}`, minText].filter(Boolean).join(" · ");
+      } else {
+        title = isMm ? `🏁 ပြီးဆုံး — ${matchLabel}` : `🏁 Full-time — ${matchLabel}`;
+        bodyLine = [first.league, first.to].filter(Boolean).join(" · ");
+      }
+    } else {
+      const kindLabel =
+        first.kind === "body"
+          ? isMm
+            ? "ဘော်ဒီ"
+            : "Body"
+          : first.kind === "goal"
+            ? isMm
+              ? "ဂိုးပေါင်း"
+              : "Goal Line"
+            : isMm
+              ? "အပေါ်/အောက်"
+              : "Side";
+      title = isMm ? `📊 ${kindLabel} ပြောင်း — ${matchLabel}` : `📊 ${kindLabel} move — ${matchLabel}`;
+      bodyLine = [first.league, `${first.from} → ${first.to}`].filter(Boolean).join(" · ");
+    }
+    const extra = items.length > 1 ? (isMm ? ` (+${items.length - 1} ခု)` : ` (+${items.length - 1} more)`) : "";
+    return {
+      title,
+      body: `${bodyLine}${extra}`,
+      tag: `local-${first.kind}-${first.id}`.slice(0, 64),
+    };
+  };
+
   const showUnifiedNoticeToast = (items: UnifiedNoticeItem[], durationMs = 5500) => {
     if (items.length === 0) return;
     setMix555NoticeToast({ items, id: Date.now() });
@@ -2223,6 +2269,34 @@ export default function App() {
           : "up"
         : first.direction;
       playNoticeSound(mix555NoticeSoundToneRef.current, dir);
+    }
+
+    const desktopPrefs = pushPrefsRef.current;
+    if (
+      desktopPrefs.enabled &&
+      desktopPrefs.desktopFallback &&
+      typeof window !== "undefined" &&
+      "Notification" in window &&
+      Notification.permission === "granted"
+    ) {
+      const allowedDesktop = items.filter((item) => {
+        if (isMatchNoticeItem(item)) {
+          if (item.kind === "kickoff") return desktopPrefs.kickoff;
+          if (item.kind === "score") return desktopPrefs.score;
+          return desktopPrefs.finished;
+        }
+        return desktopPrefs.odds;
+      });
+      if (allowedDesktop.length > 0) {
+        const isMm = languageRef.current === "mm";
+        const payload = formatDesktopNotice(allowedDesktop, isMm);
+        void showLocalDesktopNotification({
+          title: payload.title,
+          body: payload.body,
+          tag: payload.tag,
+          lang: isMm ? "my" : "en",
+        });
+      }
     }
   };
 
@@ -3965,6 +4039,16 @@ export default function App() {
    */
   useEffect(() => {
     if (!pushPrefs.enabled || !pushSupported) return;
+    if (pushPrefs.desktopFallback) {
+      const perm = pushPermission();
+      setPushPerm(perm);
+      if (perm !== "granted") {
+        const stale: PushPreferences = { ...pushPrefs, enabled: false, desktopFallback: false };
+        setPushPrefs(stale);
+        savePushPrefs(stale);
+      }
+      return;
+    }
     let cancelled = false;
     void (async () => {
       const sub = await existingSubscription();
@@ -3973,7 +4057,7 @@ export default function App() {
         setPushPerm(pushPermission());
         return;
       }
-      const stale: PushPreferences = { ...pushPrefs, enabled: false };
+      const stale: PushPreferences = { ...pushPrefs, enabled: false, desktopFallback: false };
       setPushPrefs(stale);
       savePushPrefs(stale);
     })();
@@ -3985,7 +4069,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!pushPrefs.enabled) return;
+    if (!pushPrefs.enabled || pushPrefs.desktopFallback) return;
     if (!liveDay?.matches?.length) return;
     if (localScanned.length === 0 && mix555Scanned.length === 0) return;
 
@@ -4054,7 +4138,7 @@ export default function App() {
               );
             }
           });
-          const enabled: PushPreferences = { ...pushPrefs, enabled: true };
+          const enabled: PushPreferences = { ...pushPrefs, enabled: true, desktopFallback: false };
           setPushPrefs(enabled);
           savePushPrefs(enabled);
           setPushPerm(pushPermission());
@@ -4077,7 +4161,7 @@ export default function App() {
         } else {
           // Turning off is safe to show immediately: the device stops
           // receiving the moment `unsubscribe` lands, even if the call fails.
-          const disabled: PushPreferences = { ...pushPrefs, enabled: false };
+          const disabled: PushPreferences = { ...pushPrefs, enabled: false, desktopFallback: false };
           setPushPrefs(disabled);
           savePushPrefs(disabled);
           await unsubscribeFromPush();
@@ -4088,7 +4172,7 @@ export default function App() {
         // A refused permission is the one failure the reader can act on, so the
         // switch flips back rather than pretending push is on.
         if (reason === "denied" || reason === "dismissed") {
-          const reverted: PushPreferences = { ...pushPrefs, enabled: false };
+          const reverted: PushPreferences = { ...pushPrefs, enabled: false, desktopFallback: false };
           setPushPrefs(reverted);
           savePushPrefs(reverted);
           setPushMessage(
@@ -4113,6 +4197,31 @@ export default function App() {
                 : mm
                   ? "ဒီ browser မှာ push မရပါ — Chrome/Edge ဒါမှမဟုတ် ဖုန်း home-screen app မှာ စမ်းပါ"
                   : "Push is unavailable here — use Chrome/Edge or the phone's home-screen app"
+          );
+        } else if (
+          (/push service|Registration failed/i.test(reason) ||
+            reason === "sw-register-timeout" ||
+            reason === "sw-not-active" ||
+            reason === "subscribe-timeout" ||
+            reason === "config-timeout") &&
+          typeof window !== "undefined" &&
+          "Notification" in window &&
+          Notification.permission === "granted"
+        ) {
+          // Desktop Edge/WNS blocked closed-app subscription, but OS
+          // notification permission IS granted — switch cleanly to Open-Tab
+          // Desktop alerts so the user still gets real notifications right away.
+          const fallbackPrefs: PushPreferences = {
+            ...pushPrefs,
+            enabled: true,
+            desktopFallback: true,
+          };
+          setPushPrefs(fallbackPrefs);
+          savePushPrefs(fallbackPrefs);
+          setPushMessage(
+            mm
+              ? "Open-Tab Desktop သတိပေး ဖွင့်ပြီးပါပြီ (tab ဖွင့်ထားချိန် တက်ပါမည်)"
+              : "Open-Tab Desktop alerts enabled (alerts appear while this tab is open)"
           );
         } else if (
           reason === "sw-register-timeout" ||
@@ -4157,6 +4266,26 @@ export default function App() {
     setPushMessage(null);
     void (async () => {
       try {
+        if (pushPrefs.desktopFallback) {
+          const shown = await showLocalDesktopNotification({
+            title: mm ? "🔔 စမ်းသပ်မှု — Desktop Alert" : "🔔 Test — Desktop Alert",
+            body: mm
+              ? "Tab ဖွင့်ထားချိန် ဂိုး/ပွဲစ/ပြီးဆုံး/ကြေးပြောင်း notification တက်ပါမည်။"
+              : "Kick-off, goal, full-time & odds alerts will appear while this tab is open.",
+            tag: "test-local",
+            lang: mm ? "my" : "en",
+          });
+          setPushMessage(
+            shown
+              ? mm
+                ? "ပို့ပြီးပါပြီ — Desktop notification ကို စစ်ပါ"
+                : "Sent — check your desktop notifications"
+              : mm
+                ? "Desktop notification မပြနိုင်ပါ — Windows Notifications ဖွင့်ထားလား စစ်ပါ"
+                : "Could not display notification — check OS notification settings"
+          );
+          return;
+        }
         const sub = await existingSubscription();
         if (!sub) {
           setPushMessage(mm ? "အရင် ဖွင့်ပေးပါ" : "Turn the switch on first");

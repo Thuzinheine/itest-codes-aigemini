@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { pushUnavailableReason } from "../src/lib/pushAlerts";
+import { normalizePushPrefs } from "../src/lib/pushPrefs";
 
 const IPHONE_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
@@ -114,5 +115,13 @@ test("a secure context that exposes PushManager is available", () => {
     () => {
       assert.equal(pushUnavailableReason(), null);
     }
+  );
+});
+
+test("push preferences default desktopFallback to false and preserve true", () => {
+  assert.equal(normalizePushPrefs({ enabled: true }).desktopFallback, false);
+  assert.equal(
+    normalizePushPrefs({ enabled: true, desktopFallback: true }).desktopFallback,
+    true
   );
 });

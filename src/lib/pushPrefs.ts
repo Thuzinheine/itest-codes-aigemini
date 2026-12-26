@@ -22,6 +22,11 @@ export interface PushPreferences {
   finished: boolean;
   /** 555mix opening/move alerts. Off by default: they are far more frequent. */
   odds: boolean;
+  /**
+   * True when this browser's push service (e.g. Desktop Edge WNS) rejected
+   * subscription and fell back to open-tab OS notifications instead.
+   */
+  desktopFallback?: boolean;
 }
 
 export const DEFAULT_PUSH_PREFS: PushPreferences = {
@@ -30,6 +35,7 @@ export const DEFAULT_PUSH_PREFS: PushPreferences = {
   score: true,
   finished: true,
   odds: false,
+  desktopFallback: false,
 };
 
 const STORAGE_KEY = "odds_push_prefs_v1";
@@ -50,6 +56,7 @@ export function normalizePushPrefs(raw: unknown): PushPreferences {
     score: bool(row.score, DEFAULT_PUSH_PREFS.score),
     finished: bool(row.finished, DEFAULT_PUSH_PREFS.finished),
     odds: bool(row.odds, DEFAULT_PUSH_PREFS.odds),
+    desktopFallback: bool(row.desktopFallback, false),
   };
 }
 

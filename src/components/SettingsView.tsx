@@ -960,9 +960,13 @@ export function SettingsView({
                         ? mm
                           ? "Browser မှာ ခွင့်ပြုချက် ပိတ်ထားသည် — Settings မှာ ပြန်ဖွင့်ပါ"
                           : "Notifications are blocked — allow them in browser settings"
-                        : mm
-                          ? "ဖုန်း/ကွန်ပျူတာ ပိတ်ထားလည်း ပွဲစ/ဂိုး/ပြီးဆုံး အသိပေးမည်"
-                          : "Kick-off, goal and full-time alerts arrive with the app closed"}
+                        : pushPrefs.enabled && pushPrefs.desktopFallback
+                          ? mm
+                            ? "Open-Tab Desktop Mode — tab ဖွင့်ထားသမျှ ပွဲစ/ဂိုး/ပြီးဆုံး/ကြေးပြောင်း Desktop ပေါ် တက်မည်"
+                            : "Open-Tab Desktop Mode — kick-off, goal, full-time & odds alerts appear while this tab is open"
+                          : mm
+                            ? "ဖုန်း/ကွန်ပျူတာ ပိတ်ထားလည်း ပွဲစ/ဂိုး/ပြီးဆုံး အသိပေးမည်"
+                            : "Kick-off, goal and full-time alerts arrive with the app closed"}
                   </p>
                   {pushMessage && (!pushPrefs.enabled || pushBusy) && (
                     <p
