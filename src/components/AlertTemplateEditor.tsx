@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ChevronDown, RotateCcw, Save } from "lucide-react";
+import { RotateCcw, Save } from "lucide-react";
 import {
   getDefaultAlertTemplates,
   normalizeAlertTemplates,
@@ -21,6 +21,8 @@ const EVENT_CONFIG: Array<{
   id: EventKey;
   labelMm: string;
   labelEn: string;
+  descMm: string;
+  descEn: string;
   titleKey: AlertTemplateField;
   bodyKey: AlertTemplateField;
   tokens: string[];
@@ -30,6 +32,8 @@ const EVENT_CONFIG: Array<{
     id: "kickoff",
     labelMm: "ပွဲစ (Kick-off)",
     labelEn: "Kick-off",
+    descMm: "ပွဲစတင်ချိန် အလိုအလျောက် ပို့မည့်စာသား",
+    descEn: "Sent automatically when a tracked match kicks off",
     titleKey: "kickoffTitle",
     bodyKey: "kickoffBody",
     tokens: ["{home}", "{away}", "{league}", "{score}", "{minute}"],
@@ -45,6 +49,8 @@ const EVENT_CONFIG: Array<{
     id: "score",
     labelMm: "ဂိုး (Goal)",
     labelEn: "Goal",
+    descMm: "ဂိုးသွင်းချိန် အလိုအလျောက် ပို့မည့်စာသား",
+    descEn: "Sent automatically when the score changes",
     titleKey: "scoreTitle",
     bodyKey: "scoreBody",
     tokens: ["{home}", "{away}", "{league}", "{from}", "{to}", "{minute}"],
@@ -62,6 +68,8 @@ const EVENT_CONFIG: Array<{
     id: "finished",
     labelMm: "ပွဲပြီး (Full-time)",
     labelEn: "Full-time",
+    descMm: "ပွဲပြီးဆုံးချိန် အလိုအလျောက် ပို့မည့်စာသား",
+    descEn: "Sent automatically at full-time",
     titleKey: "finishedTitle",
     bodyKey: "finishedBody",
     tokens: ["{home}", "{away}", "{league}", "{score}"],
@@ -75,8 +83,10 @@ const EVENT_CONFIG: Array<{
   },
   {
     id: "odds",
-    labelMm: "ကြေးပြောင်း (Odds)",
+    labelMm: "ကြေးပြောင်း (Odds move)",
     labelEn: "Odds move",
+    descMm: "555mix ကြေးပြောင်းချိန် ပေါ်မည့်စာသား",
+    descEn: "Shown when 555mix odds shift",
     titleKey: "oddsTitle",
     bodyKey: "oddsBody",
     tokens: ["{kind}", "{home}", "{away}", "{league}", "{from}", "{to}"],
@@ -98,7 +108,6 @@ export function AlertTemplateEditor({
   onSave,
 }: AlertTemplateEditorProps) {
   const mm = language === "mm";
-  const [expanded, setExpanded] = useState(false);
   const [draft, setDraft] = useState<AlertTemplates>(value);
   const [activeField, setActiveField] = useState<AlertTemplateField>("scoreTitle");
   const [saving, setSaving] = useState(false);
@@ -124,8 +133,8 @@ export function AlertTemplateEditor({
     setDraft((prev) => {
       const current = prev[field] || "";
       const sep = current && !current.endsWith(" ") ? " " : "";
-      const next = `${current}${sep}${token}`.slice(0, field.endsWith("Title") ? 120 : 180);
-      return { ...prev, [field]: next };
+      const maxLen = field.endsWith("Title") ? 120 : 180;
+      return { ...prev, [field]: `${current}${sep}${token}`.slice(0, maxLen) };
     });
     setSavedMsg(null);
   };
@@ -140,7 +149,7 @@ export function AlertTemplateEditor({
       if (synced === true) {
         setSavedMsg(
           mm
-            ? "သိမ်းဆည်းပြီး Push Worker ဆီပါ Sync လုပ်ပြီးပါပြီ။"
+            ? "သိမ်းဆည်းပြီး App ပိတ်ထားချိန် Push ဆီပါ Sync လုပ်ပြီးပါပြီ။"
             : "Saved and synced to closed-app Push."
         );
       } else {
@@ -157,93 +166,143 @@ export function AlertTemplateEditor({
   };
 
   return (
-    <div className={`rounded-2xl overflow-hidden ${cardClass}`}>
-      <button
-        type="button"
-        onClick={() => setExpanded((prev) => !prev)}
-        aria-expanded={expanded}
-        className={`flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition ${
-          isLight ? "hover:bg-slate-50" : "hover:bg-slate-800/40"
-        }`}
+    <div className="space-y-5 animate-fadeIn">
+      {/* Header summary bar */}
+      <div
+        className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl px-5 py-4 ${cardClass}`}
       >
         <div className="min-w-0">
-          <p className={`text-sm font-semibold ${titleText}`}>
-            {mm ? "Auto Notice စာသား & Emoji ပြင်ဆင်ရန်" : "Customize Alert Text & Emojis"}
-          </p>
-          <p className={`text-xs mt-0.5 ${mutedText}`}>
+          <h2 className={`text-base font-bold tracking-tight ${titleText}`}>
+            {mm ? "စာသား & Emoji စိတ်ကြိုက်ပြင်ဆင်ရန်" : "Customize Alert Text & Emojis"}
+          </h2>
+          <p className={`text-xs mt-1 leading-relaxed ${mutedText}`}>
             {mm
-              ? "ပွဲစ၊ ဂိုး၊ ပွဲပြီး နဲ့ ကြေးပြောင်း သတင်းတွေမှာ ပေါ်မည့် စာသား/emoji ကို စိတ်ကြိုက်ပြင်ပါ"
-              : "Edit wording and emojis used in automatic match & odds alerts"}
+              ? "Auto ပို့မည့် ပွဲစ၊ ဂိုး၊ ပွဲပြီး နဲ့ ကြေးပြောင်း သတင်းတွေရဲ့ စာသား/emoji ကို ပြင်ထားနိုင်ပါတယ်။ In-App Toast၊ Desktop Notification နဲ့ Closed-app Push အားလုံးမှာ တစ်ခါတည်း အကျုံးဝင်ပါတယ်။"
+              : "Edit wording and emojis for automatic match and odds alerts across Toast, Desktop Notifications, and closed-app Web Push."}
           </p>
         </div>
-        <ChevronDown
-          className={`h-4 w-4 shrink-0 transition-transform duration-200 ${mutedText} ${
-            expanded ? "rotate-180" : ""
+
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={handleReset}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+              isLight
+                ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                : "border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white"
+            }`}
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            {mm ? "မူလအတိုင်း" : "Reset"}
+          </button>
+
+          <button
+            type="button"
+            disabled={saving || (!hasChanges && Boolean(savedMsg))}
+            onClick={() => void handleSave()}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+              isLight
+                ? "bg-slate-900 text-white hover:bg-slate-800"
+                : "bg-slate-100 text-slate-900 hover:bg-white"
+            }`}
+          >
+            <Save className="h-3.5 w-3.5" />
+            {saving
+              ? mm
+                ? "သိမ်းနေသည်…"
+                : "Saving…"
+              : mm
+              ? "စာသား သိမ်းမည်"
+              : "Save templates"}
+          </button>
+        </div>
+      </div>
+
+      {savedMsg && (
+        <p
+          className={`px-1 text-xs font-medium ${
+            isLight ? "text-emerald-700" : "text-emerald-400"
           }`}
-        />
-      </button>
+        >
+          {savedMsg}
+        </p>
+      )}
 
-      {expanded && (
-        <div className={`border-t px-4 py-4 space-y-5 ${dividerClass}`}>
-          {EVENT_CONFIG.map((cfg) => {
-            const previewTitle = renderAlertTemplate(draft[cfg.titleKey], cfg.sampleVars);
-            const previewBody = renderAlertTemplate(draft[cfg.bodyKey], cfg.sampleVars);
-            return (
-              <div
-                key={cfg.id}
-                className={`space-y-2.5 pb-4 border-b last:border-b-0 last:pb-0 ${dividerClass}`}
-              >
-                <p className={`text-xs font-bold ${titleText}`}>
+      {/* 2x2 Template cards */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+        {EVENT_CONFIG.map((cfg) => {
+          const previewTitle = renderAlertTemplate(draft[cfg.titleKey], cfg.sampleVars);
+          const previewBody = renderAlertTemplate(draft[cfg.bodyKey], cfg.sampleVars);
+          return (
+            <section
+              key={cfg.id}
+              className={`flex flex-col rounded-2xl p-5 space-y-4 ${cardClass}`}
+            >
+              <div>
+                <h3 className={`text-sm font-bold tracking-tight ${titleText}`}>
                   {mm ? cfg.labelMm : cfg.labelEn}
+                </h3>
+                <p className={`text-[11.5px] mt-0.5 ${mutedText}`}>
+                  {mm ? cfg.descMm : cfg.descEn}
                 </p>
+              </div>
 
-                <div className="space-y-2">
-                  <div>
+              <div className="space-y-3 flex-1">
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1">
                     <label
                       htmlFor={`tpl-${cfg.titleKey}`}
-                      className={`block text-[11px] font-medium mb-1 ${mutedText}`}
+                      className={`text-xs font-semibold ${titleText}`}
                     >
                       {mm ? "ခေါင်းစဉ် (Emoji ထည့်နိုင်)" : "Title (emojis supported)"}
                     </label>
-                    <input
-                      id={`tpl-${cfg.titleKey}`}
-                      type="text"
-                      maxLength={120}
-                      value={draft[cfg.titleKey]}
-                      onFocus={() => setActiveField(cfg.titleKey)}
-                      onChange={(e) => {
-                        setDraft((prev) => ({ ...prev, [cfg.titleKey]: e.target.value }));
-                        setSavedMsg(null);
-                      }}
-                      className={`w-full rounded-xl px-3 py-2 text-xs outline-none transition ${inputClass}`}
-                    />
+                    <span className={`font-mono text-[10.5px] tabular-nums ${mutedText}`}>
+                      {draft[cfg.titleKey].length}/120
+                    </span>
                   </div>
+                  <input
+                    id={`tpl-${cfg.titleKey}`}
+                    type="text"
+                    maxLength={120}
+                    value={draft[cfg.titleKey]}
+                    onFocus={() => setActiveField(cfg.titleKey)}
+                    onChange={(e) => {
+                      setDraft((prev) => ({ ...prev, [cfg.titleKey]: e.target.value }));
+                      setSavedMsg(null);
+                    }}
+                    className={`w-full rounded-xl px-3.5 py-2.5 text-sm outline-none transition ${inputClass}`}
+                  />
+                </div>
 
-                  <div>
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1">
                     <label
                       htmlFor={`tpl-${cfg.bodyKey}`}
-                      className={`block text-[11px] font-medium mb-1 ${mutedText}`}
+                      className={`text-xs font-semibold ${titleText}`}
                     >
                       {mm ? "အောက်စာသား" : "Body line"}
                     </label>
-                    <input
-                      id={`tpl-${cfg.bodyKey}`}
-                      type="text"
-                      maxLength={180}
-                      value={draft[cfg.bodyKey]}
-                      onFocus={() => setActiveField(cfg.bodyKey)}
-                      onChange={(e) => {
-                        setDraft((prev) => ({ ...prev, [cfg.bodyKey]: e.target.value }));
-                        setSavedMsg(null);
-                      }}
-                      className={`w-full rounded-xl px-3 py-2 text-xs outline-none transition ${inputClass}`}
-                    />
+                    <span className={`font-mono text-[10.5px] tabular-nums ${mutedText}`}>
+                      {draft[cfg.bodyKey].length}/180
+                    </span>
                   </div>
+                  <input
+                    id={`tpl-${cfg.bodyKey}`}
+                    type="text"
+                    maxLength={180}
+                    value={draft[cfg.bodyKey]}
+                    onFocus={() => setActiveField(cfg.bodyKey)}
+                    onChange={(e) => {
+                      setDraft((prev) => ({ ...prev, [cfg.bodyKey]: e.target.value }));
+                      setSavedMsg(null);
+                    }}
+                    className={`w-full rounded-xl px-3.5 py-2.5 text-sm outline-none transition ${inputClass}`}
+                  />
                 </div>
 
                 {/* Clickable token helpers */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className={`text-[10px] mr-0.5 ${mutedText}`}>
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <span className={`text-[10.5px] mr-0.5 ${mutedText}`}>
                     {mm ? "ထည့်ရန်:" : "Insert:"}
                   </span>
                   {cfg.tokens.map((token) => (
@@ -257,7 +316,7 @@ export function AlertTemplateEditor({
                             : cfg.titleKey;
                         insertToken(target, token);
                       }}
-                      className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] border transition ${
+                      className={`rounded-lg px-2 py-1 font-mono text-[10.5px] border transition ${
                         isLight
                           ? "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                           : "border-slate-700 bg-slate-800/80 text-slate-300 hover:bg-slate-700 hover:text-white"
@@ -267,72 +326,32 @@ export function AlertTemplateEditor({
                     </button>
                   ))}
                 </div>
+              </div>
 
-                {/* Live sample preview */}
+              {/* Live sample preview */}
+              <div className={`border-t pt-3 ${dividerClass}`}>
+                <p className={`text-[10.5px] font-semibold mb-1.5 ${mutedText}`}>
+                  {mm ? "နမူနာ အစမ်းမြင်ကွင်း" : "Live preview"}
+                </p>
                 <div
-                  className={`rounded-xl px-3 py-2 ${
+                  className={`rounded-xl px-3.5 py-2.5 ${
                     isLight ? "bg-slate-50" : "bg-slate-950/60"
                   }`}
                 >
-                  <p className={`text-[11.5px] font-semibold leading-snug break-words ${titleText}`}>
+                  <p className={`text-xs font-bold leading-snug break-words ${titleText}`}>
                     {previewTitle || "—"}
                   </p>
                   {previewBody && (
-                    <p className={`text-[11px] mt-0.5 leading-snug break-words ${mutedText}`}>
+                    <p className={`text-[11.5px] mt-0.5 leading-snug break-words ${mutedText}`}>
                       {previewBody}
                     </p>
                   )}
                 </div>
               </div>
-            );
-          })}
-
-          {savedMsg && (
-            <p
-              className={`text-xs font-medium ${
-                isLight ? "text-emerald-700" : "text-emerald-400"
-              }`}
-            >
-              {savedMsg}
-            </p>
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <button
-              type="button"
-              onClick={handleReset}
-              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-semibold transition ${
-                isLight
-                  ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                  : "border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white"
-              }`}
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              {mm ? "မူလအတိုင်း" : "Reset"}
-            </button>
-
-            <button
-              type="button"
-              disabled={saving || (!hasChanges && Boolean(savedMsg))}
-              onClick={() => void handleSave()}
-              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-semibold transition disabled:opacity-50 ${
-                isLight
-                  ? "bg-slate-900 text-white hover:bg-slate-800"
-                  : "bg-slate-100 text-slate-900 hover:bg-white"
-              }`}
-            >
-              <Save className="h-3.5 w-3.5" />
-              {saving
-                ? mm
-                  ? "သိမ်းနေသည်…"
-                  : "Saving…"
-                : mm
-                ? "စာသား သိမ်းမည်"
-                : "Save templates"}
-            </button>
-          </div>
-        </div>
-      )}
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }

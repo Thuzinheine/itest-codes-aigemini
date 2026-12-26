@@ -22,8 +22,11 @@ import {
 } from "../lib/broadcastNoticeStore";
 import { formatMix555ClockFromMs } from "../../lib/mix555";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { AlertTemplateEditor } from "./AlertTemplateEditor";
+import type { AlertTemplates } from "../../lib/alertTemplates";
 
 type HistoryFilter = "all" | "active" | "pinned" | "hidden";
+type NoticePageTab = "send" | "templates";
 
 export interface BroadcastNoticePanelProps {
   isLight: boolean;
@@ -37,6 +40,8 @@ export interface BroadcastNoticePanelProps {
   onToggleActive: (notice: BroadcastNotice) => Promise<void>;
   onDelete: (noticeId: string) => Promise<void>;
   onOpenSignIn: () => void;
+  alertTemplates: AlertTemplates;
+  onSaveAlertTemplates: (next: AlertTemplates) => Promise<boolean | void> | void;
 }
 
 const TONE_META: Record<
@@ -104,8 +109,11 @@ export function BroadcastNoticePanel({
   onToggleActive,
   onDelete,
   onOpenSignIn,
+  alertTemplates,
+  onSaveAlertTemplates,
 }: BroadcastNoticePanelProps) {
   const mm = language === "mm";
+  const [pageTab, setPageTab] = useState<NoticePageTab>("send");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [tone, setTone] = useState<BroadcastTone>("important");
@@ -253,8 +261,50 @@ export function BroadcastNoticePanel({
 
   return (
     <div className="space-y-6 animate-fadeIn">
-      {/* Admin Auth Notice */}
-      {!isAdmin && (
+      {/* Top workspace tab switcher */}
+      <div
+        role="tablist"
+        aria-label={mm ? "Notice လုပ်ဆောင်ချက် ရွေးရန်" : "Notice workspace"}
+        className={`inline-flex items-center gap-1 rounded-xl p-1 ${segmentTrack}`}
+      >
+        {(
+          [
+            { id: "send" as const, label: mm ? "Notice ပို့ရန်" : "Send Notice" },
+            {
+              id: "templates" as const,
+              label: mm ? "စာသား & Emoji" : "Text & Emojis",
+            },
+          ] as const
+        ).map((tab) => {
+          const active = pageTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setPageTab(tab.id)}
+              className={`whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold transition ${
+                active ? segmentActive : segmentIdle
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {pageTab === "templates" ? (
+        <AlertTemplateEditor
+          isLight={isLight}
+          language={language}
+          value={alertTemplates}
+          onSave={onSaveAlertTemplates}
+        />
+      ) : (
+        <>
+          {/* Admin Auth Notice */}
+          {!isAdmin && (
         <div
           className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl p-4 ${cardClass}`}
         >
@@ -735,6 +785,8 @@ export function BroadcastNoticePanel({
           )}
         </section>
       </div>
+        </>
+      )}
 
       <ConfirmDialog
         open={Boolean(pendingDelete)}

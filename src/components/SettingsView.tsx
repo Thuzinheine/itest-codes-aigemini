@@ -23,8 +23,6 @@ import type { NoticeFilter } from "./Mix555NoticePanel";
 import type { MatchAlertPreferences } from "../lib/matchAlerts";
 import type { PushPreferences } from "../lib/pushPrefs";
 import type { PushPermissionState, PushUnavailableReason } from "../lib/pushAlerts";
-import type { AlertTemplates } from "../../lib/alertTemplates";
-import { AlertTemplateEditor } from "./AlertTemplateEditor";
 import {
   NOTICE_SOUND_OPTIONS,
   playNoticeSound,
@@ -120,9 +118,6 @@ interface SettingsViewProps {
   onTogglePushEnabled: () => void;
   onTogglePushKind: (key: "kickoff" | "score" | "finished" | "odds") => void;
   onSendTestPush: () => void;
-  /** Custom wording & emojis for auto-sent alerts */
-  alertTemplates: AlertTemplates;
-  onSaveAlertTemplates: (next: AlertTemplates) => Promise<boolean | void> | void;
   /** Dirty tracking + unified Save/Cancel */
   dirty: SettingsDirtyMap;
   settingsSavedMsg: string | null;
@@ -249,8 +244,6 @@ export function SettingsView({
   onTogglePushEnabled,
   onTogglePushKind,
   onSendTestPush,
-  alertTemplates,
-  onSaveAlertTemplates,
   dirty,
   settingsSavedMsg,
   onSaveAll,
@@ -389,7 +382,7 @@ export function SettingsView({
     {
       id: "general",
       label: mm ? "အထွေထွေ" : "General",
-      items: ["preferences", "scan"],
+      items: ["preferences"],
     },
     {
       id: "notifications",
@@ -399,7 +392,7 @@ export function SettingsView({
     {
       id: "system",
       label: mm ? "စနစ်" : "System",
-      items: ["api"],
+      items: ["scan", "api"],
     },
   ];
 
@@ -1098,19 +1091,6 @@ export function SettingsView({
                 );
               })}
             </div>
-          </div>
-
-          {/* Customizable Auto Alert Text & Emojis */}
-          <div className="space-y-1.5">
-            <p className={sectionLabelClass}>
-              {mm ? "စာသား & Emoji စိတ်ကြိုက်ပြင်ဆင်ရန်" : "Message Templates"}
-            </p>
-            <AlertTemplateEditor
-              isLight={isLight}
-              language={language}
-              value={alertTemplates}
-              onSave={onSaveAlertTemplates}
-            />
           </div>
         </div>
       );

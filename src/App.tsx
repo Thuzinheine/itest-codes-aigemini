@@ -14984,6 +14984,21 @@ export default function App() {
               onToggleActive={handleToggleBroadcastActive}
               onDelete={handleDeleteBroadcast}
               onOpenSignIn={() => setActiveTab("settings")}
+              alertTemplates={alertTemplates}
+              onSaveAlertTemplates={async (next) => {
+                setAlertTemplates(next);
+                alertTemplatesRef.current = next;
+                saveAlertTemplates(next);
+                pushSyncSigRef.current = "";
+                if (pushPrefsRef.current.enabled && !pushPrefsRef.current.desktopFallback) {
+                  return ensurePushSubscription({
+                    kinds: pushKinds(pushPrefsRef.current),
+                    uid: firebaseUidRef.current ?? undefined,
+                    templates: next as unknown as Record<string, string>,
+                  });
+                }
+                return false;
+              }}
             />
           )}
 
@@ -15072,21 +15087,6 @@ export default function App() {
               onTogglePushEnabled={handleTogglePushEnabled}
               onTogglePushKind={handleTogglePushKind}
               onSendTestPush={handleSendTestPush}
-              alertTemplates={alertTemplates}
-              onSaveAlertTemplates={async (next) => {
-                setAlertTemplates(next);
-                alertTemplatesRef.current = next;
-                saveAlertTemplates(next);
-                pushSyncSigRef.current = "";
-                if (pushPrefsRef.current.enabled && !pushPrefsRef.current.desktopFallback) {
-                  return ensurePushSubscription({
-                    kinds: pushKinds(pushPrefsRef.current),
-                    uid: firebaseUidRef.current ?? undefined,
-                    templates: next as unknown as Record<string, string>,
-                  });
-                }
-                return false;
-              }}
               dirty={dirtySettings}
               settingsSavedMsg={settingsSavedMsg}
               onSaveAll={handleSaveAllSettings}
