@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   classifyStatus,
   filterLiveMatches,
+  footballDayIso,
   leagueTier,
   normalizeColor,
   normalizeLiveScores,
@@ -13,6 +14,27 @@ import {
   toUpstreamDate,
   type LiveMatch,
 } from "../lib/livescores.ts";
+
+describe("footballDayIso", () => {
+  it("keeps a late-night kick-off on the day it started", () => {
+    // 00:40 on the 19th is still the 18th's football day.
+    assert.equal(footballDayIso(new Date(2026, 11, 19, 0, 40)), "2026-12-18");
+  });
+
+  it("rolls over at the cutoff hour", () => {
+    assert.equal(footballDayIso(new Date(2026, 11, 19, 5, 59)), "2026-12-18");
+    assert.equal(footballDayIso(new Date(2026, 11, 19, 6, 0)), "2026-12-19");
+  });
+
+  it("leaves daytime alone", () => {
+    assert.equal(footballDayIso(new Date(2026, 11, 19, 23, 5)), "2026-12-19");
+    assert.equal(footballDayIso(new Date(2026, 11, 19, 12, 0)), "2026-12-19");
+  });
+
+  it("crosses a month boundary backwards", () => {
+    assert.equal(footballDayIso(new Date(2027, 0, 1, 2, 15)), "2026-12-31");
+  });
+});
 
 describe("toUpstreamDate", () => {
   it("converts a real day to the compact upstream form", () => {

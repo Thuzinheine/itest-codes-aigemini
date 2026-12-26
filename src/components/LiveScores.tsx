@@ -25,6 +25,7 @@ import {
 import { apiFetch } from "../lib/apiFetch";
 import {
   filterLiveMatches,
+  footballDayIso,
   leagueTier,
   LIVE_TEAM_LOGO_BASE,
   type LiveMatch,
@@ -91,7 +92,7 @@ function edgeFade(isLight: boolean, side: "left" | "right"): string {
 }
 
 /** "today" / "yesterday" / a weekday, in the user's language. */function describeDate(isoDate: string, language: "mm" | "en"): string {
-  const today = localIsoDate(new Date());
+  const today = footballDayIso(new Date());
   if (isoDate === today) return language === "mm" ? "ယနေ့" : "Today";
   if (isoDate === shiftDate(today, -1)) return language === "mm" ? "မနေ့" : "Yesterday";
   if (isoDate === shiftDate(today, 1)) return language === "mm" ? "မနက်ဖန်" : "Tomorrow";
@@ -161,7 +162,7 @@ export const LiveScores = memo(function LiveScores({
   language,
   teamFilterSets,
 }: LiveScoresProps) {
-  const today = localIsoDate(new Date());
+  const today = footballDayIso(new Date());
   const [date, setDate] = useState(today);
   const [days, setDays] = useState<Record<string, DayState>>({});
   const [loading, setLoading] = useState(false);
@@ -542,8 +543,7 @@ export const LiveScores = memo(function LiveScores({
   const liveCount = matches.filter((match) => match.status === "live").length;
   const hasActiveFilters =
     Boolean(query.trim()) || liveOnly || leagueId !== null || teamFilter !== "all";
-  const isPresetDate = [-1, 0, 1].some((offset) => date === shiftDate(today, offset));
-  const clearFilters = () => {
+  const isPresetDate = [-1, 0, 1].some((offset) => date === shiftDate(today, offset));  const clearFilters = () => {
     setQuery("");
     setLiveOnly(false);
     setLeagueId(null);

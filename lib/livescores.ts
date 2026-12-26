@@ -165,6 +165,28 @@ export function toIsoDate(date: Date): string {
 }
 
 /**
+ * Hour (local) at which a new football day starts.
+ *
+ * A fixture that kicks off at 23:00 is still the previous day's fixture while
+ * it runs past midnight, so the feed keeps it under that date. Reading "today"
+ * as the calendar date moved the page to the new day at 00:00 and left the
+ * still-live match stranded behind the "Yesterday" tab. Until 06:00 the page
+ * therefore belongs to the football day that is still being played.
+ */
+export const FOOTBALL_DAY_CUTOFF_HOUR = 6;
+
+/** Local `YYYY-MM-DD` for the football day `date` falls in. */
+export function footballDayIso(date: Date): string {
+  const day = new Date(date.getTime());
+  if (day.getHours() < FOOTBALL_DAY_CUTOFF_HOUR) {
+    day.setDate(day.getDate() - 1);
+  }
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(
+    day.getDate()
+  ).padStart(2, "0")}`;
+}
+
+/**
  * Upstream kick-off stamp (`20261218193000`, always UTC) → ISO string.
  *
  * Deserialising it as local time would shift every fixture by the server's
