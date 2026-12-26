@@ -704,7 +704,8 @@ export default {
           auth: sub.keys.auth,
           uid: String(body?.uid ?? ""),
           kinds: body?.kinds,
-          watches: Array.isArray(body?.watches) ? body.watches : [],
+          // Absent means "keep the stored watch list"; an array replaces it.
+          watches: Array.isArray(body?.watches) ? body.watches : undefined,
         });
         return jsonResponse({ ok: true, ...saved }, 200, request, env);
       }

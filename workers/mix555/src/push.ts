@@ -16,7 +16,6 @@
  * Worker can create the pair with Web Crypto, which is exactly what a push
  * service expects.
  */
-import { buildPushHTTPRequest } from "@pushforge/builder";
 import {
   LIVESCORES_BASE,
   normalizeLiveScores,
@@ -406,7 +405,12 @@ export async function savePushSubscription(
     auth: string;
     uid: string;
     kinds?: { kickoff?: boolean; score?: boolean; finished?: boolean; odds?: boolean };
-    watches: PushSyncWatch[];
+    /**
+     * The full fixture list to follow. Omit it to register the device without
+     * touching the stored list — the test button uses that so checking whether
+     * a phone buzzes can never wipe the fixtures it was watching.
+     */
+    watches?: PushSyncWatch[];
   }
 ): Promise<PushSaveResult> {
   const now = Date.now();
@@ -442,6 +446,15 @@ export async function savePushSubscription(
       now
     )
     .run();
+
+  if (!Array.isArray(input.watches)) {
+    const existing = await env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM push_watches WHERE subscription_id = ?"
+    )
+      .bind(id)
+      .first<{ n: number }>();
+    return { subscriptionId: id, watches: Number(existing?.n ?? 0) };
+  }
 
   const seen = new Set<string>();
   const statements: unknown[] = [
@@ -488,6 +501,179 @@ export interface PushMessageBody {
   lang?: string;
 }
 
+/* ------------------------------------------------------------------ */
+/* Web Push wire format (RFC 8291 aes128gcm + RFC 8292 VAPID)         */
+/* ------------------------------------------------------------------ */
+
+function decodeBase64Url(value: string): Uint8Array {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+  const binary = atob(padded);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+  return out;
+}
+
+function concatBytes(...parts: Uint8Array[]): Uint8Array {
+  let total = 0;
+  for (const part of parts) total += part.length;
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+}
+
+function utf8(value: string): Uint8Array {
+  return new TextEncoder().encode(value);
+}
+
+/**
+ * One-block HKDF-Expand output (≤ 32 bytes) built on HMAC-SHA256.
+ *
+ * WebCrypto has HKDF in `deriveBits`, but the extract and expand steps here
+ * take raw byte arrays for both salt and info, which HMAC expresses directly.
+ */
+async function hmacSha256(keyBytes: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    keyBytes as unknown as BufferSource,
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, data as unknown as BufferSource);
+  return new Uint8Array(signature);
+}
+
+const HKDF_INFO_SUFFIX = new Uint8Array([1]);
+
+/**
+ * Encrypts a push payload as an RFC 8291 `aes128gcm` message body.
+ *
+ * The old `aesgcm` draft (Content-Encoding: aesgcm + Crypto-Key) is answered
+ * with 201 by Apple's push service and then silently dropped by iOS Safari,
+ * which only implements the final RFC 8291 record format. That is why this
+ * writes the body and header itself rather than handing off to a builder.
+ */
+export async function encryptWebPushPayload(
+  keys: { p256dh: string; auth: string },
+  payload: Uint8Array
+): Promise<Uint8Array> {
+  const uaPublic = decodeBase64Url(keys.p256dh);
+  const authSecret = decodeBase64Url(keys.auth);
+  if (uaPublic.length !== 65 || uaPublic[0] !== 0x04) {
+    throw new Error("invalid p256dh key");
+  }
+  if (authSecret.length !== 16) {
+    throw new Error("invalid auth secret");
+  }
+
+  const local = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, [
+    "deriveBits",
+  ])) as CryptoKeyPair;
+  const asPublic = new Uint8Array(await crypto.subtle.exportKey("raw", local.publicKey));
+  const uaKey = await crypto.subtle.importKey(
+    "raw",
+    uaPublic as unknown as BufferSource,
+    { name: "ECDH", namedCurve: "P-256" },
+    false,
+    []
+  );
+  const sharedSecret = new Uint8Array(
+    await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, local.privateKey, 256)
+  );
+
+  // PRK_key = HMAC-SHA-256(auth_secret, ecdh_secret)
+  const prkKey = await hmacSha256(authSecret, sharedSecret);
+  // key_info = "WebPush: info" || 0x00 || ua_public || as_public
+  const keyInfo = concatBytes(utf8("WebPush: info\0"), uaPublic, asPublic);
+  // IKM = HMAC-SHA-256(PRK_key, key_info || 0x01)
+  const ikm = await hmacSha256(prkKey, concatBytes(keyInfo, HKDF_INFO_SUFFIX));
+
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  // PRK = HMAC-SHA-256(salt, IKM)
+  const prk = await hmacSha256(salt, ikm);
+
+  const cekBlock = await hmacSha256(
+    prk,
+    concatBytes(utf8("Content-Encoding: aes128gcm\0"), HKDF_INFO_SUFFIX)
+  );
+  const nonceBlock = await hmacSha256(
+    prk,
+    concatBytes(utf8("Content-Encoding: nonce\0"), HKDF_INFO_SUFFIX)
+  );
+  const cek = cekBlock.slice(0, 16);
+  const nonce = nonceBlock.slice(0, 12);
+
+  const aesKey = await crypto.subtle.importKey(
+    "raw",
+    cek as unknown as BufferSource,
+    { name: "AES-GCM" },
+    false,
+    ["encrypt"]
+  );
+  // 0x02 marks the final (only) record.
+  const record = concatBytes(payload, new Uint8Array([2]));
+  const ciphertext = new Uint8Array(
+    await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv: nonce as unknown as BufferSource },
+      aesKey,
+      record as unknown as BufferSource
+    )
+  );
+
+  // Header: salt(16) || rs(4, big-endian) || idlen(1) || keyid(65)
+  const recordSize = 4096;
+  const header = new Uint8Array(16 + 4 + 1 + asPublic.length);
+  header.set(salt, 0);
+  new DataView(header.buffer).setUint32(16, recordSize, false);
+  header[20] = asPublic.length;
+  header.set(asPublic, 21);
+
+  return concatBytes(header, ciphertext);
+}
+
+/** ES256 JWT in the `vapid t=…, k=…` Authorization header form. */
+export async function createVapidAuthorization(
+  privateJwk: JsonWebKey,
+  publicKey: string,
+  endpoint: string,
+  subject: string,
+  nowMs: number = Date.now()
+): Promise<string> {
+  const header = b64url(utf8(JSON.stringify({ typ: "JWT", alg: "ES256" })));
+  const claims = b64url(
+    utf8(
+      JSON.stringify({
+        aud: new URL(endpoint).origin,
+        exp: Math.floor(nowMs / 1000) + 12 * 60 * 60,
+        sub: subject,
+      })
+    )
+  );
+  const signingInput = `${header}.${claims}`;
+  const key = await crypto.subtle.importKey(
+    "jwk",
+    { kty: "EC", crv: "P-256", x: privateJwk.x, y: privateJwk.y, d: privateJwk.d },
+    { name: "ECDSA", namedCurve: "P-256" },
+    false,
+    ["sign"]
+  );
+  const signature = new Uint8Array(
+    await crypto.subtle.sign(
+      { name: "ECDSA", hash: "SHA-256" },
+      key,
+      utf8(signingInput) as unknown as BufferSource
+    )
+  );
+  return `vapid t=${signingInput}.${b64url(signature)}, k=${publicKey}`;
+}
+
+const DEFAULT_VAPID_SUBJECT = "https://itest-codes-ai-pi.vercel.app";
+
 /**
  * Sends one notification and reports whether the endpoint is still alive.
  *
@@ -500,22 +686,34 @@ export async function sendPush(
   subscription: { endpoint: string; keys: { p256dh: string; auth: string } },
   message: PushMessageBody
 ): Promise<{ ok: boolean; gone: boolean; status: number }> {
-  const { privateJwk } = await getVapidKeys(env);
-  const subject = String(env.VAPID_SUBJECT ?? "mailto:push@odds-mm.workers.dev").trim();
+  const { privateJwk, publicKey } = await getVapidKeys(env);
+  const subject = String(env.VAPID_SUBJECT ?? DEFAULT_VAPID_SUBJECT).trim();
   try {
-    const request = await buildPushHTTPRequest({
-      privateJWK: privateJwk as never,
-      subscription,
-      message: {
-        payload: { ...message } as Record<string, string>,
-        adminContact: subject,
-        options: { ttl: 600, urgency: "high", topic: message.tag || undefined },
-      },
-    });
-    const response = await fetch(request.endpoint, {
+    const body = await encryptWebPushPayload(
+      subscription.keys,
+      utf8(JSON.stringify({ ...message }))
+    );
+    const authorization = await createVapidAuthorization(
+      privateJwk,
+      publicKey,
+      subscription.endpoint,
+      subject
+    );
+    const headers: Record<string, string> = {
+      Authorization: authorization,
+      "Content-Encoding": "aes128gcm",
+      "Content-Type": "application/octet-stream",
+      TTL: "600",
+      Urgency: "high",
+    };
+    if (message.tag) {
+      const topic = message.tag.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 32);
+      if (topic) headers.Topic = topic;
+    }
+    const response = await fetch(subscription.endpoint, {
       method: "POST",
-      headers: request.headers as Record<string, string>,
-      body: request.body,
+      headers,
+      body: body as unknown as BodyInit,
     });
     return {
       ok: response.ok,

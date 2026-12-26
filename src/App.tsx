@@ -132,6 +132,7 @@ import {
   type UnifiedNoticeItem,
 } from "./lib/matchAlerts";
 import {
+  ensurePushSubscription,
   existingSubscription,
   isPushSupported,
   pushPermission,
@@ -4037,6 +4038,12 @@ export default function App() {
           setPushPerm(pushPermission());
           setPushMessage(mm ? "ဖွင့်ပြီးပါပြီ" : "Enabled");
           pushSyncSigRef.current = "";
+          // Register the device right away: on a fresh tab there is no scan
+          // list yet, and the test button needs a stored row to push to.
+          await ensurePushSubscription({
+            kinds: pushKinds(enabled),
+            uid: firebaseUidRef.current ?? undefined,
+          });
         } else {
           // Turning off is safe to show immediately: the device stops
           // receiving the moment `unsubscribe` lands, even if the call fails.
@@ -4093,9 +4100,9 @@ export default function App() {
           return;
         }
         // A test needs a stored row to push to, so make sure this device is
-        // registered even if no scan has run yet on this phone.
-        await syncPushWatches({
-          watches: [],
+        // registered even if no scan has run yet on this phone. The watch list
+        // is deliberately left alone: a test must not wipe the fixtures.
+        await ensurePushSubscription({
           kinds: pushKinds(pushPrefs),
           uid: firebaseUidRef.current ?? undefined,
         });

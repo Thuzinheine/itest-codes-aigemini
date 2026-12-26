@@ -185,9 +185,24 @@ export async function unsubscribeFromPush(): Promise<void> {
 
 interface SyncPayload {
   subscription: { endpoint: string; keys: { p256dh: string; auth: string } } | null;
-  watches: PushWatch[];
+  /** Omit to keep the Worker's stored list; an array replaces it. */
+  watches?: PushWatch[];
   kinds: PushAlertKinds;
   uid?: string;
+}
+
+async function sendSync(body: SyncPayload): Promise<boolean> {
+  try {
+    const response = await fetch(endpoint("/api/push/sync"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return response.ok;
+  } catch {
+    /* Offline is not an error worth showing: the next scan retries. */
+    return false;
+  }
 }
 
 /**
@@ -204,24 +219,37 @@ export async function syncPushWatches(payload: Omit<SyncPayload, "subscription">
   const auth = json.keys?.auth;
   if (!json.endpoint || !p256dh || !auth) return false;
 
-  const body: SyncPayload = {
+  return sendSync({
     subscription: { endpoint: json.endpoint, keys: { p256dh, auth } },
     watches: payload.watches,
     kinds: payload.kinds,
     uid: payload.uid,
-  };
+  });
+}
 
-  try {
-    const response = await fetch(endpoint("/api/push/sync"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    return response.ok;
-  } catch {
-    /* Offline is not an error worth showing: the next scan retries. */
-    return false;
-  }
+/**
+ * Registers this device without touching the stored fixtures.
+ *
+ * The subscription must exist in D1 before a test push can reach it, but a
+ * test must not replace the watch list with an empty one — so the sync body
+ * carries no `watches` field and the Worker keeps whatever is already there.
+ */
+export async function ensurePushSubscription(payload: {
+  kinds: PushAlertKinds;
+  uid?: string;
+}): Promise<boolean> {
+  const subscription = await existingSubscription();
+  if (!subscription) return false;
+  const json = subscription.toJSON();
+  const p256dh = json.keys?.p256dh;
+  const auth = json.keys?.auth;
+  if (!json.endpoint || !p256dh || !auth) return false;
+
+  return sendSync({
+    subscription: { endpoint: json.endpoint, keys: { p256dh, auth } },
+    kinds: payload.kinds,
+    uid: payload.uid,
+  });
 }
 
 /** Test push so the reader can confirm the phone actually buzzes. */
