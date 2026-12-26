@@ -3752,6 +3752,15 @@ export default function App() {
   const anyScanRunning = loadingLocal || loadingOnline || loadingBoth || compareLoading;
   /** While a Local scan is in flight, the result area shows shimmer rows. */
   const localScanLoading = scanSubTab === "local" && (loadingLocal || loadingBoth);
+  /** The Online tab only appears once there is at least one Online scan row. */
+  const showOnlineTab = onlineScanned.length > 0;
+
+  useEffect(() => {
+    if (scanSubTab === "online" && !showOnlineTab) {
+      setScanSubTab("local");
+      setRefImageIdx(0);
+    }
+  }, [scanSubTab, showOnlineTab]);
 
   useEffect(() => {
     if (!anyScanRunning) {
@@ -11502,7 +11511,7 @@ export default function App() {
                   {/* Three equal columns. Short labels keep every one of them on
                       a single line at 360px, where a third column is ~110px. */}
                   <div
-                    className={`grid grid-cols-3 gap-1 p-1 rounded-xl border ${
+                    className={`grid ${showOnlineTab ? "grid-cols-3" : "grid-cols-2"} gap-1 p-1 rounded-xl border ${
                       isLight ? "bg-slate-100 border-slate-200" : "bg-slate-900 border-slate-800"
                     }`}
                   >
@@ -11538,22 +11547,24 @@ export default function App() {
                     >
                       <span className="truncate tabular-nums">555mix ({mix555Scanned.length})</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setScanSubTab("online");
-                        setRefImageIdx(0);
-                      }}
-                      className={`inline-flex min-w-0 min-h-11 items-center justify-center whitespace-nowrap rounded-lg px-1 text-[11px] sm:text-xs font-bold transition ${
-                        scanSubTab === "online"
-                          ? "bg-info-fill text-on-info-fill shadow-sm"
-                          : isLight
-                          ? "text-slate-600 hover:text-slate-900"
-                          : "text-slate-300 hover:text-white"
-                      }`}
-                    >
-                      <span className="truncate tabular-nums">Online ({onlineScanned.length})</span>
-                    </button>
+                    {showOnlineTab && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setScanSubTab("online");
+                          setRefImageIdx(0);
+                        }}
+                        className={`inline-flex min-w-0 min-h-11 items-center justify-center whitespace-nowrap rounded-lg px-1 text-[11px] sm:text-xs font-bold transition ${
+                          scanSubTab === "online"
+                            ? "bg-info-fill text-on-info-fill shadow-sm"
+                            : isLight
+                            ? "text-slate-600 hover:text-slate-900"
+                            : "text-slate-300 hover:text-white"
+                        }`}
+                      >
+                        <span className="truncate tabular-nums">Online ({onlineScanned.length})</span>
+                      </button>
+                    )}
                   </div>
 
                   {/* 555mix has no screenshot to scan, so its own pull control
@@ -11777,21 +11788,23 @@ export default function App() {
                       >
                         555mix ({mix555Scanned.length})
                       </button>
-                      <button
-                        onClick={() => {
-                          setScanSubTab("online");
-                          setRefImageIdx(0);
-                        }}
-                        className={`inline-flex items-center justify-center px-4 py-2 rounded-xl text-xs font-bold transition ${
-                          scanSubTab === "online"
-                            ? "bg-info-fill text-on-info-fill shadow-sm"
-                            : isLight
-                            ? "text-slate-700 hover:bg-slate-100"
-                            : "text-slate-300 hover:bg-slate-800"
-                        }`}
-                      >
-                        Online Website ({onlineScanned.length})
-                      </button>
+                      {showOnlineTab && (
+                        <button
+                          onClick={() => {
+                            setScanSubTab("online");
+                            setRefImageIdx(0);
+                          }}
+                          className={`inline-flex items-center justify-center px-4 py-2 rounded-xl text-xs font-bold transition ${
+                            scanSubTab === "online"
+                              ? "bg-info-fill text-on-info-fill shadow-sm"
+                              : isLight
+                              ? "text-slate-700 hover:bg-slate-100"
+                              : "text-slate-300 hover:bg-slate-800"
+                          }`}
+                        >
+                          Online Website ({onlineScanned.length})
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -15917,6 +15930,7 @@ export default function App() {
               onGoogleSignOut={requestGoogleSignOut}
               totalNoticesCount={allNotices.length}
               unreadNoticesCount={mix555UnreadCount}
+              recentNotices={allNotices}
               onMarkAllRead={markAllMix555NoticesRead}
               onClearAll={clearMix555Notices}
               activeSection={settingsSection}
@@ -16529,7 +16543,9 @@ export default function App() {
                       type="checkbox"
                       checked={draftRememberApiKey}
                       onChange={(e) => setDraftRememberApiKey(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 accent-emerald-500 shrink-0"
+                      className={`mt-0.5 h-4 w-4 shrink-0 ${
+                        isLight ? "accent-green-600" : "accent-green-500"
+                      }`}
                     />
                     <span className="min-w-0">
                       <span

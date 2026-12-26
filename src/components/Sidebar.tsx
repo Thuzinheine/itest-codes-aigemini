@@ -408,7 +408,15 @@ export function Sidebar({
               <span
                 className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 ${
                   isLight ? "border-white" : "border-slate-900"
-                } ${keyActive ? "bg-good" : isLight ? "bg-slate-300" : "bg-slate-600"}`}
+                } ${
+                  keyActive
+                    ? isLight
+                      ? "bg-green-600"
+                      : "bg-green-500"
+                    : isLight
+                    ? "bg-slate-300"
+                    : "bg-slate-600"
+                }`}
               />
             </span>
           </span>

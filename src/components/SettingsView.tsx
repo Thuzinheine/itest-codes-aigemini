@@ -20,7 +20,11 @@ import {
   Zap,
 } from "lucide-react";
 import type { NoticeFilter } from "./Mix555NoticePanel";
-import type { MatchAlertPreferences } from "../lib/matchAlerts";
+import {
+  isMatchNoticeItem,
+  type MatchAlertPreferences,
+  type UnifiedNoticeItem,
+} from "../lib/matchAlerts";
 import type { PushPreferences } from "../lib/pushPrefs";
 import type { PushPermissionState, PushUnavailableReason } from "../lib/pushAlerts";
 import {
@@ -44,7 +48,8 @@ import type { GoogleAccountProfile } from "../lib/googleSheetsAuth";
 
 export type SettingsSectionId =
   | "account"
-  | "preferences"
+  | "language"
+  | "theme"
   | "scan"
   | "notifications"
   | "sound"
@@ -90,9 +95,10 @@ interface SettingsViewProps {
   googleAuthLoading: boolean;
   onGoogleSignIn: () => void;
   onGoogleSignOut: () => void;
-  /** Notice history counts & immediate actions */
+  /** Notice history counts, recent rows & immediate actions */
   totalNoticesCount: number;
   unreadNoticesCount: number;
+  recentNotices: UnifiedNoticeItem[];
   onMarkAllRead: () => void;
   onClearAll: () => void;
   /** Navigation state (mobile/tablet root = null; desktop falls back to preferences) */
@@ -148,9 +154,11 @@ function IosSwitch({
       aria-label={ariaLabel}
       disabled={disabled}
       onClick={onChange}
-      className={`relative inline-flex h-[30px] w-[50px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 disabled:opacity-60 disabled:cursor-wait ${
+      className={`relative inline-flex h-[30px] w-[50px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500/60 disabled:opacity-60 disabled:cursor-wait ${
         checked
-          ? "bg-emerald-500"
+          ? isLight
+            ? "bg-green-600"
+            : "bg-green-500"
           : isLight
           ? "bg-slate-200"
           : "bg-slate-700"
@@ -222,6 +230,7 @@ export function SettingsView({
   onGoogleSignOut,
   totalNoticesCount,
   unreadNoticesCount,
+  recentNotices,
   onMarkAllRead,
   onClearAll,
   activeSection,
@@ -269,7 +278,7 @@ export function SettingsView({
   }`;
 
   // Desktop always displays a section on the right pane.
-  const desktopSection: SettingsSectionId = activeSection ?? "preferences";
+  const desktopSection: SettingsSectionId = activeSection ?? "language";
 
   const soundToneOption =
     NOTICE_SOUND_OPTIONS.find((opt) => opt.id === draftMix555NoticeSoundTone) ??
@@ -316,25 +325,25 @@ export function SettingsView({
       icon: <User className="w-4 h-4" />,
       dirty: false,
     },
-    preferences: {
-      title: mm ? "ဘာသာစကား နှင့် Theme" : "Language & Theme",
-      subtitle: `${draftLanguage === "mm" ? "မြန်မာ" : "English"} · ${
+    language: {
+      title: mm ? "ဘာသာစကား" : "Language",
+      subtitle: draftLanguage === "mm" ? "မြန်မာ (Myanmar)" : "English",
+      badgeBg: "bg-sky-500",
+      icon: <Globe className="w-4 h-4" />,
+      dirty: dirty.preferences,
+    },
+    theme: {
+      title: mm ? "အသွင်အပြင် (Theme)" : "Theme",
+      subtitle: `${
         draftTheme === "system"
           ? `System (${resolvedTheme === "light" ? "Light" : "Dark"})`
           : draftTheme === "light"
           ? "Light"
           : "Dark"
       } · ${fontScaleToPercent(draftFontScale)}%`,
-      badgeBg: "bg-sky-500",
-      icon: <Globe className="w-4 h-4" />,
+      badgeBg: "bg-indigo-500",
+      icon: <Sun className="w-4 h-4" />,
       dirty: dirty.preferences,
-    },
-    scan: {
-      title: mm ? "Scan အမြန်နှုန်း" : "Scan Speed",
-      subtitle: scanSummary,
-      badgeBg: "bg-amber-500",
-      icon: <Zap className="w-4 h-4" />,
-      dirty: dirty.scan,
     },
     notifications: {
       title: mm ? "အသိပေးချက်များ" : "Odds & Match Alerts",
@@ -367,6 +376,13 @@ export function SettingsView({
       icon: <Key className="w-4 h-4" />,
       dirty: dirty.api,
     },
+    scan: {
+      title: mm ? "Scan အမြန်နှုန်း" : "Scan Speed",
+      subtitle: scanSummary,
+      badgeBg: "bg-amber-500",
+      icon: <Zap className="w-4 h-4" />,
+      dirty: dirty.scan,
+    },
     history: {
       title: mm ? "အသိပေးချက် မှတ်တမ်း" : "Notice History",
       subtitle: mm
@@ -382,7 +398,7 @@ export function SettingsView({
     {
       id: "general",
       label: mm ? "အထွေထွေ" : "General",
-      items: ["preferences"],
+      items: ["language", "theme"],
     },
     {
       id: "notifications",
@@ -392,7 +408,7 @@ export function SettingsView({
     {
       id: "system",
       label: mm ? "စနစ်" : "System",
-      items: ["scan", "api"],
+      items: ["api", "scan"],
     },
   ];
 
@@ -435,8 +451,8 @@ export function SettingsView({
                       )}
                     </span>
                     <span
-                      className={`absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 bg-emerald-500 ${
-                        isLight ? "border-white" : "border-slate-900"
+                      className={`absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 ${
+                        isLight ? "bg-green-600 border-white" : "bg-green-500 border-slate-900"
                       }`}
                     />
                   </span>
@@ -500,9 +516,11 @@ export function SettingsView({
       );
     }
 
-    if (section === "preferences") {
+    if (section === "language" || section === "theme") {
       return (
         <div className="space-y-5">
+          {section === "language" && (
+            <>
           {/* Language group */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between px-1.5">
@@ -546,6 +564,11 @@ export function SettingsView({
             </div>
           </div>
 
+            </>
+          )}
+
+          {section === "theme" && (
+            <>
           {/* Theme group */}
           <div className="space-y-1.5">
             <p className={sectionLabelClass}>{mm ? "အသွင်အပြင် (Theme)" : "Appearance"}</p>
@@ -680,7 +703,9 @@ export function SettingsView({
                       />
                       {/* Active fill */}
                       <div
-                        className="pointer-events-none absolute left-0 h-[3px] rounded-full bg-emerald-500 transition-[width] duration-100"
+                        className={`pointer-events-none absolute left-0 h-[3px] rounded-full transition-[width] duration-100 ${
+                          isLight ? "bg-green-600" : "bg-green-500"
+                        }`}
                         style={{ width: `${pct}%` }}
                       />
                       {/* Tick marks */}
@@ -695,7 +720,9 @@ export function SettingsView({
                                 isCenter ? "h-3.5" : "h-2"
                               } ${
                                 passed
-                                  ? "bg-emerald-500"
+                                  ? isLight
+                                    ? "bg-green-600"
+                                    : "bg-green-500"
                                   : isLight
                                   ? "bg-slate-300"
                                   : "bg-slate-600"
@@ -740,11 +767,13 @@ export function SettingsView({
                 <p className={`px-1.5 text-[11px] leading-relaxed ${mutedText}`}>
                   {mm
                     ? "ပြောင်းလဲမှုများကို အတည်ပြုရန် အောက်က သိမ်းဆည်းမည် (Save) ကို နှိပ်ပါ။ 100% က ပုံမှန် အရွယ်ဖြစ်သည်။"
-                    : "Tap Save below to apply language, theme, and text size changes. 100% is the default size."}
+                    : "Tap Save below to apply theme and text size changes. 100% is the default size."}
                 </p>
               </div>
             );
           })()}
+            </>
+          )}
         </div>
       );
     }
@@ -1201,63 +1230,270 @@ export function SettingsView({
     }
 
     // history
+    const historyRows = recentNotices.slice(0, 8);
+    const historyKindLabel = (item: UnifiedNoticeItem): string => {
+      if (isMatchNoticeItem(item)) {
+        if (item.kind === "kickoff") return mm ? "ပွဲစ" : "Kick-off";
+        if (item.kind === "score") return mm ? "ဂိုး" : "Goal";
+        return mm ? "ပွဲပြီး" : "Full-time";
+      }
+      if (item.kind === "body") return "Body";
+      if (item.kind === "goal") return "Goal";
+      return mm ? "အသင်း" : "Side";
+    };
+    const formatHistoryClock = (at: number): string => {
+      const date = new Date(at);
+      if (Number.isNaN(date.getTime())) return "";
+      return date.toLocaleTimeString(mm ? "my-MM" : "en-US", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    };
     return (
       <div className="space-y-4">
-        <div className={`rounded-2xl border p-4 sm:p-5 ${surfaceCard}`}>
-          <div className="grid grid-cols-2 gap-3 text-center">
-            <div
-              className={`rounded-xl border py-3 ${
-                isLight ? "bg-slate-50 border-slate-200/70" : "bg-slate-950/60 border-slate-800"
+        {/* Overview hero */}
+        <div className={`relative overflow-hidden rounded-2xl border p-4 sm:p-5 ${surfaceCard}`}>
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full blur-2xl ${
+              isLight ? "bg-green-100/70" : "bg-green-500/10"
+            }`}
+          />
+          <div className="relative flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border ${
+                  isLight
+                    ? "border-green-200 bg-green-50 text-green-700"
+                    : "border-green-500/30 bg-green-500/15 text-green-400"
+                }`}
+              >
+                <History className="w-5 h-5" />
+              </span>
+              <div className="min-w-0">
+                <p className={`text-sm font-bold ${titleText}`}>
+                  {mm ? "အသိပေးချက် မှတ်တမ်း" : "Notice History"}
+                </p>
+                <p className={`text-xs mt-0.5 leading-snug ${mutedText}`}>
+                  {mm
+                    ? "555mix ကြေးပြောင်းနှင့် ပွဲစဉ် အသိပေးချက်များ"
+                    : "555mix odds moves and live match alerts"}
+                </p>
+              </div>
+            </div>
+            <span
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                unreadNoticesCount > 0
+                  ? isLight
+                    ? "border-green-200 bg-green-50 text-green-700"
+                    : "border-green-500/30 bg-green-500/15 text-green-400"
+                  : isLight
+                  ? "border-slate-200 bg-slate-50 text-slate-500"
+                  : "border-slate-700 bg-slate-800/60 text-slate-300"
               }`}
             >
-              <p className={`text-2xl font-bold tabular-nums ${titleText}`}>
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  unreadNoticesCount > 0
+                    ? isLight
+                      ? "bg-green-600"
+                      : "bg-green-500"
+                    : isLight
+                    ? "bg-slate-300"
+                    : "bg-slate-600"
+                }`}
+              />
+              {unreadNoticesCount > 0
+                ? mm
+                  ? `မဖတ်ရသေး ${unreadNoticesCount}`
+                  : `${unreadNoticesCount} unread`
+                : mm
+                ? "အားလုံး ဖတ်ပြီး"
+                : "All read"}
+            </span>
+          </div>
+          <div className="relative mt-4 grid grid-cols-2 gap-2.5 sm:gap-3">
+            <div
+              className={`rounded-xl border px-3.5 py-3 ${
+                isLight ? "bg-white/80 border-slate-200/80" : "bg-slate-950/50 border-slate-800"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className={`text-[11px] font-medium ${mutedText}`}>
+                  {mm ? "မဖတ်ရသေး" : "Unread"}
+                </p>
+                <Bell className={`w-3.5 h-3.5 ${isLight ? "text-green-600" : "text-green-500"}`} />
+              </div>
+              <p className={`mt-1 text-2xl font-bold tabular-nums leading-none ${titleText}`}>
                 {unreadNoticesCount}
-              </p>
-              <p className={`text-[11px] mt-0.5 ${mutedText}`}>
-                {mm ? "မဖတ်ရသေး" : "Unread"}
               </p>
             </div>
             <div
-              className={`rounded-xl border py-3 ${
-                isLight ? "bg-slate-50 border-slate-200/70" : "bg-slate-950/60 border-slate-800"
+              className={`rounded-xl border px-3.5 py-3 ${
+                isLight ? "bg-white/80 border-slate-200/80" : "bg-slate-950/50 border-slate-800"
               }`}
             >
-              <p className={`text-2xl font-bold tabular-nums ${titleText}`}>
+              <div className="flex items-center justify-between gap-2">
+                <p className={`text-[11px] font-medium ${mutedText}`}>
+                  {mm ? "စုစုပေါင်း" : "Total"}
+                </p>
+                <CheckCheck className={`w-3.5 h-3.5 ${mutedText}`} />
+              </div>
+              <p className={`mt-1 text-2xl font-bold tabular-nums leading-none ${titleText}`}>
                 {totalNoticesCount}
-              </p>
-              <p className={`text-[11px] mt-0.5 ${mutedText}`}>
-                {mm ? "စုစုပေါင်း" : "Total"}
               </p>
             </div>
           </div>
         </div>
 
+        {/* Recent notices timeline */}
+        <div className={`rounded-2xl border overflow-hidden ${surfaceCard}`}>
+          <div className={`flex items-center justify-between gap-2 px-4 py-3 border-b ${isLight ? "border-slate-100" : "border-slate-800/80"}`}>
+            <p className={`text-xs font-bold ${titleText}`}>
+              {mm ? "နောက်ဆုံး အသိပေးချက်များ" : "Recent Notices"}
+            </p>
+            <span className={`text-[11px] font-mono tabular-nums ${mutedText}`}>
+              {historyRows.length}/{totalNoticesCount}
+            </span>
+          </div>
+          {historyRows.length === 0 ? (
+            <div className="px-4 py-9 text-center">
+              <span
+                className={`mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl ${
+                  isLight ? "bg-slate-100 text-slate-400" : "bg-slate-800 text-slate-500"
+                }`}
+              >
+                <Bell className="w-5 h-5" />
+              </span>
+              <p className={`text-sm font-semibold ${titleText}`}>
+                {mm ? "အသိပေးချက် မရှိသေးပါ" : "No notices yet"}
+              </p>
+              <p className={`mt-1 text-[11px] leading-relaxed ${mutedText}`}>
+                {mm
+                  ? "ကြေးပြောင်း သို့မဟုတ် ပွဲစဉ် အခြေအနေပြောင်းလျှင် ဒီမှာ ပေါ်လာမည်"
+                  : "Odds moves and match events will appear here"}
+              </p>
+            </div>
+          ) : (
+            <div className={`divide-y ${dividerClass}`}>
+              {historyRows.map((item) => (
+                <div
+                  key={item.id}
+                  className={`flex items-center gap-3 px-4 py-2.5 ${
+                    item.read
+                      ? ""
+                      : isLight
+                      ? "bg-green-50/40"
+                      : "bg-green-500/[0.04]"
+                  }`}
+                >
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full ${
+                      item.read
+                        ? isLight
+                          ? "bg-slate-200"
+                          : "bg-slate-700"
+                        : isLight
+                        ? "bg-green-600"
+                        : "bg-green-500"
+                    }`}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className={`truncate text-xs sm:text-sm font-semibold ${titleText}`}>
+                      {item.homeTeam || "—"}
+                      <span className="px-1.5 opacity-40">v</span>
+                      {item.awayTeam || "—"}
+                    </p>
+                    <p className={`truncate text-[11px] ${mutedText}`}>
+                      {item.league || (isMatchNoticeItem(item) ? item.source : "")}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <span
+                      className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
+                        isLight
+                          ? "border-slate-200 bg-slate-50 text-slate-600"
+                          : "border-slate-700 bg-slate-800/70 text-slate-300"
+                      }`}
+                    >
+                      {historyKindLabel(item)}
+                    </span>
+                    <p className={`mt-0.5 text-[10px] font-mono tabular-nums ${mutedText}`}>
+                      {formatHistoryClock(item.at)}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Actions */}
         <div className={`rounded-2xl border overflow-hidden divide-y ${surfaceCard} ${dividerClass}`}>
           <button
             type="button"
             disabled={unreadNoticesCount === 0}
             onClick={onMarkAllRead}
-            className={`flex min-h-[50px] w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium transition disabled:opacity-40 disabled:cursor-not-allowed ${
+            className={`flex min-h-[54px] w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium transition disabled:opacity-40 disabled:cursor-not-allowed ${
               isLight ? "text-slate-800 hover:bg-slate-50" : "text-slate-100 hover:bg-slate-800/40"
             }`}
           >
-            <CheckCheck className="w-4 h-4 text-emerald-500 shrink-0" />
-            <span>{mm ? "အားလုံး ဖတ်ပြီးဟု မှတ်မည်" : "Mark all as read"}</span>
+            <span
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+                isLight
+                  ? "border-green-200 bg-green-50 text-green-700"
+                  : "border-green-500/25 bg-green-500/10 text-green-400"
+              }`}
+            >
+              <CheckCheck className="w-4 h-4" />
+            </span>
+            <span className="flex-1">{mm ? "အားလုံး ဖတ်ပြီးဟု မှတ်မည်" : "Mark all as read"}</span>
+            {unreadNoticesCount > 0 && (
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                  isLight
+                    ? "bg-green-100 text-green-700"
+                    : "bg-green-500/15 text-green-400"
+                }`}
+              >
+                {unreadNoticesCount}
+              </span>
+            )}
           </button>
 
           {confirmClear ? (
-            <div className="flex items-center justify-between gap-2 px-4 py-3">
-              <span className={`text-xs font-medium ${mutedText}`}>
-                {mm ? "မှတ်တမ်းအားလုံး ဖျက်မှာသေချာပါသလား?" : "Delete all notices?"}
-              </span>
-              <div className="flex items-center gap-2 shrink-0">
+            <div
+              className={`space-y-3 px-4 py-3.5 ${
+                isLight ? "bg-red-50/60" : "bg-red-500/[0.06]"
+              }`}
+            >
+              <div className="flex items-start gap-2.5">
+                <span
+                  className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                    isLight ? "bg-red-100 text-bad" : "bg-red-500/15 text-bad"
+                  }`}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className={`text-xs font-semibold ${titleText}`}>
+                    {mm ? "မှတ်တမ်းအားလုံး ဖျက်မှာ သေချာပါသလား?" : "Delete all notices?"}
+                  </p>
+                  <p className={`mt-0.5 text-[11px] leading-relaxed ${mutedText}`}>
+                    {mm
+                      ? "ဖျက်ပြီးရင် ပြန်မရနိုင်ပါ။ လုပ်ဆောင်ချက်က ချက်ချင်း သက်ရောက်မည်။"
+                      : "This cannot be undone and applies immediately."}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setConfirmClear(false)}
-                  className={`h-9 rounded-lg border px-3 text-xs font-semibold transition ${
+                  className={`h-9 rounded-lg border px-3.5 text-xs font-semibold transition ${
                     isLight
-                      ? "border-slate-200 text-slate-700 hover:bg-slate-100"
-                      : "border-slate-700 text-slate-200 hover:bg-slate-800"
+                      ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                      : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
                   }`}
                 >
                   {mm ? "မဖျက်" : "Cancel"}
@@ -1268,7 +1504,7 @@ export function SettingsView({
                     onClearAll();
                     setConfirmClear(false);
                   }}
-                  className="h-9 rounded-lg bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700 transition"
+                  className="h-9 rounded-lg bg-red-600 px-3.5 text-xs font-semibold text-white hover:bg-red-700 transition"
                 >
                   {mm ? "ဖျက်မည်" : "Delete"}
                 </button>
@@ -1279,20 +1515,39 @@ export function SettingsView({
               type="button"
               disabled={totalNoticesCount === 0}
               onClick={() => setConfirmClear(true)}
-              className={`flex min-h-[50px] w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-bad transition disabled:opacity-40 disabled:cursor-not-allowed ${
+              className={`flex min-h-[54px] w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-bad transition disabled:opacity-40 disabled:cursor-not-allowed ${
                 isLight ? "hover:bg-red-50" : "hover:bg-red-500/10"
               }`}
             >
-              <Trash2 className="w-4 h-4 shrink-0" />
-              <span>{mm ? "အသိပေးချက် မှတ်တမ်းအားလုံး ဖျက်မည်" : "Clear all notices"}</span>
+              <span
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+                  isLight
+                    ? "border-red-200 bg-red-50 text-bad"
+                    : "border-red-500/25 bg-red-500/10 text-bad"
+                }`}
+              >
+                <Trash2 className="w-4 h-4" />
+              </span>
+              <span className="flex-1">
+                {mm ? "အသိပေးချက် မှတ်တမ်းအားလုံး ဖျက်မည်" : "Clear all notices"}
+              </span>
             </button>
           )}
         </div>
-        <p className={`px-1.5 text-[11px] ${mutedText}`}>
-          {mm
-            ? "ဤလုပ်ဆောင်ချက်များသည် ချက်ချင်း သက်ရောက်ပါသည် (Save နှိပ်ရန်မလိုပါ)။"
-            : "These actions apply immediately without needing to press Save."}
-        </p>
+        <div
+          className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-[11px] leading-relaxed ${
+            isLight
+              ? "border-slate-200 bg-slate-50 text-slate-500"
+              : "border-slate-800 bg-slate-900/50 text-slate-400"
+          }`}
+        >
+          <Bell className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          <span>
+            {mm
+              ? "ဤလုပ်ဆောင်ချက်များသည် ချက်ချင်း သက်ရောက်ပါသည် (Save နှိပ်ရန်မလိုပါ)။"
+              : "These actions apply immediately without needing to press Save."}
+          </span>
+        </div>
       </div>
     );
   };
@@ -1338,8 +1593,8 @@ export function SettingsView({
           </span>
           {googleAuthUser && (
             <span
-              className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 bg-emerald-500 ${
-                isLight ? "border-white" : "border-slate-900"
+              className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 ${
+                isLight ? "bg-green-600 border-white" : "bg-green-500 border-slate-900"
               }`}
             />
           )}
@@ -1555,8 +1810,8 @@ export function SettingsView({
               </span>
               {googleAuthUser && (
                 <span
-                  className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 bg-emerald-500 ${
-                    isLight ? "border-white" : "border-slate-900"
+                  className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 ${
+                    isLight ? "bg-green-600 border-white" : "bg-green-500 border-slate-900"
                   }`}
                 />
               )}
