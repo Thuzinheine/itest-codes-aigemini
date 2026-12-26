@@ -10724,56 +10724,125 @@ export default function App() {
                 }
               />
               </div>
-              {dashboardBroadcast && (
-                <div
-                  role="region"
-                  aria-label={language === "mm" ? "Admin အသိပေးချက်" : "Announcement"}
-                  className={`flex items-start gap-3 rounded-2xl border px-4 py-3 ${
-                    dashboardBroadcast.tone === "alert"
-                      ? isLight
-                        ? "border-red-200 bg-red-50/90 text-red-950"
-                        : "border-red-500/35 bg-red-950/35 text-red-50"
-                      : dashboardBroadcast.tone === "important"
-                      ? isLight
-                        ? "border-amber-200 bg-amber-50/90 text-amber-950"
-                        : "border-amber-500/35 bg-amber-950/30 text-amber-50"
-                      : dashboardBroadcast.tone === "promo"
-                      ? isLight
-                        ? "border-emerald-200 bg-emerald-50/90 text-emerald-950"
-                        : "border-emerald-500/35 bg-emerald-950/30 text-emerald-50"
-                      : isLight
-                      ? "border-sky-200 bg-sky-50/90 text-sky-950"
-                      : "border-sky-500/35 bg-sky-950/30 text-sky-50"
-                  }`}
-                >
-                  <Megaphone className="mt-0.5 h-4 w-4 shrink-0 opacity-80" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold leading-snug break-words">{dashboardBroadcast.title}</p>
-                    <p className="mt-0.5 text-xs leading-relaxed opacity-85 whitespace-pre-line break-words">
-                      {dashboardBroadcast.body}
-                    </p>
-                    {dashboardBroadcast.linkUrl && (
-                      <a
-                        href={dashboardBroadcast.linkUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2 opacity-90 hover:opacity-100"
-                      >
-                        {language === "mm" ? "ဆက်ကြည့်ရန်" : "Open link"}
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDismissBroadcast(dashboardBroadcast.id)}
-                    aria-label={language === "mm" ? "ပိတ်ရန်" : "Dismiss"}
-                    className="shrink-0 rounded-lg p-1.5 opacity-65 transition hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+              {dashboardBroadcast && (() => {
+                const tone = dashboardBroadcast.tone;
+                const toneLabel =
+                  tone === "alert"
+                    ? language === "mm"
+                      ? "သတိပေး"
+                      : "Alert"
+                    : tone === "important"
+                    ? language === "mm"
+                      ? "အရေးကြီး"
+                      : "Important"
+                    : tone === "promo"
+                    ? language === "mm"
+                      ? "ပရိုမိုးရှင်း"
+                      : "Promo"
+                    : language === "mm"
+                    ? "အသိပေးချက်"
+                    : "Announcement";
+                const toneChip =
+                  tone === "alert"
+                    ? isLight
+                      ? "border-red-200 bg-red-50 text-bad"
+                      : "border-red-500/25 bg-red-500/12 text-bad"
+                    : tone === "important"
+                    ? isLight
+                      ? "border-amber-200 bg-amber-50 text-warn"
+                      : "border-amber-500/25 bg-amber-500/12 text-warn"
+                    : tone === "promo"
+                    ? isLight
+                      ? "border-green-200 bg-green-50 text-green-700"
+                      : "border-green-500/25 bg-green-500/12 text-green-400"
+                    : isLight
+                    ? "border-slate-200 bg-slate-50 text-slate-600"
+                    : "border-slate-700 bg-slate-800 text-slate-300";
+                const toneBar =
+                  tone === "alert"
+                    ? "bg-red-500"
+                    : tone === "important"
+                    ? "bg-amber-500"
+                    : tone === "promo"
+                    ? isLight
+                      ? "bg-green-600"
+                      : "bg-green-500"
+                    : isLight
+                    ? "bg-slate-400"
+                    : "bg-slate-600";
+                return (
+                  <div
+                    role="region"
+                    aria-label={language === "mm" ? "Admin အသိပေးချက်" : "Announcement"}
+                    className={`relative overflow-hidden rounded-2xl border p-4 sm:p-5 shadow-xs ${
+                      isLight
+                        ? "bg-white border-slate-200"
+                        : "bg-slate-900/80 border-slate-800"
+                    }`}
                   >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              )}
+                    <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${toneBar}`} />
+                    <div className="flex items-start gap-3.5 pl-2">
+                      <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${toneChip}`}
+                      >
+                        <Megaphone className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <span
+                          className={`inline-block text-[10px] font-bold uppercase tracking-wider ${
+                            tone === "alert"
+                              ? "text-bad"
+                              : tone === "important"
+                              ? "text-warn"
+                              : tone === "promo"
+                              ? isLight
+                                ? "text-green-700"
+                                : "text-green-400"
+                              : isLight
+                              ? "text-slate-500"
+                              : "text-slate-400"
+                          }`}
+                        >
+                          {toneLabel}
+                        </span>
+                        <p className={`mt-0.5 text-sm sm:text-[15px] font-bold leading-snug break-words ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+                          {dashboardBroadcast.title}
+                        </p>
+                        <p className={`mt-1 text-xs sm:text-[13px] leading-relaxed whitespace-pre-line break-words ${isLight ? "text-slate-600" : "text-slate-300"}`}>
+                          {dashboardBroadcast.body}
+                        </p>
+                        {dashboardBroadcast.linkUrl && (
+                          <a
+                            href={dashboardBroadcast.linkUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`mt-2.5 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                              isLight
+                                ? "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                                : "border-slate-700 bg-slate-800/70 text-slate-200 hover:bg-slate-800"
+                            }`}
+                          >
+                            {language === "mm" ? "ဆက်ကြည့်ရန်" : "Open link"}
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDismissBroadcast(dashboardBroadcast.id)}
+                        aria-label={language === "mm" ? "ပိတ်ရန်" : "Dismiss"}
+                        className={`shrink-0 rounded-lg p-1.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+                          isLight
+                            ? "text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                            : "text-slate-500 hover:bg-slate-800 hover:text-slate-300"
+                        }`}
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
                 {/* Local Upload */}
                 <div

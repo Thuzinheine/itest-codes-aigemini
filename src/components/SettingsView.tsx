@@ -327,20 +327,19 @@ export function SettingsView({
     },
     language: {
       title: mm ? "ဘာသာစကား" : "Language",
-      subtitle: draftLanguage === "mm" ? "မြန်မာ (Myanmar)" : "English",
+      subtitle: `${draftLanguage === "mm" ? "မြန်မာ (Myanmar)" : "English"} · ${fontScaleToPercent(draftFontScale)}%`,
       badgeBg: "bg-sky-500",
       icon: <Globe className="w-4 h-4" />,
       dirty: dirty.preferences,
     },
     theme: {
       title: mm ? "အသွင်အပြင် (Theme)" : "Theme",
-      subtitle: `${
+      subtitle:
         draftTheme === "system"
           ? `System (${resolvedTheme === "light" ? "Light" : "Dark"})`
           : draftTheme === "light"
           ? "Light"
-          : "Dark"
-      } · ${fontScaleToPercent(draftFontScale)}%`,
+          : "Dark",
       badgeBg: "bg-indigo-500",
       icon: <Sun className="w-4 h-4" />,
       dirty: dirty.preferences,
@@ -564,72 +563,6 @@ export function SettingsView({
             </div>
           </div>
 
-            </>
-          )}
-
-          {section === "theme" && (
-            <>
-          {/* Theme group */}
-          <div className="space-y-1.5">
-            <p className={sectionLabelClass}>{mm ? "အသွင်အပြင် (Theme)" : "Appearance"}</p>
-            <div className={`rounded-2xl border overflow-hidden divide-y ${surfaceCard} ${dividerClass}`}>
-              {(
-                [
-                  {
-                    id: "dark" as const,
-                    label: "Dark Mode",
-                    sub: mm ? "ညဘက် မျက်လုံးအေးစေမည့် အမည်းရောင်" : "Low-glare dark interface",
-                    icon: <Moon className="w-4 h-4" />,
-                    bg: "bg-slate-800",
-                  },
-                  {
-                    id: "light" as const,
-                    label: "Light Mode",
-                    sub: mm ? "နေ့ဘက် ရှင်းလင်းစွာမြင်ရမည့် အလင်းရောင်" : "Clean bright interface",
-                    icon: <Sun className="w-4 h-4" />,
-                    bg: "bg-amber-500",
-                  },
-                  {
-                    id: "system" as const,
-                    label: mm ? "System (ဖုန်း Theme အတိုင်း)" : "System",
-                    sub: mm
-                      ? `ဖုန်း/စက်၏ Theme အတိုင်း အလိုအလျောက် ပြောင်းမည် (လက်ရှိ: ${
-                          resolvedTheme === "light" ? "Light" : "Dark"
-                        })`
-                      : `Matches your device setting (currently ${
-                          resolvedTheme === "light" ? "Light" : "Dark"
-                        })`,
-                    icon: <Smartphone className="w-4 h-4" />,
-                    bg: "bg-indigo-500",
-                  },
-                ] as const
-              ).map((opt) => {
-                const selected = draftTheme === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => onChangeDraftTheme(opt.id)}
-                    className={`flex min-h-[54px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition ${
-                      isLight ? "hover:bg-slate-50" : "hover:bg-slate-800/40"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <IconBadge isLight={isLight}>{opt.icon}</IconBadge>
-                      <div className="min-w-0">
-                        <p className={`text-sm font-medium ${titleText}`}>{opt.label}</p>
-                        <p className={`text-[11px] truncate ${mutedText}`}>{opt.sub}</p>
-                      </div>
-                    </div>
-                    {selected && (
-                      <Check className="w-5 h-5 shrink-0 text-emerald-500" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
           {/* Text Size group — sleek iOS Settings stepped slider */}
           {(() => {
             /* 0.9 is the baseline and reads as 100%, so the number on screen
@@ -767,11 +700,78 @@ export function SettingsView({
                 <p className={`px-1.5 text-[11px] leading-relaxed ${mutedText}`}>
                   {mm
                     ? "ပြောင်းလဲမှုများကို အတည်ပြုရန် အောက်က သိမ်းဆည်းမည် (Save) ကို နှိပ်ပါ။ 100% က ပုံမှန် အရွယ်ဖြစ်သည်။"
-                    : "Tap Save below to apply theme and text size changes. 100% is the default size."}
+                    : "Tap Save below to apply language and text size changes. 100% is the default size."}
                 </p>
               </div>
             );
           })()}
+
+            </>
+          )}
+
+          {section === "theme" && (
+            <>
+          {/* Theme group */}
+          <div className="space-y-1.5">
+            <p className={sectionLabelClass}>{mm ? "အသွင်အပြင် (Theme)" : "Appearance"}</p>
+            <div className={`rounded-2xl border overflow-hidden divide-y ${surfaceCard} ${dividerClass}`}>
+              {(
+                [
+                  {
+                    id: "dark" as const,
+                    label: "Dark Mode",
+                    sub: mm ? "ညဘက် မျက်လုံးအေးစေမည့် အမည်းရောင်" : "Low-glare dark interface",
+                    icon: <Moon className="w-4 h-4" />,
+                    bg: "bg-slate-800",
+                  },
+                  {
+                    id: "light" as const,
+                    label: "Light Mode",
+                    sub: mm ? "နေ့ဘက် ရှင်းလင်းစွာမြင်ရမည့် အလင်းရောင်" : "Clean bright interface",
+                    icon: <Sun className="w-4 h-4" />,
+                    bg: "bg-amber-500",
+                  },
+                  {
+                    id: "system" as const,
+                    label: mm ? "System (ဖုန်း Theme အတိုင်း)" : "System",
+                    sub: mm
+                      ? `ဖုန်း/စက်၏ Theme အတိုင်း အလိုအလျောက် ပြောင်းမည် (လက်ရှိ: ${
+                          resolvedTheme === "light" ? "Light" : "Dark"
+                        })`
+                      : `Matches your device setting (currently ${
+                          resolvedTheme === "light" ? "Light" : "Dark"
+                        })`,
+                    icon: <Smartphone className="w-4 h-4" />,
+                    bg: "bg-indigo-500",
+                  },
+                ] as const
+              ).map((opt) => {
+                const selected = draftTheme === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onChangeDraftTheme(opt.id)}
+                    className={`flex min-h-[54px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition ${
+                      isLight ? "hover:bg-slate-50" : "hover:bg-slate-800/40"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <IconBadge isLight={isLight}>{opt.icon}</IconBadge>
+                      <div className="min-w-0">
+                        <p className={`text-sm font-medium ${titleText}`}>{opt.label}</p>
+                        <p className={`text-[11px] truncate ${mutedText}`}>{opt.sub}</p>
+                      </div>
+                    </div>
+                    {selected && (
+                      <Check className="w-5 h-5 shrink-0 text-emerald-500" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
             </>
           )}
         </div>

@@ -3903,6 +3903,13 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
         const availableModels = getGeminiModelChain();
         const geminiModelChain = scanModelChain(mode, availableModels);
         const fastTextModels = getTeamNameModelChain();
+        // Fast mode proved the lite model is reachable on every key; lead the
+        // OCR/final chain with that same proven order in Balanced and Accurate
+        // too, keeping the stronger preset models as fallbacks behind it.
+        const safeGeminiChain = [
+          ...fastTextModels,
+          ...geminiModelChain.filter((model) => !fastTextModels.includes(model)),
+        ];
 
         // 2-Step OCR -> Table Parse on Gemini image scans:
         // Step 1 extracts crisp plain text (no JSON schema / minimal thinking).
@@ -3916,17 +3923,8 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
               data: base64Data,
             },
           };
-          // Keep strong non-lite vision models ahead of flash-lite in accurate mode
-          // so tiny Burmese diacritics, ↑ arrows, and "= -" cells are read sharply.
-          const nonLiteModels = geminiModelChain.filter((m) => !/flash-lite/i.test(m));
-          const liteModels = geminiModelChain.filter((m) => /flash-lite/i.test(m));
-          const ocrModels =
-            mode === "accurate"
-              ? [...nonLiteModels, ...liteModels]
-              : mode === "balanced"
-              ? geminiModelChain
-              : fastTextModels;
-          const ocrThinkingLevel = mode === "accurate" ? "low" : "minimal";
+          const ocrModels = safeGeminiChain;
+          const ocrThinkingLevel = "minimal";
 
           try {
             const step1StartedAt = Date.now();
@@ -3942,7 +3940,6 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
                 },
                 config: {
                   maxOutputTokens: 8192,
-                  ...(mode !== "fast" ? { mediaResolution: "MEDIA_RESOLUTION_HIGH" as any } : {}),
                   systemInstruction:
                     "You are a fast, exact OCR transcriber for Burmese football odds sheets. Every non-English character is Myanmar Unicode (U+1000–U+109F). Copy text verbatim in plain text only — no JSON, no markdown fences, no commentary.",
                 },
@@ -4117,8 +4114,8 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
               },
             },
             {
-              models: geminiModelChain,
-              thinkingLevel: geminiThinkingLevel,
+              models: safeGeminiChain,
+              thinkingLevel: "minimal",
               hedgeMs: preset.fastFallback ? preset.hedgeMs : undefined,
               totalBudgetMs: remainingBudget,
             }
