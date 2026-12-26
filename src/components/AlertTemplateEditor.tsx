@@ -167,67 +167,6 @@ export function AlertTemplateEditor({
 
   return (
     <div className="space-y-5 animate-fadeIn">
-      {/* Header summary bar */}
-      <div
-        className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl px-5 py-4 ${cardClass}`}
-      >
-        <div className="min-w-0">
-          <h2 className={`text-base font-bold tracking-tight ${titleText}`}>
-            {mm ? "စာသား & Emoji စိတ်ကြိုက်ပြင်ဆင်ရန်" : "Customize Alert Text & Emojis"}
-          </h2>
-          <p className={`text-xs mt-1 leading-relaxed ${mutedText}`}>
-            {mm
-              ? "Auto ပို့မည့် ပွဲစ၊ ဂိုး၊ ပွဲပြီး နဲ့ ကြေးပြောင်း သတင်းတွေရဲ့ စာသား/emoji ကို ပြင်ထားနိုင်ပါတယ်။ In-App Toast၊ Desktop Notification နဲ့ Closed-app Push အားလုံးမှာ တစ်ခါတည်း အကျုံးဝင်ပါတယ်။"
-              : "Edit wording and emojis for automatic match and odds alerts across Toast, Desktop Notifications, and closed-app Web Push."}
-          </p>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={handleReset}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
-              isLight
-                ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                : "border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white"
-            }`}
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            {mm ? "မူလအတိုင်း" : "Reset"}
-          </button>
-
-          <button
-            type="button"
-            disabled={saving || (!hasChanges && Boolean(savedMsg))}
-            onClick={() => void handleSave()}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-semibold transition disabled:opacity-50 ${
-              isLight
-                ? "bg-slate-900 text-white hover:bg-slate-800"
-                : "bg-slate-100 text-slate-900 hover:bg-white"
-            }`}
-          >
-            <Save className="h-3.5 w-3.5" />
-            {saving
-              ? mm
-                ? "သိမ်းနေသည်…"
-                : "Saving…"
-              : mm
-              ? "စာသား သိမ်းမည်"
-              : "Save templates"}
-          </button>
-        </div>
-      </div>
-
-      {savedMsg && (
-        <p
-          className={`px-1 text-xs font-medium ${
-            isLight ? "text-emerald-700" : "text-emerald-400"
-          }`}
-        >
-          {savedMsg}
-        </p>
-      )}
-
       {/* 2x2 Template cards */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
         {EVENT_CONFIG.map((cfg) => {
@@ -351,6 +290,66 @@ export function AlertTemplateEditor({
             </section>
           );
         })}
+      </div>
+
+      {/* Footer summary & Save/Reset bar */}
+      <div
+        className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl px-5 py-4 ${cardClass}`}
+      >
+        <div className="min-w-0">
+          <h2 className={`text-sm font-bold tracking-tight ${titleText}`}>
+            {mm ? "စာသား & Emoji စိတ်ကြိုက်ပြင်ဆင်ရန်" : "Customize Alert Text & Emojis"}
+          </h2>
+          <p className={`text-xs mt-1 leading-relaxed ${mutedText}`}>
+            {mm
+              ? "Auto ပို့မည့် ပွဲစ၊ ဂိုး၊ ပွဲပြီး နဲ့ ကြေးပြောင်း သတင်းတွေရဲ့ စာသား/emoji ကို ပြင်ထားနိုင်ပါတယ်။ In-App Toast၊ Desktop Notification နဲ့ Closed-app Push အားလုံးမှာ တစ်ခါတည်း အကျုံးဝင်ပါတယ်။"
+              : "Edit wording and emojis for automatic match and odds alerts across Toast, Desktop Notifications, and closed-app Web Push."}
+          </p>
+          {savedMsg && (
+            <p
+              className={`mt-1.5 text-xs font-medium ${
+                isLight ? "text-emerald-700" : "text-emerald-400"
+              }`}
+            >
+              {savedMsg}
+            </p>
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={handleReset}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+              isLight
+                ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                : "border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white"
+            }`}
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            {mm ? "မူလအတိုင်း" : "Reset"}
+          </button>
+
+          <button
+            type="button"
+            disabled={saving || (!hasChanges && Boolean(savedMsg))}
+            onClick={() => void handleSave()}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+              isLight
+                ? "bg-slate-900 text-white hover:bg-slate-800"
+                : "bg-slate-100 text-slate-900 hover:bg-white"
+            }`}
+          >
+            <Save className="h-3.5 w-3.5" />
+            {saving
+              ? mm
+                ? "သိမ်းနေသည်…"
+                : "Saving…"
+              : mm
+              ? "စာသား သိမ်းမည်"
+              : "Save templates"}
+          </button>
+        </div>
       </div>
     </div>
   );
