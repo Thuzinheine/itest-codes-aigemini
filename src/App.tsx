@@ -5443,8 +5443,11 @@ export default function App() {
         localRegistry: { schemaVersion: 1, updatedAt: "", leagues: leagueTeamsRef.current },
         userOverrides: teamOverridesRef.current,
       });
-      setLocalScanned(enriched.rows);
-      safeSetLocalStorage("odds_local_scanned", JSON.stringify(enriched.rows));
+      // Compare with the sheet that was on screen before this scan so changed
+      // prices keep the old struck-through value and the new red one.
+      const comparedLocal = applyBaselineToScan(localScanned, enriched.rows);
+      setLocalScanned(comparedLocal);
+      safeSetLocalStorage("odds_local_scanned", JSON.stringify(comparedLocal));
       setScanSubTab("local");
       setRefImageIdx(0);
       setActiveTab("scan");
@@ -5476,8 +5479,9 @@ export default function App() {
     }
 
     const updated = applyApprovedLocalMix555Matches(localScanned, selectedItems);
-    setLocalScanned(updated);
-    safeSetLocalStorage("odds_local_scanned", JSON.stringify(updated));
+    const compared = applyBaselineToScan(localScanned, updated);
+    setLocalScanned(compared);
+    safeSetLocalStorage("odds_local_scanned", JSON.stringify(compared));
 
     if (!firebaseUid) {
       setLocalScanReviewOpen(false);
@@ -5607,8 +5611,9 @@ export default function App() {
       const matches = await executeBatchScan(onlineImages, "", "online", (current, total) => {
         if (total > 1) setOnlineBatchStatus({ current, total });
       });
-      setOnlineScanned(matches);
-      safeSetLocalStorage("odds_online_scanned", JSON.stringify(matches));
+      const compared = applyBaselineToScan(onlineScanned, matches);
+      setOnlineScanned(compared);
+      safeSetLocalStorage("odds_online_scanned", JSON.stringify(compared));
       setScanSubTab("online");
       setRefImageIdx(0);
       setActiveTab("scan");
@@ -5656,10 +5661,12 @@ export default function App() {
         ]);
       }
 
-      setLocalScanned(localMatches);
-      setOnlineScanned(onlineMatches);
-      safeSetLocalStorage("odds_local_scanned", JSON.stringify(localMatches));
-      safeSetLocalStorage("odds_online_scanned", JSON.stringify(onlineMatches));
+      const comparedLocal = applyBaselineToScan(localScanned, localMatches);
+      const comparedOnline = applyBaselineToScan(onlineScanned, onlineMatches);
+      setLocalScanned(comparedLocal);
+      setOnlineScanned(comparedOnline);
+      safeSetLocalStorage("odds_local_scanned", JSON.stringify(comparedLocal));
+      safeSetLocalStorage("odds_online_scanned", JSON.stringify(comparedOnline));
 
       setScanSubTab("local");
       setRefImageIdx(0);
@@ -11819,6 +11826,18 @@ export default function App() {
                             ? "Clean View Mode"
                             : "View Mode"}
                         </span>
+                        {currentChangedCount > 0 && (
+                          <span
+                            className={`hidden sm:inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                              isLight
+                                ? "border-red-200 bg-red-50 text-bad"
+                                : "border-red-500/30 bg-red-500/10 text-bad"
+                            }`}
+                          >
+                            <span className="h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden="true" />
+                            {currentChangedCount} {t("changedRows")}
+                          </span>
+                        )}
                         {/* One explicit switch for every screen. Rows used to be
                             toggled by double-click, but that hid the control on
                             PC and fought with text selection. */}
@@ -11939,6 +11958,10 @@ export default function App() {
                                 const inputClass = `w-full bg-transparent text-sm focus:outline-none focus:ring-1 focus:ring-focus rounded px-1 ${
                                   isLight ? "text-slate-900" : "text-slate-100"
                                 }`;
+                                const bodyChanged = hasChange(m.handicap, m.prevHandicap);
+                                const priceChanged = hasChange(m.awayOdds, m.prevAwayOdds);
+                                const goalUpChanged = hasChange(m.goalLine, m.prevGoalLine);
+                                const goalDownChanged = hasChange(m.goalDown, m.prevGoalDown);
                                 // Local sheets print both Body cells and both goal lines on
                                 // most rows. A blank cell is legal (some rows truly have no
                                 // G ↑ / G ↓), but a blank Body or a missing ↑ is usually a
@@ -12189,6 +12212,12 @@ export default function App() {
                                           }
                                           className="w-full bg-transparent text-center font-mono text-sm focus:outline-none focus:ring-1 focus:ring-focus rounded px-1"
                                         />
+                                      ) : bodyChanged ? (
+                                        <PriceChange
+                                          previous={m.prevHandicap || ""}
+                                          current={m.handicap || ""}
+                                          isLight={isLight}
+                                        />
                                       ) : scanSubTab === "mix555" && m.handicap ? (
                                         renderMix555CellValue(
                                           m,
@@ -12213,6 +12242,12 @@ export default function App() {
                                             handleMatchFieldChange(scanSubTab, globalIndex, "awayOdds", e.target.value)
                                           }
                                           className={`${inputClass} text-center font-mono`}
+                                        />
+                                      ) : priceChanged ? (
+                                        <PriceChange
+                                          previous={m.prevAwayOdds || ""}
+                                          current={m.awayOdds || ""}
+                                          isLight={isLight}
                                         />
                                       ) : scanSubTab === "mix555" && m.awayOdds ? (
                                         renderMix555CellValue(
@@ -12241,6 +12276,12 @@ export default function App() {
                                             isLight ? "text-slate-900" : "text-slate-100"
                                           }`}
                                         />
+                                      ) : goalUpChanged ? (
+                                        <PriceChange
+                                          previous={m.prevGoalLine || ""}
+                                          current={m.goalLine || ""}
+                                          isLight={isLight}
+                                        />
                                       ) : scanSubTab === "mix555" && m.goalLine ? (
                                         renderMix555CellValue(
                                           m,
@@ -12267,6 +12308,12 @@ export default function App() {
                                           className={`w-full bg-transparent text-center font-mono text-sm focus:outline-none focus:ring-1 focus:ring-focus rounded px-1 ${
                                             isLight ? "text-slate-900" : "text-slate-100"
                                           }`}
+                                        />
+                                      ) : goalDownChanged ? (
+                                        <PriceChange
+                                          previous={m.prevGoalDown || ""}
+                                          current={m.goalDown || ""}
+                                          isLight={isLight}
                                         />
                                       ) : (
                                         m.goalDown || <span className="opacity-40">-</span>
@@ -12595,11 +12642,39 @@ export default function App() {
                                       const isSpanningTabletCol =
                                         hasOddCount && entryIdx === lastIdx;
 
+                                      const bodyChanged = hasChange(m.handicap, m.prevHandicap);
+                                      const priceChanged = hasChange(m.awayOdds, m.prevAwayOdds);
+                                      const goalUpChanged = hasChange(m.goalLine, m.prevGoalLine);
+                                      const goalDownChanged = hasChange(m.goalDown, m.prevGoalDown);
                                       const oddsItems = [
-                                        { label: "B1", val: m.handicap, field: "handicap" as const },
-                                        { label: "B2", val: m.awayOdds, field: "awayOdds" as const },
-                                        { label: "G ↑", val: m.goalLine, field: "goalLine" as const },
-                                        { label: "G ↓", val: m.goalDown, field: "goalDown" as const },
+                                        {
+                                          label: "B1",
+                                          val: m.handicap,
+                                          prev: m.prevHandicap,
+                                          changed: bodyChanged,
+                                          field: "handicap" as const,
+                                        },
+                                        {
+                                          label: "B2",
+                                          val: m.awayOdds,
+                                          prev: m.prevAwayOdds,
+                                          changed: priceChanged,
+                                          field: "awayOdds" as const,
+                                        },
+                                        {
+                                          label: "G ↑",
+                                          val: m.goalLine,
+                                          prev: m.prevGoalLine,
+                                          changed: goalUpChanged,
+                                          field: "goalLine" as const,
+                                        },
+                                        {
+                                          label: "G ↓",
+                                          val: m.goalDown,
+                                          prev: m.prevGoalDown,
+                                          changed: goalDownChanged,
+                                          field: "goalDown" as const,
+                                        },
                                       ];
 
                                       // Compact inline Live/Result chip for Edit Mode top bar
@@ -12979,7 +13054,7 @@ export default function App() {
                                                   isLight ? "bg-slate-200/80" : "bg-slate-800"
                                                 }`}
                                               >
-                                                {oddsItems.map(({ label, val, field }) => (
+                                                {oddsItems.map(({ label, val, prev, changed, field }) => (
                                                   <div
                                                     key={field}
                                                     className={`flex flex-col items-center justify-center px-1 py-1.5 text-center ${
@@ -12994,7 +13069,15 @@ export default function App() {
                                                       {label}
                                                     </span>
                                                     <div className="mt-1 min-h-[18px] flex items-center justify-center">
-                                                      {scanSubTab === "mix555" &&
+                                                      {changed ? (
+                                                        <PriceChange
+                                                          previous={prev || ""}
+                                                          current={val || ""}
+                                                          isLight={isLight}
+                                                          bold
+                                                          stacked
+                                                        />
+                                                      ) : scanSubTab === "mix555" &&
                                                       val &&
                                                       (field === "handicap" ||
                                                         field === "awayOdds" ||
