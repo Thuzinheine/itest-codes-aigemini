@@ -80,6 +80,7 @@ import {
 import {
   FLASHSCORE_FSIGN,
   FLASHSCORE_USER_AGENT,
+  dedupeLiveScorePayload,
   flashscoreDayOffset,
   flashscoreFeedUrl,
   mergeLiveScorePayloads,
@@ -2413,7 +2414,9 @@ export async function createApp(
 
     if (primaryFresh) {
       const flash = await resolveFlash();
-      const payload = flash ? mergeLiveScorePayloads(cached!.payload, flash) : cached!.payload;
+      const payload = dedupeLiveScorePayload(
+        flash ? mergeLiveScorePayloads(cached!.payload, flash) : cached!.payload
+      );
       res.setHeader("Cache-Control", "private, max-age=30");
       res.setHeader("X-Cache", "hit");
       res.json(payload);
@@ -2431,7 +2434,9 @@ export async function createApp(
       const basePayload = normalizeLiveScores(await upstream.json(), requested);
       liveScoresCache.set(upstreamDate, { fetchedAt: now, payload: basePayload });
       const flash = await resolveFlash();
-      const payload = flash ? mergeLiveScorePayloads(basePayload, flash) : basePayload;
+      const payload = dedupeLiveScorePayload(
+        flash ? mergeLiveScorePayloads(basePayload, flash) : basePayload
+      );
       res.setHeader("Cache-Control", "private, max-age=30");
       res.setHeader("X-Cache", "miss");
       res.json(payload);
@@ -2443,7 +2448,9 @@ export async function createApp(
       );
       if (stillUsable) {
         const flash = await resolveFlash();
-        const payload = flash ? mergeLiveScorePayloads(cached!.payload, flash) : cached!.payload;
+        const payload = dedupeLiveScorePayload(
+        flash ? mergeLiveScorePayloads(cached!.payload, flash) : cached!.payload
+      );
         res.setHeader("Cache-Control", "no-store");
         res.setHeader("X-Cache", "stale");
         res.json({ ...payload, stale: true });

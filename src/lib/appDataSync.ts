@@ -69,6 +69,8 @@ export const PREF_KEYS = [
   "odds_league_aliases",
   "odds_team_view_mode",
   "odds_sidebar_collapsed",
+  "odds_local_team_aliases_v1",
+  "odds_auto_diagnostics_v1",
 ] as const;
 
 /** Settings that are safe to leave the device. Credentials are never included. */

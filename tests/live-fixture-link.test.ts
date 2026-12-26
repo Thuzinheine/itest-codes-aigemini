@@ -517,6 +517,36 @@ describe("linkScannedFixtures", () => {
     assert.equal(hits.get(0)?.fixture.home.name, "Brighton & Hove Albion");
   });
 
+  it("borrows from a same-clock companion and reports the learned pair", () => {
+    const { hits, bridged } = linkScannedFixtures({
+      rows: [
+        {
+          league: "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+          homeTeam: "ဘရိုက်တန်",
+          awayTeam: "အစ်ပွစ်ချ်",
+          time: "7:30",
+        },
+      ],
+      registry: [],
+      fixtures: [fixture({ kickoff: "2026-12-26T12:30:00.000Z" })],
+      leagues,
+      companions: [
+        {
+          league: "England Premier League",
+          homeTeam: "ဘရိုက်တန်",
+          homeTeamEn: "Brighton & Hove Albion",
+          awayTeam: "အစ်ပွစ်ချ်",
+          awayTeamEn: "Ipswich Town",
+          startTime: "2026-12-26T12:30:00.000Z",
+          time: "7:00 PM",
+        },
+      ],
+    });
+    assert.equal(hits.size, 1);
+    assert.equal(bridged?.get(0)?.homeTeamEn, "Brighton & Hove Albion");
+    assert.equal(bridged?.get(0)?.awayTeamEn, "Ipswich Town");
+  });
+
   it("does not borrow from a companion at another kick-off clock", () => {
     const { hits, reasons } = linkScannedFixtures({
       rows: [

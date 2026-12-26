@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  dedupeLiveScorePayload,
   flashscoreDayOffset,
   flashscoreFeedUrl,
   mergeLiveScorePayloads,
@@ -377,6 +378,51 @@ describe("mergeLiveScorePayloads", () => {
     assert.deepEqual(
       merged.matches.map((match) => match.id),
       ["ls-1", "ls-2"]
+    );
+  });
+
+  it("dedupeLiveScorePayload self-heals a payload that already contains both feed copies", () => {
+    const team = (name: string) => ({
+      name,
+      short: name.slice(0, 3).toUpperCase(),
+      color: null,
+      logo: null,
+      score: null,
+    });
+    const payload: LiveScoresPayload = {
+      ok: true,
+      date: "2026-12-26",
+      updatedAt: 1000,
+      leagues: [
+        { id: "eng", name: "Championship", country: "England", order: 0, badgeUrl: null },
+      ],
+      matches: [
+        {
+          id: "ls-1",
+          leagueId: "eng",
+          status: "live",
+          statusLabel: "12'",
+          minute: 12,
+          kickoff: "2026-12-26T12:30:00.000Z",
+          home: team("Sheffield United"),
+          away: team("Middlesbrough"),
+        },
+        {
+          id: "fs-1",
+          leagueId: "eng",
+          status: "live",
+          statusLabel: "12'",
+          minute: 12,
+          kickoff: "2026-12-26T12:30:00.000Z",
+          home: team("Sheffield Utd"),
+          away: team("Middlesbrough"),
+        },
+      ],
+    };
+    const healed = dedupeLiveScorePayload(payload);
+    assert.deepEqual(
+      healed.matches.map((match) => match.id),
+      ["ls-1"]
     );
   });
 });

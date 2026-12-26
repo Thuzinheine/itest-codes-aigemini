@@ -911,6 +911,8 @@ export interface LinkResult<T extends LiveFixtureLike = LiveFixtureLike> {
   reasonMeta?: Map<number, "upcoming" | "non-senior" | "missing">;
   /** Rows whose home/away matched via kickoff-time anchoring (not exact alias). */
   timeMatched?: Set<number>;
+  /** Rows rescued by borrowing a bilingual companion's English club names. */
+  bridged?: Map<number, { homeTeamEn: string; awayTeamEn: string }>;
 }
 
 /**
@@ -1415,6 +1417,7 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
    * never rewritten.
    */
   const companions = Array.isArray(options.companions) ? options.companions : [];
+  const bridged = new Map<number, { homeTeamEn: string; awayTeamEn: string }>();
   if (companions.length > 0) {
     const companionMeta = companions
       .map((row) => ({
@@ -1422,17 +1425,21 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
         clock: rowClockMinutes(row),
       }))
       .filter((entry) => entry.clock !== null) as Array<{ row: ScannedFixtureLike; clock: number }>;
+    const COMPANION_CLOCK_TOLERANCE_MIN = 30;
 
     rows.forEach((row, index) => {
       if (reasons.get(index) !== "registry") return;
       const clock = rowClockMinutes(row);
       if (clock === null) return;
       const rowResolved = resolveRowLeagueBest(row);
-      let best: { row: ScannedFixtureLike; total: number; home: number; away: number; leagueAgrees: boolean } | null = null;
+      let best: { row: ScannedFixtureLike; total: number; sameClock: boolean } | null = null;
       let runnerUp = 0;
 
       for (const entry of companionMeta) {
-        if (entry.clock !== clock) continue;
+        const rawDiff = Math.abs(entry.clock - clock);
+        const clockDiff = Math.min(rawDiff, 1440 - rawDiff);
+        if (clockDiff > COMPANION_CLOCK_TOLERANCE_MIN) continue;
+        const sameClock = clockDiff === 0;
         const companion = entry.row;
         const homeSim = Math.max(
           myanmarSimilarity(String(row.homeTeam ?? ""), String(companion.homeTeam ?? "")),
@@ -1453,24 +1460,39 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
           !!rowResolved.signature &&
           leaguesLikelySame(rowResolved.signature, companionResolved.signature);
         const total = homeSim + awaySim;
-        const bothSimilar =
-          total >= 0.85 && Math.min(homeSim, awaySim) >= 0.35;
-        const leagueBacked =
-          leagueAgrees && total >= 0.85 && Math.max(homeSim, awaySim) >= 0.6 && Math.min(homeSim, awaySim) >= 0.15;
-        if (!bothSimilar && !leagueBacked) continue;
+        let accepted = false;
+        if (sameClock) {
+          const bothSimilar = total >= 0.85 && Math.min(homeSim, awaySim) >= 0.35;
+          const leagueBacked =
+            leagueAgrees &&
+            total >= 0.85 &&
+            Math.max(homeSim, awaySim) >= 0.6 &&
+            Math.min(homeSim, awaySim) >= 0.15;
+          accepted = bothSimilar || leagueBacked;
+        } else {
+          // A clock that differs slightly needs both a strong name pair (or
+          // an agreeing league) before the companion can lend its English.
+          const strongerNames = total >= 1.0 && Math.min(homeSim, awaySim) >= 0.45;
+          const leagueBacked =
+            leagueAgrees && total >= 0.85 && Math.min(homeSim, awaySim) >= 0.2;
+          accepted = strongerNames || leagueBacked;
+        }
+        if (!accepted) continue;
         if (!best || total > best.total) {
           runnerUp = best ? best.total : 0;
-          best = { row: companion, total, home: homeSim, away: awaySim, leagueAgrees };
+          best = { row: companion, total, sameClock };
         } else if (total > runnerUp) {
           runnerUp = total;
         }
       }
       if (!best || best.total - runnerUp < 0.15) return;
       const companion = best.row;
+      const companionHomeEn = companion.homeTeamEn || companion.homeTeam;
+      const companionAwayEn = companion.awayTeamEn || companion.awayTeam;
       const enriched: ScannedFixtureLike = {
         ...row,
-        homeTeamEn: row.homeTeamEn || companion.homeTeamEn || companion.homeTeam,
-        awayTeamEn: row.awayTeamEn || companion.awayTeamEn || companion.awayTeam,
+        homeTeamEn: row.homeTeamEn || companionHomeEn,
+        awayTeamEn: row.awayTeamEn || companionAwayEn,
         startTime: row.startTime || companion.startTime,
       };
       const retry = linkScannedFixtures<T>({
@@ -1482,6 +1504,10 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
       const hit = retry.hits.get(0);
       if (!hit) return;
       hits.set(index, hit);
+      bridged.set(index, {
+        homeTeamEn: String(companionHomeEn ?? "").trim(),
+        awayTeamEn: String(companionAwayEn ?? "").trim(),
+      });
       reasons.delete(index);
       const at = unresolved.indexOf(index);
       if (at >= 0) unresolved.splice(at, 1);
@@ -1511,7 +1537,7 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
     reasonMeta.set(index, "missing");
   });
 
-  return { hits, unresolved, reasons, reasonMeta, timeMatched };
+  return { hits, unresolved, reasons, reasonMeta, timeMatched, bridged };
 }
 
 function sumSafe(current: number, next: number): number {

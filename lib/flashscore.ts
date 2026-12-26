@@ -309,6 +309,36 @@ function fixturePairKey(home: string | undefined, away: string | undefined): str
  * fixtures are dropped by exact club pair or same-kickoff club overlap so the
  * linker never sees one match twice and reports it as ambiguous.
  */
+/**
+ * Last-line self-heal for a merged day: drop any fixture the same matchday
+ * lists twice under slightly different club spellings, keeping the first copy.
+ * Runs on every `/api/live-scores` response so a feed change can never make
+ * the UI see the same match twice and call it ambiguous.
+ */
+export function dedupeLiveScorePayload(payload: LiveScoresPayload): LiveScoresPayload {
+  if (!payload || !Array.isArray(payload.matches) || payload.matches.length <= 1) return payload;
+  const kept: LiveMatch[] = [];
+  for (const match of payload.matches) {
+    const kickoffMs = match.kickoff ? Date.parse(match.kickoff) : NaN;
+    const duplicate = kept.some((other) => {
+      const otherKickoff = other.kickoff ? Date.parse(other.kickoff) : NaN;
+      if (Number.isFinite(kickoffMs) && Number.isFinite(otherKickoff)) {
+        if (Math.abs(kickoffMs - otherKickoff) > OVERLAP_KICKOFF_WINDOW_MS) return false;
+      }
+      const sameWay =
+        teamNamesOverlap(match.home.name, other.home.name) &&
+        teamNamesOverlap(match.away.name, other.away.name);
+      const swapped =
+        teamNamesOverlap(match.home.name, other.away.name) &&
+        teamNamesOverlap(match.away.name, other.home.name);
+      return sameWay || swapped;
+    });
+    if (!duplicate) kept.push(match);
+  }
+  if (kept.length === payload.matches.length) return payload;
+  return { ...payload, matches: kept };
+}
+
 export function mergeLiveScorePayloads(
   primary: LiveScoresPayload,
   fallback: LiveScoresPayload

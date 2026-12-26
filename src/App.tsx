@@ -1133,6 +1133,12 @@ function maskApiKey(key: string): string {
 }
 /** "1" when the desktop navigation drawer is collapsed to its icon rail. */
 const SIDEBAR_COLLAPSED_KEY = "odds_sidebar_collapsed";
+/** Burmese Local club spelling → English name learned from a linked companion. */
+const LOCAL_TEAM_ALIASES_KEY = "odds_local_team_aliases_v1";
+/** Last unresolved-row diagnostic report, synced through the prefs slot. */
+const AUTO_DIAGNOSTICS_KEY = "odds_auto_diagnostics_v1";
+/** Per-device record of auto Fill-Missing attempts so a failed name is not retried in a loop. */
+const AUTO_FILL_ATTEMPTS_KEY = "odds_auto_fill_attempts_v1";
 
 /**
  * Read an API response as JSON without blowing up on a non-JSON body.
@@ -3430,6 +3436,29 @@ export default function App() {
   const [firebaseUid, setFirebaseUid] = useState<string | null>(null);
   /** Per-user Firestore additions, edits, and deletions layered over the base list. */
   const [teamOverrides, setTeamOverrides] = useState<TeamOverride[]>([]);
+  /**
+   * Burmese club spellings the app taught itself when a same-clock 555mix row
+   * supplied the English name. Kept in synced prefs so future days resolve the
+   * same OCR spelling without needing the companion again.
+   */
+  const [localTeamAliases, setLocalTeamAliases] = useState<Record<string, string>>(() => {
+    try {
+      const raw = localStorage.getItem(LOCAL_TEAM_ALIASES_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+      const out: Record<string, string> = {};
+      for (const [k, v] of Object.entries(parsed)) {
+        if (typeof k === "string" && k.trim() && typeof v === "string" && v.trim()) out[k] = v;
+      }
+      return out;
+    } catch {
+      return {};
+    }
+  });
+  const autoFillBusyRef = useRef(false);
+  const autoFillAttemptsRef = useRef<Record<string, number>>({});
+  const autoDiagSigRef = useRef("");
+  const [autoDiagnosticsVersion, setAutoDiagnosticsVersion] = useState(0);
   const [teamEditorOpen, setTeamEditorOpen] = useState(false);
   const [teamEditorDraft, setTeamEditorDraft] = useState<TeamEditorDraft | null>(null);
   const [teamEditorSaving, setTeamEditorSaving] = useState(false);
@@ -6547,6 +6576,16 @@ export default function App() {
         mix555AliasesRef.current = {};
         setMix555CustomAliases({});
       }
+      const localAliases = readJson(LOCAL_TEAM_ALIASES_KEY);
+      if (localAliases && typeof localAliases === "object" && !Array.isArray(localAliases)) {
+        const learned: Record<string, string> = {};
+        for (const [k, v] of Object.entries(localAliases)) {
+          if (typeof k === "string" && k.trim() && typeof v === "string" && v.trim()) learned[k] = v;
+        }
+        setLocalTeamAliases(learned);
+      } else if (normalized[LOCAL_TEAM_ALIASES_KEY] === null) {
+        setLocalTeamAliases({});
+      }
       const aliasesUpdatedAt = Number(normalized[MIX555_ALIASES_UPDATED_KEY]);
       if (Number.isFinite(aliasesUpdatedAt) && aliasesUpdatedAt > 0) {
         mix555AliasesUpdatedRef.current = aliasesUpdatedAt;
@@ -6750,6 +6789,8 @@ export default function App() {
     mix555Order,
     mix555CustomAliases,
     mix555LocalAliasesUpdatedAt,
+    localTeamAliases,
+    autoDiagnosticsVersion,
     mix555LocalFirstSeen,
     dismissedMissingKeys,
     leagueAliasesMap,
@@ -9055,12 +9096,19 @@ export default function App() {
    * registry stay unlinked rather than guessed, and the Today card lists them
    * so a short spelling can be taught once and fix every later sheet.
    */
+  const localAliasRegistry = useMemo(() => {
+    const teams = Object.entries(localTeamAliases)
+      .filter(([name, english]) => name.trim() && english.trim())
+      .map(([name, english]) => ({ name, aliases: [english] }));
+    return teams.length > 0 ? [{ league: "", leagueAliases: [], teams }] : [];
+  }, [localTeamAliases]);
+
   // The base registry stays first so its canonical spellings always win;
-  // 555mix's bilingual catalog is appended as a fallback for clubs the base
-  // registry has not learned yet (mainly lower English divisions).
+  // 555mix's bilingual catalog and the self-learned Local aliases are appended
+  // as fallbacks for clubs the base registry has not learned yet.
   const activeLiveRegistry = useMemo(
-    () => [...leagueTeams, ...mix555Registry],
-    [mix555Registry, leagueTeams]
+    () => [...leagueTeams, ...mix555Registry, ...localAliasRegistry],
+    [mix555Registry, leagueTeams, localAliasRegistry]
   );
 
   const activeLiveDay =
@@ -9074,15 +9122,24 @@ export default function App() {
         reasons: new Map<number, "registry" | "no-fixture" | "ambiguous" | "duplicate">(),
         reasonMeta: new Map<number, "upcoming" | "non-senior" | "missing">(),
         timeMatched: new Set<number>(),
+        bridged: new Map<number, { homeTeamEn: string; awayTeamEn: string }>(),
       };
     return linkScannedFixtures({
       rows: liveSettledList,
       registry: activeLiveRegistry,
       fixtures: activeLiveDay.matches,
       leagues: activeLiveDay.leagues,
-      companions: scanSubTab === "local" ? mix555Scanned : undefined,
+      companions:
+        scanSubTab === "local" ? [...mix555Scanned, ...mix555ArchiveRows] : undefined,
     });
-  }, [activeLiveDay, liveSettledList, activeLiveRegistry, scanSubTab, mix555Scanned]);
+  }, [
+    activeLiveDay,
+    liveSettledList,
+    activeLiveRegistry,
+    scanSubTab,
+    mix555Scanned,
+    mix555ArchiveRows,
+  ]);
 
   const hasLiveNow = useMemo(() => {
     for (const hit of liveHits.hits.values()) {
@@ -9150,6 +9207,144 @@ export default function App() {
       return changed ? next : prev;
     });
   }, [scanSubTab, mix555IsArchive, liveHits, liveSettledList]);
+
+  /**
+   * Self-learning aliases: when a Local row was rescued by a bilingual 555mix
+   * companion, remember the pair (Burmese spelling → English name) so the next
+   * sheet resolves it directly even without that companion row present.
+   */
+  useEffect(() => {
+    if (scanSubTab !== "local") return;
+    const bridged = liveHits.bridged;
+    if (!bridged || bridged.size === 0) return;
+    setLocalTeamAliases((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const [idx, pair] of bridged.entries()) {
+        const row = liveSettledList[idx];
+        if (!row) continue;
+        const home = String(row.homeTeam ?? "").trim();
+        const away = String(row.awayTeam ?? "").trim();
+        // Only remember a side whose English field was blank: a side that
+        // already carries English links directly and must not shadow the base
+        // registry with a duplicate spelling.
+        if (home && pair.homeTeamEn && !String(row.homeTeamEn ?? "").trim() && next[home] !== pair.homeTeamEn) {
+          next[home] = pair.homeTeamEn;
+          changed = true;
+        }
+        if (away && pair.awayTeamEn && !String(row.awayTeamEn ?? "").trim() && next[away] !== pair.awayTeamEn) {
+          next[away] = pair.awayTeamEn;
+          changed = true;
+        }
+      }
+      if (!changed) return prev;
+      const capped = Object.fromEntries(Object.entries(next).slice(-800));
+      safeSetLocalStorage(LOCAL_TEAM_ALIASES_KEY, JSON.stringify(capped));
+      return capped;
+    });
+  }, [scanSubTab, liveHits, liveSettledList]);
+
+  /**
+   * Scan-time English fill: once a Local/Online row links to a fixture, a
+   * missing English club name is copied from that fixture so the stored sheet
+   * carries it for next time. 555mix rows are never touched.
+   */
+  useEffect(() => {
+    if (isEditMode || liveScoresPending) return;
+    if (scanSubTab !== "local" && scanSubTab !== "online") return;
+    if (liveHits.hits.size === 0) return;
+    const list = scanSubTab === "local" ? localScanned : onlineScanned;
+    let changed = false;
+    const next = list.map((row, idx) => {
+      const hit = liveHits.hits.get(idx);
+      if (!hit) return row;
+      const fixtureHome = String(hit.fixture.home?.name ?? "").trim();
+      const fixtureAway = String(hit.fixture.away?.name ?? "").trim();
+      const hasHome = Boolean(String(row.homeTeamEn ?? "").trim());
+      const hasAway = Boolean(String(row.awayTeamEn ?? "").trim());
+      const homeTeamEn = hasHome || !fixtureHome ? row.homeTeamEn : fixtureHome;
+      const awayTeamEn = hasAway || !fixtureAway ? row.awayTeamEn : fixtureAway;
+      if (homeTeamEn === row.homeTeamEn && awayTeamEn === row.awayTeamEn) return row;
+      changed = true;
+      return { ...row, homeTeamEn, awayTeamEn };
+    });
+    if (!changed) return;
+    if (scanSubTab === "local") {
+      setLocalScanned(next);
+      scheduleLocalStorageWrite("odds_local_scanned", JSON.stringify(next));
+    } else {
+      setOnlineScanned(next);
+      scheduleLocalStorageWrite("odds_online_scanned", JSON.stringify(next));
+    }
+  }, [
+    isEditMode,
+    liveScoresPending,
+    scanSubTab,
+    liveHits,
+    localScanned,
+    onlineScanned,
+  ]);
+
+  /**
+   * Auto diagnostics: when more than five rows have no result, keep a compact
+   * report (counts + sample rows) in synced prefs and notify the owner locally
+   * at most once per six hours.  No row text is edited.
+   */
+  useEffect(() => {
+    if (!liveDay || liveHits.reasons.size <= 5) return;
+    const byReason: Record<string, number> = {};
+    const sample: Array<Record<string, string>> = [];
+    for (const [idx, reason] of liveHits.reasons.entries()) {
+      byReason[reason] = (byReason[reason] || 0) + 1;
+      if (sample.length < 10) {
+        const row = liveSettledList[idx];
+        if (row) {
+          sample.push({
+            league: String(row.league || ""),
+            home: String(row.homeTeam || ""),
+            away: String(row.awayTeam || ""),
+            homeEn: String(row.homeTeamEn || ""),
+            awayEn: String(row.awayTeamEn || ""),
+            reason: String(liveHits.reasonMeta?.get(idx) || reason),
+          });
+        }
+      }
+    }
+    const sig = JSON.stringify({ day: liveDay.date, count: liveHits.reasons.size, byReason, sample });
+    if (sig === autoDiagSigRef.current) return;
+    autoDiagSigRef.current = sig;
+    const report = {
+      at: Date.now(),
+      day: liveDay.date,
+      count: liveHits.reasons.size,
+      byReason,
+      sample,
+    };
+    safeSetLocalStorage(AUTO_DIAGNOSTICS_KEY, JSON.stringify(report));
+    setAutoDiagnosticsVersion((v) => v + 1);
+    console.warn("[auto-diagnostics] unresolved rows", report);
+    let lastNotified = 0;
+    try {
+      lastNotified = Number(localStorage.getItem("odds_auto_diag_notify_at_v1")) || 0;
+    } catch {}
+    if (Date.now() - lastNotified > 6 * 60 * 60_000) {
+      try {
+        localStorage.setItem("odds_auto_diag_notify_at_v1", String(Date.now()));
+      } catch {}
+      void showLocalDesktopNotification({
+        title:
+          languageRef.current === "mm"
+            ? "ရလဒ်မရသော ပွဲများ စစ်ဆေးရန်"
+            : "Rows without a result need a look",
+        body:
+          languageRef.current === "mm"
+            ? `ပွဲ ${liveHits.reasons.size} ပွဲ မချိတ်နိုင်ပါ — အကြောင်းရင်းနှင့် နမူနာကို Diagnostics မှာ သိမ်းထားပြီးပါပြီ`
+            : `${liveHits.reasons.size} rows could not be linked — the reasons and samples were saved to Diagnostics`,
+        tag: "auto-diagnostics",
+        lang: languageRef.current === "mm" ? "my" : "en",
+      });
+    }
+  }, [liveDay, liveHits, liveSettledList]);
 
   const liveEmptyReason = (index: number) => {
     const reason = liveHits.reasons.get(index);
@@ -9550,6 +9745,256 @@ export default function App() {
       );
     }
   };
+
+  /**
+   * Background auto Fill-Missing.
+   *
+   * The same AI endpoint behind the manual button is called quietly for new
+   * registry-missing clubs, results are saved overrides, and a name that has
+   * already been attempted is skipped for six hours (and failed names do not
+   * loop).  This is what lets an unseen lower-league club teach itself without
+   * the reader pressing anything.
+   */
+  const requestMissingTeamsAuto = async (
+    targetItems: Array<{ league: string; teamName: string }>
+  ): Promise<MissingTeamReviewRow[]> => {
+    const providerToUse =
+      apiProvider === "openrouter"
+        ? "openrouter"
+        : teamProviderInfo?.serverOpenRouterConfigured && !geminiApiKey.trim()
+          ? "openrouter"
+          : apiProvider;
+    const keyForProvider = providerToUse === "openrouter" ? "" : geminiApiKey.trim();
+    const liveHints: Array<{ league: string; country?: string; teams: string[] }> = [];
+    if (liveDay) {
+      const leagueMeta = new Map<string, { name: string; country?: string }>();
+      for (const l of liveDay.leagues) leagueMeta.set(l.id, { name: l.name, country: l.country });
+      const teamsByLeague = new Map<string, Set<string>>();
+      for (const m of liveDay.matches) {
+        let bucket = teamsByLeague.get(m.leagueId);
+        if (!bucket) {
+          bucket = new Set<string>();
+          teamsByLeague.set(m.leagueId, bucket);
+        }
+        if (m.home?.name) bucket.add(m.home.name);
+        if (m.away?.name) bucket.add(m.away.name);
+      }
+      for (const [leagueId, teamSet] of teamsByLeague.entries()) {
+        if (liveHints.length >= 60) break;
+        const meta = leagueMeta.get(leagueId);
+        if (!meta?.name || teamSet.size === 0) continue;
+        liveHints.push({
+          league: meta.name,
+          country: meta.country,
+          teams: Array.from(teamSet).slice(0, 40),
+        });
+      }
+    }
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 55_000);
+    let response: Response;
+    try {
+      response = await apiFetch("/api/resolve-missing-teams", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: targetItems,
+          liveHints,
+          apiProvider: providerToUse,
+          customApiKey: keyForProvider,
+          ...(providerToUse === "openrouter"
+            ? { openRouterEntries: serializeOpenRouterConnections(openRouterConnections) }
+            : {}),
+        }),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+    const { data, raw } = await readJson(response);
+    if (!response.ok || !data) throw new Error(data?.error || describeBadResponse(response, raw));
+    if (!Array.isArray(data.teams) || data.teams.length === 0) return [];
+    return data.teams.map((entry: any, i: number) => {
+      const sourceLeague = String(entry?.sourceLeague || "").trim();
+      const sourceName = String(entry?.sourceName || "").trim();
+      const league = String(entry?.league || sourceLeague).trim();
+      const burmese = String(entry?.burmese || sourceName).trim();
+      const name = String(entry?.name || "").trim();
+      const rawAliases: string[] = Array.isArray(entry?.aliases)
+        ? entry.aliases.map((a: unknown) => String(a || "").trim()).filter(Boolean)
+        : [];
+      const dedupedAliases: string[] = [];
+      const seenAlias = new Set<string>([burmese.toLocaleLowerCase()]);
+      for (const candidate of [name, sourceName, ...rawAliases]) {
+        const k = candidate.toLocaleLowerCase();
+        if (!candidate || seenAlias.has(k)) continue;
+        seenAlias.add(k);
+        dedupedAliases.push(candidate);
+      }
+      return {
+        id: `auto-mt-${i}-${liveNameKey(sourceLeague || league)}-${liveNameKey(sourceName || burmese)}`,
+        selected: Boolean(league && burmese),
+        sourceLeague,
+        sourceName,
+        league,
+        burmese,
+        name,
+        aliasesText: dedupedAliases.join(", "),
+      };
+    });
+  };
+
+  const persistMissingTeamsAuto = async (toSave: MissingTeamReviewRow[]): Promise<number> => {
+    const uid = firebaseUidRef.current;
+    if (!uid) return 0;
+    const results = await Promise.allSettled(
+      toSave.map((row) => {
+        const league = row.league.trim();
+        const teamName = row.burmese.trim();
+        const englishName = row.name.trim();
+        const sourceName = row.sourceName.trim();
+        const combinedAliases = parseAliasesInput(
+          [sourceName, englishName, row.aliasesText].filter(Boolean).join(", "),
+          teamName
+        );
+        const existingOv = findOverrideForTeam(league, teamName);
+        return saveTeamOverride(
+          uid,
+          {
+            action: "upsert",
+            league,
+            teamName,
+            originalName: existingOv?.originalName || "",
+            aliases: combinedAliases,
+          },
+          existingOv?.id
+        );
+      })
+    );
+    const savedOverrides: TeamOverride[] = [];
+    const savedRows: MissingTeamReviewRow[] = [];
+    results.forEach((outcome, idx) => {
+      if (outcome.status === "fulfilled") {
+        savedOverrides.push(outcome.value);
+        savedRows.push(toSave[idx]);
+      }
+    });
+    if (savedOverrides.length === 0) return 0;
+    const leagueRemap = new Map<string, string>();
+    for (const row of savedRows) {
+      const cleanLeague = row.league.trim();
+      const cleanSourceLeague = row.sourceLeague.trim();
+      const badge = findLeagueBadgeFile(cleanLeague);
+      if (badge) {
+        rememberLeagueBadge(cleanLeague, badge);
+        if (cleanSourceLeague) rememberLeagueBadge(cleanSourceLeague, badge);
+      }
+      if (cleanSourceLeague && cleanLeague && teamKey(cleanSourceLeague) !== teamKey(cleanLeague)) {
+        leagueRemap.set(teamKey(cleanSourceLeague), cleanLeague);
+      }
+    }
+    if (leagueRemap.size > 0) {
+      setLeagueAliasesMap((prev) => {
+        const next: Record<string, string> = { ...prev };
+        leagueRemap.forEach((canonical, aliasKey) => {
+          next[aliasKey] = canonical;
+        });
+        const capped = Object.fromEntries(Object.entries(next).slice(-200));
+        safeSetLocalStorage("odds_league_aliases", JSON.stringify(capped));
+        return capped;
+      });
+    }
+    const savedIds = new Set(savedOverrides.map((item) => item.id));
+    applyLocalOverride(
+      [
+        ...teamOverridesRef.current.filter((item) => !savedIds.has(item.id)),
+        ...savedOverrides,
+      ],
+      leagueRemap
+    );
+    return savedOverrides.length;
+  };
+
+  useEffect(() => {
+    if (!firebaseUid) return;
+    if (missingTeamsOpen || missingTeamsLoading || missingTeamsSaving) return;
+    if (missingRegistryEntries.length === 0) return;
+    if (autoFillBusyRef.current) return;
+    const hasProvider = Boolean(
+      geminiApiKey.trim() ||
+        (apiProvider === "openrouter" && openRouterConnections.length > 0) ||
+        teamProviderInfo?.serverOpenRouterConfigured
+    );
+    if (!hasProvider) return;
+    if (Object.keys(autoFillAttemptsRef.current).length === 0) {
+      try {
+        const raw = localStorage.getItem(AUTO_FILL_ATTEMPTS_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          const loaded: Record<string, number> = {};
+          for (const [k, v] of Object.entries(parsed)) {
+            if (typeof v === "number" && Number.isFinite(v)) loaded[k] = v;
+          }
+          autoFillAttemptsRef.current = loaded;
+        }
+      } catch {}
+    }
+    const now = Date.now();
+    const freshItems = missingRegistryEntries
+      .filter((item) => {
+        const key = `${liveNameKey(item.league)}\u0000${liveNameKey(item.teamName)}`;
+        const last = autoFillAttemptsRef.current[key];
+        return !last || now - last > 6 * 60 * 60_000;
+      })
+      .slice(0, 12);
+    if (freshItems.length === 0) return;
+    const timer = window.setTimeout(async () => {
+      if (autoFillBusyRef.current) return;
+      autoFillBusyRef.current = true;
+      const stamped = { ...autoFillAttemptsRef.current };
+      for (const item of freshItems) {
+        stamped[`${liveNameKey(item.league)}\u0000${liveNameKey(item.teamName)}`] = now;
+      }
+      const cappedAttempts = Object.fromEntries(
+        Object.entries(stamped)
+          .sort((a, b) => a[1] - b[1])
+          .slice(-300)
+      );
+      autoFillAttemptsRef.current = cappedAttempts;
+      safeSetLocalStorage(AUTO_FILL_ATTEMPTS_KEY, JSON.stringify(cappedAttempts));
+      try {
+        const rows = await requestMissingTeamsAuto(freshItems);
+        const valid = rows.filter((row) => row.selected && row.league.trim() && row.burmese.trim());
+        if (valid.length > 0) {
+          const savedCount = await persistMissingTeamsAuto(valid);
+          if (savedCount > 0) {
+            flashToast(
+              languageRef.current === "mm"
+                ? `အသင်းအသစ် ${savedCount} သင်းကို အလိုအလျောက် ဖြည့်ပြီး ပြန်ချိတ်ပြီးပါပြီ`
+                : `Auto-filled ${savedCount} team${savedCount === 1 ? "" : "s"} and re-linked`,
+              4200
+            );
+          }
+        }
+      } catch {
+        // Silent: a failed attempt waits for the six-hour cooldown.
+      } finally {
+        autoFillBusyRef.current = false;
+      }
+    }, 5000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    firebaseUid,
+    missingRegistryEntries,
+    missingTeamsOpen,
+    missingTeamsLoading,
+    missingTeamsSaving,
+    geminiApiKey,
+    apiProvider,
+    openRouterConnections,
+    teamProviderInfo,
+  ]);
 
   /**
    * The sheet prints an "↑" immediately to the RIGHT of the team name that owns
