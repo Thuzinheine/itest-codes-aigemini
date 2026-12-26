@@ -187,7 +187,7 @@ export function Mix555NoticePanel({
   };
 
   const broadcastDotClass = (tone: BroadcastNotice["tone"]) => {
-    if (tone === "alert") return isLight ? "bg-rose-600" : "bg-rose-500";
+    if (tone === "alert") return isLight ? "bg-red-600" : "bg-red-500";
     if (tone === "important") return isLight ? "bg-amber-600" : "bg-amber-400";
     if (tone === "promo") return isLight ? "bg-emerald-600" : "bg-emerald-400";
     return isLight ? "bg-sky-600" : "bg-sky-400";
@@ -195,7 +195,7 @@ export function Mix555NoticePanel({
 
   const broadcastTagClass = (tone: BroadcastNotice["tone"]) => {
     if (tone === "alert") {
-      return isLight ? "bg-rose-50 text-rose-700" : "bg-rose-500/15 text-rose-300";
+      return isLight ? "bg-red-50 text-red-700" : "bg-red-500/15 text-red-300";
     }
     if (tone === "important") {
       return isLight ? "bg-amber-50 text-amber-700" : "bg-amber-500/15 text-amber-300";

@@ -65,8 +65,8 @@ const TONE_META: Record<
   alert: {
     mm: "သတိပေး",
     en: "Alert",
-    lightAccent: "text-rose-700",
-    darkAccent: "text-rose-400",
+    lightAccent: "text-red-700",
+    darkAccent: "text-red-400",
     icon: AlertTriangle,
   },
   promo: {
@@ -463,7 +463,7 @@ export function BroadcastNoticePanel({
                 className={`w-full rounded-xl px-3.5 py-2.5 text-sm outline-none transition ${inputClass}`}
               />
               {!urlCheck.valid && (
-                <p className={`mt-1 text-[11px] font-medium ${isLight ? "text-rose-600" : "text-rose-400"}`}>
+                <p className={`mt-1 text-[11px] font-medium ${isLight ? "text-red-600" : "text-red-400"}`}>
                   {mm ? "https:// ဖြင့် စတင်သော URL သာ လက်ခံပါသည်။" : "Only valid https:// URLs are allowed."}
                 </p>
               )}
@@ -577,8 +577,8 @@ export function BroadcastNoticePanel({
                       ? "text-emerald-700"
                       : "text-emerald-400"
                     : isLight
-                      ? "text-rose-600"
-                      : "text-rose-400"
+                      ? "text-red-600"
+                      : "text-red-400"
                 }`}
               >
                 {feedback.text}
@@ -767,8 +767,8 @@ export function BroadcastNoticePanel({
                                 aria-label={mm ? "ဖျက်" : "Delete"}
                                 className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition disabled:opacity-40 ${
                                   isLight
-                                    ? "text-rose-600 hover:bg-rose-50"
-                                    : "text-rose-400 hover:bg-rose-500/10"
+                                    ? "text-red-600 hover:bg-red-50"
+                                    : "text-red-400 hover:bg-red-500/10"
                                 }`}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />

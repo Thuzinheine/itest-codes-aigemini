@@ -10756,8 +10756,8 @@ export default function App() {
                   className={`flex items-start gap-3 rounded-2xl border px-4 py-3 ${
                     dashboardBroadcast.tone === "alert"
                       ? isLight
-                        ? "border-rose-200 bg-rose-50/90 text-rose-950"
-                        : "border-rose-500/35 bg-rose-950/35 text-rose-50"
+                        ? "border-red-200 bg-red-50/90 text-red-950"
+                        : "border-red-500/35 bg-red-950/35 text-red-50"
                       : dashboardBroadcast.tone === "important"
                       ? isLight
                         ? "border-amber-200 bg-amber-50/90 text-amber-950"
@@ -17662,8 +17662,8 @@ export default function App() {
           } z-50 sm:w-96 rounded-2xl border shadow-2xl overflow-hidden animate-fadeIn ${
             liveBroadcastToast.tone === "alert"
               ? isLight
-                ? "bg-rose-50/95 border-rose-300 text-rose-950 backdrop-blur-md"
-                : "bg-rose-950/95 border-rose-500/45 text-rose-50 backdrop-blur-md"
+                ? "bg-red-50/95 border-red-300 text-red-950 backdrop-blur-md"
+                : "bg-red-950/95 border-red-500/45 text-red-50 backdrop-blur-md"
               : liveBroadcastToast.tone === "important"
               ? isLight
                 ? "bg-amber-50/95 border-amber-300 text-amber-950 backdrop-blur-md"

@@ -347,7 +347,7 @@ export function SettingsView({
           ? "ပိတ်ထား"
           : "OFF"
       } · ${filterSummary}`,
-      badgeBg: "bg-rose-500",
+      badgeBg: "bg-red-500",
       icon: <Bell className="w-4 h-4" />,
       dirty: dirty.notifications,
     },
@@ -974,8 +974,8 @@ export function SettingsView({
                         pushBusy || pushMessage === "Disabled" || pushMessage === "ပိတ်ပြီးပါပြီ"
                           ? mutedText
                           : isLight
-                            ? "text-rose-600"
-                            : "text-rose-400"
+                            ? "text-red-600"
+                            : "text-red-400"
                       }`}
                     >
                       {pushMessage}

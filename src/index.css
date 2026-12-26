@@ -156,7 +156,7 @@
   --tone-good: #e2e8f0;
   --tone-info: #cbd5e1;
   --tone-warn: #d4b483;
-  --tone-bad: #e08a80;
+  --tone-bad: #ef4444;
   --tone-fill: #f1f5f9;
   --tone-on-fill: #0b1320;
   --tone-good-ink: #f8fafc;
@@ -215,11 +215,11 @@
   --color-amber-600: #8a7146;
   --color-amber-950: #1f1a12;
 
-  --color-red-300: #e6b4ae;
-  --color-red-400: #d88f86;
-  --color-red-500: #bc685e;
-  --color-red-600: #9f4b41;
-  --color-red-700: #873d34;
+  --color-red-300: #fca5a5;
+  --color-red-400: #f87171;
+  --color-red-500: #ef4444;
+  --color-red-600: #dc2626;
+  --color-red-700: #b91c1c;
 }
 
 /* ------------------------------------------------------------------ *
@@ -233,7 +233,7 @@
   --tone-good: #1e293b;
   --tone-info: #334155;
   --tone-warn: #8c6223;
-  --tone-bad: #9c4438;
+  --tone-bad: #dc2626;
   --tone-fill: #1e293b;
   --tone-on-fill: #ffffff;
   --tone-good-ink: #14181c;
@@ -309,16 +309,16 @@
   --color-amber-800: #57431b;
   --color-amber-900: #463616;
 
-  --color-red-50: #fdf8f7;
-  --color-red-100: #f9ecea;
-  --color-red-200: #efd7d3;
-  --color-red-300: #dfb2ab;
-  --color-red-400: #c98a80;
-  --color-red-500: #b25c50;
-  --color-red-600: #9c4438;
-  --color-red-700: #85372c;
-  --color-red-800: #6d2e25;
-  --color-red-900: #5a271f;
+  --color-red-50: #fef2f2;
+  --color-red-100: #fee2e2;
+  --color-red-200: #fecaca;
+  --color-red-300: #fca5a5;
+  --color-red-400: #f87171;
+  --color-red-500: #ef4444;
+  --color-red-600: #dc2626;
+  --color-red-700: #b91c1c;
+  --color-red-800: #991b1b;
+  --color-red-900: #7f1d1d;
 }
 
 :root {
