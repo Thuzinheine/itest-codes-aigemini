@@ -1222,11 +1222,7 @@ export function BroadcastNoticePanel({
                         isLight ? "border-slate-200 bg-white" : "border-slate-800 bg-slate-900"
                       }`}
                     >
-                      <span
-                        aria-hidden="true"
-                        className={`absolute inset-y-0 left-0 w-1 ${previewTone.rail}`}
-                      />
-                      <div className="flex items-start gap-3 pl-1.5">
+                      <div className="flex items-start gap-3">
                         <span
                           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${previewTone.chip}`}
                         >

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { startTransition, useDeferredValue, useMemo, useState } from "react";
 import {
   Check,
   ChevronLeft,
@@ -87,40 +87,218 @@ interface LiveLinkStatus {
   suggestions: string[];
 }
 
-function compactTeamName(value: string): string {
-  return liveNameKey(value).replace(/\s+/g, "");
+interface LiveNameIndex {
+  byKey: Map<string, string>;
+  byCompact: Map<string, string>;
+  byToken: Map<string, string[]>;
+  byPrefix3: Map<string, string[]>;
+  byInitials: Map<string, string[]>;
+  byConsonant: Map<string, string[]>;
+  size: number;
 }
 
-function matchesLiveName(liveName: string, spellings: string[]): boolean {
-  const keys = new Set<string>();
+const EMPTY_LIVE_INDEX: LiveNameIndex = {
+  byKey: new Map(),
+  byCompact: new Map(),
+  byToken: new Map(),
+  byPrefix3: new Map(),
+  byInitials: new Map(),
+  byConsonant: new Map(),
+  size: 0,
+};
+
+function pushIndexEntry(map: Map<string, string[]>, key: string, value: string): void {
+  if (!key) return;
+  const list = map.get(key);
+  if (list) {
+    if (!list.includes(value)) list.push(value);
+  } else {
+    map.set(key, [value]);
+  }
+}
+
+function tokenConsonantKey(token: string): string {
+  const skel = token.replace(/[aeiouy]/g, "");
+  return skel.length >= 3 ? skel : "";
+}
+
+function buildLiveNameIndex(liveMatches: LiveFixtureLike[]): LiveNameIndex {
+  if (!liveMatches || liveMatches.length === 0) return EMPTY_LIVE_INDEX;
+  const byKey = new Map<string, string>();
+  const byCompact = new Map<string, string>();
+  const byToken = new Map<string, string[]>();
+  const byPrefix3 = new Map<string, string[]>();
+  const byInitials = new Map<string, string[]>();
+  const byConsonant = new Map<string, string[]>();
+
+  for (const fixture of liveMatches) {
+    if (!fixture || isNonSeniorFixture(fixture)) continue;
+    for (const rawName of [fixture.home?.name, fixture.away?.name]) {
+      const name = String(rawName ?? "").trim();
+      if (!name) continue;
+      const key = liveNameKey(name);
+      if (!key || byKey.has(key)) continue;
+      byKey.set(key, name);
+
+      const compact = key.replace(/\s+/g, "");
+      if (compact && !byCompact.has(compact)) byCompact.set(compact, name);
+
+      const words = key.split(" ").filter(Boolean);
+      if (words.length >= 2) {
+        const initials = words.map((w) => w[0]).join("");
+        if (initials.length >= 3 && initials.length <= 5) {
+          pushIndexEntry(byInitials, initials, key);
+        }
+      }
+
+      for (const word of words) {
+        if (word.length < 3) continue;
+        pushIndexEntry(byToken, word, key);
+        pushIndexEntry(byPrefix3, word.slice(0, 3), key);
+        const cons = tokenConsonantKey(word);
+        if (cons) pushIndexEntry(byConsonant, cons, key);
+      }
+    }
+  }
+
+  return {
+    byKey,
+    byCompact,
+    byToken,
+    byPrefix3,
+    byInitials,
+    byConsonant,
+    size: byKey.size,
+  };
+}
+
+function findMatchedLiveName(
+  spellings: string[],
+  liveIndex: LiveNameIndex
+): { key: string; name: string } | null {
+  if (liveIndex.size === 0 || spellings.length === 0) return null;
+
+  const spellingKeys = new Set<string>();
   for (const spelling of spellings) {
     const key = liveNameKey(spelling);
-    if (key) keys.add(key);
+    if (!key) continue;
+    // Fast path 1: exact normalized match (O(1))
+    const exact = liveIndex.byKey.get(key);
+    if (exact) return { key, name: exact };
+    // Fast path 2: space-stripped match (O(1))
+    const compact = key.replace(/\s+/g, "");
+    const compactHit = liveIndex.byCompact.get(compact);
+    if (compactHit) {
+      return { key: liveNameKey(compactHit), name: compactHit };
+    }
+    spellingKeys.add(key);
   }
-  if (keys.size === 0) return false;
-  return liveTeamMatchesKeys(liveName, keys);
+
+  if (spellingKeys.size === 0) return null;
+
+  // Candidate narrowing via inverted indexes (usually 0–10 candidates instead of 500+)
+  const candidates = new Set<string>();
+  for (const key of spellingKeys) {
+    const compact = key.replace(/\s+/g, "");
+    if (compact.length >= 3 && compact.length <= 5) {
+      const initHits = liveIndex.byInitials.get(compact);
+      if (initHits) {
+        for (const h of initHits) candidates.add(h);
+      }
+    }
+    const words = key.split(" ");
+    for (const word of words) {
+      if (word.length < 3) continue;
+      const tokHits = liveIndex.byToken.get(word);
+      if (tokHits) {
+        for (const h of tokHits) candidates.add(h);
+      }
+      const prefHits = liveIndex.byPrefix3.get(word.slice(0, 3));
+      if (prefHits) {
+        for (const h of prefHits) candidates.add(h);
+      }
+      const cons = tokenConsonantKey(word);
+      if (cons) {
+        const consHits = liveIndex.byConsonant.get(cons);
+        if (consHits) {
+          for (const h of consHits) candidates.add(h);
+        }
+      }
+    }
+  }
+
+  for (const candKey of candidates) {
+    const liveName = liveIndex.byKey.get(candKey);
+    if (!liveName) continue;
+    if (liveTeamMatchesKeys(liveName, spellingKeys)) {
+      return { key: candKey, name: liveName };
+    }
+  }
+  return null;
 }
 
 function suggestionScore(candidate: string, spellings: string[]): number {
   const candidateKey = liveNameKey(candidate);
-  const candidateCompact = compactTeamName(candidate);
+  const candidateCompact = candidateKey.replace(/\s+/g, "");
   if (!candidateCompact) return 0;
+  const candidateTokens = candidateKey.split(" ");
   let best = 0;
   for (const spelling of spellings) {
     const key = liveNameKey(spelling);
-    const compact = compactTeamName(spelling);
+    const compact = key.replace(/\s+/g, "");
     if (!compact) continue;
     if (compact === candidateCompact) return 100;
     if (compact.startsWith(candidateCompact) || candidateCompact.startsWith(compact)) best = Math.max(best, 85);
-    const tokens = candidateKey.split(" ");
     for (const token of key.split(" ")) {
-      if (token.length >= 4 && tokens.some((t) => t.includes(token) || token.includes(t))) {
+      if (token.length >= 4 && candidateTokens.some((t) => t.includes(token) || token.includes(t))) {
         best = Math.max(best, 65);
       }
     }
   }
   return best;
 }
+
+function findSuggestionsInIndex(
+  spellings: string[],
+  liveIndex: LiveNameIndex,
+  claimedLiveKeys: Set<string>
+): string[] {
+  if (liveIndex.size === 0 || spellings.length === 0) return [];
+  const candidateKeys = new Set<string>();
+  for (const spelling of spellings) {
+    const key = liveNameKey(spelling);
+    if (!key) continue;
+    for (const word of key.split(" ")) {
+      if (word.length < 3) continue;
+      const tokHits = liveIndex.byToken.get(word);
+      if (tokHits) {
+        for (const h of tokHits) candidateKeys.add(h);
+      }
+      const prefHits = liveIndex.byPrefix3.get(word.slice(0, 3));
+      if (prefHits) {
+        for (const h of prefHits) candidateKeys.add(h);
+      }
+    }
+  }
+  if (candidateKeys.size === 0) return [];
+  const scored: Array<{ name: string; score: number }> = [];
+  for (const candKey of candidateKeys) {
+    if (claimedLiveKeys.has(candKey)) continue;
+    const name = liveIndex.byKey.get(candKey);
+    if (!name) continue;
+    const score = suggestionScore(name, spellings);
+    if (score > 0) scored.push({ name, score });
+  }
+  return scored
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+    .slice(0, 3)
+    .map((item) => item.name);
+}
+
+const DEFAULT_TEAM_RENDER_LIMIT = 80;
+
+const EMPTY_LIVE_MATCHES: LiveFixtureLike[] = [];
+const EMPTY_LIVE_LEAGUES: Array<LiveLeagueLike & { badgeUrl?: string | null }> = [];
 
 export function Mix555TeamsPanel({
   leagues,
@@ -129,8 +307,8 @@ export function Mix555TeamsPanel({
   loading,
   error,
   customAliases,
-  liveMatches = [],
-  liveLeagues = [],
+  liveMatches = EMPTY_LIVE_MATCHES,
+  liveLeagues = EMPTY_LIVE_LEAGUES,
   isLight,
   language,
   viewMode,
@@ -142,9 +320,11 @@ export function Mix555TeamsPanel({
 }: Mix555TeamsPanelProps) {
   const [activeLeagueKey, setActiveLeagueKey] = useState("");
   const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
   const [newOnly, setNewOnly] = useState(false);
   const [addingKey, setAddingKey] = useState<string | null>(null);
   const [draftAlias, setDraftAlias] = useState("");
+  const [renderLimit, setRenderLimit] = useState(DEFAULT_TEAM_RENDER_LIMIT);
 
   const todayStamp = useMemo(() => myanmarDayStamp(Date.now()), []);
   const isNewToday = (ts: number) => Boolean(ts > 0 && myanmarDayStamp(ts) === todayStamp);
@@ -168,7 +348,7 @@ export function Mix555TeamsPanel({
     };
   }, [leagues, todayStamp]);
 
-  const queryText = search.trim().toLowerCase();
+  const queryText = deferredSearch.trim().toLowerCase();
 
   const teamMatches = (league: Mix555CatalogLeague, team: Mix555CatalogTeam): boolean => {
     if (newOnly && !isNewToday(team.firstSeenAt)) return false;
@@ -241,8 +421,18 @@ export function Mix555TeamsPanel({
   const leagueBadgeInfoMap = useMemo(() => {
     const map = new Map<string, { label: string; file: string | null }>();
     const liveLeagueById = new Map<string, LiveLeagueLike & { badgeUrl?: string | null }>();
+    const liveLeagueByKey = new Map<string, { full: string; file: string | null }>();
+    const liveLeagueEntries: Array<{ full: string; file: string | null }> = [];
     for (const liveLg of liveLeagues ?? []) {
       if (liveLg?.id) liveLeagueById.set(liveLg.id, liveLg);
+      const full = `${liveLg?.country ?? ""} ${liveLg?.name ?? ""}`.trim();
+      if (!full) continue;
+      const entry = { full, file: sanitizeLeagueBadgeFile(liveLg?.badgeUrl) };
+      liveLeagueEntries.push(entry);
+      const fk = liveNameKey(full);
+      if (fk && !liveLeagueByKey.has(fk)) liveLeagueByKey.set(fk, entry);
+      const nk = liveNameKey(String(liveLg?.name ?? ""));
+      if (nk && !liveLeagueByKey.has(nk)) liveLeagueByKey.set(nk, entry);
     }
 
     // Index senior live fixture leagueIds by normalized club name so even
@@ -263,6 +453,14 @@ export function Mix555TeamsPanel({
         }
       }
     }
+
+    const badgeLookupCache = new Map<string, string | null>();
+    const cachedFindBadge = (label: string): string | null => {
+      if (badgeLookupCache.has(label)) return badgeLookupCache.get(label) ?? null;
+      const found = findLeagueBadgeFile(label);
+      badgeLookupCache.set(label, found);
+      return found;
+    };
 
     for (const league of leagues) {
       const key = (league.engName || league.league).toLowerCase();
@@ -286,24 +484,46 @@ export function Mix555TeamsPanel({
       let matchedFile: string | null = null;
       let matchedLabel = "";
 
-      // 1. Live feed badge (or cached live badge) via findLeagueBadgeFile
+      // 1a. Fast static table lookup before hitting live fuzzy scan
       for (const cand of candidates) {
-        const found = findLeagueBadgeFile(cand);
-        if (found) {
-          matchedFile = found;
-          matchedLabel = cand;
+        const direct = liveLeagueByKey.get(liveNameKey(cand));
+        if (direct?.file) {
+          matchedFile = direct.file;
+          matchedLabel = direct.full;
           break;
         }
       }
 
-      // 1b. Direct liveLeagues match to pick up label + badge even if cache missed
-      if (!matchedFile && (liveLeagues?.length ?? 0) > 0) {
-        for (const liveLg of liveLeagues ?? []) {
-          const full = `${liveLg?.country ?? ""} ${liveLg?.name ?? ""}`.trim();
-          if (!full) continue;
-          if (candidates.some((cand) => leaguesLikelySame(cand, full))) {
-            matchedLabel = full;
-            matchedFile = sanitizeLeagueBadgeFile(liveLg?.badgeUrl);
+      // 1b. Static competition artwork table (O(1) map lookup)
+      if (!matchedFile) {
+        for (const cand of candidates) {
+          const staticFile = resolveLeagueBadgeFile(cand);
+          if (staticFile) {
+            matchedFile = staticFile;
+            matchedLabel = cand;
+            break;
+          }
+        }
+      }
+
+      // 1c. Live feed badge (or cached live badge) via findLeagueBadgeFile
+      if (!matchedFile) {
+        for (const cand of candidates) {
+          const found = cachedFindBadge(cand);
+          if (found) {
+            matchedFile = found;
+            matchedLabel = cand;
+            break;
+          }
+        }
+      }
+
+      // 1d. Direct liveLeagues fuzzy match only if still unresolved
+      if (!matchedFile && liveLeagueEntries.length > 0) {
+        for (const entry of liveLeagueEntries) {
+          if (candidates.some((cand) => leaguesLikelySame(cand, entry.full))) {
+            matchedLabel = entry.full;
+            matchedFile = entry.file;
             if (matchedFile) break;
           }
         }
@@ -385,71 +605,49 @@ export function Mix555TeamsPanel({
     );
   };
 
-  /** Every senior club name appearing in today's LiveScores fixtures. */
-  const liveTeamNames = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const fixture of liveMatches ?? []) {
-      if (!fixture || isNonSeniorFixture(fixture)) continue;
-      for (const rawName of [fixture.home?.name, fixture.away?.name]) {
-        const name = String(rawName ?? "").trim();
-        if (!name) continue;
-        const key = liveNameKey(name);
-        if (key && !map.has(key)) map.set(key, name);
-      }
-    }
-    return map;
-  }, [liveMatches]);
-
-  const liveNames = useMemo(() => [...liveTeamNames.values()], [liveTeamNames]);
-  const liveNameKeys = useMemo(() => [...liveTeamNames.keys()], [liveTeamNames]);
+  /** Indexed senior club names appearing in today's LiveScores fixtures. */
+  const liveIndex = useMemo(() => buildLiveNameIndex(liveMatches), [liveMatches]);
 
   const spellingsFor = (league: Mix555CatalogLeague, team: Mix555CatalogTeam): string[] =>
     [team.name, team.engName, ...(team.aliases ?? []), ...userAliasesFor(league, team)]
       .map((value) => String(value ?? "").trim())
       .filter(Boolean);
 
-  /** Live names already claimed by at least one catalog club. */
+  const needsTeamRows = Boolean(activeLeague || queryText || newOnly);
+
+  /**
+   * Live names already claimed by at least one catalog club.
+   * Computed lazily only when team rows are actually visible (never on the
+   * initial league browser screen) and backed by the O(1) inverted index.
+   */
   const claimedLiveKeys = useMemo(() => {
     const claimed = new Set<string>();
-    if (liveNameKeys.length === 0) return claimed;
+    if (!needsTeamRows || liveIndex.size === 0) return claimed;
     for (const league of leagues) {
       for (const team of league.teams) {
-        const spellings = [
-          team.name,
-          team.engName,
-          ...(team.aliases ?? []),
-          ...(customAliases[mix555TeamAliasKey(league.league, team.name, team.engName)] ?? []),
-        ]
+        const aliasKey = mix555TeamAliasKey(league.league, team.name, team.engName);
+        const altKey = mix555TeamAliasKey(league.engName || league.league, team.name, team.engName);
+        const userAliases = customAliases[aliasKey] ?? customAliases[altKey] ?? [];
+        const spellings = [team.name, team.engName, ...(team.aliases ?? []), ...userAliases]
           .map((value) => String(value ?? "").trim())
           .filter(Boolean);
-        if (spellings.length === 0) continue;
-        for (const liveKey of liveNameKeys) {
-          if (claimed.has(liveKey)) continue;
-          const liveName = liveTeamNames.get(liveKey) || liveKey;
-          if (matchesLiveName(liveName, spellings)) claimed.add(liveKey);
-        }
+        const hit = findMatchedLiveName(spellings, liveIndex);
+        if (hit) claimed.add(hit.key);
       }
     }
     return claimed;
-  }, [leagues, customAliases, liveTeamNames, liveNameKeys]);
+  }, [needsTeamRows, leagues, customAliases, liveIndex]);
 
   const linkStatusFor = (league: Mix555CatalogLeague, team: Mix555CatalogTeam): LiveLinkStatus => {
-    const spellings = spellingsFor(league, team);
-    for (const liveName of liveNames) {
-      if (matchesLiveName(liveName, spellings)) {
-        return { linked: true, matchedName: liveName, suggestions: [] };
-      }
-    }
-    if (liveNames.length === 0) {
+    if (liveIndex.size === 0) {
       return { linked: false, matchedName: "", suggestions: [] };
     }
-    const suggestions = liveNames
-      .filter((name) => !claimedLiveKeys.has(liveNameKey(name)))
-      .map((name) => ({ name, score: suggestionScore(name, spellings) }))
-      .filter((item) => item.score > 0)
-      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
-      .slice(0, 3)
-      .map((item) => item.name);
+    const spellings = spellingsFor(league, team);
+    const hit = findMatchedLiveName(spellings, liveIndex);
+    if (hit) {
+      return { linked: true, matchedName: hit.name, suggestions: [] };
+    }
+    const suggestions = findSuggestionsInIndex(spellings, liveIndex, claimedLiveKeys);
     return { linked: false, matchedName: "", suggestions };
   };
 
@@ -476,7 +674,7 @@ export function Mix555TeamsPanel({
     return (
       <div
         key={`${aliasKey}-${index}`}
-        className={`rounded-xl border px-3.5 py-2.5 transition ${
+        className={`cv-auto rounded-xl border px-3.5 py-2.5 transition-colors ${
           viewMode === "grid" ? "flex flex-col gap-2" : "flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
         } ${
           isLight
@@ -501,7 +699,7 @@ export function Mix555TeamsPanel({
                 {language === "mm" ? "အသစ်" : "New"}
               </span>
             )}
-            {liveNames.length === 0 ? (
+            {liveIndex.size === 0 ? (
               <span
                 className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${
                   isLight
@@ -562,7 +760,7 @@ export function Mix555TeamsPanel({
                 LiveScores: {linkStatus.matchedName}
               </span>
             )}
-            {liveNames.length > 0 && !linkStatus.linked && (
+            {liveIndex.size > 0 && !linkStatus.linked && (
               <span className={`text-[10px] ${isLight ? "text-amber-700" : "text-warn"}`}>
                 {language === "mm"
                   ? "LiveScores ဒီနေ့ပွဲစဉ်မှာ မတွေ့ပါ"
@@ -574,7 +772,7 @@ export function Mix555TeamsPanel({
 
         <div className="flex flex-wrap items-center gap-1.5">
           {!linkStatus.linked &&
-            liveNames.length > 0 &&
+            liveIndex.size > 0 &&
             linkStatus.suggestions.map((suggestion) => (
               <button
                 key={`suggest-${suggestion}`}
@@ -793,7 +991,10 @@ export function Mix555TeamsPanel({
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setRenderLimit(DEFAULT_TEAM_RENDER_LIMIT);
+            }}
             placeholder={
               language === "mm"
                 ? "555mix လိဂ် (သို့) အသင်း (မြန်မာ/English) ရှာရန်…"
@@ -808,9 +1009,12 @@ export function Mix555TeamsPanel({
           {search && (
             <button
               type="button"
-              onClick={() => setSearch("")}
+              onClick={() => {
+                setSearch("");
+                setRenderLimit(DEFAULT_TEAM_RENDER_LIMIT);
+              }}
               aria-label={language === "mm" ? "ရှာဖွေမှု ရှင်းရန်" : "Clear search"}
-              className={`absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 transition ${
+              className={`absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 transition-colors ${
                 isLight ? "text-slate-400 hover:text-slate-700" : "text-slate-500 hover:text-slate-200"
               }`}
             >
@@ -821,7 +1025,10 @@ export function Mix555TeamsPanel({
 
         <button
           type="button"
-          onClick={() => setNewOnly((prev) => !prev)}
+          onClick={() => {
+            setNewOnly((prev) => !prev);
+            setRenderLimit(DEFAULT_TEAM_RENDER_LIMIT);
+          }}
           className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
             newOnly
               ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-400"
@@ -905,8 +1112,11 @@ export function Mix555TeamsPanel({
                 <button
                   key={key}
                   type="button"
-                  onClick={() => setActiveLeagueKey(key)}
-                  className={`flex items-center justify-between text-sm font-medium transition ${
+                  onClick={() => {
+                    setRenderLimit(DEFAULT_TEAM_RENDER_LIMIT);
+                    startTransition(() => setActiveLeagueKey(key));
+                  }}
+                  className={`cv-auto flex items-center justify-between text-sm font-medium transition-colors ${
                     viewMode === "grid"
                       ? "flex-col items-center justify-center gap-1.5 rounded-xl border px-3 py-4 text-center h-full"
                       : "w-full rounded-xl px-4 py-3"
@@ -987,59 +1197,96 @@ export function Mix555TeamsPanel({
                 ? `"${search}" နှင့် ကိုက်ညီသော 555mix အသင်း မတွေ့ပါ။`
                 : `No 555mix team matches "${search}".`}
             </div>
-          ) : (
-            filteredGroups.map(({ key, league, teams }) => (
-              <div
-                key={key}
-                className={`border rounded-2xl p-4 space-y-2.5 shadow-md ${
-                  isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    {(() => {
-                      const badge = resolveBadgeInfo(league);
-                      return (
-                        <LeagueBadge
-                          league={badge.label}
-                          file={badge.file}
-                          size={22}
-                          isLight={isLight}
-                        />
-                      );
-                    })()}
-                    <div className="min-w-0">
-                      <span className={`block truncate text-sm font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
-                        {league.league}
-                      </span>
-                      {league.engName && league.engName !== league.league && (
-                        <span className={`block truncate text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                          {league.engName}
-                        </span>
-                      )}
+          ) : (() => {
+            let remaining = renderLimit;
+            let hiddenTotal = 0;
+            const visibleGroups: typeof filteredGroups = [];
+            for (const g of filteredGroups) {
+              if (remaining <= 0) {
+                hiddenTotal += g.teams.length;
+                continue;
+              }
+              const slice = g.teams.slice(0, remaining);
+              hiddenTotal += g.teams.length - slice.length;
+              remaining -= slice.length;
+              visibleGroups.push({ ...g, teams: slice });
+            }
+            return (
+              <>
+                {visibleGroups.map(({ key, league, teams }) => (
+                  <div
+                    key={key}
+                    className={`cv-auto border rounded-2xl p-4 space-y-2.5 shadow-md ${
+                      isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {(() => {
+                          const badge = resolveBadgeInfo(league);
+                          return (
+                            <LeagueBadge
+                              league={badge.label}
+                              file={badge.file}
+                              size={22}
+                              isLight={isLight}
+                            />
+                          );
+                        })()}
+                        <div className="min-w-0">
+                          <span className={`block truncate text-sm font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
+                            {league.league}
+                          </span>
+                          {league.engName && league.engName !== league.league && (
+                            <span className={`block truncate text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                              {league.engName}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRenderLimit(DEFAULT_TEAM_RENDER_LIMIT);
+                          startTransition(() => setActiveLeagueKey(key));
+                        }}
+                        className="inline-flex shrink-0 items-center gap-1 px-1 text-xs font-medium text-good hover:opacity-80"
+                      >
+                        {language === "mm" ? "အားလုံး ဖွင့်" : "Open all"}
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div
+                      className={
+                        viewMode === "grid"
+                          ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"
+                          : "space-y-2"
+                      }
+                    >
+                      {teams.map((team, idx) => renderTeamRow(league, team, idx))}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveLeagueKey(key)}
-                    className="inline-flex shrink-0 items-center gap-1 px-1 text-xs font-medium text-good hover:opacity-80"
-                  >
-                    {language === "mm" ? "အားလုံး ဖွင့်" : "Open all"}
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-                <div
-                  className={
-                    viewMode === "grid"
-                      ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"
-                      : "space-y-2"
-                  }
-                >
-                  {teams.map((team, idx) => renderTeamRow(league, team, idx))}
-                </div>
-              </div>
-            ))
-          )}
+                ))}
+                {hiddenTotal > 0 && (
+                  <div className="flex justify-center pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setRenderLimit((prev) => prev + DEFAULT_TEAM_RENDER_LIMIT)}
+                      className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-colors ${
+                        isLight
+                          ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                          : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
+                      }`}
+                    >
+                      {language === "mm"
+                        ? `နောက်ထပ် ပြရန် (${hiddenTotal} သင်း ကျန်)`
+                        : `Show more (${hiddenTotal} more)`}
+                    </button>
+                  </div>
+                )}
+              </>
+            );
+          })()}
         </div>
       ) : (
         <div className="space-y-4">

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { startTransition, useCallback, useDeferredValue, useState, useEffect, useRef, useMemo } from "react";
 import { createPortal, flushSync } from "react-dom";
 import {
   RefreshCw,
@@ -1479,7 +1479,7 @@ function TeamDisplay(props: {
       onClick={onEdit}
       title={language === "mm" ? "ပြင်ရန် / ဖျက်ရန်" : "Edit / Delete"}
       aria-label={language === "mm" ? `${team.name} ပြင်ရန်` : `Edit ${team.name}`}
-      className={`shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-lg border transition focus:outline-none focus-visible:ring-2 focus-visible:ring-focus/60 ${
+      className={`shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus/60 ${
         isLight
           ? "border-slate-200 bg-slate-50 text-slate-600 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"
           : "border-slate-700/80 bg-slate-900/90 text-slate-300 hover:border-emerald-500/50 hover:bg-emerald-500/15 hover:text-good"
@@ -1532,7 +1532,7 @@ function TeamDisplay(props: {
   if (grid) {
     return (
       <div
-        className={`flex flex-col gap-2 rounded-xl border p-3 transition-colors ${
+        className={`cv-auto flex flex-col gap-2 rounded-xl border p-3 transition-colors ${
           isLight
             ? "border-slate-200 bg-white hover:border-slate-300"
             : "border-slate-800 bg-slate-950/60 hover:border-slate-700"
@@ -1576,7 +1576,7 @@ function TeamDisplay(props: {
 
   return (
     <div
-      className={`flex items-start sm:items-center gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
+      className={`cv-auto flex items-start sm:items-center gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
         isLight
           ? "border-slate-200 bg-white hover:border-slate-300"
           : "border-slate-800 bg-slate-950/60 hover:border-slate-700"
@@ -5935,12 +5935,18 @@ export default function App() {
       .normalize("NFC")
       .toLocaleLowerCase();
   const compactSearch = (s: string) => normSearch(s).replace(/[\s\-_.'"/]+/g, "");
-  const teamSearchText = normSearch(teamSearch);
-  const teamSearchCompact = compactSearch(teamSearch);
-  const hintedSearchLeague = teamSearchText ? findMatchingLeague(teamSearch, leagueTeams) : null;
-  const filteredLeagueGroups = (() => {
-    const open = leagueTeams.filter((g) => leagueKey(g.league) === leagueKey(activeTeamLeague));
-    const pool = activeTeamLeague ? open : leagueTeams;
+  const deferredTeamSearch = useDeferredValue(teamSearch);
+  const teamSearchText = useMemo(() => normSearch(deferredTeamSearch), [deferredTeamSearch]);
+  const teamSearchCompact = useMemo(() => compactSearch(deferredTeamSearch), [deferredTeamSearch]);
+  const hintedSearchLeague = useMemo(
+    () => (teamSearchText ? findMatchingLeague(deferredTeamSearch, leagueTeams) : null),
+    [teamSearchText, deferredTeamSearch, leagueTeams]
+  );
+  const filteredLeagueGroups = useMemo(() => {
+    const activeKey = leagueKey(activeTeamLeague);
+    const pool = activeTeamLeague
+      ? leagueTeams.filter((g) => leagueKey(g.league) === activeKey)
+      : leagueTeams;
     if (!teamSearchText) {
       return pool.map((g) => ({ league: g.league, teams: g.teams, leagueMatched: false }));
     }
@@ -5959,6 +5965,7 @@ export default function App() {
       }
       return false;
     };
+    const hintedKey = hintedSearchLeague ? leagueKey(hintedSearchLeague.league) : "";
     return pool
       .map((g) => {
         const gKey = leagueKey(g.league);
@@ -5968,7 +5975,7 @@ export default function App() {
           ...(extraAliasesByLeague.get(gKey) ?? []),
         ];
         const leagueMatched =
-          Boolean(hintedSearchLeague && leagueKey(hintedSearchLeague.league) === gKey) ||
+          Boolean(hintedKey && hintedKey === gKey) ||
           leagueCandidates.some(matchesQuery);
         return {
           league: g.league,
@@ -5982,9 +5989,15 @@ export default function App() {
         };
       })
       .filter((g) => g.leagueMatched || g.teams.length > 0);
-  })();
-  const searchHitCount = filteredLeagueGroups.reduce((sum, g) => sum + g.teams.length, 0);
-  const matchedLeagueCount = filteredLeagueGroups.filter((g) => g.leagueMatched).length;
+  }, [leagueTeams, activeTeamLeague, teamSearchText, teamSearchCompact, leagueAliasesMap, hintedSearchLeague]);
+  const searchHitCount = useMemo(
+    () => filteredLeagueGroups.reduce((sum, g) => sum + g.teams.length, 0),
+    [filteredLeagueGroups]
+  );
+  const matchedLeagueCount = useMemo(
+    () => filteredLeagueGroups.filter((g) => g.leagueMatched).length,
+    [filteredLeagueGroups]
+  );
 
   /**
    * Rewrites scanned team names to the registry's spelling, inside each row's
@@ -9497,21 +9510,52 @@ export default function App() {
    * like "La Liga" ↔ "LaLiga" or "Saudi Pro League" ↔ "Saudi Professional
    * League"), falling back to previously learned live-feed logos.
    */
-  const findLeagueBadgeFile = (label: string): string | null => {
+  const liveLeagueBadgeIndex = useMemo(() => {
+    const exact = new Map<string, string>();
+    const entries: Array<{ candidate: string; nameOnly: string; badge: string }> = [];
+    for (const l of liveDay?.leagues ?? []) {
+      const badge = sanitizeLeagueBadgeFile(l?.badgeUrl);
+      if (!badge) continue;
+      const candidate = `${l?.country ?? ""} ${l?.name ?? ""}`.trim();
+      const nameOnly = !l?.country ? String(l?.name ?? "").trim() : "";
+      entries.push({ candidate, nameOnly, badge });
+      const ck = liveNameKey(candidate);
+      if (ck && !exact.has(ck)) exact.set(ck, badge);
+      if (nameOnly) {
+        const nk = liveNameKey(nameOnly);
+        if (nk && !exact.has(nk)) exact.set(nk, badge);
+      }
+    }
+    return { exact, entries, cache: new Map<string, string | null>() };
+  }, [liveDay?.leagues]);
+
+  const findLeagueBadgeFile = useCallback((label: string): string | null => {
     const clean = String(label || "").trim();
     if (!clean) return null;
-    if (liveDay?.leagues?.length) {
-      for (const l of liveDay.leagues) {
-        const badge = sanitizeLeagueBadgeFile(l?.badgeUrl);
-        if (!badge) continue;
-        const candidate = `${l?.country ?? ""} ${l?.name ?? ""}`.trim();
-        if (leaguesLikelySame(clean, candidate) || (!l?.country && leaguesLikelySame(clean, l?.name))) {
-          return badge;
+    if (liveLeagueBadgeIndex.cache.has(clean)) {
+      return liveLeagueBadgeIndex.cache.get(clean) ?? null;
+    }
+    let resolved: string | null = null;
+    if (liveLeagueBadgeIndex.entries.length > 0) {
+      const direct = liveLeagueBadgeIndex.exact.get(liveNameKey(clean));
+      if (direct) {
+        resolved = direct;
+      } else {
+        for (const entry of liveLeagueBadgeIndex.entries) {
+          if (
+            leaguesLikelySame(clean, entry.candidate) ||
+            (entry.nameOnly && leaguesLikelySame(clean, entry.nameOnly))
+          ) {
+            resolved = entry.badge;
+            break;
+          }
         }
       }
     }
-    return resolveCachedLeagueBadgeFile(clean);
-  };
+    if (!resolved) resolved = resolveCachedLeagueBadgeFile(clean);
+    liveLeagueBadgeIndex.cache.set(clean, resolved);
+    return resolved;
+  }, [liveLeagueBadgeIndex]);
 
   /**
    * Resolve the best competition logo/flag for a Scan Result league group.
@@ -10555,8 +10599,8 @@ export default function App() {
         onToggleCollapse={toggleSidebar}
         collapsed={sidebarCollapsed}
         onSelect={(tab) => {
-          setActiveTab(tab);
           setMobileMenuOpen(false);
+          startTransition(() => setActiveTab(tab));
         }}
         t={t}
         scanCount={localScanned.length + mix555Scanned.length + onlineScanned.length}
@@ -10860,18 +10904,6 @@ export default function App() {
                     : isLight
                     ? "border-slate-200 bg-slate-50 text-slate-600"
                     : "border-slate-700 bg-slate-800 text-slate-300";
-                const toneBar =
-                  tone === "alert"
-                    ? "bg-red-500"
-                    : tone === "important"
-                    ? "bg-amber-500"
-                    : tone === "promo"
-                    ? isLight
-                      ? "bg-green-600"
-                      : "bg-green-500"
-                    : isLight
-                    ? "bg-slate-400"
-                    : "bg-slate-600";
                 return (
                   <div
                     role="region"
@@ -10882,8 +10914,7 @@ export default function App() {
                         : "bg-slate-900/80 border-slate-800"
                     }`}
                   >
-                    <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${toneBar}`} />
-                    <div className="flex items-start gap-3.5 pl-2">
+                    <div className="flex items-start gap-3.5">
                       <span
                         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${toneChip}`}
                       >
@@ -14080,8 +14111,8 @@ export default function App() {
                   type="button"
                   role="tab"
                   aria-selected={teamNamesSubTab === "local"}
-                  onClick={() => setTeamNamesSubTab("local")}
-                  className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+                  onClick={() => startTransition(() => setTeamNamesSubTab("local"))}
+                  className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors ${
                     teamNamesSubTab === "local"
                       ? "bg-fill text-on-fill shadow-sm"
                       : isLight
@@ -14097,12 +14128,12 @@ export default function App() {
                   role="tab"
                   aria-selected={teamNamesSubTab === "mix555"}
                   onClick={() => {
-                    setTeamNamesSubTab("mix555");
+                    startTransition(() => setTeamNamesSubTab("mix555"));
                     if (mix555CloudCatalog.length === 0 && !mix555CatalogLoading) {
                       void fetchMix555Catalog(false);
                     }
                   }}
-                  className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition ${
+                  className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors ${
                     teamNamesSubTab === "mix555"
                       ? "bg-warn-fill text-on-warn-fill shadow-sm"
                       : isLight
@@ -14136,8 +14167,8 @@ export default function App() {
                   loading={mix555CatalogLoading}
                   error={mix555CatalogError}
                   customAliases={mix555CustomAliases}
-                  liveMatches={liveDay?.matches ?? []}
-                  liveLeagues={liveDay?.leagues ?? []}
+                  liveMatches={liveDay?.matches}
+                  liveLeagues={liveDay?.leagues}
                   isLight={isLight}
                   language={language}
                   viewMode={teamViewMode}
@@ -15389,8 +15420,8 @@ export default function App() {
                       <button
                         key={group.league}
                         type="button"
-                        onClick={() => setActiveTeamLeague(group.league)}
-                        className={`flex items-center justify-between text-sm font-medium transition ${
+                        onClick={() => startTransition(() => setActiveTeamLeague(group.league))}
+                        className={`cv-auto flex items-center justify-between text-sm font-medium transition-colors ${
                           teamViewMode === "grid"
                             ? // Tiles: league name over its team count, centred,
                               // so the card is readable on its own.

@@ -942,10 +942,14 @@ strong {
  * ------------------------------------------------------------------ */
 .transition {
   transition-property: color, background-color, border-color, text-decoration-color, fill, stroke,
-    opacity, box-shadow, transform, filter, backdrop-filter, grid-template-columns, grid-template-rows,
-    gap, width, height, max-width, max-height, margin, padding, inset;
+    opacity, box-shadow, transform;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  transition-duration: 220ms;
+  transition-duration: 160ms;
+}
+
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
 }
 
 /* ------------------------------------------------------------------ *
