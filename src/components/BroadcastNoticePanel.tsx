@@ -84,9 +84,9 @@ const TONE_META: Record<BroadcastTone, ToneMeta> = {
     enDesc: "General update",
     icon: Info,
     accent: "text-info",
-    chip: "border-info/30 bg-info/10 text-info",
+    chip: "bg-info/12 text-info",
     rail: "bg-info",
-    activeCard: "border-info/50 bg-info/10",
+    activeCard: "bg-info/12",
   },
   important: {
     mm: "အရေးကြီး",
@@ -95,9 +95,9 @@ const TONE_META: Record<BroadcastTone, ToneMeta> = {
     enDesc: "Needs attention",
     icon: Megaphone,
     accent: "text-warn",
-    chip: "border-warn/30 bg-warn/10 text-warn",
+    chip: "bg-warn/12 text-warn",
     rail: "bg-warn",
-    activeCard: "border-warn/50 bg-warn/10",
+    activeCard: "bg-warn/12",
   },
   alert: {
     mm: "သတိပေး",
@@ -106,9 +106,9 @@ const TONE_META: Record<BroadcastTone, ToneMeta> = {
     enDesc: "Urgent warning",
     icon: TriangleAlert,
     accent: "text-bad",
-    chip: "border-bad/30 bg-bad/10 text-bad",
+    chip: "bg-bad/12 text-bad",
     rail: "bg-bad",
-    activeCard: "border-bad/50 bg-bad/10",
+    activeCard: "bg-bad/12",
   },
   promo: {
     mm: "ပရိုမိုးရှင်း",
@@ -117,9 +117,9 @@ const TONE_META: Record<BroadcastTone, ToneMeta> = {
     enDesc: "Promotion or bonus",
     icon: Sparkles,
     accent: "text-good",
-    chip: "border-good/30 bg-good/10 text-good",
+    chip: "bg-good/12 text-good",
     rail: "bg-good",
-    activeCard: "border-good/50 bg-good/10",
+    activeCard: "bg-good/12",
   },
 };
 
@@ -266,28 +266,24 @@ export function BroadcastNoticePanel({
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const composerRef = useRef<HTMLElement>(null);
 
-  const cardClass = isLight
-    ? "bg-white border border-slate-200/90"
-    : "bg-slate-900/75 border border-slate-800";
-  const dividerClass = isLight ? "border-slate-200/80" : "border-slate-800";
-  const titleText = isLight ? "text-slate-900" : "text-slate-100";
-  const mutedText = isLight ? "text-slate-500" : "text-slate-400";
+  const cardClass = "liquid-glass-card border-0";
+  const dividerClass = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
+  const titleText = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
+  const mutedText = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
   const inputClass = isLight
-    ? "bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white"
-    : "bg-slate-950/70 border border-slate-800 text-slate-100 placeholder:text-slate-500 focus:border-slate-600";
-  const segmentTrack = isLight ? "bg-slate-100" : "bg-slate-950/70";
-  const segmentActive = isLight
-    ? "bg-white text-slate-900 shadow-sm"
-    : "bg-slate-800 text-slate-100";
+    ? "bg-black/[0.045] border border-transparent text-[#111113] placeholder:text-[#6e6e73] focus:border-black/[0.16] focus:bg-white"
+    : "bg-white/[0.07] border border-transparent text-[#f5f5f7] placeholder:text-[#8e8e93] focus:border-white/[0.24] focus:bg-white/[0.1]";
+  const segmentTrack = isLight ? "bg-black/[0.05]" : "bg-white/[0.06]";
+  const segmentActive = "liquid-active-item";
   const segmentIdle = isLight
-    ? "text-slate-600 hover:text-slate-900"
-    : "text-slate-400 hover:text-slate-100";
+    ? "text-[#3a3a3c] hover:text-[#111113] hover:bg-black/[0.04]"
+    : "text-[#d1d1d6] hover:text-white hover:bg-white/[0.06]";
   const neutralChip = isLight
-    ? "border-slate-200 bg-slate-50 text-slate-600"
-    : "border-slate-800 bg-slate-950/40 text-slate-300";
+    ? "border-transparent bg-black/[0.05] text-[#3a3a3c]"
+    : "border-transparent bg-white/[0.09] text-[#d1d1d6]";
   const rowActionNeutral = isLight
-    ? "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-    : "text-slate-400 hover:bg-slate-800 hover:text-slate-100";
+    ? "text-[#3a3a3c] hover:bg-black/[0.06] hover:text-[#111113]"
+    : "text-[#d1d1d6] hover:bg-white/[0.1] hover:text-white";
 
   // Custom emojis saved in Text & Emojis → Quick emoji also appear in the composer.
   useEffect(() => {
@@ -678,14 +674,10 @@ export function BroadcastNoticePanel({
         </div>
 
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+          className={`inline-flex items-center gap-1.5 text-xs font-medium ${
             isAdmin
-              ? isLight
-                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                : "border-emerald-500/30 bg-emerald-500/10 text-good"
-              : isLight
-              ? "border-slate-200 bg-slate-50 text-slate-500"
-              : "border-slate-800 bg-slate-900 text-slate-400"
+              ? "text-good"
+              : mutedText
           }`}
         >
           {isAdmin ? <CircleCheck className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
@@ -760,10 +752,10 @@ export function BroadcastNoticePanel({
                   className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${cardClass}`}
                 >
                   <span
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
                       isLight
-                        ? "border-slate-200 bg-slate-50"
-                        : "border-slate-800 bg-slate-950/50"
+                        ? "bg-black/[0.05]"
+                        : "bg-white/[0.09]"
                     } ${stat.accent}`}
                   >
                     <StatIcon className="h-4 w-4" />

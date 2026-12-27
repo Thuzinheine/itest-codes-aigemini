@@ -112,7 +112,7 @@ const EVENT_CONFIG: EventConfig[] = [
     descEn: "Sent automatically when a tracked match kicks off",
     icon: Flag,
     accent: "text-info",
-    chip: "border-info/30 bg-info/10 text-info",
+    chip: "bg-info/12 text-info",
     rail: "bg-info",
     titleKey: "kickoffTitle",
     bodyKey: "kickoffBody",
@@ -135,7 +135,7 @@ const EVENT_CONFIG: EventConfig[] = [
     descEn: "Sent automatically when the score changes",
     icon: Goal,
     accent: "text-good",
-    chip: "border-good/30 bg-good/10 text-good",
+    chip: "bg-good/12 text-good",
     rail: "bg-good",
     titleKey: "scoreTitle",
     bodyKey: "scoreBody",
@@ -160,7 +160,7 @@ const EVENT_CONFIG: EventConfig[] = [
     descEn: "Sent automatically at full-time",
     icon: CheckCheck,
     accent: "text-info",
-    chip: "border-info/30 bg-info/10 text-info",
+    chip: "bg-info/12 text-info",
     rail: "bg-info",
     titleKey: "finishedTitle",
     bodyKey: "finishedBody",
@@ -183,7 +183,7 @@ const EVENT_CONFIG: EventConfig[] = [
     descEn: "Shown when 555mix odds shift",
     icon: TrendingUp,
     accent: "text-warn",
-    chip: "border-warn/30 bg-warn/10 text-warn",
+    chip: "bg-warn/12 text-warn",
     rail: "bg-warn",
     titleKey: "oddsTitle",
     bodyKey: "oddsBody",
@@ -235,44 +235,40 @@ export function AlertTemplateEditor({
     setDraft(value);
   }, [value]);
 
-  const cardClass = isLight
-    ? "bg-white border border-slate-200/90"
-    : "bg-slate-900/75 border border-slate-800";
-  const dividerClass = isLight ? "border-slate-200/80" : "border-slate-800";
-  const titleText = isLight ? "text-slate-900" : "text-slate-100";
-  const bodyText = isLight ? "text-slate-600" : "text-slate-300";
-  const mutedText = isLight ? "text-slate-500" : "text-slate-400";
+  const cardClass = "liquid-glass-card border-0";
+  const dividerClass = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
+  const titleText = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
+  const bodyText = isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]";
+  const mutedText = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
   const inputClass = isLight
-    ? "bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white"
-    : "bg-slate-950/70 border border-slate-800 text-slate-100 placeholder:text-slate-500 focus:border-slate-600";
-  const segmentTrack = isLight ? "bg-slate-100" : "bg-slate-950/70";
-  const segmentActive = isLight
-    ? "bg-white text-slate-900 shadow-sm"
-    : "bg-slate-800 text-slate-100";
+    ? "bg-black/[0.045] border border-transparent text-[#111113] placeholder:text-[#6e6e73] focus:border-black/[0.16] focus:bg-white"
+    : "bg-white/[0.07] border border-transparent text-[#f5f5f7] placeholder:text-[#8e8e93] focus:border-white/[0.24] focus:bg-white/[0.1]";
+  const segmentTrack = isLight ? "bg-black/[0.05]" : "bg-white/[0.06]";
+  const segmentActive = "liquid-active-item";
   const segmentIdle = isLight
-    ? "text-slate-600 hover:text-slate-900"
-    : "text-slate-400 hover:text-slate-100";
+    ? "text-[#3a3a3c] hover:text-[#111113] hover:bg-black/[0.04]"
+    : "text-[#d1d1d6] hover:text-white hover:bg-white/[0.06]";
   const subtlePanel = isLight
-    ? "border-slate-200 bg-slate-50/70"
-    : "border-slate-800 bg-slate-950/40";
+    ? "border-transparent bg-black/[0.035]"
+    : "border-transparent bg-white/[0.045]";
   const neutralChip = isLight
-    ? "border-slate-200 bg-slate-50 text-slate-600"
-    : "border-slate-800 bg-slate-950/40 text-slate-300";
+    ? "border-transparent bg-black/[0.05] text-[#3a3a3c]"
+    : "border-transparent bg-white/[0.09] text-[#d1d1d6]";
   const tokenChip = isLight
-    ? "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900"
-    : "border-slate-700 bg-slate-800/80 text-slate-200 hover:border-slate-600 hover:bg-slate-700 hover:text-white";
+    ? "border-transparent bg-white/90 text-[#111113] hover:bg-white shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+    : "border-transparent bg-white/[0.09] text-[#f5f5f7] hover:bg-white/[0.16]";
   const ghostButton = isLight
-    ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-    : "border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white";
+    ? "border-transparent bg-black/[0.05] text-[#3a3a3c] hover:bg-black/[0.09] hover:text-[#111113]"
+    : "border-transparent bg-white/[0.09] text-[#d1d1d6] hover:bg-white/[0.14] hover:text-white";
   const chipWarn = isLight
-    ? "border-amber-200 bg-amber-50 text-amber-800"
-    : "border-amber-500/30 bg-amber-500/10 text-warn";
+    ? "border-transparent bg-[#fff8e6] text-[#b25000]"
+    : "border-transparent bg-[#ffd60a]/15 text-[#ffd60a]";
   const chipOk = isLight
-    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-    : "border-emerald-500/30 bg-emerald-500/10 text-good";
+    ? "border-transparent bg-[#e8f8ed] text-[#248a3d]"
+    : "border-transparent bg-[#30d158]/15 text-[#30d158]";
   const emojiTile = isLight
-    ? "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-100"
-    : "border-slate-700 bg-slate-800/70 hover:border-slate-600 hover:bg-slate-700";
+    ? "border-transparent bg-white/90 hover:bg-white shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+    : "border-transparent bg-white/[0.08] hover:bg-white/[0.14]";
 
   const hasChanges = JSON.stringify(draft) !== JSON.stringify(value);
 
@@ -673,18 +669,20 @@ export function AlertTemplateEditor({
                 setSelectedId(item.id);
                 setSavedMsg(null);
               }}
-              className={`flex items-center gap-2.5 rounded-2xl border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+              className={`flex items-center gap-2.5 rounded-2xl p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
                 selected
-                  ? "border-transparent bg-fill text-on-fill shadow-sm"
+                  ? "liquid-active-item"
                   : isLight
-                  ? "border-slate-200 bg-white hover:border-slate-300"
-                  : "border-slate-800 bg-slate-900/75 hover:border-slate-700"
+                  ? "liquid-glass-card hover:bg-white"
+                  : "liquid-glass-card hover:bg-white/[0.1]"
               }`}
             >
               <span
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
                   selected
-                    ? "border-transparent bg-on-fill/15 text-on-fill"
+                    ? isLight
+                      ? "bg-black/[0.06] text-[#111113]"
+                      : "bg-white/[0.14] text-white"
                     : item.chip
                 }`}
               >
@@ -693,7 +691,7 @@ export function AlertTemplateEditor({
               <span className="min-w-0 flex-1">
                 <span
                   className={`block truncate text-sm font-bold ${
-                    selected ? "text-on-fill" : titleText
+                    selected ? (isLight ? "text-[#111113]" : "text-white") : titleText
                   }`}
                 >
                   {mm ? item.shortMm : item.shortEn}

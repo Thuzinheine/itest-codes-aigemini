@@ -180,8 +180,8 @@ export function HomeSearchOverlay({
       role="dialog"
       aria-modal="true"
       aria-label={language === "mm" ? "ရှာရန်" : "Search"}
-      className={`fixed inset-0 z-[70] xl:hidden flex flex-col animate-fadeIn ${
-        isLight ? "bg-[#fbfbf9] text-slate-900" : "bg-[#0b1320] text-slate-100"
+      className={`liquid-canvas fixed inset-0 z-[70] xl:hidden flex flex-col animate-fadeIn ${
+        isLight ? "text-[#111113]" : "text-[#f5f5f7]"
       }`}
     >
       {/* Top row: elevated pill field + circular close button. */}
@@ -189,9 +189,7 @@ export function HomeSearchOverlay({
         <div className="search-bar-settle mx-auto flex w-full max-w-2xl items-center gap-2">
           <div className="search-orbit min-w-0 flex-1">
             <div
-              className={`search-ai-field relative rounded-full transition-shadow duration-150 ${
-                isLight ? "bg-white" : "bg-slate-900"
-              }`}
+              className="search-ai-field liquid-glass-card relative rounded-full transition-shadow duration-150"
             >
               <Search
                 aria-hidden="true"
@@ -253,10 +251,10 @@ export function HomeSearchOverlay({
             type="button"
             onClick={onClose}
             aria-label={language === "mm" ? "ပိတ်မည်" : "Close search"}
-            className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 ${focusRing} ${
+            className={`liquid-glass-card inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ${focusRing} ${
               isLight
-                ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
-                : "border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
+                ? "text-[#3a3a3c] hover:bg-white"
+                : "text-[#d1d1d6] hover:bg-white/[0.14]"
             }`}
           >
             <X className="h-5 w-5" strokeWidth={2.2} />
@@ -280,10 +278,10 @@ export function HomeSearchOverlay({
                       key={hit.id}
                       type="button"
                       onClick={() => choose(hit)}
-                      className={`flex min-h-[56px] items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition active:scale-[0.98] ${focusRing} ${
+                      className={`liquid-glass-card flex min-h-[56px] items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left transition active:scale-[0.98] ${focusRing} ${
                         isLight
-                          ? "border-slate-200 bg-white hover:bg-slate-100"
-                          : "border-slate-800 bg-slate-900/80 hover:bg-slate-800/80"
+                          ? "hover:bg-white"
+                          : "hover:bg-white/[0.12]"
                       }`}
                     >
                       <span
@@ -352,12 +350,10 @@ export function HomeSearchOverlay({
                       onClick={() => choose(hit)}
                       className={`flex min-h-[56px] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left transition-colors ${focusRing} ${
                         selected
-                          ? isLight
-                            ? "bg-white ring-1 ring-inset ring-slate-200 shadow-xs"
-                            : "bg-slate-800/80 ring-1 ring-inset ring-slate-700"
+                          ? "liquid-active-item"
                           : isLight
-                          ? "hover:bg-white/70"
-                          : "hover:bg-slate-900/70"
+                          ? "hover:bg-black/[0.04]"
+                          : "hover:bg-white/[0.07]"
                       }`}
                     >
                       <span

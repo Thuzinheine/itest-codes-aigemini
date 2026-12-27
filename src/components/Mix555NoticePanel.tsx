@@ -258,19 +258,19 @@ export function Mix555NoticePanel({
         aria-modal="true"
         aria-label={mm ? "အသိပေးချက်များ" : "Notifications"}
         onClick={(e) => e.stopPropagation()}
-        className={`mix555-sheet-panel flex w-full max-w-none md:max-w-lg lg:max-w-lg max-h-[85dvh] lg:max-h-[80dvh] flex-col overflow-hidden rounded-t-[28px] lg:rounded-2xl border-t md:border-x lg:border border-b-0 lg:border-b shadow-[0_-12px_40px_rgba(2,6,23,0.35)] lg:shadow-2xl ${
-          isLight ? "bg-slate-50 border-slate-200 text-slate-900" : "bg-slate-950 border-slate-800 text-slate-100"
+        className={`mix555-sheet-panel liquid-glass-sheet flex w-full max-w-none md:max-w-lg lg:max-w-lg max-h-[85dvh] lg:max-h-[80dvh] flex-col overflow-hidden rounded-t-[28px] lg:rounded-3xl ${
+          isLight ? "text-[#111113]" : "text-[#f5f5f7]"
         }`}
       >
         {/* Drag handle for mobile & tablet bottom sheet */}
-        <div className={`flex shrink-0 justify-center pt-2.5 pb-1 lg:hidden ${isLight ? "bg-white" : "bg-slate-900/95"}`}>
-          <span aria-hidden="true" className={`h-1 w-10 rounded-full ${isLight ? "bg-slate-300/90" : "bg-slate-700"}`} />
+        <div className="flex shrink-0 justify-center pt-2.5 pb-1 lg:hidden">
+          <span aria-hidden="true" className={`h-1 w-10 rounded-full ${isLight ? "bg-[#c4c7c5]" : "bg-[#444746]"}`} />
         </div>
 
         {/* Clean header — controls live in Settings -> Notifications */}
         <div
           className={`flex shrink-0 items-center justify-between gap-3 border-b px-4 pt-2 pb-3 sm:px-5 lg:py-3.5 ${
-            isLight ? "border-slate-200/80 bg-white" : "border-slate-800/80 bg-slate-900/95"
+            isLight ? "border-black/[0.06]" : "border-white/[0.07]"
           }`}
         >
           <div className="min-w-0">
@@ -341,7 +341,7 @@ export function Mix555NoticePanel({
           role="tablist"
           aria-label={mm ? "အသိပေးချက် စစ်ထုတ်ရန်" : "Filter notices"}
           className={`flex shrink-0 items-center gap-1 overflow-x-auto border-b px-3 py-2 sm:px-4 ${
-            isLight ? "border-slate-200/80 bg-white/80" : "border-slate-800/80 bg-slate-900/60"
+            isLight ? "border-black/[0.06]" : "border-white/[0.07]"
           }`}
         >
           {filterTabs.map((tab) => {
@@ -354,14 +354,12 @@ export function Mix555NoticePanel({
                 type="button"
                 aria-selected={selected}
                 onClick={() => setPanelFilter(tab.id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap transition ${
                   selected
-                    ? isLight
-                      ? "bg-slate-900 text-white"
-                      : "bg-slate-100 text-slate-950"
+                    ? "liquid-active-item"
                     : isLight
-                    ? "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                    : "text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                    ? "text-[#3a3a3c] hover:bg-black/[0.05] hover:text-[#111113]"
+                    : "text-[#d1d1d6] hover:bg-white/[0.08] hover:text-white"
                 }`}
               >
                 <span>{tab.label}</span>

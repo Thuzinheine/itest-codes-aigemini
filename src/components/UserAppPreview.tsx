@@ -385,17 +385,15 @@ export function UserAppPreview({
     return visibleItems[0] ?? null;
   }, [selectedKey, visibleItems, items]);
 
-  // Refined palette tokens (FotMob × Linear precision aesthetic)
-  const shellBg = isLight ? "bg-[#f6f7f9] text-slate-900" : "bg-[#080d18] text-slate-100";
+  // Apple Liquid Glass palette tokens
+  const shellBg = isLight ? "bg-[#f2f2f7] text-[#111113]" : "bg-[#09090b] text-[#f5f5f7]";
   const topBarBg = isLight
-    ? "bg-white/95 border-slate-200/90 backdrop-blur-md"
-    : "bg-[#0d1424]/95 border-white/[0.07] backdrop-blur-md";
-  const cardBg = isLight
-    ? "bg-white border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
-    : "bg-[#101828] border-white/[0.07]";
-  const subtleBorder = isLight ? "border-slate-200/80" : "border-white/[0.07]";
-  const mutedText = isLight ? "text-slate-500" : "text-slate-400";
-  const faintText = isLight ? "text-slate-400" : "text-slate-500";
+    ? "bg-white/65 border-black/[0.06] backdrop-blur-2xl"
+    : "bg-[#141417]/65 border-white/[0.08] backdrop-blur-2xl";
+  const cardBg = "liquid-glass-card border-transparent";
+  const subtleBorder = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
+  const mutedText = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
+  const faintText = isLight ? "text-[#8e8e93]" : "text-[#636366]";
 
   const navTabs: Array<{ id: PreviewTab; icon: typeof Home; label: string; badge?: number; live?: boolean }> = [
     { id: "home", icon: Home, label: mm ? "ပင်မ" : "Home" },
@@ -1148,7 +1146,7 @@ export function UserAppPreview({
 
       {/* Expandable Search Bar */}
       {searchOpen && (
-        <div className={`flex shrink-0 items-center gap-2.5 border-b px-4 py-2.5 ${subtleBorder} ${isLight ? "bg-white" : "bg-[#0d1424]"}`}>
+        <div className={`flex shrink-0 items-center gap-2.5 border-b px-4 py-2.5 ${subtleBorder} ${isLight ? "bg-white/80 backdrop-blur-xl" : "bg-[#1c1c1e]/85 backdrop-blur-xl"}`}>
           <Search className={`h-4 w-4 shrink-0 ${mutedText}`} />
           <input
             type="text"
@@ -1395,7 +1393,7 @@ export function UserAppPreview({
           </div>
 
           {/* RIGHT PANE: Sticky Match Inspector (Desktop / Tablet lg+) */}
-          <aside className={`hidden lg:flex min-h-0 flex-col ${isLight ? "bg-white" : "bg-[#0d1424]/80"}`}>
+          <aside className={`hidden lg:flex min-h-0 flex-col ${isLight ? "bg-white/75" : "bg-[#1c1c1e]/70"}`}>
             {renderInspector(activeItem)}
           </aside>
         </div>
@@ -1413,11 +1411,9 @@ export function UserAppPreview({
               key={nt.id}
               type="button"
               onClick={() => setTab(nt.id)}
-              className={`relative flex min-w-[56px] flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-[10px] font-semibold transition ${
+              className={`relative flex min-w-[56px] flex-col items-center gap-0.5 rounded-full px-2.5 py-1.5 text-[10px] font-semibold transition ${
                 active
-                  ? isLight
-                    ? "bg-slate-100 text-slate-900"
-                    : "bg-white/[0.08] text-emerald-400"
+                  ? "liquid-active-item"
                   : mutedText
               }`}
             >
@@ -1426,7 +1422,7 @@ export function UserAppPreview({
                 {typeof nt.badge === "number" && (
                   <span
                     className={`absolute -right-2.5 -top-1 rounded-full px-1 font-mono text-[9px] font-bold leading-tight ${
-                      nt.live ? "bg-emerald-500 text-slate-950" : "bg-amber-500 text-slate-950"
+                      nt.live ? "bg-[#30d158] text-[#05240e]" : "bg-[#ffd60a] text-[#261f00]"
                     }`}
                   >
                     {nt.badge > 99 ? "99" : nt.badge}
@@ -1440,11 +1436,9 @@ export function UserAppPreview({
         <button
           type="button"
           onClick={() => setTab("account")}
-          className={`flex min-w-[52px] flex-col items-center gap-0.5 rounded-xl px-1.5 py-1.5 text-[10px] font-semibold transition ${
+          className={`flex min-w-[52px] flex-col items-center gap-0.5 rounded-full px-2 py-1.5 text-[10px] font-semibold transition ${
             tab === "account"
-              ? isLight
-                ? "bg-slate-100 text-slate-900"
-                : "bg-white/[0.08] text-emerald-400"
+              ? "liquid-active-item"
               : mutedText
           }`}
         >
@@ -1464,8 +1458,8 @@ export function UserAppPreview({
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className={`mix555-sheet-panel flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[28px] border-t shadow-2xl ${
-              isLight ? "bg-white border-slate-200 text-slate-900" : "bg-[#0d1424] border-white/[0.1] text-slate-100"
+            className={`mix555-sheet-panel liquid-glass-sheet flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[28px] lg:hidden ${
+              isLight ? "text-[#111113]" : "text-[#f5f5f7]"
             }`}
           >
             <div className="flex shrink-0 justify-center pt-2.5 pb-1">

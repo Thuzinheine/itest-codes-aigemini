@@ -2580,7 +2580,7 @@ export default function App() {
     const resolved: "dark" | "light" =
       theme === "system" ? (systemPrefersLight ? "light" : "dark") : theme;
     const light = resolved === "light";
-    const shell = light ? "#fbfbf9" : "#0b1320";
+    const shell = light ? "#f2f2f7" : "#09090b";
     document.documentElement.style.setProperty("--app-bg", shell);
     document.documentElement.style.colorScheme = resolved;
     document.documentElement.dataset.theme = resolved;
@@ -4664,7 +4664,7 @@ export default function App() {
         nextTheme === "system" ? (systemPrefersLight ? "light" : "dark") : nextTheme;
       const syncRootTheme = () => {
         const light = nextResolved === "light";
-        const shell = light ? "#fbfbf9" : "#0b1320";
+        const shell = light ? "#f2f2f7" : "#09090b";
         document.documentElement.style.setProperty("--app-bg", shell);
         document.documentElement.style.colorScheme = nextResolved;
         document.documentElement.dataset.theme = nextResolved;
@@ -8657,18 +8657,12 @@ export default function App() {
     }
   };
 
-  const mix555MenuPanelClass = `mix555-menu-panel fixed z-40 overflow-y-auto rounded-xl border p-1.5 shadow-xl ${
-    isLight
-      ? "bg-white border-slate-200 text-slate-800 shadow-slate-900/10"
-      : "bg-slate-900 border-slate-700 text-slate-100 shadow-black/50"
+  const mix555MenuPanelClass = `mix555-menu-panel liquid-glass-menu fixed z-40 overflow-y-auto rounded-2xl p-1.5 ${
+    isLight ? "text-[#111113]" : "text-[#f5f5f7]"
   }`;
 
   const mix555PullBlock = (
-    <div
-      className={`rounded-xl border px-3 py-2 space-y-2 ${
-        isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-800"
-      }`}
-    >
+    <div className="liquid-glass-card rounded-2xl px-3.5 py-2.5 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <button
@@ -8881,7 +8875,7 @@ export default function App() {
    * before React mounts and any overscroll/rubber-band area.
    */
   useEffect(() => {
-    const shell = isLight ? "#fbfbf9" : "#0b1320";
+    const shell = isLight ? "#f2f2f7" : "#09090b";
     document.documentElement.style.setProperty("--app-bg", shell);
     document.documentElement.style.colorScheme = isLight ? "light" : "dark";
     // Drives the status-tone palette in index.css. Kept on <html> rather than
@@ -10545,10 +10539,10 @@ export default function App() {
       /* `100dvh` (not `h-screen`) so the iOS/Android browser toolbar collapsing
          neither clips the last row nor leaves a strip of dead space. Desktop
          keeps the plain viewport height, where no dynamic chrome exists. */
-      className={`h-[100dvh] md:h-screen overflow-hidden flex flex-col md:flex-row font-sans text-base transition-colors duration-200 pt-[env(safe-area-inset-top)] md:pt-0 ${
+      className={`liquid-canvas h-[100dvh] md:h-screen overflow-hidden flex flex-col md:flex-row font-sans text-base transition-colors duration-200 pt-[env(safe-area-inset-top)] md:pt-0 ${
         isLight
-          ? "bg-slate-50/90 text-slate-900"
-          : "bg-[#0b1320] text-slate-100 selection:bg-fill selection:text-slate-950"
+          ? "text-[#111113]"
+          : "text-[#f5f5f7] selection:bg-white/25 selection:text-white"
       }`}
     >
       {/* LEFT SIDEBAR MENU — pinned: it never scrolls with the page. */}
@@ -16410,14 +16404,14 @@ export default function App() {
                 aria-current={active ? "page" : undefined}
                 className={`relative z-10 flex h-[52px] flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition-[color,transform] duration-200 active:scale-95 ${
                   active
-                    ? isLight ? "text-slate-900" : "text-white"
+                    ? isLight ? "text-[#111113]" : "text-white"
                     : isLight
-                    ? "text-slate-600/90 hover:text-slate-800"
-                    : "text-slate-300/70 hover:text-slate-100"
+                    ? "text-[#6e6e73] hover:text-[#111113]"
+                    : "text-[#a1a1a6] hover:text-white"
                 }`}
               >
                 <span className="relative flex items-center justify-center">
-                  <Icon className="h-[20px] w-[20px]" strokeWidth={active ? 2.35 : 1.85} />
+                  <Icon className="h-[20px] w-[20px]" strokeWidth={active ? 2.3 : 1.85} />
                   {item.badge > 0 && (
                     <span
                       className={`absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-mono font-bold leading-4 text-center tabular-nums shadow-[0_1px_3px_rgba(0,0,0,0.4)] ${item.badgeTone}`}
@@ -16446,10 +16440,10 @@ export default function App() {
                 aria-label={language === "mm" ? "ဘေးဘက်ဘား ဖွင့်ရန်" : "Open menu"}
                 className={`relative z-10 flex h-[52px] flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition-[color,transform] duration-200 active:scale-95 ${
                   menuActive
-                    ? isLight ? "text-slate-900" : "text-white"
+                    ? isLight ? "text-[#111113]" : "text-white"
                     : isLight
-                    ? "text-slate-600/90 hover:text-slate-800"
-                    : "text-slate-300/70 hover:text-slate-100"
+                    ? "text-[#6e6e73] hover:text-[#111113]"
+                    : "text-[#a1a1a6] hover:text-white"
                 }`}
               >
                 <Menu className="h-[20px] w-[20px]" strokeWidth={menuActive ? 2.35 : 1.85} />

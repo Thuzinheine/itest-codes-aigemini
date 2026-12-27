@@ -108,15 +108,15 @@ export function ConfirmDialog({
   const isDanger = tone === "danger";
   const iconTone = isDanger
     ? isLight
-      ? "border-red-200 bg-red-50 text-bad ring-red-500/10"
-      : "border-red-500/30 bg-red-500/10 text-bad ring-red-500/10"
+      ? "bg-[#ffecea] text-[#d70015]"
+      : "bg-[#ff453a]/18 text-[#ff6961]"
     : isLight
-    ? "border-slate-200 bg-slate-100 text-slate-800 ring-slate-500/10"
-    : "border-slate-700 bg-slate-800 text-slate-100 ring-white/5";
+    ? "bg-black/[0.06] text-[#111113]"
+    : "bg-white/[0.12] text-white";
 
   return (
     <div
-      className="confirm-dialog-backdrop fixed inset-0 z-[60] flex items-end justify-center bg-slate-950/60 p-4 backdrop-blur-[3px] sm:items-center sm:p-6"
+      className="confirm-dialog-backdrop fixed inset-0 z-[60] flex items-end justify-center bg-black/45 p-4 backdrop-blur-[8px] sm:items-center sm:p-6"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onCancel();
@@ -128,21 +128,17 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
-        className={`confirm-dialog-panel max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] w-full max-w-sm overflow-y-auto overscroll-contain rounded-2xl border shadow-xl ${
-          isLight
-            ? "border-slate-200 bg-white shadow-slate-900/20"
-            : "border-slate-700/80 bg-slate-900 shadow-black/60"
-        }`}
+        className="confirm-dialog-panel liquid-glass-sheet max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] w-full max-w-sm overflow-y-auto overscroll-contain rounded-3xl"
       >
-        <div className="px-5 pb-5 pt-6 sm:px-6 sm:pb-6 sm:pt-7">
+        <div className="px-6 pb-6 pt-7">
           <div className="flex flex-col items-center text-center">
-            <div className={`mb-4 flex h-14 w-14 items-center justify-center rounded-full border ring-8 ${iconTone}`}>
-              {icon ?? <AlertTriangle className="h-6 w-6" />}
+            <div className={`mb-4 flex h-12 w-12 items-center justify-center rounded-full ${iconTone}`}>
+              {icon ?? <AlertTriangle className="h-5 w-5" />}
             </div>
             <h2
               id={titleId}
-              className={`text-lg font-bold leading-snug tracking-tight ${
-                isLight ? "text-slate-900" : "text-white"
+              className={`text-lg font-semibold leading-snug tracking-tight ${
+                isLight ? "text-[#1f1f1f]" : "text-[#e3e3e3]"
               }`}
             >
               {title}
@@ -150,22 +146,22 @@ export function ConfirmDialog({
             <p
               id={descriptionId}
               className={`mt-2 max-w-xs text-sm leading-relaxed ${
-                isLight ? "text-slate-600" : "text-slate-300"
+                isLight ? "text-[#444746]" : "text-[#c4c7c5]"
               }`}
             >
               {description}
             </p>
           </div>
 
-          <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row">
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button
               ref={cancelRef}
               type="button"
               onClick={onCancel}
-              className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-btn border px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 ${
+              className={`inline-flex min-h-10 flex-1 items-center justify-center rounded-full px-5 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
                 isLight
-                  ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 focus-visible:ring-offset-white"
-                  : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 focus-visible:ring-offset-slate-900"
+                  ? "bg-[#e9eef6] text-[#1f1f1f] hover:bg-[#dde3ea]"
+                  : "bg-white/[0.08] text-[#e3e3e3] hover:bg-white/[0.12]"
               }`}
             >
               {cancelLabel}
@@ -173,13 +169,13 @@ export function ConfirmDialog({
             <button
               type="button"
               onClick={onConfirm}
-              className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-btn px-4 py-2.5 text-sm font-bold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
+              className={`inline-flex min-h-10 flex-1 items-center justify-center rounded-full px-5 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:scale-[0.98] ${
                 isDanger
-                  ? `bg-red-600 text-white hover:bg-red-500 active:bg-red-700 focus-visible:ring-red-400 ${
-                      isLight ? "focus-visible:ring-offset-white" : "focus-visible:ring-offset-slate-900"
+                  ? `bg-[#d70015] text-white hover:bg-[#b80012] focus-visible:ring-[#ff6961] ${
+                      isLight ? "focus-visible:ring-offset-white" : "focus-visible:ring-offset-[#1c1c1e]"
                     }`
                   : `bg-fill text-on-fill hover:opacity-90 focus-visible:ring-focus ${
-                      isLight ? "focus-visible:ring-offset-white" : "focus-visible:ring-offset-slate-900"
+                      isLight ? "focus-visible:ring-offset-white" : "focus-visible:ring-offset-[#1c1c1e]"
                     }`
               }`}
             >

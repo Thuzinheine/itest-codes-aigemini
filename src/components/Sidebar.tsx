@@ -91,22 +91,22 @@ export interface SidebarProps {
   maskedKey: string;
 }
 
-/** Active item uses a lighter tinted surface + left accent bar for a cleaner modern look. */
-function activeItem(isLight: boolean): string {
-  return isLight
-    ? "bg-fill/6 text-slate-900 font-bold ring-1 ring-inset ring-fill/15"
-    : "bg-white/8 text-white font-bold ring-1 ring-inset ring-white/15";
+/** Apple Liquid Glass active lens — pure translucent glass, zero blue slab. */
+function activeItem(_isLight: boolean): string {
+  return "liquid-active-item font-semibold";
 }
 
 /** Item background + label colour when the item is not the current page. */
 function idleItem(isLight: boolean): string {
-  return isLight ? "hover:bg-slate-100 text-slate-700" : "hover:bg-slate-800/70 text-slate-200";
+  return isLight
+    ? "text-[#3a3a3c] hover:bg-black/[0.045] hover:text-[#111113]"
+    : "text-[#d1d1d6]/90 hover:bg-white/[0.07] hover:text-white";
 }
 
 const BADGE_TONE: Record<BadgeTone, { light: string; dark: string }> = {
-  emerald: { light: "bg-slate-200 text-slate-700", dark: "bg-slate-700/80 text-slate-200" },
-  amber: { light: "bg-amber-100 text-warn", dark: "bg-amber-500/15 text-warn" },
-  neutral: { light: "bg-slate-200 text-slate-700", dark: "bg-slate-700/80 text-slate-300" },
+  emerald: { light: "text-[#6e6e73]", dark: "text-[#8e8e93]" },
+  amber: { light: "text-[#b25000] font-semibold", dark: "text-[#ffd60a] font-semibold" },
+  neutral: { light: "text-[#6e6e73]", dark: "text-[#8e8e93]" },
 };
 
 export function Sidebar({
@@ -175,60 +175,49 @@ export function Sidebar({
 
   const labelOf = (item: NavItem) => item.labelText ?? t(item.labelKey || "");
 
-  /** Fixed 44px height with unified padding; left 44x44 icon slot stays stationary during rail collapse. */
+  /** Fixed 44px height with rounded-full AI Studio pill geometry; stationary left icon slot during rail collapse. */
   const itemBase =
-    "group relative w-full h-12 md:h-11 flex items-center rounded-xl font-bold text-sm transition-colors duration-150";
+    "group relative w-full h-11 flex items-center rounded-full font-medium text-sm transition-[background-color,color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.28,1.12,0.42,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50";
 
   const openLabel = language === "mm" ? "ဘေးဘက်ဘားကို ဖွင့်" : "Open sidebar";
   const closeLabel = language === "mm" ? "ဘေးဘက်ဘားကို ပိတ်" : "Close sidebar";
 
-  /** Display is set per button: a base `inline-flex` here would beat `hidden`
-   *  and leak the desktop toggle onto mobile. */
-  const toggleButton = `group relative h-11 w-11 items-center justify-center rounded-xl shrink-0 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+  const toggleButton = `group relative h-10 w-10 items-center justify-center rounded-full shrink-0 transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.2,0,0,1)] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
     isLight
-      ? "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-      : "text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+      ? "text-[#3a3a3c] hover:bg-black/[0.06] hover:text-[#111113]"
+      : "text-[#d1d1d6] hover:bg-white/[0.1] hover:text-white"
   }`;
 
-  /** Below the button while the drawer is wide; beside the rail when collapsed,
-   *  so the pill never covers the labels it is describing. */
   const tooltipPosition = collapsed
     ? "top-full right-0 mt-2 md:left-full md:right-auto md:top-1/2 md:mt-0 md:ml-3 md:-translate-y-1/2"
     : "top-full right-0 mt-2";
 
-  const tooltipLook = `pointer-events-none absolute z-50 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold opacity-0 shadow-lg transition-opacity duration-150 group-hover:delay-100 group-hover:opacity-100 group-focus-visible:opacity-100 ${
-    isLight ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-900"
+  const tooltipLook = `pointer-events-none absolute z-50 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium opacity-0 liquid-glass-menu transition-opacity duration-150 group-hover:delay-100 group-hover:opacity-100 group-focus-visible:opacity-100 ${
+    isLight ? "text-[#111113]" : "text-white"
   }`;
 
-  const easeRail = "ease-[cubic-bezier(0.22,1,0.36,1)]";
+  const easeRail = "ease-[cubic-bezier(0.28,1.08,0.42,1)]";
 
   return (
     <>
-      {/* Phone: the drawer slides over the page (Facebook-style) instead of
-          stacking a second bar above the header. Tapping the dimmed page or
-          pressing Escape closes it. */}
+      {/* Phone & Tablet: soft dimmed scrim behind the floating Liquid Glass drawer. */}
       {mobileMenuOpen && (
         <div
           aria-hidden="true"
           onClick={onToggleMobile}
-          className="fixed inset-0 z-30 bg-slate-950/60 backdrop-blur-[2px] md:hidden animate-fadeIn"
+          className="fixed inset-0 z-30 bg-black/40 backdrop-blur-[6px] md:hidden animate-fadeIn"
         />
       )}
 
       <aside
         id="app-drawer"
-        className={`fixed inset-y-0 left-0 z-40 w-[min(18rem,86vw)] pl-[env(safe-area-inset-left)] border-r flex flex-col will-change-[width,transform] transition-[transform,width,background-color,border-color] duration-[220ms] ${easeRail} md:static md:inset-auto md:z-30 md:shrink-0 md:h-screen md:translate-x-0 md:pl-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-[min(18rem,84vw)] pl-[env(safe-area-inset-left)] flex flex-col liquid-glass-drawer will-change-[width,transform] transition-[transform,width] duration-[280ms] ${easeRail} md:static md:inset-auto md:z-30 md:shrink-0 md:h-screen md:translate-x-0 md:pl-0 ${
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
-        } ${collapsed ? "md:w-sidebar-collapsed" : "md:w-sidebar"} ${
-          isLight ? "bg-white border-slate-200 shadow-sm" : "bg-slate-900 border-slate-800"
-        }`}
+        } ${collapsed ? "md:w-sidebar-collapsed" : "md:w-sidebar"}`}
       >
-        {/* Brand block shares the same 14px (px-3.5) horizontal inset as nav/footer
-            so collapsing gently glides the toggle into the exact 44px center axis. */}
+        {/* Brand block */}
         <div
-          className={`h-[calc(4rem+env(safe-area-inset-top))] px-3.5 border-b flex items-center shrink-0 pt-[env(safe-area-inset-top)] md:h-header md:pt-0 ${
-            isLight ? "border-slate-200" : "border-slate-800/60"
-          }`}
+          className="h-[calc(4rem+env(safe-area-inset-top))] px-3.5 flex items-center shrink-0 pt-[env(safe-area-inset-top)] md:h-header md:pt-0"
         >
           <div className="min-w-0 flex-1 overflow-hidden">
             <div
@@ -236,18 +225,18 @@ export function Sidebar({
                 collapsed ? "md:opacity-0 md:-translate-x-2 md:pointer-events-none" : "opacity-100 translate-x-0"
               }`}
             >
-              <BrandLogo size={36} className="shrink-0 drop-shadow-sm" />
+              <BrandLogo size={34} className="shrink-0" />
               <div className="min-w-0">
                 <h1
-                  className={`font-bold text-[13px] leading-tight truncate ${
-                    isLight ? "text-slate-900" : "text-white"
+                  className={`font-semibold text-[13.5px] leading-tight truncate ${
+                    isLight ? "text-[#111113]" : "text-[#f5f5f7]"
                   }`}
                 >
                   {t("appName")}
                 </h1>
                 <span
-                  className={`block text-[11px] font-medium leading-tight truncate ${
-                    isLight ? "text-slate-500" : "text-slate-400"
+                  className={`block text-[11px] font-normal leading-tight truncate ${
+                    isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
                   }`}
                 >
                   {t("appSub")}
@@ -301,7 +290,7 @@ export function Sidebar({
 
       <nav
         aria-label="Main"
-        className={`px-3.5 py-3 flex flex-col gap-nav-gap flex-1 min-h-0 ${
+        className={`px-3.5 py-2 flex flex-col gap-1 flex-1 min-h-0 ${
           collapsed ? "overflow-y-auto md:overflow-visible" : "overflow-y-auto"
         }`}
       >
@@ -317,36 +306,31 @@ export function Sidebar({
               aria-label={collapsed ? labelOf(item) : undefined}
               className={`${itemBase} ${active ? activeItem(isLight) : idleItem(isLight)}`}
             >
-              {active && (
-                <span
-                  aria-hidden="true"
-                  className={`absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full ${
-                    isLight ? "bg-slate-900" : "bg-white"
-                  }`}
-                />
-              )}
               {/* Fixed 44x44 icon anchor: never shifts a pixel during collapse/expand */}
-              <span className="flex h-12 md:h-11 w-11 shrink-0 items-center justify-center">
-                <Icon className="w-5 h-5" strokeWidth={active ? 2.4 : 2.1} />
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center">
+                <Icon className="w-[19px] h-[19px]" strokeWidth={active ? 2.25 : 1.9} />
               </span>
 
               <span className="min-w-0 flex-1 overflow-hidden">
                 <span
-                  className={`flex w-full md:w-[216px] items-center justify-between gap-2 pr-3 whitespace-nowrap transition-[opacity,transform] duration-200 ${easeRail} ${
+                  className={`flex w-full md:w-[216px] items-center justify-between gap-2 pr-3.5 whitespace-nowrap transition-[opacity,transform] duration-200 ${easeRail} ${
                     collapsed ? "md:opacity-0 md:-translate-x-1.5 md:pointer-events-none" : "opacity-100 translate-x-0"
                   }`}
                 >
                   <span className="truncate">{labelOf(item)}</span>
                   <span className="flex items-center justify-end shrink-0">
                     {item.chevron ? (
-                      <ChevronRight className="w-4 h-4 opacity-60" strokeWidth={2.4} />
+                      <ChevronRight
+                        className={`w-3.5 h-3.5 transition-opacity ${active ? "opacity-70" : "opacity-30 group-hover:opacity-60"}`}
+                        strokeWidth={2.2}
+                      />
                     ) : (
                       <span
-                        className={`px-2 py-0.5 rounded-full text-xs font-mono tabular-nums ${
+                        className={`text-xs font-mono tabular-nums ${
                           active
                             ? isLight
-                              ? "bg-fill/10 text-slate-900"
-                              : "bg-white/15 text-white"
+                              ? "text-[#111113]/75 font-semibold"
+                              : "text-white/85 font-semibold"
                             : isLight
                             ? tone.light
                             : tone.dark
@@ -362,7 +346,7 @@ export function Sidebar({
               {collapsed && (
                 <span role="tooltip" className={`hidden md:block ${tooltipPosition} ${tooltipLook}`}>
                   {labelOf(item)}
-                  {!item.chevron && typeof item.count === "number" && item.count > 0 ? ` (${item.count})` : ""}
+                  {!item.chevron && typeof item.count === "number" && item.count > 0 ? ` · ${item.count}` : ""}
                 </span>
               )}
             </button>
@@ -370,13 +354,8 @@ export function Sidebar({
         })}
       </nav>
 
-      {/* Foot: read-only provider status. The key itself is managed in
-          Settings (already in the list above), so this row does not navigate. */}
-      <div
-        className={`px-3.5 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] border-t shrink-0 md:pb-2.5 ${
-          isLight ? "border-slate-200" : "border-slate-800/60"
-        }`}
-      >
+      {/* Foot: read-only provider status chip — clean borderless tonal surface. */}
+      <div className="px-3.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shrink-0 md:pb-3">
         <button
           type="button"
           disabled
@@ -389,33 +368,29 @@ export function Sidebar({
               ? "API Key မရှိသေးပါ"
               : "No API key set"
           }
-          className={`group relative w-full h-12 md:h-11 flex items-center rounded-xl text-left cursor-not-allowed ${
-            isLight ? "text-slate-500" : "text-slate-400"
+          className={`group relative w-full h-11 flex items-center rounded-full text-left cursor-not-allowed liquid-glass-card transition-colors ${
+            isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"
           }`}
         >
-          <span className="flex h-12 md:h-11 w-11 shrink-0 items-center justify-center">
-            <span
-              className={`relative flex items-center justify-center w-8 h-8 rounded-lg ${
-                isLight ? "bg-slate-100" : "bg-slate-800"
-              }`}
-            >
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center">
+            <span className="relative flex items-center justify-center w-7 h-7 rounded-full">
               <Key
                 className={`w-4 h-4 ${
-                  keyActive ? "text-good" : isLight ? "text-slate-400" : "text-slate-500"
+                  keyActive ? "text-good" : isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
                 }`}
-                strokeWidth={2.6}
+                strokeWidth={2.2}
               />
               <span
-                className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 ${
-                  isLight ? "border-white" : "border-slate-900"
+                className={`absolute bottom-0 right-0 w-2 h-2 rounded-full ring-2 ${
+                  isLight ? "ring-white" : "ring-[#1c1c1e]"
                 } ${
                   keyActive
                     ? isLight
-                      ? "bg-green-600"
-                      : "bg-green-500"
+                      ? "bg-[#248a3d]"
+                      : "bg-[#30d158]"
                     : isLight
-                    ? "bg-slate-300"
-                    : "bg-slate-600"
+                    ? "bg-[#c7c7cc]"
+                    : "bg-[#48484a]"
                 }`}
               />
             </span>
@@ -423,24 +398,24 @@ export function Sidebar({
 
           <span className="min-w-0 flex-1 overflow-hidden">
             <span
-              className={`flex w-full md:w-[216px] items-center justify-between gap-2 pr-2 whitespace-nowrap transition-[opacity,transform] duration-200 ${easeRail} ${
+              className={`flex w-full md:w-[216px] items-center justify-between gap-2 pr-3 whitespace-nowrap transition-[opacity,transform] duration-200 ${easeRail} ${
                 collapsed ? "md:opacity-0 md:-translate-x-1.5 md:pointer-events-none" : "opacity-100 translate-x-0"
               }`}
             >
               <span className="min-w-0 flex-1">
                 <span
-                  className={`block text-xs font-bold leading-tight truncate ${
-                    isLight ? "text-slate-800" : "text-slate-100"
+                  className={`block text-xs font-semibold leading-tight truncate ${
+                    isLight ? "text-[#111113]" : "text-[#f5f5f7]"
                   }`}
                 >
                   {apiProvider === "openrouter" ? "OpenRouter" : "Google Gemini"}
                 </span>
                 <span
-                  className={`mt-0.5 block text-[11px] font-medium leading-tight truncate ${
+                  className={`mt-0.5 block text-[11px] font-normal leading-tight truncate ${
                     keyActive
                       ? isLight
-                        ? "text-slate-500 font-mono"
-                        : "text-slate-400 font-mono"
+                        ? "text-[#6e6e73] font-mono"
+                        : "text-[#8e8e93] font-mono"
                       : "text-warn"
                   }`}
                 >
@@ -457,7 +432,6 @@ export function Sidebar({
             </span>
           )}
         </button>
-
       </div>
     </aside>
     </>

@@ -87,8 +87,8 @@ function edgeFade(isLight: boolean, side: "left" | "right"): string {
   // The fade has to match whatever sits behind the strip — the page shell, not
   // the white card — or it shows as a pale block where it should be invisible.
   return side === "left"
-    ? `bg-gradient-to-r ${isLight ? "from-[#fbfbf9] via-[#fbfbf9]/85" : "from-[#0b1320] via-[#0b1320]/85"} to-transparent`
-    : `bg-gradient-to-l ${isLight ? "from-[#fbfbf9] via-[#fbfbf9]/85" : "from-[#0b1320] via-[#0b1320]/85"} to-transparent`;
+    ? `bg-gradient-to-r ${isLight ? "from-[#f2f2f7] via-[#f2f2f7]/85" : "from-[#09090b] via-[#09090b]/85"} to-transparent`
+    : `bg-gradient-to-l ${isLight ? "from-[#f2f2f7] via-[#f2f2f7]/85" : "from-[#09090b] via-[#09090b]/85"} to-transparent`;
 }
 
 /** "today" / "yesterday" / a weekday, in the user's language. */function describeDate(isoDate: string, language: "mm" | "en"): string {
@@ -565,32 +565,17 @@ export const LiveScores = memo(function LiveScores({
     strip.scrollBy({ left: direction * Math.max(200, strip.clientWidth * 0.7), behavior: "smooth" });
   };
 
-  const card = isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-800";
-  const muted = isLight ? "text-slate-500" : "text-slate-400";
-  const strong = isLight ? "text-slate-900" : "text-white";
-  /**
-   * Green on white is 2.3:1 at emerald-500 — legible on the dark shell, washed
-   * out on paper. Light mode steps down to 600/700 so live scores and the
-   * "N live" pill keep contrast without changing hue. Same reason the live dot
-   * stays 500: it is a shape, not text, and needs to look identical in both
-   * themes.
-   */
+  const card = "liquid-glass-card border-transparent";
+  const muted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
+  const strong = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
   const liveText = "text-bad";
   const liveScore = strong;
   const liveDot = "bg-bad";
   const chipIdle = isLight
-    ? "bg-slate-100 text-slate-600 hover:bg-slate-200"
-    : "bg-slate-800/70 text-slate-300 hover:bg-slate-700";
-  const chipActive = "bg-fill text-on-fill shadow-sm hover:opacity-90";
-  /**
-   * Row separators. This used to be `divide-slate-200 dark:divide-slate-800`,
-   * and the dark: variant follows the OS colour scheme, not the app theme —
-   * so a reader on a dark-mode phone who picked the light theme got the
-   * dark-mode black rules across a white card. That is the "thick black"
-   * divider. It is now chosen from isLight only, and softened to /50 because
-   * a rule between two hashes of text does not need to be visible.
-   */
-  const rowDivider = isLight ? "divide-slate-200/60" : "divide-slate-800/60";
+    ? "bg-black/[0.05] text-[#3a3a3c] hover:bg-black/[0.09] hover:text-[#111113]"
+    : "bg-white/[0.08] text-[#d1d1d6] hover:bg-white/[0.13] hover:text-white";
+  const chipActive = "liquid-active-item";
+  const rowDivider = isLight ? "divide-black/[0.06]" : "divide-white/[0.07]";
 
   /**
    * The tag that replaces the clock for a match that is not simply scheduled.
@@ -819,10 +804,10 @@ export const LiveScores = memo(function LiveScores({
           onClick={() => void load(date)}
           disabled={loading}
           aria-label={copy.refresh}
-          className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-btn border px-3 sm:px-btn-x text-sm font-semibold transition-colors duration-150 disabled:opacity-60 ${
+          className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors duration-150 disabled:opacity-60 ${
             isLight
-              ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
-              : "border-slate-800 bg-slate-900 text-slate-200 hover:bg-slate-800"
+              ? "bg-black/[0.055] text-[#111113] hover:bg-black/[0.095]"
+              : "bg-white/[0.1] text-[#f5f5f7] hover:bg-white/[0.15]"
           }`}
         >
           {loading ? (
@@ -942,11 +927,7 @@ export const LiveScores = memo(function LiveScores({
               <div
                 role="dialog"
                 aria-label={copy.filterTitle}
-                className={`absolute right-0 top-[calc(100%+0.5rem)] z-50 max-h-[calc(100dvh-8rem-env(safe-area-inset-top))] w-[min(20rem,calc(100vw-2rem))] origin-top-right animate-fadeIn overflow-y-auto overscroll-contain rounded-2xl border p-3 shadow-xl ${
-                  isLight
-                    ? "border-slate-200 bg-white shadow-slate-900/10"
-                    : "border-slate-800 bg-slate-900 shadow-black/40"
-                }`}
+                className="liquid-glass-menu absolute right-0 top-[calc(100%+0.5rem)] z-50 max-h-[calc(100dvh-8rem-env(safe-area-inset-top))] w-[min(20rem,calc(100vw-2rem))] origin-top-right animate-fadeIn overflow-y-auto overscroll-contain rounded-2xl p-3.5"
               >
                 <div className="mb-2.5 flex items-center justify-between gap-2">
                   <span className={`text-sm font-bold ${strong}`}>{copy.filterTitle}</span>
@@ -1001,8 +982,8 @@ export const LiveScores = memo(function LiveScores({
       {/* Search + live-only toggle side-by-side on both mobile and desktop */}
       <div className="flex items-center gap-2">
         <label
-          className={`flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border px-3 transition-colors duration-150 focus-within:border-focus focus-within:ring-2 focus-within:ring-focus/20 ${
-            isLight ? "border-slate-200 bg-white" : "border-slate-800 bg-slate-900"
+          className={`liquid-glass-card flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-transparent px-4 transition-colors duration-150 focus-within:ring-2 ${
+            isLight ? "focus-within:ring-black/[0.1]" : "focus-within:ring-white/[0.18]"
           }`}
         >
           <Search className={`h-4 w-4 shrink-0 ${muted}`} strokeWidth={2.2} />

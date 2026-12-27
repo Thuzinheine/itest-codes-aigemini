@@ -162,18 +162,18 @@ function IosSwitch({
       aria-label={ariaLabel}
       disabled={disabled}
       onClick={onChange}
-      className={`relative inline-flex h-[30px] w-[50px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500/60 disabled:opacity-60 disabled:cursor-wait ${
+      className={`relative inline-flex h-[30px] w-[50px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:opacity-60 disabled:cursor-wait ${
         checked
           ? isLight
-            ? "bg-green-600"
-            : "bg-green-500"
+            ? "bg-[#34c759]"
+            : "bg-[#30d158]"
           : isLight
-          ? "bg-slate-200"
-          : "bg-slate-700"
+          ? "bg-black/[0.14]"
+          : "bg-white/[0.18]"
       }`}
     >
       <span
-        className={`inline-block h-[26px] w-[26px] rounded-full bg-white shadow-sm transition-transform duration-200 ${
+        className={`inline-block h-[26px] w-[26px] rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.22)] transition-transform duration-200 ease-[cubic-bezier(0.28,1.18,0.42,1)] ${
           checked ? "translate-x-[20px]" : "translate-x-0"
         }`}
       />
@@ -283,15 +283,13 @@ export function SettingsView({
   const hasUnsavedChanges = dirtySectionsCount > 0;
   const unsavedLabel = mm ? "မသိမ်းရသေး" : "Unsaved";
 
-  const surfaceCard = isLight
-    ? "bg-white border-slate-200/90"
-    : "bg-slate-900/75 border-slate-800";
-  const dividerClass = isLight ? "divide-slate-100" : "divide-slate-800/80";
-  const borderSubtle = isLight ? "border-slate-100" : "border-slate-800/80";
-  const titleText = isLight ? "text-slate-900" : "text-slate-100";
-  const mutedText = isLight ? "text-slate-500" : "text-slate-400";
-  const sectionLabelClass = `px-1.5 text-[11px] font-semibold uppercase tracking-wider ${
-    isLight ? "text-slate-500" : "text-slate-400"
+  const surfaceCard = "liquid-glass-card border-transparent";
+  const dividerClass = isLight ? "divide-black/[0.06]" : "divide-white/[0.07]";
+  const borderSubtle = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
+  const titleText = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
+  const mutedText = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
+  const sectionLabelClass = `px-2 text-[11px] font-medium tracking-wide ${
+    isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
   }`;
 
   // Desktop always displays a section on the right pane.
@@ -1732,10 +1730,10 @@ export function SettingsView({
             <button
               type="button"
               onClick={onDiscardAll}
-              className={`h-10 px-4 rounded-xl text-xs sm:text-sm font-semibold border transition ${
+              className={`h-10 px-5 rounded-full text-xs sm:text-sm font-medium transition ${
                 isLight
-                  ? "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
-                  : "bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700"
+                  ? "bg-[#e9eef6] text-[#1f1f1f] hover:bg-[#dde3ea]"
+                  : "bg-white/[0.08] text-[#e3e3e3] hover:bg-white/[0.12]"
               }`}
             >
               {mm ? "ပယ်ဖျက်" : "Cancel"}
@@ -1743,7 +1741,7 @@ export function SettingsView({
             <button
               type="button"
               onClick={onSaveAll}
-              className="inline-flex h-10 items-center justify-center gap-1.5 px-5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 text-white hover:bg-emerald-500 shadow-sm transition active:scale-[0.98]"
+              className="inline-flex h-10 items-center justify-center gap-1.5 px-5 rounded-full text-xs sm:text-sm font-semibold bg-fill text-on-fill hover:opacity-90 transition active:scale-[0.98]"
             >
               <Save className="w-4 h-4 shrink-0" />
               <span>{mm ? "သိမ်းဆည်းမည်" : "Save"}</span>
@@ -1846,12 +1844,10 @@ export function SettingsView({
           <button
             type="button"
             onClick={() => onSelectSection("account")}
-            className={`flex w-full items-center gap-3 rounded-2xl border p-3.5 text-left transition ${
+            className={`flex w-full items-center gap-3 rounded-2xl p-3.5 text-left transition ${
               desktopSection === "account"
-                ? isLight
-                  ? "bg-emerald-50/70 border-emerald-300"
-                  : "bg-emerald-500/10 border-emerald-500/40"
-                : `${surfaceCard} ${isLight ? "hover:bg-slate-50" : "hover:bg-slate-800/40"}`
+                ? "liquid-active-item"
+                : `${surfaceCard} ${isLight ? "hover:bg-black/[0.03]" : "hover:bg-white/[0.06]"}`
             }`}
           >
             <span className="relative h-10 w-10 shrink-0">
@@ -1922,29 +1918,27 @@ export function SettingsView({
                       key={id}
                       type="button"
                       onClick={() => onSelectSection(id)}
-                      className={`flex w-full items-center justify-between gap-2.5 px-3 py-2.5 text-left transition ${
+                      className={`flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-left transition ${
                         selected
-                          ? isLight
-                            ? "bg-emerald-50/80 text-emerald-900"
-                            : "bg-emerald-500/12 text-white"
+                          ? "liquid-active-item"
                           : isLight
-                          ? "hover:bg-slate-50"
-                          : "hover:bg-slate-800/40"
+                          ? "hover:bg-black/[0.035]"
+                          : "hover:bg-white/[0.05]"
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
                         <IconBadge isLight={isLight}>{meta.icon}</IconBadge>
                         <div className="min-w-0 flex-1">
-                          <p className={`text-[13px] font-semibold truncate ${titleText}`}>
+                          <p className={`text-[13px] font-semibold truncate ${selected ? (isLight ? "text-[#111113]" : "text-white") : titleText}`}>
                             {meta.title}
                           </p>
-                          <p className={`text-[11px] truncate ${mutedText}`}>{meta.subtitle}</p>
+                          <p className={`text-[11px] truncate ${selected ? (isLight ? "text-[#3a3a3c]" : "text-white/75") : mutedText}`}>{meta.subtitle}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         {meta.dirty && <DirtyDot title={unsavedLabel} />}
                         {selected && (
-                          <ChevronRight className="w-4 h-4 text-emerald-500" />
+                          <ChevronRight className={`w-4 h-4 ${isLight ? "text-[#111113]/70" : "text-white/80"}`} />
                         )}
                       </div>
                     </button>

@@ -147,19 +147,17 @@ export function GlobalSearch({
   };
 
   const fieldLook = isLight
-    ? "bg-white border-slate-200 text-slate-900 placeholder:text-slate-400 focus:border-focus focus:ring-2 focus:ring-focus/20"
-    : "bg-slate-900 border-slate-800 text-slate-100 placeholder:text-slate-500 focus:border-focus focus:ring-2 focus:ring-focus/20";
+    ? "bg-black/[0.05] border-transparent text-[#111113] placeholder:text-[#6e6e73] focus:bg-white/90 focus:border-black/[0.12] focus:ring-2 focus:ring-black/[0.06]"
+    : "bg-white/[0.08] border-transparent text-[#f5f5f7] placeholder:text-[#8e8e93] focus:bg-white/[0.12] focus:border-white/[0.2] focus:ring-2 focus:ring-white/[0.08]";
 
-  const menuLook = isLight
-    ? "bg-white border-slate-200 shadow-xl shadow-slate-900/10"
-    : "bg-slate-900 border-slate-800 shadow-xl shadow-black/40";
+  const menuLook = "liquid-glass-menu border-transparent";
 
   return (
     <div ref={boxRef} className={`relative ${className}`}>
       <Search
         aria-hidden="true"
-        className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${
-          isLight ? "text-slate-400" : "text-slate-500"
+        className={`pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 ${
+          isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
         }`}
       />
       <input
@@ -178,17 +176,17 @@ export function GlobalSearch({
         onFocus={() => setOpen(true)}
         onKeyDown={handleKeyDown}
         placeholder={language === "mm" ? "တစ်ခုခု ရှာရန်…" : "Search…"}
-        className={`h-11 md:h-btn w-full rounded-btn border pl-9 ${
+        className={`h-11 md:h-9 w-full rounded-full border pl-10 ${
           showShortcutHint && !query ? "pr-16" : "pr-11 md:pr-9"
         } text-sm outline-none transition ${fieldLook}`}
       />
       {showShortcutHint && !query && (
         <kbd
           aria-hidden="true"
-          className={`pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold md:inline-flex ${
+          className={`pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded-full px-2 py-0.5 font-mono text-[10px] font-medium md:inline-flex ${
             isLight
-              ? "border-slate-200 bg-slate-50 text-slate-500"
-              : "border-slate-700/80 bg-slate-800/80 text-slate-400"
+              ? "bg-white/70 text-[#5f6368]"
+              : "bg-white/[0.06] text-[#8e918f]"
           }`}
         >
           {isMac ? "⌘K" : "Ctrl K"}
@@ -260,8 +258,8 @@ export function GlobalSearch({
                     )}
                   </span>
                   <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                      isLight ? "bg-slate-100 text-slate-600" : "bg-slate-800 text-slate-300"
+                    className={`shrink-0 text-[11px] font-medium ${
+                      isLight ? "text-[#5f6368]" : "text-[#8e918f]"
                     }`}
                   >
                     {KIND_LABEL[hit.kind][language]}

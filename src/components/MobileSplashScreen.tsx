@@ -35,8 +35,8 @@ export function MobileSplashScreen({
         exiting ? "opacity-0 scale-[1.03] pointer-events-none" : "opacity-100 scale-100"
       } ${
         isLight
-          ? "bg-[#fbfbf9] text-slate-900"
-          : "bg-[#0b1320] text-slate-100"
+          ? "bg-[#f2f2f7] text-[#111113]"
+          : "bg-[#09090b] text-[#f5f5f7]"
       }`}
     >
       {/* Subtle ambient glow behind the centered logo */}
