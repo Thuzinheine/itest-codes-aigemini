@@ -8736,67 +8736,63 @@ export default function App() {
     isLight ? "text-[#111113]" : "text-[#f5f5f7]"
   }`;
 
-  const mix555PullBlock = (
-    <div className="liquid-glass-card rounded-2xl px-3.5 py-2.5 space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+  const renderMix555PullBlock = (liveCount: number) => (
+    <div className="liquid-glass-card rounded-2xl px-3.5 py-2 space-y-2">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
-            onClick={() =>
-              mix555IsArchive
-                ? void selectMix555Slate(mix555SelectedSlateId)
-                : void pullMix555()
-            }
-            disabled={mix555IsArchive ? mix555ArchiveLoading : mix555Loading}
-            className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed ${
-              isLight
-                ? "bg-black/[0.06] text-[#111113] hover:bg-black/[0.1]"
-                : "bg-white/[0.1] text-[#f5f5f7] hover:bg-white/[0.16]"
+            onClick={() => setScanLiveOnly((on) => !on)}
+            aria-pressed={scanLiveOnly}
+            className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-3 text-xs font-medium transition active:scale-[0.98] ${
+              scanLiveOnly
+                ? isLight
+                  ? "bg-[#111113] text-white shadow-sm"
+                  : "bg-white/[0.18] text-white ring-1 ring-white/[0.22]"
+                : isLight
+                ? "bg-black/[0.05] text-[#1c1c1e] hover:bg-black/[0.09]"
+                : "bg-white/[0.08] text-[#e5e5ea] hover:bg-white/[0.13]"
             }`}
           >
-            <RefreshCw
-              className={`w-3.5 h-3.5 shrink-0 ${
-                (mix555IsArchive ? mix555ArchiveLoading : mix555Loading) ? "animate-spin" : ""
-              }`}
+            <span
+              className={
+                liveCount > 0
+                  ? `live-blink-dot ${scanLiveOnly || !isLight ? "live-blink-dot-dark" : ""}`
+                  : `h-1.5 w-1.5 rounded-full shrink-0 ${
+                      scanLiveOnly ? "bg-white/60" : isLight ? "bg-black/25" : "bg-white/25"
+                    }`
+              }
+              aria-hidden="true"
             />
-            <span className="whitespace-nowrap">
-              {mix555IsArchive
-                ? mix555ArchiveLoading
-                  ? language === "mm"
-                    ? "ဖွင့်နေသည်…"
-                    : "Loading…"
-                  : language === "mm"
-                  ? "ပြန်ဆွဲ"
-                  : "Reload"
-                : mix555Loading
-                ? language === "mm"
-                  ? "ဆွဲယူနေသည်…"
-                  : "Fetching…"
-                : language === "mm"
-                ? "555mix ဆွဲယူ"
-                : "Pull 555mix"}
+            <span className="whitespace-nowrap">{language === "mm" ? "Live သာ" : "Live Only"}</span>
+            <span className="font-mono text-[11px] tabular-nums opacity-75">
+              ({liveCount})
             </span>
           </button>
+
           <span
-            className={`min-w-0 truncate text-[11px] tabular-nums ${
-              isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
+            className={`hidden sm:inline-flex items-center gap-1.5 min-w-0 truncate text-[11px] tabular-nums ${
+              isLight ? "text-[#57575c]" : "text-[#a1a1aa]"
             }`}
           >
+            {(mix555IsArchive ? mix555ArchiveLoading : mix555Loading) && (
+              <RefreshCw className="h-3 w-3 shrink-0 animate-spin opacity-70" />
+            )}
             {mix555IsArchive ? (
-              <span className={`font-medium ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+              <span className={`font-medium truncate ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
                 {mix555ArchiveDate || `#${mix555SelectedSlateId}`}
               </span>
             ) : mix555UpdatedAt ? (
-              <>
+              <span className="truncate">
                 {language === "mm" ? "ရယူချိန်" : "Updated"} {formatMix555ClockFromMs(mix555UpdatedAt)}
-                {mix555SyncSource === "cloud" ? (
-                  <span className="ml-1.5 opacity-80">· Cloud</span>
-                ) : mix555SyncSource === "direct" ? (
-                  <span className="ml-1.5 opacity-70">· Direct</span>
-                ) : null}
-              </>
+                {mix555SyncSource === "cloud"
+                  ? " · Cloud"
+                  : mix555SyncSource === "direct"
+                  ? " · Direct"
+                  : ""}
+              </span>
             ) : (
-              "60s auto"
+              <span>60s auto</span>
             )}
           </span>
         </div>
@@ -8831,7 +8827,7 @@ export default function App() {
                   : "bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.11]"
               }`}
             >
-              <Calendar className="h-3.5 w-3.5 shrink-0 opacity-80" />
+              <Calendar className="h-3.5 w-3.5 shrink-0 opacity-85" />
               <span className="hidden sm:inline whitespace-nowrap">
                 {mix555IsArchive
                   ? language === "mm"
@@ -8848,26 +8844,6 @@ export default function App() {
               />
             </button>
           </div>
-
-          {/* Odds-change Notice Bell */}
-          <button
-            type="button"
-            onClick={() => setMix555NoticeOpen(true)}
-            aria-label={language === "mm" ? "ကြေးပြောင်း အသိပေးချက်များ" : "Odds change notices"}
-            title={language === "mm" ? "ကြေးပြောင်း အသိပေးချက်များ" : "Odds change notices"}
-            className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
-              isLight
-                ? "bg-black/[0.04] text-[#3a3a3c] hover:bg-black/[0.08]"
-                : "bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.11]"
-            }`}
-          >
-            <Bell className="h-4 w-4 shrink-0 opacity-85" />
-            {mix555UnreadCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-[16px] h-[16px] items-center justify-center rounded-full bg-[#ff453a] px-1 font-mono text-[10px] font-bold leading-none text-white">
-                {mix555UnreadCount > 99 ? "99+" : mix555UnreadCount}
-              </span>
-            )}
-          </button>
 
           {/* Compact sort/filter dropdown */}
           <div className="relative shrink-0">
@@ -8890,7 +8866,7 @@ export default function App() {
                   : "bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.11]"
               }`}
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 opacity-80" />
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 opacity-85" />
               <span className="hidden sm:inline whitespace-nowrap">{activeMix555Order.short}</span>
               <ChevronDown
                 className={`h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-150 ${
@@ -8899,6 +8875,26 @@ export default function App() {
               />
             </button>
           </div>
+
+          {/* Odds-change Notice Bell anchored at far right */}
+          <button
+            type="button"
+            onClick={() => setMix555NoticeOpen(true)}
+            aria-label={language === "mm" ? "ကြေးပြောင်း အသိပေးချက်များ" : "Odds change notices"}
+            title={language === "mm" ? "ကြေးပြောင်း အသိပေးချက်များ" : "Odds change notices"}
+            className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
+              isLight
+                ? "bg-black/[0.04] text-[#3a3a3c] hover:bg-black/[0.08]"
+                : "bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.11]"
+            }`}
+          >
+            <Bell className="h-4 w-4 shrink-0 opacity-85" />
+            {mix555UnreadCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-[16px] h-[16px] items-center justify-center rounded-full bg-[#ff453a] px-1 font-mono text-[10px] font-bold leading-none text-white">
+                {mix555UnreadCount > 99 ? "99+" : mix555UnreadCount}
+              </span>
+            )}
+          </button>
         </div>
       </div>
 
@@ -9478,25 +9474,38 @@ export default function App() {
       };
     });
 
-    // Strict selection: when live matches exist show live matches only (big clubs first);
-    // otherwise show strictly Big-5 giant club matches — never pad with smaller leagues.
-    const filtered =
-      liveCount > 0
-        ? ranked.filter((item) => item.isLive)
-        : ranked.filter((item) => item.bigScore > 0 && item.leagueRank < 100);
+    // Exact 4-tier priority:
+    // - When live matches exist: live big-league/big-club matches first; if none, live matches in 555mix API order.
+    // - When no live matches exist: big-league/big-club matches first; if none, 555mix API order.
+    const liveItems = ranked.filter((item) => item.isLive);
+    let selected: typeof ranked;
+    if (liveItems.length > 0) {
+      const liveBig = liveItems.filter((item) => item.bigScore > 0 || item.leagueRank < 100);
+      if (liveBig.length > 0) {
+        selected = [...liveBig].sort((a, b) => {
+          if (a.bigScore !== b.bigScore) return b.bigScore - a.bigScore;
+          if (a.leagueRank !== b.leagueRank) return a.leagueRank - b.leagueRank;
+          return a.index - b.index;
+        });
+      } else {
+        selected = liveItems;
+      }
+    } else {
+      const bigItems = ranked.filter((item) => item.bigScore > 0 || item.leagueRank < 100);
+      if (bigItems.length > 0) {
+        selected = [...bigItems].sort((a, b) => {
+          if (a.bigScore !== b.bigScore) return b.bigScore - a.bigScore;
+          if (a.leagueRank !== b.leagueRank) return a.leagueRank - b.leagueRank;
+          return a.index - b.index;
+        });
+      } else {
+        selected = ranked;
+      }
+    }
 
-    filtered.sort((a, b) => {
-      if (a.isLive !== b.isLive) return a.isLive ? -1 : 1;
-      if (a.bigScore !== b.bigScore) return b.bigScore - a.bigScore;
-      if (a.leagueRank !== b.leagueRank) return a.leagueRank - b.leagueRank;
-      if (a.highTax !== b.highTax) return b.highTax - a.highTax;
-      if (a.kickoff !== b.kickoff) return a.kickoff - b.kickoff;
-      return a.index - b.index;
-    });
-
-    const limit = liveCount > 0 ? 4 : 3;
+    const limit = liveItems.length > 0 ? 4 : 3;
     return {
-      items: filtered.slice(0, limit),
+      items: selected.slice(0, limit),
       liveCount,
     };
   }, [activeTab, mix555Scanned, liveDay, homeLiveNowCount, activeLiveRegistry, language]);
@@ -11105,6 +11114,68 @@ export default function App() {
                 />
               </div>
 
+              {/* Broadcast / Alert banner — above the 4 status tiles, no tone label, refined Liquid Glass */}
+              {dashboardBroadcast && (
+                <div
+                  role="region"
+                  aria-label={dashboardBroadcast.title || (language === "mm" ? "အသိပေးချက်" : "Announcement")}
+                  className={`liquid-glass-card rounded-[20px] px-3.5 py-3 sm:px-4 sm:py-3.5 transition-all duration-150 ${
+                    isLight ? "text-[#111113]" : "text-[#f5f5f7]"
+                  }`}
+                >
+                  <div className={`flex gap-3 ${dashboardBroadcast.body?.trim() ? "items-start" : "items-center"}`}>
+                    <span
+                      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                        dashboardBroadcast.body?.trim() ? "mt-0.5" : ""
+                      } ${
+                        isLight
+                          ? "bg-black/[0.055] text-[#1c1c1e]"
+                          : "bg-white/[0.1] text-[#f5f5f7]"
+                      }`}
+                    >
+                      <Megaphone className="h-[17px] w-[17px]" strokeWidth={2} />
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      {dashboardBroadcast.title && (
+                        <p className={`text-[13.5px] sm:text-[14px] font-semibold leading-snug tracking-[-0.01em] break-words ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                          {dashboardBroadcast.title}
+                        </p>
+                      )}
+                      {dashboardBroadcast.body?.trim() && (
+                        <p className={`${dashboardBroadcast.title ? "mt-0.5" : ""} text-[12.5px] sm:text-[13px] leading-relaxed whitespace-pre-line break-words ${isLight ? "text-[#48484a]" : "text-[#c7c7cc]"}`}>
+                          {dashboardBroadcast.body}
+                        </p>
+                      )}
+                      {dashboardBroadcast.linkUrl && (
+                        <a
+                          href={dashboardBroadcast.linkUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition active:scale-[0.98] ${tonalPillBtn}`}
+                        >
+                          <span>{language === "mm" ? "ဆက်ကြည့်ရန်" : "Open link"}</span>
+                          <ExternalLink className="h-3.5 w-3.5 opacity-75" />
+                        </a>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDismissBroadcast(dashboardBroadcast.id)}
+                      aria-label={language === "mm" ? "ပိတ်ရန်" : "Dismiss"}
+                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+                        isLight
+                          ? "bg-black/[0.04] text-[#57575c] hover:bg-black/[0.09] hover:text-[#111113]"
+                          : "bg-white/[0.06] text-[#a1a1aa] hover:bg-white/[0.12] hover:text-white"
+                      }`}
+                    >
+                      <X className="h-4 w-4" strokeWidth={2} />
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* 4 separate Liquid Glass status tiles (Local · 555mix · Live · Diff) */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
                 <button
@@ -11258,78 +11329,12 @@ export default function App() {
                 </button>
               </div>
 
-              {/* Clean frosted broadcast notice — zero loud box borders */}
-              {dashboardBroadcast && (() => {
-                const tone = dashboardBroadcast.tone;
-                const toneLabel =
-                  tone === "alert"
-                    ? language === "mm" ? "သတိပေး" : "Alert"
-                    : tone === "important"
-                    ? language === "mm" ? "အရေးကြီး" : "Important"
-                    : tone === "promo"
-                    ? language === "mm" ? "ပရိုမိုးရှင်း" : "Promo"
-                    : language === "mm" ? "အသိပေးချက်" : "Announcement";
-                return (
-                  <div
-                    role="region"
-                    aria-label={language === "mm" ? "Admin အသိပေးချက်" : "Announcement"}
-                    className="liquid-glass-card rounded-2xl px-4 py-3.5"
-                  >
-                    <div className="flex items-start gap-3">
-                      <Megaphone
-                        className={`mt-0.5 h-4 w-4 shrink-0 ${
-                          isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
-                        }`}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <span
-                          className={`inline-block text-[10px] font-semibold uppercase tracking-wider ${
-                            isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
-                          }`}
-                        >
-                          {toneLabel}
-                        </span>
-                        <p className={`mt-0.5 text-sm font-semibold leading-snug break-words ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
-                          {dashboardBroadcast.title}
-                        </p>
-                        <p className={`mt-0.5 text-xs sm:text-[13px] leading-relaxed whitespace-pre-line break-words ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
-                          {dashboardBroadcast.body}
-                        </p>
-                        {dashboardBroadcast.linkUrl && (
-                          <a
-                            href={dashboardBroadcast.linkUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium transition ${tonalPillBtn}`}
-                          >
-                            {language === "mm" ? "ဆက်ကြည့်ရန်" : "Open link"}
-                            <ExternalLink className="h-3 w-3 opacity-75" />
-                          </a>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDismissBroadcast(dashboardBroadcast.id)}
-                        aria-label={language === "mm" ? "ပိတ်ရန်" : "Dismiss"}
-                        className={`shrink-0 rounded-full p-1.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
-                          isLight
-                            ? "text-[#8e8e93] hover:bg-black/[0.06] hover:text-[#111113]"
-                            : "text-[#8e8e93] hover:bg-white/[0.08] hover:text-white"
-                        }`}
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })()}
-
               {/* Main 2-column daily workflow grid */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-                {/* Local Upload (always visible, calm neutral Liquid Glass) */}
+                {/* Local Upload (order-2 so 555mix sits first on phone & left on desktop) */}
                 <div
                   onPaste={(e) => handleImagePaste(e, "local")}
-                  className={`liquid-glass-card rounded-2xl p-4 sm:p-5 relative overflow-hidden transition-all duration-200 flex flex-col ${
+                  className={`order-2 liquid-glass-card rounded-2xl p-4 sm:p-5 relative overflow-hidden transition-all duration-200 flex flex-col ${
                     dragTarget === "local"
                       ? isLight
                         ? "ring-2 ring-black/20"
@@ -11588,17 +11593,18 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Right column: 555mix quick pull card (default daily workflow) OR expanded Online upload */}
+                {/* Primary column (order-1): 555mix auto-sync card OR expanded Online upload */}
                 {!showFullOnlineCard ? (
-                  <div className="liquid-glass-card rounded-2xl p-4 sm:p-5 flex flex-col">
+                  <div className="order-1 liquid-glass-card rounded-2xl p-4 sm:p-5 flex flex-col">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <h3 className={`font-bold text-[15px] leading-snug ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
                             555mix
                           </h3>
-                          <span className={`text-[10.5px] font-medium uppercase tracking-wider whitespace-nowrap ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
-                            {language === "mm" ? "Auto-sync · 60s" : "Auto-sync · 60s"}
+                          <span className={`inline-flex items-center gap-1 text-[10.5px] font-medium uppercase tracking-wider whitespace-nowrap ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                            {mix555Loading && <RefreshCw className="h-3 w-3 animate-spin opacity-80" />}
+                            <span>{language === "mm" ? "Auto-sync · 60s" : "Auto-sync · 60s"}</span>
                           </span>
                         </div>
                         <p className={`text-xs mt-0.5 tabular-nums ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
@@ -11696,27 +11702,13 @@ export default function App() {
                       </div>
                     )}
 
-                    <div className="mt-3.5 flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void pullMix555()}
-                        disabled={mix555Loading}
-                        className={`inline-flex h-10 flex-1 min-w-[8rem] items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50 ${tonalPillBtn}`}
-                      >
-                        <RefreshCw className={`w-4 h-4 shrink-0 ${mix555Loading ? "animate-spin" : ""}`} />
-                        <span>
-                          {mix555Loading
-                            ? language === "mm" ? "ဆွဲယူနေသည်…" : "Fetching…"
-                            : language === "mm" ? "555mix ဆွဲယူ" : "Pull 555mix"}
-                        </span>
-                      </button>
-
-                      {localScanned.length > 0 && mix555Scanned.length > 0 && (
+                    {localScanned.length > 0 && mix555Scanned.length > 0 && (
+                      <div className="mt-3.5">
                         <button
                           type="button"
                           onClick={() => void handleCompareScanned("mix555")}
                           disabled={compareLoading}
-                          className={`inline-flex h-10 flex-1 min-w-[9rem] items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50 ${primaryPillBtn}`}
+                          className={`w-full inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50 ${primaryPillBtn}`}
                         >
                           <CheckCheck className={`w-4 h-4 shrink-0 ${compareLoading ? "animate-pulse" : ""}`} />
                           <span>
@@ -11725,8 +11717,8 @@ export default function App() {
                               : language === "mm" ? "တိုက်စစ်မည်" : "Compare"}
                           </span>
                         </button>
-                      )}
-                    </div>
+                      </div>
+                    )}
 
                     {mix555Error && (
                       <p className="mt-2.5 text-[11px] text-bad">{mix555Error}</p>
@@ -11763,7 +11755,7 @@ export default function App() {
                 ) : (
                   <div
                     onPaste={(e) => handleImagePaste(e, "online")}
-                    className={`liquid-glass-card rounded-2xl p-4 sm:p-5 relative overflow-hidden transition-all duration-200 flex flex-col ${
+                    className={`order-1 liquid-glass-card rounded-2xl p-4 sm:p-5 relative overflow-hidden transition-all duration-200 flex flex-col ${
                       dragTarget === "online"
                         ? isLight
                           ? "ring-2 ring-black/20"
@@ -12154,28 +12146,28 @@ export default function App() {
                     )}
                   </div>
 
-                  {/* Live Only filter pill for Local & 555mix */}
-                  {(scanSubTab === "local" || scanSubTab === "mix555") && currentScannedList.length > 0 && (
+                  {/* Live Only filter bar for Local (555mix places Live Only inside its toolbar row) */}
+                  {scanSubTab === "local" && currentScannedList.length > 0 && (
                     <div className="flex items-center justify-between gap-2 px-0.5">
                       <button
                         type="button"
                         onClick={() => setScanLiveOnly((on) => !on)}
                         aria-pressed={scanLiveOnly}
-                        className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition active:scale-[0.98] ${
+                        className={`inline-flex h-8 items-center gap-2 rounded-full px-3 text-xs font-medium transition active:scale-[0.98] ${
                           scanLiveOnly
                             ? isLight
                               ? "bg-[#111113] text-white shadow-sm"
                               : "bg-white/[0.18] text-white ring-1 ring-white/[0.22]"
                             : isLight
-                            ? "bg-black/[0.05] text-[#3a3a3c] hover:bg-black/[0.09]"
-                            : "bg-white/[0.07] text-[#d1d1d6] hover:bg-white/[0.12]"
+                            ? "bg-black/[0.05] text-[#1c1c1e] hover:bg-black/[0.09]"
+                            : "bg-white/[0.07] text-[#e5e5ea] hover:bg-white/[0.12]"
                         }`}
                       >
                         <span
                           className={
                             currentLiveIndexes.size > 0
                               ? `live-blink-dot ${scanLiveOnly || !isLight ? "live-blink-dot-dark" : ""}`
-                              : `h-1.5 w-1.5 rounded-full ${
+                              : `h-1.5 w-1.5 rounded-full shrink-0 ${
                                   scanLiveOnly ? "bg-white/60" : isLight ? "bg-black/25" : "bg-white/25"
                                 }`
                           }
@@ -12187,7 +12179,7 @@ export default function App() {
                         </span>
                       </button>
 
-                      <span className={`text-[11px] font-mono tabular-nums ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                      <span className={`text-[11px] font-mono tabular-nums ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
                         {liveOnlyActive
                           ? `${currentLiveIndexes.size} / ${currentScannedList.length}`
                           : `${currentScannedList.length} ${language === "mm" ? "ပွဲ" : "matches"}`}
@@ -12195,9 +12187,8 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* 555mix has no screenshot to scan, so its own pull control
-                      sits under the tab switch and appears on that tab only. */}
-                  {scanSubTab === "mix555" && mix555PullBlock}
+                  {/* 555mix toolbar: Live Only + updated time on the left; History, Sort & Notice Bell on the right */}
+                  {scanSubTab === "mix555" && renderMix555PullBlock(currentLiveIndexes.size)}
 
                   {/* Collapsible secondary toolbar — calm neutral Liquid Glass */}
                   {scanToolsOpen && (

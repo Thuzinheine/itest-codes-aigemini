@@ -177,7 +177,7 @@ export function Sidebar({
 
   /** Fixed 44px height with rounded-full AI Studio pill geometry; stationary left icon slot during rail collapse. */
   const itemBase =
-    "group relative w-full h-11 flex items-center rounded-full font-medium text-sm transition-[background-color,color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.28,1.12,0.42,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50";
+    "group relative w-full h-11 flex items-center rounded-full font-medium text-sm transition-[background-color,color,transform,box-shadow] duration-150 ease-[cubic-bezier(0.28,1.12,0.42,1)] hover:scale-[1.01] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50";
 
   const openLabel = language === "mm" ? "ဘေးဘက်ဘားကို ဖွင့်" : "Open sidebar";
   const closeLabel = language === "mm" ? "ဘေးဘက်ဘားကို ပိတ်" : "Close sidebar";
