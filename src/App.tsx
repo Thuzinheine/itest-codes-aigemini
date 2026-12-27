@@ -11504,8 +11504,8 @@ export default function App() {
                           ? "scan-btn-orbit scan-btn-orbit-online text-info cursor-wait"
                           : onlineImages.length > 0
                           ? isLight
-                            ? "px-4 border border-blue-600/35 bg-blue-50 text-info-ink hover:bg-blue-100"
-                            : "px-4 border border-sky-500/40 bg-sky-500/10 text-info hover:bg-sky-500/20"
+                            ? "px-4 border border-slate-300 bg-slate-100 text-slate-900 hover:bg-slate-200/80"
+                            : "px-4 border border-white/15 bg-white/[0.08] text-white hover:bg-white/[0.14]"
                           : isLight
                           ? "px-4 border border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
                           : "px-4 border border-slate-700/80 bg-slate-900/60 text-slate-400 hover:bg-slate-800/80 hover:text-slate-200"
@@ -14473,7 +14473,7 @@ export default function App() {
                         type="button"
                         onClick={() => { setTeamSaveError(null); setTeamSaveDialogOpen(true); }}
                         disabled={!teamSuggestionsLeague.trim() || !teamSuggestions.length || teamSaveLoading || teamSaveFocused}
-                        className="flex min-h-11 md:min-h-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold bg-blue-600 hover:bg-blue-500 text-white transition disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="flex min-h-11 md:min-h-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold bg-fill text-on-fill hover:opacity-90 transition disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <CheckCheck className="w-4 h-4" />
                         {language === "mm" ? "စစ်ဆေးပြီး Sheet သိမ်းရန်" : "Review & save to Sheet"}
@@ -14508,7 +14508,7 @@ export default function App() {
                         onClick={() => { setTeamSheetSaveChannel("google"); setTeamSaveError(null); }}
                         className={`rounded-lg px-3 py-2 text-xs font-bold transition ${
                           teamSheetSaveChannel === "google"
-                            ? "bg-blue-600 text-white shadow-sm"
+                            ? "bg-fill text-on-fill shadow-sm"
                             : isLight ? "text-slate-600 hover:bg-slate-100" : "text-slate-300 hover:bg-slate-800"
                         }`}
                       >
@@ -14519,7 +14519,7 @@ export default function App() {
                         onClick={() => { setTeamSheetSaveChannel("apps_script"); setTeamSaveError(null); }}
                         className={`rounded-lg px-3 py-2 text-xs font-bold transition ${
                           teamSheetSaveChannel === "apps_script"
-                            ? "bg-blue-600 text-white shadow-sm"
+                            ? "bg-fill text-on-fill shadow-sm"
                             : isLight ? "text-slate-600 hover:bg-slate-100" : "text-slate-300 hover:bg-slate-800"
                         }`}
                       >
@@ -14595,7 +14595,7 @@ export default function App() {
                                   onClick={() => void handleCreateGoogleSheet()}
                                   disabled={creatingGoogleSheet || teamSaveLoading}
                                   className={`inline-flex items-center gap-1 text-[11px] font-bold underline underline-offset-2 disabled:opacity-50 ${
-                                    isLight ? "text-blue-600 hover:text-blue-700" : "text-blue-400 hover:text-blue-300"
+                                    isLight ? "text-slate-900 hover:text-slate-700" : "text-white hover:text-slate-200"
                                   }`}
                                 >
                                   <FileSpreadsheet className="w-3.5 h-3.5" />
@@ -14698,8 +14698,8 @@ export default function App() {
                                   className={`inline-flex min-h-11 md:min-h-0 items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
                                     effectiveTeamSaveMode === mode
                                       ? isLight
-                                        ? "border-blue-500 bg-blue-50 text-blue-700"
-                                        : "border-blue-400/60 bg-blue-500/15 text-blue-300"
+                                        ? "border-slate-900/20 bg-slate-900/[0.07] text-slate-900"
+                                        : "border-white/25 bg-white/[0.12] text-white"
                                       : isLight
                                       ? "border-slate-300 text-slate-600 hover:bg-slate-100"
                                       : "border-slate-700 text-slate-300 hover:bg-slate-800"
@@ -14762,7 +14762,7 @@ export default function App() {
                           type="button"
                           onClick={() => void saveApprovedTeamSuggestions()}
                           disabled={teamSaveLoading || teamSaveFocused || (teamSheetSaveChannel === "google" && !googleAccessToken)}
-                          className="inline-flex min-h-11 md:min-h-0 items-center justify-center rounded-xl px-3.5 py-2 text-sm font-bold bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50"
+                          className="inline-flex min-h-11 md:min-h-0 items-center justify-center rounded-xl px-3.5 py-2 text-sm font-bold bg-fill text-on-fill hover:opacity-90 disabled:opacity-50"
                         >
                           {teamSaveLoading
                             ? language === "mm" ? "သိမ်းနေသည်…" : "Saving…"
@@ -16712,7 +16712,7 @@ export default function App() {
             ? mix555MoveDirection(latestItem.from, latestItem.to)
             : null;
           const latestColor = latestDir ? mix555MoveColorClass(latestDir) : "";
-          const marketDotCls = market === "body" ? "bg-sky-500" : "bg-violet-500";
+          const marketDotCls = market === "body" ? (isLight ? "bg-slate-700" : "bg-slate-200") : "bg-slate-400";
           const lineCls = isLight ? "bg-slate-200/90" : "bg-slate-800";
 
           return (

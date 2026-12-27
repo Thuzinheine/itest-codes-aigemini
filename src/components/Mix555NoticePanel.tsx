@@ -156,10 +156,10 @@ export function Mix555NoticePanel({
 
   const marketTagClass = (kind: Mix555NoticeItem["kind"]) => {
     if (kind === "body") {
-      return isLight ? "bg-sky-50 text-sky-700" : "bg-sky-500/15 text-sky-300";
+      return isLight ? "bg-black/[0.05] text-[#111113]" : "bg-white/[0.08] text-[#f5f5f7]";
     }
     if (kind === "goal") {
-      return isLight ? "bg-violet-50 text-violet-700" : "bg-violet-500/15 text-violet-300";
+      return isLight ? "bg-black/[0.05] text-[#3a3a3c]" : "bg-white/[0.08] text-[#d1d1d6]";
     }
     return isLight ? "bg-amber-50 text-amber-700" : "bg-amber-500/15 text-warn";
   };
@@ -190,7 +190,7 @@ export function Mix555NoticePanel({
     if (tone === "alert") return isLight ? "bg-red-600" : "bg-red-500";
     if (tone === "important") return isLight ? "bg-amber-600" : "bg-amber-400";
     if (tone === "promo") return isLight ? "bg-emerald-600" : "bg-emerald-400";
-    return isLight ? "bg-sky-600" : "bg-sky-400";
+    return isLight ? "bg-slate-600" : "bg-slate-300";
   };
 
   const broadcastTagClass = (tone: BroadcastNotice["tone"]) => {
@@ -203,7 +203,7 @@ export function Mix555NoticePanel({
     if (tone === "promo") {
       return isLight ? "bg-emerald-50 text-emerald-700" : "bg-emerald-500/15 text-emerald-300";
     }
-    return isLight ? "bg-sky-50 text-sky-700" : "bg-sky-500/15 text-sky-300";
+    return isLight ? "bg-black/[0.05] text-[#111113]" : "bg-white/[0.08] text-[#f5f5f7]";
   };
 
   const broadcastToneLabel = (tone: BroadcastNotice["tone"]) => {
@@ -264,7 +264,7 @@ export function Mix555NoticePanel({
       >
         {/* Drag handle for mobile & tablet bottom sheet */}
         <div className="flex shrink-0 justify-center pt-2.5 pb-1 lg:hidden">
-          <span aria-hidden="true" className={`h-1 w-10 rounded-full ${isLight ? "bg-[#c4c7c5]" : "bg-[#444746]"}`} />
+          <span aria-hidden="true" className={`h-1 w-10 rounded-full ${isLight ? "bg-[#d1d1d6]" : "bg-[#48484a]"}`} />
         </div>
 
         {/* Clean header — controls live in Settings -> Notifications */}

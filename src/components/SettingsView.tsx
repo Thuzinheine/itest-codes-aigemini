@@ -162,7 +162,7 @@ function IosSwitch({
       aria-label={ariaLabel}
       disabled={disabled}
       onClick={onChange}
-      className={`relative inline-flex h-[20px] w-[36px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:opacity-60 disabled:cursor-wait ${
+      className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:opacity-60 disabled:cursor-wait ${
         checked
           ? isLight
             ? "bg-[#34c759]"
@@ -172,11 +172,7 @@ function IosSwitch({
           : "bg-white/[0.2]"
       }`}
     >
-      <span
-        className={`inline-block h-[16px] w-[16px] rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.28)] transition-transform duration-200 ease-[cubic-bezier(0.28,1.18,0.42,1)] ${
-          checked ? "translate-x-[16px]" : "translate-x-0"
-        }`}
-      />
+      <span className="liquid-switch-thumb" />
     </button>
   );
 }
@@ -357,7 +353,7 @@ export function SettingsView({
           : draftTheme === "light"
           ? "Light"
           : "Dark",
-      badgeBg: "bg-indigo-500",
+      badgeBg: "bg-slate-600",
       icon: <Sun className="w-4 h-4" />,
       dirty: dirty.preferences,
     },
@@ -381,7 +377,7 @@ export function SettingsView({
       subtitle: `${
         draftMix555NoticeSound ? (mm ? "ဖွင့်ထား" : "ON") : mm ? "ပိတ်ထား" : "OFF"
       } · ${mm ? soundToneOption.labelMm : soundToneOption.labelEn}`,
-      badgeBg: "bg-indigo-500",
+      badgeBg: "bg-slate-600",
       icon: <Volume2 className="w-4 h-4" />,
       dirty: dirty.sound,
     },
@@ -404,7 +400,7 @@ export function SettingsView({
       subtitle: mm
         ? `မဖတ်ရသေး ${unreadNoticesCount} · စုစုပေါင်း ${totalNoticesCount}`
         : `${unreadNoticesCount} unread · ${totalNoticesCount} total`,
-      badgeBg: "bg-teal-500",
+      badgeBg: "bg-emerald-600",
       icon: <History className="w-4 h-4" />,
       dirty: false,
     },
@@ -815,7 +811,7 @@ export function SettingsView({
                           resolvedTheme === "light" ? "Light" : "Dark"
                         })`,
                     icon: <Smartphone className="w-4 h-4" />,
-                    bg: "bg-indigo-500",
+                    bg: "bg-slate-600",
                   },
                 ] as const
               ).map((opt) => {
@@ -1732,8 +1728,8 @@ export function SettingsView({
               onClick={onDiscardAll}
               className={`h-10 px-5 rounded-full text-xs sm:text-sm font-medium transition ${
                 isLight
-                  ? "bg-[#e9eef6] text-[#1f1f1f] hover:bg-[#dde3ea]"
-                  : "bg-white/[0.08] text-[#e3e3e3] hover:bg-white/[0.12]"
+                  ? "bg-black/[0.06] text-[#111113] hover:bg-black/[0.1]"
+                  : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.12]"
               }`}
             >
               {mm ? "ပယ်ဖျက်" : "Cancel"}

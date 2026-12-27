@@ -1130,17 +1130,13 @@ export function BroadcastNoticePanel({
                         aria-checked={pinned}
                         aria-label={mm ? "Pin ထိုးရန်" : "Pin notice"}
                         onClick={() => setPinned((prev) => !prev)}
-                        className={`relative inline-flex h-[20px] w-[36px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+                        className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
                           pinned
                             ? isLight ? "bg-[#34c759]" : "bg-[#30d158]"
                             : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"
                         }`}
                       >
-                        <span
-                          className={`inline-block h-[16px] w-[16px] rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.28)] transition-transform duration-200 ease-[cubic-bezier(0.28,1.18,0.42,1)] ${
-                            pinned ? "translate-x-[16px]" : "translate-x-0"
-                          }`}
-                        />
+                        <span className="liquid-switch-thumb" />
                       </button>
                     </div>
 
@@ -1179,17 +1175,13 @@ export function BroadcastNoticePanel({
                         aria-checked={sendWebPush}
                         aria-label={mm ? "Closed-app Push ပို့ရန်" : "Send Web Push"}
                         onClick={() => setSendWebPush((prev) => !prev)}
-                        className={`relative inline-flex h-[20px] w-[36px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+                        className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
                           sendWebPush
                             ? isLight ? "bg-[#34c759]" : "bg-[#30d158]"
                             : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"
                         }`}
                       >
-                        <span
-                          className={`inline-block h-[16px] w-[16px] rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.28)] transition-transform duration-200 ease-[cubic-bezier(0.28,1.18,0.42,1)] ${
-                            sendWebPush ? "translate-x-[16px]" : "translate-x-0"
-                          }`}
-                        />
+                        <span className="liquid-switch-thumb" />
                       </button>
                     </div>
                   </div>

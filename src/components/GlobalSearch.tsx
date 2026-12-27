@@ -185,8 +185,8 @@ export function GlobalSearch({
           aria-hidden="true"
           className={`pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded-full px-2 py-0.5 font-mono text-[10px] font-medium md:inline-flex ${
             isLight
-              ? "bg-white/70 text-[#5f6368]"
-              : "bg-white/[0.06] text-[#8e918f]"
+              ? "bg-white/70 text-[#6e6e73]"
+              : "bg-white/[0.06] text-[#8e8e93]"
           }`}
         >
           {isMac ? "⌘K" : "Ctrl K"}
@@ -259,7 +259,7 @@ export function GlobalSearch({
                   </span>
                   <span
                     className={`shrink-0 text-[11px] font-medium ${
-                      isLight ? "text-[#5f6368]" : "text-[#8e918f]"
+                      isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
                     }`}
                   >
                     {KIND_LABEL[hit.kind][language]}

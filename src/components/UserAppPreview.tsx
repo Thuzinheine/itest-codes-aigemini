@@ -647,12 +647,12 @@ export function UserAppPreview({
                 <span className="text-right">555mix</span>
               </div>
               <div className="grid grid-cols-3 items-center px-3.5 py-2.5 text-xs font-mono tabular-nums">
-                <span className="font-sans font-semibold text-sky-500">Body</span>
+                <span className={`font-sans font-semibold ${isLight ? "text-slate-700" : "text-slate-200"}`}>Body</span>
                 <span className="text-center font-semibold">{rowBodyCompact(item.localRow)}</span>
                 <span className="text-right font-bold">{rowBodyCompact(item.mix555Row)}</span>
               </div>
               <div className="grid grid-cols-3 items-center px-3.5 py-2.5 text-xs font-mono tabular-nums">
-                <span className="font-sans font-semibold text-violet-500">Goal</span>
+                <span className={`font-sans font-semibold ${isLight ? "text-slate-500" : "text-slate-400"}`}>Goal</span>
                 <span className="text-center font-semibold">{rowGoalCompact(item.localRow)}</span>
                 <span className="text-right font-bold">{rowGoalCompact(item.mix555Row)}</span>
               </div>
@@ -704,8 +704,8 @@ export function UserAppPreview({
           {(bodyChanges.length > 0 || goalChanges.length > 0) && (
             <div className="space-y-3">
               {[
-                { label: "Body", color: "bg-sky-500", list: bodyChanges },
-                { label: "Goal", color: "bg-violet-500", list: goalChanges },
+                { label: "Body", color: isLight ? "bg-slate-700" : "bg-slate-200", list: bodyChanges },
+                { label: "Goal", color: "bg-slate-400", list: goalChanges },
               ]
                 .filter((g) => g.list.length > 0)
                 .map((group) => (
@@ -983,7 +983,7 @@ export function UserAppPreview({
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div className="flex items-center gap-2 min-w-0">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-sm">
               <Activity className="h-4 w-4" />
             </span>
             <div className="min-w-0 leading-none">
@@ -1201,13 +1201,13 @@ export function UserAppPreview({
                   role="switch"
                   aria-checked={oddsAlertsEnabled}
                   onClick={onToggleOddsAlerts}
-                  className={`relative inline-flex h-[20px] w-[36px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 ${
+                  className={`liquid-switch ${
                     oddsAlertsEnabled
                       ? isLight ? "bg-[#34c759]" : "bg-[#30d158]"
                       : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"
                   }`}
                 >
-                  <span className={`inline-block h-[16px] w-[16px] rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.28)] transition-transform duration-200 ease-[cubic-bezier(0.28,1.18,0.42,1)] ${oddsAlertsEnabled ? "translate-x-[16px]" : "translate-x-0"}`} />
+                  <span className="liquid-switch-thumb" />
                 </button>
               </div>
               {(
@@ -1226,13 +1226,13 @@ export function UserAppPreview({
                       role="switch"
                       aria-checked={on}
                       onClick={() => onToggleMatchAlert(row.key)}
-                      className={`relative inline-flex h-[20px] w-[36px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 ${
+                      className={`liquid-switch ${
                         on
                           ? isLight ? "bg-[#34c759]" : "bg-[#30d158]"
                           : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"
                       }`}
                     >
-                      <span className={`inline-block h-[16px] w-[16px] rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.28)] transition-transform duration-200 ease-[cubic-bezier(0.28,1.18,0.42,1)] ${on ? "translate-x-[16px]" : "translate-x-0"}`} />
+                      <span className="liquid-switch-thumb" />
                     </button>
                   </div>
                 );

@@ -138,7 +138,7 @@ export function ConfirmDialog({
             <h2
               id={titleId}
               className={`text-lg font-semibold leading-snug tracking-tight ${
-                isLight ? "text-[#1f1f1f]" : "text-[#e3e3e3]"
+                isLight ? "text-[#111113]" : "text-[#f5f5f7]"
               }`}
             >
               {title}
@@ -146,7 +146,7 @@ export function ConfirmDialog({
             <p
               id={descriptionId}
               className={`mt-2 max-w-xs text-sm leading-relaxed ${
-                isLight ? "text-[#444746]" : "text-[#c4c7c5]"
+                isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"
               }`}
             >
               {description}
@@ -160,8 +160,8 @@ export function ConfirmDialog({
               onClick={onCancel}
               className={`inline-flex min-h-10 flex-1 items-center justify-center rounded-full px-5 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
                 isLight
-                  ? "bg-[#e9eef6] text-[#1f1f1f] hover:bg-[#dde3ea]"
-                  : "bg-white/[0.08] text-[#e3e3e3] hover:bg-white/[0.12]"
+                  ? "bg-black/[0.06] text-[#111113] hover:bg-black/[0.1]"
+                  : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.12]"
               }`}
             >
               {cancelLabel}
