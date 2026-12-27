@@ -42,6 +42,7 @@ import { formatMix555ClockFromMs } from "../../lib/mix555";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { AlertTemplateEditor } from "./AlertTemplateEditor";
 import type { AlertTemplates } from "../../lib/alertTemplates";
+import { loadCustomEmojis } from "../lib/customEmojiPalette";
 
 type HistoryFilter = "all" | "active" | "pinned" | "hidden";
 type NoticePageTab = "send" | "templates";
@@ -242,6 +243,7 @@ export function BroadcastNoticePanel({
   const mm = language === "mm";
   const [initialDraft] = useState<Partial<ComposerDraft>>(readComposerDraft);
   const [pageTab, setPageTab] = useState<NoticePageTab>("send");
+  const [customEmojis, setCustomEmojis] = useState<string[]>(() => loadCustomEmojis());
   const [title, setTitle] = useState(() => initialDraft.title ?? "");
   const [body, setBody] = useState(() => initialDraft.body ?? "");
   const [tone, setTone] = useState<BroadcastTone>(() => initialDraft.tone ?? "important");
@@ -286,6 +288,11 @@ export function BroadcastNoticePanel({
   const rowActionNeutral = isLight
     ? "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
     : "text-slate-400 hover:bg-slate-800 hover:text-slate-100";
+
+  // Custom emojis saved in Text & Emojis → Quick emoji also appear in the composer.
+  useEffect(() => {
+    if (pageTab === "send") setCustomEmojis(loadCustomEmojis());
+  }, [pageTab]);
 
   // Auto-save the composer as a local draft so a refresh never loses a half-written notice.
   const hasContent =
@@ -893,7 +900,7 @@ export function BroadcastNoticePanel({
                     <span className={`text-[11px] font-semibold ${mutedText}`}>
                       {mm ? "Emoji လျင်မြန်စွာ ထည့်ရန်" : "Quick emoji"}
                     </span>
-                    <span className={`text-[10.5px] ${mutedText}`}>
+                    <span className={`text-[11px] ${mutedText}`}>
                       {lastField === "title"
                         ? mm
                           ? "ခေါင်းစဉ်ထဲ ထည့်မည်"
@@ -914,6 +921,21 @@ export function BroadcastNoticePanel({
                           isLight
                             ? "border-slate-200 bg-slate-50 hover:border-slate-300 hover:bg-slate-100"
                             : "border-slate-800 bg-slate-950/50 hover:border-slate-700 hover:bg-slate-800"
+                        }`}
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                    {customEmojis.map((emoji) => (
+                      <button
+                        key={`custom-${emoji}`}
+                        type="button"
+                        onClick={() => insertEmoji(emoji)}
+                        aria-label={mm ? `Emoji ${emoji} ထည့်ရန်` : `Insert ${emoji}`}
+                        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border text-base leading-none transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+                          isLight
+                            ? "border-fill/30 bg-fill/5 hover:border-fill/50 hover:bg-fill/10"
+                            : "border-fill/30 bg-fill/10 hover:border-fill/50 hover:bg-fill/20"
                         }`}
                       >
                         {emoji}
@@ -960,7 +982,7 @@ export function BroadcastNoticePanel({
                               {mm ? meta.mm : meta.en}
                             </span>
                             <span
-                              className={`mt-0.5 block text-[10.5px] leading-snug break-words ${mutedText}`}
+                              className={`mt-0.5 block text-[11px] leading-snug break-words ${mutedText}`}
                             >
                               {mm ? meta.mmDesc : meta.enDesc}
                             </span>
@@ -999,14 +1021,14 @@ export function BroadcastNoticePanel({
                           }`}
                         >
                           <Icon className="h-4 w-4" />
-                          <span className="whitespace-nowrap text-[11px] font-semibold leading-tight">
+                          <span className="whitespace-nowrap text-xs font-semibold leading-tight">
                             {mm ? meta.mm : meta.en}
                           </span>
                         </button>
                       );
                     })}
                   </div>
-                  <p className={`mt-1.5 text-[10.5px] leading-snug ${mutedText}`}>
+                  <p className={`mt-1.5 text-[11px] leading-snug ${mutedText}`}>
                     {mm ? AUDIENCE_META[audience].mmHint : AUDIENCE_META[audience].enHint}
                   </p>
                 </div>
@@ -1103,7 +1125,7 @@ export function BroadcastNoticePanel({
                           <p className={`text-xs font-bold ${titleText}`}>
                             {mm ? "ထိပ်ဆုံးတွင် Pin ထိုးထားရန်" : "Pin to top"}
                           </p>
-                          <p className={`mt-0.5 text-[10.5px] leading-snug ${mutedText}`}>
+                          <p className={`mt-0.5 text-[11px] leading-snug ${mutedText}`}>
                             {mm
                               ? "Dashboard နဲ့ Users App ထိပ်ဆုံးမှာ အမြဲပြထားမည်"
                               : "Keeps this notice at the top of Web & App"}
@@ -1150,7 +1172,7 @@ export function BroadcastNoticePanel({
                           <p className={`text-xs font-bold ${titleText}`}>
                             {mm ? "App ပိတ်ထားချိန်ပါ Push ပို့မည်" : "Send closed-app Web Push"}
                           </p>
-                          <p className={`mt-0.5 text-[10.5px] leading-snug ${mutedText}`}>
+                          <p className={`mt-0.5 text-[11px] leading-snug ${mutedText}`}>
                             {mm
                               ? "ဖုန်း/ကွန်ပျူတာ ပိတ်ထားလည်း အသိပေးချက် တက်စေရန်"
                               : "Also alerts subscribed devices when the app is closed"}
@@ -1184,7 +1206,7 @@ export function BroadcastNoticePanel({
                       {mm ? "အသုံးပြုသူမြင်ရမည့်ပုံစံ" : "Live preview"}
                     </p>
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
                         isLight
                           ? "border-slate-200 bg-slate-50 text-slate-500"
                           : "border-slate-700 bg-slate-800/60 text-slate-300"
@@ -1217,13 +1239,13 @@ export function BroadcastNoticePanel({
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
                             <span
-                              className={`text-[9.5px] font-bold uppercase tracking-wider ${previewTone.accent}`}
+                              className={`text-[11px] font-bold uppercase tracking-wider ${previewTone.accent}`}
                             >
                               {mm ? previewTone.mm : previewTone.en}
                             </span>
                             {pinned && (
                               <span
-                                className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[9.5px] font-semibold ${previewTone.chip}`}
+                                className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[11px] font-semibold ${previewTone.chip}`}
                               >
                                 <Pin className="h-2.5 w-2.5" />
                                 {mm ? "Pin" : "Pinned"}
@@ -1259,7 +1281,7 @@ export function BroadcastNoticePanel({
                           </p>
                           {urlCheck.valid && urlCheck.url && (
                             <span
-                              className={`mt-2 inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[10.5px] font-medium ${
+                              className={`mt-2 inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
                                 isLight
                                   ? "bg-slate-100 text-slate-600"
                                   : "bg-slate-800 text-slate-300"
@@ -1270,7 +1292,7 @@ export function BroadcastNoticePanel({
                             </span>
                           )}
                           <div
-                            className={`mt-2.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10px] ${mutedText}`}
+                            className={`mt-2.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] ${mutedText}`}
                           >
                             <span className="inline-flex items-center gap-1">
                               <AudienceIcon className="h-3 w-3" />
@@ -1330,7 +1352,7 @@ export function BroadcastNoticePanel({
                     )}
                     {sendLabel}
                   </button>
-                  <p className={`text-center text-[10.5px] leading-snug ${mutedText}`}>
+                  <p className={`text-center text-[11px] leading-snug ${mutedText}`}>
                     {sendHint}
                   </p>
                 </div>
@@ -1395,13 +1417,13 @@ export function BroadcastNoticePanel({
                           type="button"
                           aria-pressed={active}
                           onClick={() => setFilter(tab.id)}
-                          className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+                          className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
                             active ? segmentActive : segmentIdle
                           }`}
                         >
                           {tab.label}
                           <span
-                            className={`rounded-md px-1 text-[10px] tabular-nums ${
+                            className={`rounded-md px-1 text-[11px] tabular-nums ${
                               active
                                 ? isLight
                                   ? "bg-slate-100 text-slate-600"
@@ -1508,7 +1530,7 @@ export function BroadcastNoticePanel({
                                 {item.title}
                               </h3>
                               <span
-                                className={`inline-flex shrink-0 items-center gap-1 font-mono text-[10.5px] tabular-nums ${mutedText}`}
+                                className={`inline-flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums ${mutedText}`}
                               >
                                 <Clock className="h-3 w-3" />
                                 {formatDateLabel(item.atMs)}
@@ -1540,12 +1562,12 @@ export function BroadcastNoticePanel({
                             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span
-                                  className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${meta.chip}`}
+                                  className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ${meta.chip}`}
                                 >
                                   {mm ? meta.mm : meta.en}
                                 </span>
                                 <span
-                                  className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${neutralChip}`}
+                                  className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${neutralChip}`}
                                 >
                                   <ItemAudienceIcon className="h-2.5 w-2.5" />
                                   {mm
@@ -1554,7 +1576,7 @@ export function BroadcastNoticePanel({
                                 </span>
                                 {item.pinned && (
                                   <span
-                                    className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
+                                    className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${
                                       isLight
                                         ? "border-amber-200 bg-amber-50 text-amber-800"
                                         : "border-amber-500/30 bg-amber-500/10 text-warn"
@@ -1566,7 +1588,7 @@ export function BroadcastNoticePanel({
                                 )}
                                 {!item.active && (
                                   <span
-                                    className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
+                                    className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${
                                       isLight
                                         ? "border-slate-200 bg-white text-slate-500"
                                         : "border-slate-700 bg-slate-900 text-slate-400"

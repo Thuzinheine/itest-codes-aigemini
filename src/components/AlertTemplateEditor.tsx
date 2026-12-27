@@ -12,11 +12,13 @@ import {
   LoaderCircle,
   MessageSquareText,
   MonitorSmartphone,
+  Plus,
   RotateCcw,
   Save,
   Smile,
   Sparkles,
   TrendingUp,
+  X,
 } from "lucide-react";
 import {
   getDefaultAlertTemplates,
@@ -25,6 +27,13 @@ import {
   type AlertTemplateField,
   type AlertTemplates,
 } from "../../lib/alertTemplates";
+import {
+  MAX_CUSTOM_EMOJIS,
+  addCustomEmoji,
+  loadCustomEmojis,
+  removeCustomEmoji,
+  saveCustomEmojis,
+} from "../lib/customEmojiPalette";
 
 interface AlertTemplateEditorProps {
   isLight: boolean;
@@ -213,6 +222,13 @@ export function AlertTemplateEditor({
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
+  // User-added emojis, mirrored to localStorage so they survive reloads.
+  const [customEmojis, setCustomEmojis] = useState<string[]>(() => loadCustomEmojis());
+  const [addingEmoji, setAddingEmoji] = useState(false);
+  const [customEmojiDraft, setCustomEmojiDraft] = useState("");
+  const [customEmojiError, setCustomEmojiError] = useState<string | null>(null);
+  const customEmojiInputRef = useRef<HTMLInputElement>(null);
+
   const fieldRefs = useRef<Partial<Record<AlertTemplateField, HTMLInputElement | null>>>({});
 
   useEffect(() => {
@@ -254,6 +270,9 @@ export function AlertTemplateEditor({
   const chipOk = isLight
     ? "border-emerald-200 bg-emerald-50 text-emerald-800"
     : "border-emerald-500/30 bg-emerald-500/10 text-good";
+  const emojiTile = isLight
+    ? "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-100"
+    : "border-slate-700 bg-slate-800/70 hover:border-slate-600 hover:bg-slate-700";
 
   const hasChanges = JSON.stringify(draft) !== JSON.stringify(value);
 
@@ -345,6 +364,48 @@ export function AlertTemplateEditor({
     setSavedMsg(null);
   };
 
+  const closeEmojiForm = () => {
+    setAddingEmoji(false);
+    setCustomEmojiDraft("");
+    setCustomEmojiError(null);
+  };
+
+  const openEmojiForm = () => {
+    setAddingEmoji(true);
+    setCustomEmojiError(null);
+    requestAnimationFrame(() => customEmojiInputRef.current?.focus());
+  };
+
+  const handleAddCustomEmoji = () => {
+    const result = addCustomEmoji(customEmojis, customEmojiDraft, EMOJI_PALETTE);
+    if (!result.ok) {
+      setCustomEmojiError(
+        result.reason === "invalid"
+          ? mm
+            ? "Emoji တစ်ခု သို့မဟုတ် အနည်းငယ် (ဥပမာ 😀) သာ ရိုက်ထည့်ပါ။"
+            : "Enter only an emoji, e.g. 😀."
+          : result.reason === "duplicate"
+          ? mm
+            ? "ဒီ Emoji က ရှိပြီးသားပါ။"
+            : "That emoji is already in the palette."
+          : mm
+          ? `အများဆုံး ${MAX_CUSTOM_EMOJIS} ခုသာ ထည့်နိုင်ပါသည်။`
+          : `You can add up to ${MAX_CUSTOM_EMOJIS} custom emojis.`
+      );
+      return;
+    }
+    setCustomEmojis(result.list);
+    saveCustomEmojis(result.list);
+    closeEmojiForm();
+  };
+
+  const handleRemoveCustomEmoji = (emoji: string) => {
+    const next = removeCustomEmoji(customEmojis, emoji);
+    setCustomEmojis(next);
+    saveCustomEmojis(next);
+    setCustomEmojiError(null);
+  };
+
   const handleSave = async () => {
     setSaving(true);
     setSavedMsg(null);
@@ -389,7 +450,7 @@ export function AlertTemplateEditor({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setPreviewSurface(surface.id)}
-                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[10.5px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
                   active ? segmentActive : segmentIdle
                 }`}
               >
@@ -417,11 +478,11 @@ export function AlertTemplateEditor({
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
                 <span
-                  className={`text-[10px] font-bold uppercase tracking-wider ${cfg.accent}`}
+                  className={`text-[11px] font-bold uppercase tracking-wider ${cfg.accent}`}
                 >
                   {mm ? "အသိပေးချက်" : "Alert"}
                 </span>
-                <span className={`text-[10px] ${mutedText}`}>{mm ? "ယခု" : "now"}</span>
+                <span className={`text-[11px] ${mutedText}`}>{mm ? "ယခု" : "now"}</span>
               </div>
               <p
                 className={`mt-0.5 text-sm font-bold leading-snug break-words ${
@@ -453,13 +514,13 @@ export function AlertTemplateEditor({
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-fill text-on-fill">
                 <EventIcon className="h-3 w-3" />
               </span>
-              <span className={`truncate text-[10.5px] font-semibold ${mutedText}`}>
+              <span className={`truncate text-[11px] font-semibold ${mutedText}`}>
                 {mm
                   ? "Odds Matcher · Desktop အသိပေးချက်"
                   : "Odds Matcher · Desktop notification"}
               </span>
             </div>
-            <span className={`shrink-0 text-[10px] ${mutedText}`}>{mm ? "ယခု" : "now"}</span>
+            <span className={`shrink-0 text-[11px] ${mutedText}`}>{mm ? "ယခု" : "now"}</span>
           </div>
           <p
             className={`mt-2 text-sm font-bold leading-snug break-words ${
@@ -486,7 +547,7 @@ export function AlertTemplateEditor({
         >
           <div className="rounded-[20px] bg-gradient-to-b from-slate-600 via-slate-800 to-slate-900 px-2.5 pb-3 pt-2">
             <div className="flex flex-col items-center text-white">
-              <span className="text-[9px] font-medium text-white/70">
+              <span className="text-[11px] font-medium text-white/70">
                 {mm ? "သောကြာ ၊ ဒီဇင်ဘာ ၂၇" : "Friday, December 27"}
               </span>
               <span className="text-2xl font-bold leading-tight tracking-tight">09:41</span>
@@ -496,22 +557,22 @@ export function AlertTemplateEditor({
                 <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-md bg-slate-900 text-white">
                   <EventIcon className="h-2.5 w-2.5" />
                 </span>
-                <span className="text-[9.5px] font-bold uppercase tracking-wide text-slate-500">
+                <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
                   Odds Matcher
                 </span>
-                <span className="ml-auto text-[9.5px] text-slate-400">
+                <span className="ml-auto text-[11px] text-slate-400">
                   {mm ? "ယခု" : "now"}
                 </span>
               </div>
               <p
-                className={`mt-1 text-[11.5px] font-bold leading-snug break-words ${
+                className={`mt-1 text-xs font-bold leading-snug break-words ${
                   previewTitle ? "text-slate-900" : "text-slate-400"
                 }`}
               >
                 {previewTitle || (mm ? "ခေါင်းစဉ် မရှိပါ" : "No title")}
               </p>
               <p
-                className={`mt-0.5 text-[10.5px] leading-snug break-words ${
+                className={`mt-0.5 text-[11px] leading-snug break-words ${
                   previewBody ? "text-slate-600" : "text-slate-400"
                 }`}
               >
@@ -523,7 +584,7 @@ export function AlertTemplateEditor({
       )}
 
       <div className={`mt-3 border-t pt-3 ${dividerClass}`}>
-        <p className={`text-[10.5px] font-semibold ${mutedText}`}>
+        <p className={`text-[11px] font-semibold ${mutedText}`}>
           {mm ? "နမူနာတွင် ထည့်သွင်းထားသော အချက်အလက်" : "Sample values used in this preview"}
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -533,7 +594,7 @@ export function AlertTemplateEditor({
             return (
               <span
                 key={token}
-                className={`inline-flex items-center gap-1 rounded-lg border px-1.5 py-0.5 text-[10.5px] ${neutralChip}`}
+                className={`inline-flex items-center gap-1 rounded-lg border px-1.5 py-0.5 text-[11px] ${neutralChip}`}
               >
                 <code className="font-mono opacity-70">{token}</code>
                 <span aria-hidden="true">→</span>
@@ -577,19 +638,19 @@ export function AlertTemplateEditor({
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           <span
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10.5px] font-semibold ${neutralChip}`}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold ${neutralChip}`}
           >
             <Bell className="h-3 w-3" />
             {mm ? "In-App Toast" : "In-App Toast"}
           </span>
           <span
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10.5px] font-semibold ${neutralChip}`}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold ${neutralChip}`}
           >
             <MonitorSmartphone className="h-3 w-3" />
             Desktop
           </span>
           <span
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10.5px] font-semibold ${neutralChip}`}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold ${neutralChip}`}
           >
             <BellRing className="h-3 w-3" />
             Web Push
@@ -631,14 +692,14 @@ export function AlertTemplateEditor({
               </span>
               <span className="min-w-0 flex-1">
                 <span
-                  className={`block truncate text-xs font-bold ${
+                  className={`block truncate text-sm font-bold ${
                     selected ? "text-on-fill" : titleText
                   }`}
                 >
                   {mm ? item.shortMm : item.shortEn}
                 </span>
                 <span
-                  className={`mt-0.5 flex items-center gap-1 text-[10px] font-medium ${
+                  className={`mt-0.5 flex items-center gap-1 text-[11px] font-medium ${
                     selected ? "text-on-fill/75" : mutedText
                   }`}
                 >
@@ -688,14 +749,14 @@ export function AlertTemplateEditor({
                 </h3>
                 {eventCustom && (
                   <span
-                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${chipWarn}`}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${chipWarn}`}
                   >
                     <Sparkles className="h-3 w-3" />
                     {mm ? "စိတ်ကြိုက်ပြင်ထားသည်" : "Customized"}
                   </span>
                 )}
               </div>
-              <p className={`mt-0.5 text-[11.5px] ${mutedText}`}>
+              <p className={`mt-0.5 text-[11px] ${mutedText}`}>
                 {mm ? cfg.descMm : cfg.descEn}
               </p>
             </div>
@@ -728,7 +789,7 @@ export function AlertTemplateEditor({
                   {mm ? "ခေါင်းစဉ်" : "Title"}
                 </label>
                 <span
-                  className={`font-mono text-[10.5px] tabular-nums ${counterClass(
+                  className={`font-mono text-[11px] tabular-nums ${counterClass(
                     draft[cfg.titleKey].length,
                     TITLE_MAX
                   )}`}
@@ -751,7 +812,7 @@ export function AlertTemplateEditor({
               />
               {titleBlank && (
                 <p
-                  className={`mt-1.5 flex items-start gap-1 text-[10.5px] font-medium leading-snug ${
+                  className={`mt-1.5 flex items-start gap-1 text-[11px] font-medium leading-snug ${
                     isLight ? "text-amber-800" : "text-warn"
                   }`}
                 >
@@ -775,7 +836,7 @@ export function AlertTemplateEditor({
                   {mm ? "အောက်စာသား" : "Body line"}
                 </label>
                 <span
-                  className={`font-mono text-[10.5px] tabular-nums ${counterClass(
+                  className={`font-mono text-[11px] tabular-nums ${counterClass(
                     draft[cfg.bodyKey].length,
                     BODY_MAX
                   )}`}
@@ -798,7 +859,7 @@ export function AlertTemplateEditor({
               />
               {bodyBlank && (
                 <p
-                  className={`mt-1.5 flex items-start gap-1 text-[10.5px] font-medium leading-snug ${
+                  className={`mt-1.5 flex items-start gap-1 text-[11px] font-medium leading-snug ${
                     isLight ? "text-amber-800" : "text-warn"
                   }`}
                 >
@@ -819,7 +880,7 @@ export function AlertTemplateEditor({
                   <Braces className="h-3.5 w-3.5" />
                   {mm ? "Token များ ထည့်ရန်" : "Insert tokens"}
                 </span>
-                <span className={`text-[10px] font-medium ${mutedText}`}>{targetLabel}</span>
+                <span className={`text-[11px] font-medium ${mutedText}`}>{targetLabel}</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {cfg.tokens.map((token) => {
@@ -831,7 +892,7 @@ export function AlertTemplateEditor({
                       onClick={() => insertAtCaret(targetField, token)}
                       title={hint ? (mm ? hint.mm : hint.en) : token}
                       aria-label={`${mm ? "Token ထည့်ရန်" : "Insert token"} ${token}`}
-                      className={`rounded-lg border px-2 py-1 font-mono text-[10.5px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${tokenChip}`}
+                      className={`rounded-lg border px-2 py-1 font-mono text-[11px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${tokenChip}`}
                     >
                       {token}
                     </button>
@@ -845,7 +906,7 @@ export function AlertTemplateEditor({
                   return (
                     <p
                       key={token}
-                      className={`flex items-baseline gap-1.5 text-[10px] leading-snug ${mutedText}`}
+                      className={`flex items-baseline gap-1.5 text-[11px] leading-snug ${mutedText}`}
                     >
                       <code className="font-mono opacity-80">{token}</code>
                       <span className="truncate">{mm ? hint.mm : hint.en}</span>
@@ -862,7 +923,7 @@ export function AlertTemplateEditor({
                   <Smile className="h-3.5 w-3.5" />
                   {mm ? "Emoji လျင်မြန်စွာ ထည့်ရန်" : "Quick emoji"}
                 </span>
-                <span className={`text-[10px] font-medium ${mutedText}`}>{targetLabel}</span>
+                <span className={`text-[11px] font-medium ${mutedText}`}>{targetLabel}</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {EMOJI_PALETTE.map((emoji) => (
@@ -871,16 +932,109 @@ export function AlertTemplateEditor({
                     type="button"
                     onClick={() => insertAtCaret(targetField, emoji)}
                     aria-label={mm ? `Emoji ${emoji} ထည့်ရန်` : `Insert ${emoji}`}
-                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border text-base leading-none transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
-                      isLight
-                        ? "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-100"
-                        : "border-slate-700 bg-slate-800/70 hover:border-slate-600 hover:bg-slate-700"
-                    }`}
+                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border text-base leading-none transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${emojiTile}`}
                   >
                     {emoji}
                   </button>
                 ))}
+                {customEmojis.map((emoji) => (
+                  <span key={emoji} className="relative inline-flex">
+                    <button
+                      type="button"
+                      onClick={() => insertAtCaret(targetField, emoji)}
+                      aria-label={mm ? `Emoji ${emoji} ထည့်ရန်` : `Insert ${emoji}`}
+                      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border text-base leading-none transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${emojiTile}`}
+                    >
+                      {emoji}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCustomEmoji(emoji)}
+                      title={mm ? "ကိုယ်ပိုင် Emoji ဖယ်ရှားရန်" : "Remove custom emoji"}
+                      aria-label={
+                        mm ? `ကိုယ်ပိုင် Emoji ${emoji} ဖယ်ရှားရန်` : `Remove custom emoji ${emoji}`
+                      }
+                      className="absolute -right-1.5 -top-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full border border-slate-900/10 bg-slate-600 text-white shadow-sm transition hover:bg-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50"
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+                  </span>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => (addingEmoji ? closeEmojiForm() : openEmojiForm())}
+                  aria-expanded={addingEmoji}
+                  aria-label={mm ? "ကိုယ်ပိုင် Emoji ထည့်ရန်" : "Add a custom emoji"}
+                  title={mm ? "ကိုယ်ပိုင် Emoji ထည့်ရန်" : "Add a custom emoji"}
+                  className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border border-dashed transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+                    addingEmoji
+                      ? "border-fill bg-fill/10 text-fill"
+                      : isLight
+                      ? "border-slate-300 bg-white text-slate-600 hover:border-slate-400 hover:bg-slate-100 hover:text-slate-900"
+                      : "border-slate-600 bg-slate-900/50 text-slate-300 hover:border-slate-500 hover:bg-slate-800 hover:text-white"
+                  }`}
+                >
+                  {addingEmoji ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                </button>
               </div>
+
+              {addingEmoji && (
+                <div
+                  className={`mt-2.5 rounded-xl border p-2.5 ${
+                    isLight ? "border-slate-200 bg-white" : "border-slate-700 bg-slate-900/70"
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      ref={customEmojiInputRef}
+                      type="text"
+                      value={customEmojiDraft}
+                      maxLength={32}
+                      onChange={(e) => {
+                        setCustomEmojiDraft(e.target.value);
+                        if (customEmojiError) setCustomEmojiError(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddCustomEmoji();
+                        } else if (e.key === "Escape") {
+                          e.preventDefault();
+                          closeEmojiForm();
+                        }
+                      }}
+                      placeholder={mm ? "😀 ကဲ့သို့ Emoji ရိုက်ထည့်ပါ" : "Type an emoji, e.g. 😀"}
+                      aria-label={mm ? "ကိုယ်ပိုင် Emoji ရိုက်ထည့်ရန်" : "Custom emoji"}
+                      className={`min-w-0 flex-1 rounded-lg px-2.5 py-1.5 text-xs outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddCustomEmoji}
+                      disabled={!customEmojiDraft.trim()}
+                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-fill px-2.5 py-1.5 text-[11px] font-bold text-on-fill shadow-sm transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <Plus className="h-3 w-3" />
+                      {mm ? "ထည့်ရန်" : "Add"}
+                    </button>
+                  </div>
+                  {customEmojiError && (
+                    <p
+                      role="alert"
+                      className={`mt-1.5 flex items-start gap-1 text-[11px] font-medium leading-snug ${
+                        isLight ? "text-red-600" : "text-red-400"
+                      }`}
+                    >
+                      <CircleAlert className="mt-0.5 h-3 w-3 shrink-0" />
+                      <span>{customEmojiError}</span>
+                    </p>
+                  )}
+                  <p className={`mt-1.5 text-[11px] leading-snug ${mutedText}`}>
+                    {mm
+                      ? `သင့်စိတ်ကြိုက် Emoji များကို ဒီစက်မှာ သိမ်းထားပြီး နောက်တစ်ခါ ပြန်ဝင်ချိန်လည်း ပြန်ပေါ်ပါမည်။ (အများဆုံး ${MAX_CUSTOM_EMOJIS} ခု)`
+                      : `Your custom emojis are saved on this device and reload automatically. Up to ${MAX_CUSTOM_EMOJIS}.`}
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
@@ -889,7 +1043,7 @@ export function AlertTemplateEditor({
             {previewPanel}
 
             <div
-              className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-[10.5px] leading-snug ${subtlePanel} ${mutedText}`}
+              className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-[11px] leading-snug ${subtlePanel} ${mutedText}`}
             >
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
@@ -908,24 +1062,24 @@ export function AlertTemplateEditor({
       >
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className={`text-xs font-bold tracking-tight ${titleText}`}>
+            <h2 className={`text-sm font-bold tracking-tight ${titleText}`}>
               {mm ? "စိတ်ကြိုက်ပြင်ဆင်မှု အခြေအနေ" : "Customization status"}
             </h2>
             <span
-              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold tabular-nums ${neutralChip}`}
+              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${neutralChip}`}
             >
               {mm ? `စိတ်ကြိုက် ${customizedCount}/4` : `${customizedCount}/4 customized`}
             </span>
             {hasChanges ? (
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${chipWarn}`}
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${chipWarn}`}
               >
                 <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
                 {mm ? "မသိမ်းရသေးပါ" : "Unsaved changes"}
               </span>
             ) : savedMsg?.kind === "ok" ? (
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${chipOk}`}
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${chipOk}`}
               >
                 <CircleCheck className="h-3 w-3" />
                 {mm ? "သိမ်းပြီး" : "Saved"}

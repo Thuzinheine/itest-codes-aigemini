@@ -205,6 +205,13 @@ import {
   type AppTabId,
 } from "./lib/tabRouting";
 import {
+  detectSystemFont,
+  resolveEffectiveFontScale,
+  systemFontRatioToPercent,
+  watchSystemFont,
+  type SystemFontDetection,
+} from "./lib/systemFontScale";
+import {
   registerLiveLeagueBadges,
   rememberLeagueBadge,
   resolveCachedLeagueBadgeFile,
@@ -1098,6 +1105,16 @@ function readInitialFontScale(): number {
     return DEFAULT_FONT_SCALE;
   }
 }
+
+function readInitialFollowSystemFontSize(): boolean {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed?.followSystemFontSize === true;
+  } catch {
+    return false;
+  }
+}
 /** HMAC-signed, one-use unlock tokens for sheet writes (`apps-script` mode). */
 const TEAM_UNLOCK_KEY = "odds_team_sheet_unlock_v1";
 /** Remembers whether approved saves ask for the secret key or an unlock token. */
@@ -1922,6 +1939,22 @@ export default function App() {
     return window.matchMedia("(prefers-color-scheme: light)").matches;
   });
   const [fontScale, setFontScale] = useState<number>(readInitialFontScale);
+  const [followSystemFontSize, setFollowSystemFontSize] = useState<boolean>(
+    readInitialFollowSystemFontSize
+  );
+  const [systemFont, setSystemFont] = useState<SystemFontDetection>(() =>
+    detectSystemFont()
+  );
+  /** Extra platform scaling beyond browser `rem` (1 = default). */
+  const systemFontExtraRatio = systemFont.extraRatio;
+  /** Device text-size ratio as rendered (root × extra), shown as a percent. */
+  const systemFontPercent = systemFontRatioToPercent(systemFont.overallRatio);
+  /** Manual slider when Follow System is off; device-derived scale when on. */
+  const effectiveFontScale = resolveEffectiveFontScale(
+    fontScale,
+    followSystemFontSize,
+    systemFontExtraRatio
+  );
   // Scan speed preset: "fast" leads with the lite models, "balanced" is the
   // default mix, "accurate" spends thinking tokens on hard-to-read photos.
   const [scanMode, setScanMode] = useState<"fast" | "balanced" | "accurate">("balanced");
@@ -2523,6 +2556,8 @@ export default function App() {
   const [draftLanguage, setDraftLanguage] = useState<"mm" | "en">(language);
   const [draftTheme, setDraftTheme] = useState<ThemePreference>(theme);
   const [draftFontScale, setDraftFontScale] = useState<number>(fontScale);
+  const [draftFollowSystemFontSize, setDraftFollowSystemFontSize] =
+    useState<boolean>(followSystemFontSize);
   const [draftScanMode, setDraftScanMode] = useState<"fast" | "balanced" | "accurate">(scanMode);
   const [draftMix555NoticeEnabled, setDraftMix555NoticeEnabled] = useState<boolean>(mix555NoticeEnabled);
   const [draftMatchAlertPrefs, setDraftMatchAlertPrefs] = useState<MatchAlertPreferences>(matchAlertPrefs);
@@ -2554,8 +2589,15 @@ export default function App() {
   }, [theme, systemPrefersLight]);
 
   useEffect(() => {
-    document.documentElement.style.setProperty("--font-scale", String(fontScale));
-  }, [fontScale]);
+    document.documentElement.style.setProperty("--font-scale", String(effectiveFontScale));
+  }, [effectiveFontScale]);
+
+  // Track the device's text size on PC, phone, and tablet (also feeds the
+  // Settings preview while Follow System is off).
+  useEffect(() => {
+    setSystemFont(detectSystemFont());
+    return watchSystemFont((detection) => setSystemFont(detection));
+  }, []);
 
   /* The CSS line-box floor for Myanmar keys off this attribute. Myanmar's
    * above-vowel and below-tail stack is taller than Latin, so leading-none
@@ -3939,6 +3981,11 @@ export default function App() {
       setFontScale(nextScale);
       setDraftFontScale(nextScale);
     }
+    if (parsedSettings.followSystemFontSize !== undefined) {
+      const followSystem = parsedSettings.followSystemFontSize === true;
+      setFollowSystemFontSize(followSystem);
+      setDraftFollowSystemFontSize(followSystem);
+    }
     if (parsedSettings.scanMode) {
       setScanMode(parsedSettings.scanMode);
       setDraftScanMode(parsedSettings.scanMode);
@@ -4581,6 +4628,7 @@ export default function App() {
       language: "mm" | "en";
       theme: ThemePreference;
       fontScale: number;
+      followSystemFontSize: boolean;
       scanMode: "fast" | "balanced" | "accurate";
       rememberApiKey: boolean;
     }>
@@ -4594,6 +4642,7 @@ export default function App() {
       language,
       theme,
       fontScale: normalizedFontScale,
+      followSystemFontSize,
       scanMode,
       rememberApiKey,
       ...newSettings,
@@ -4606,6 +4655,9 @@ export default function App() {
     }
     if (newSettings.language !== undefined) setLanguage(newSettings.language);
     if (newSettings.fontScale !== undefined) setFontScale(normalizedFontScale);
+    if (newSettings.followSystemFontSize !== undefined) {
+      setFollowSystemFontSize(newSettings.followSystemFontSize);
+    }
     if (newSettings.theme !== undefined && newSettings.theme !== theme) {
       const nextTheme = newSettings.theme;
       const nextResolved: "dark" | "light" =
@@ -4717,6 +4769,7 @@ export default function App() {
       setDraftLanguage(language);
       setDraftTheme(theme);
       setDraftFontScale(fontScale);
+      setDraftFollowSystemFontSize(followSystemFontSize);
       setDraftScanMode(scanMode);
       setDraftMix555NoticeEnabled(mix555NoticeEnabled);
       setDraftMatchAlertPrefs(matchAlertPrefs);
@@ -4736,6 +4789,7 @@ export default function App() {
     language,
     theme,
     fontScale,
+    followSystemFontSize,
     scanMode,
     mix555NoticeEnabled,
     matchAlertPrefs,
@@ -4870,7 +4924,8 @@ export default function App() {
     preferences:
       draftLanguage !== language ||
       draftTheme !== theme ||
-      Math.abs(draftFontScale - fontScale) > 0.001,
+      Math.abs(draftFontScale - fontScale) > 0.001 ||
+      draftFollowSystemFontSize !== followSystemFontSize,
     scan: draftScanMode !== scanMode,
     notifications:
       draftMix555NoticeEnabled !== mix555NoticeEnabled ||
@@ -4901,6 +4956,7 @@ export default function App() {
       language: draftLanguage,
       theme: draftTheme,
       fontScale: draftFontScale,
+      followSystemFontSize: draftFollowSystemFontSize,
       scanMode: draftScanMode,
     });
     setDraftGeminiApiKey(cleanedGeminiKey);
@@ -4939,6 +4995,7 @@ export default function App() {
     setDraftLanguage(language);
     setDraftTheme(theme);
     setDraftFontScale(fontScale);
+    setDraftFollowSystemFontSize(followSystemFontSize);
     setDraftScanMode(scanMode);
     setDraftMix555NoticeEnabled(mix555NoticeEnabled);
     setDraftMatchAlertPrefs(matchAlertPrefs);
@@ -6506,6 +6563,7 @@ export default function App() {
       "language",
       "theme",
       "fontScale",
+      "followSystemFontSize",
       "scanMode",
       "rememberApiKey",
     ]);
@@ -6581,6 +6639,10 @@ export default function App() {
           const nextScale = clampFontScale(parsed.fontScale);
           setFontScale(nextScale);
           setDraftFontScale(nextScale);
+        }
+        if (typeof parsed.followSystemFontSize === "boolean") {
+          setFollowSystemFontSize(parsed.followSystemFontSize);
+          setDraftFollowSystemFontSize(parsed.followSystemFontSize);
         }
         if (
           parsed.scanMode === "fast" ||
@@ -6836,6 +6898,7 @@ export default function App() {
     language,
     theme,
     fontScale,
+    followSystemFontSize,
     scanMode,
     apiProvider,
     rememberApiKey,
@@ -15579,6 +15642,9 @@ export default function App() {
               draftTheme={draftTheme}
               resolvedTheme={resolvedTheme}
               draftFontScale={draftFontScale}
+              draftFollowSystemFontSize={draftFollowSystemFontSize}
+              systemFontRatio={systemFontExtraRatio}
+              systemFontPercent={systemFontPercent}
               draftScanMode={draftScanMode}
               draftMix555NoticeEnabled={draftMix555NoticeEnabled}
               draftMatchAlertPrefs={draftMatchAlertPrefs}
@@ -15613,6 +15679,7 @@ export default function App() {
               onChangeDraftLanguage={setDraftLanguage}
               onChangeDraftTheme={setDraftTheme}
               onChangeDraftFontScale={(next) => setDraftFontScale(clampFontScale(next))}
+              onChangeDraftFollowSystemFontSize={setDraftFollowSystemFontSize}
               onChangeDraftScanMode={setDraftScanMode}
               onToggleDraftMix555NoticeEnabled={() => setDraftMix555NoticeEnabled((prev) => !prev)}
               onToggleDraftMatchAlertPref={(key) =>

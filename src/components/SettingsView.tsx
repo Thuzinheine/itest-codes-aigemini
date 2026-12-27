@@ -9,6 +9,7 @@ import {
   History,
   Key,
   LogOut,
+  MonitorSmartphone,
   Moon,
   Save,
   Smartphone,
@@ -43,6 +44,7 @@ import {
   isDefaultFontScale,
   stepFontScale,
 } from "../lib/textScale";
+import { resolveEffectiveFontScale } from "../lib/systemFontScale";
 import { GoogleSignInButton } from "./GoogleSignInButton";
 import type { GoogleAccountProfile } from "../lib/googleSheetsAuth";
 
@@ -73,6 +75,11 @@ interface SettingsViewProps {
   draftTheme: "dark" | "light" | "system";
   resolvedTheme: "dark" | "light";
   draftFontScale: number;
+  draftFollowSystemFontSize: boolean;
+  /** Extra device scaling beyond `rem` (1 = default), drives Follow System preview. */
+  systemFontRatio: number;
+  /** Device text-size ratio as rendered (root × extra), shown as a percent. */
+  systemFontPercent: number;
   draftScanMode: "fast" | "balanced" | "accurate";
   draftMix555NoticeEnabled: boolean;
   draftMatchAlertPrefs: MatchAlertPreferences;
@@ -108,6 +115,7 @@ interface SettingsViewProps {
   onChangeDraftLanguage: (next: "mm" | "en") => void;
   onChangeDraftTheme: (next: "dark" | "light" | "system") => void;
   onChangeDraftFontScale: (next: number) => void;
+  onChangeDraftFollowSystemFontSize: (next: boolean) => void;
   onChangeDraftScanMode: (next: "fast" | "balanced" | "accurate") => void;
   onToggleDraftMix555NoticeEnabled: () => void;
   onToggleDraftMatchAlertPref: (key: keyof MatchAlertPreferences) => void;
@@ -215,6 +223,9 @@ export function SettingsView({
   draftTheme,
   resolvedTheme,
   draftFontScale,
+  draftFollowSystemFontSize,
+  systemFontRatio,
+  systemFontPercent,
   draftScanMode,
   draftMix555NoticeEnabled,
   draftMatchAlertPrefs,
@@ -238,6 +249,7 @@ export function SettingsView({
   onChangeDraftLanguage,
   onChangeDraftTheme,
   onChangeDraftFontScale,
+  onChangeDraftFollowSystemFontSize,
   onChangeDraftScanMode,
   onToggleDraftMix555NoticeEnabled,
   onToggleDraftMatchAlertPref,
@@ -261,6 +273,11 @@ export function SettingsView({
 }: SettingsViewProps) {
   const mm = language === "mm";
   const [confirmClear, setConfirmClear] = useState(false);
+  const draftEffectiveFontScale = resolveEffectiveFontScale(
+    draftFontScale,
+    draftFollowSystemFontSize,
+    systemFontRatio
+  );
 
   const dirtySectionsCount = Object.values(dirty).filter(Boolean).length;
   const hasUnsavedChanges = dirtySectionsCount > 0;
@@ -327,7 +344,9 @@ export function SettingsView({
     },
     language: {
       title: mm ? "ဘာသာစကား" : "Language",
-      subtitle: `${draftLanguage === "mm" ? "မြန်မာ (Myanmar)" : "English"} · ${fontScaleToPercent(draftFontScale)}%`,
+      subtitle: `${draftLanguage === "mm" ? "မြန်မာ (Myanmar)" : "English"} · ${
+        draftFollowSystemFontSize ? "System " : ""
+      }${fontScaleToPercent(draftEffectiveFontScale)}%`,
       badgeBg: "bg-sky-500",
       icon: <Globe className="w-4 h-4" />,
       dirty: dirty.preferences,
@@ -563,15 +582,19 @@ export function SettingsView({
             </div>
           </div>
 
-          {/* Text Size group — sleek iOS Settings stepped slider */}
+          {/* Text Size group — Follow System switch + iOS Settings stepped slider */}
           {(() => {
             /* 0.9 is the baseline and reads as 100%, so the number on screen
              matches the reader's expectation: default is 100%, and anything
-             above it is a deliberate request for more. */
+             above it is a deliberate request for more. Follow System ignores
+             the manual value and tracks the device on PC, phone & tablet. */
             const stops = TEXT_SCALE_STOPS;
-            const pct = fontScaleToTrackPercent(draftFontScale);
-            const isDefault = isDefaultFontScale(draftFontScale);
-            const scaleLabel = fontScaleLabel(draftFontScale, mm);
+            const followSystem = draftFollowSystemFontSize;
+            const previewScale = draftEffectiveFontScale;
+            const pct = fontScaleToTrackPercent(previewScale);
+            const manualIsDefault = isDefaultFontScale(draftFontScale);
+            const scaleLabel = fontScaleLabel(previewScale, mm);
+            const systemPct = systemFontPercent;
 
             return (
               <div className="space-y-1.5">
@@ -580,7 +603,7 @@ export function SettingsView({
                     {mm ? "စာလုံးအရွယ်အစား" : "Text Size"}
                   </p>
                   <div className="flex items-center gap-2.5">
-                    {!isDefault && (
+                    {!manualIsDefault && !followSystem && (
                       <button
                         type="button"
                         onClick={() => onChangeDraftFontScale(TEXT_SCALE_BASELINE)}
@@ -590,35 +613,85 @@ export function SettingsView({
                       </button>
                     )}
                     <span className={`font-mono text-[11px] font-semibold tabular-nums ${mutedText}`}>
-                      {scaleLabel} · {fontScaleToPercent(draftFontScale)}%
+                      {followSystem ? "Follow System" : scaleLabel} ·{" "}
+                      {followSystem ? systemPct : fontScaleToPercent(previewScale)}%
                     </span>
                   </div>
                 </div>
 
                 <div className={`rounded-2xl border overflow-hidden divide-y ${surfaceCard} ${dividerClass}`}>
+                  {/* Follow System switch — device text size on PC, phone & tablet */}
+                  <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+                          followSystem
+                            ? isLight
+                              ? "border-green-600/30 bg-green-600/10 text-green-700"
+                              : "border-green-500/30 bg-green-500/10 text-green-400"
+                            : isLight
+                            ? "border-slate-200 bg-slate-50 text-slate-500"
+                            : "border-slate-700 bg-slate-800/70 text-slate-400"
+                        }`}
+                      >
+                        <MonitorSmartphone className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className={`text-sm font-semibold ${titleText}`}>Follow System</p>
+                        <p className={`text-xs mt-0.5 leading-snug ${mutedText}`}>
+                          {mm
+                            ? `PC၊ ဖုန်း၊ တက်ဘလက်အားလုံးမှာ စက်၏ စာလုံးအရွယ်အစားအတိုင်း အလိုအလျောက် လိုက်ပါမည် (လက်ရှိ System ${systemPct}%)`
+                            : `Match your device's system text size on PC, phone, and tablet (detected ${systemPct}%)`}
+                        </p>
+                      </div>
+                    </div>
+                    <IosSwitch
+                      checked={draftFollowSystemFontSize}
+                      isLight={isLight}
+                      ariaLabel={
+                        mm
+                          ? "စနစ် စာလုံးအရွယ်အစားအတိုင်း လိုက်ရန်"
+                          : "Follow System text size"
+                      }
+                      onChange={() =>
+                        onChangeDraftFollowSystemFontSize(!draftFollowSystemFontSize)
+                      }
+                    />
+                  </div>
+
                   {/* Minimal centered live preview (no nested box) */}
                   <div className="px-5 py-4 text-center space-y-1">
                     <p
                       className={`font-bold leading-snug tracking-tight transition-[font-size] duration-150 ${titleText}`}
-                      style={{ fontSize: `${Math.round((15 * draftFontScale) / TEXT_SCALE_BASELINE)}px` }}
+                      style={{
+                        fontSize: `${(15 * previewScale) / TEXT_SCALE_BASELINE / 16}rem`,
+                      }}
                     >
                       Arsenal <span className="font-mono tabular-nums px-1">2 – 1</span> Chelsea
                     </p>
                     <p
                       className={`leading-snug transition-[font-size] duration-150 ${mutedText}`}
-                      style={{ fontSize: `${Math.round((12.5 * draftFontScale) / TEXT_SCALE_BASELINE)}px` }}
+                      style={{
+                        fontSize: `${(12.5 * previewScale) / TEXT_SCALE_BASELINE / 16}rem`,
+                      }}
                     >
                       {mm ? "ပွဲပြီး · စာလုံးအရွယ်အစား နမူနာ" : "FT · Live text size preview"}
                     </p>
                   </div>
 
-                  {/* Authentic iOS-style ticked slider */}
-                  <div className="flex items-center gap-3.5 px-4 py-3.5">
+                  {/* Authentic iOS-style ticked slider (manual; paused while following system) */}
+                  <div
+                    className={`flex items-center gap-3.5 px-4 py-3.5 transition-opacity ${
+                      followSystem ? "opacity-45" : ""
+                    }`}
+                    aria-disabled={followSystem}
+                  >
                     <button
                       type="button"
+                      disabled={followSystem}
                       onClick={() => onChangeDraftFontScale(stepFontScale(draftFontScale, -1))}
                       aria-label={mm ? "စာလုံးသေး" : "Decrease text size"}
-                      className={`flex h-9 w-7 shrink-0 items-center justify-center rounded-lg text-[13px] font-semibold transition active:scale-90 ${
+                      className={`flex h-9 w-7 shrink-0 items-center justify-center rounded-lg text-[13px] font-semibold transition active:scale-90 disabled:cursor-not-allowed ${
                         isLight
                           ? "text-slate-600 hover:text-slate-900"
                           : "text-slate-300 hover:text-white"
@@ -645,7 +718,7 @@ export function SettingsView({
                       <div className="pointer-events-none absolute inset-x-0 flex items-center justify-between">
                         {stops.map((stop) => {
                           const isCenter = Math.abs(stop - TEXT_SCALE_BASELINE) < 0.001;
-                          const passed = stop <= draftFontScale + 0.001;
+                          const passed = stop <= previewScale + 0.001;
                           return (
                             <span
                               key={stop}
@@ -675,18 +748,20 @@ export function SettingsView({
                         min={TEXT_SCALE_MIN}
                         max={TEXT_SCALE_MAX}
                         step={0.05}
-                        value={draftFontScale}
+                        disabled={followSystem}
+                        value={followSystem ? previewScale : draftFontScale}
                         onChange={(e) => onChangeDraftFontScale(parseFloat(e.target.value))}
                         aria-label={mm ? "စာလုံးအရွယ်အစား ချိန်ညှိရန်" : "Text size slider"}
-                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
                       />
                     </div>
 
                     <button
                       type="button"
+                      disabled={followSystem}
                       onClick={() => onChangeDraftFontScale(stepFontScale(draftFontScale, 1))}
                       aria-label={mm ? "စာလုံးကြီး" : "Increase text size"}
-                      className={`flex h-9 w-7 shrink-0 items-center justify-center rounded-lg text-[21px] font-semibold leading-none transition active:scale-90 ${
+                      className={`flex h-9 w-7 shrink-0 items-center justify-center rounded-lg text-[21px] font-semibold leading-none transition active:scale-90 disabled:cursor-not-allowed ${
                         isLight
                           ? "text-slate-700 hover:text-slate-900"
                           : "text-slate-200 hover:text-white"
@@ -699,8 +774,8 @@ export function SettingsView({
 
                 <p className={`px-1.5 text-[11px] leading-relaxed ${mutedText}`}>
                   {mm
-                    ? "ပြောင်းလဲမှုများကို အတည်ပြုရန် အောက်က သိမ်းဆည်းမည် (Save) ကို နှိပ်ပါ။ 100% က ပုံမှန် အရွယ်ဖြစ်သည်။"
-                    : "Tap Save below to apply language and text size changes. 100% is the default size."}
+                    ? "Follow System ဖွင့်ထားလျှင် PC၊ ဖုန်း၊ တက်ဘလက် အားလုံးတွင် စက်၏ စာလုံးအရွယ်အစားအတိုင်း အလိုအလျောက် လိုက်ပါမည်။ ပြောင်းလဲမှုများကို အတည်ပြုရန် အောက်က သိမ်းဆည်းမည် (Save) ကို နှိပ်ပါ။ 100% က ပုံမှန် အရွယ်ဖြစ်သည်။"
+                    : "When Follow System is on, text size tracks your device's system text size on PC, phone, and tablet. Tap Save below to apply changes. 100% is the default size."}
                 </p>
               </div>
             );

@@ -25,6 +25,29 @@
           if (saved && typeof saved.fontScale === "number" && saved.fontScale >= 0.85 && saved.fontScale <= 1.25) {
             fontScale = saved.fontScale;
           }
+          if (saved && saved.followSystemFontSize === true) {
+            /* Mirror resolveEffectiveFontScale(): rem already follows the browser
+               root font size, so only platform scaling beyond rem multiplies. */
+            var ratio = 1;
+            try {
+              var rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize);
+              if (!(rootPx > 0)) rootPx = 16;
+              var probe = document.createElement("span");
+              probe.style.cssText =
+                "position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none;font-size:1rem;line-height:1;padding:0;margin:0;border:0;white-space:nowrap;";
+              probe.textContent = "M";
+              document.documentElement.appendChild(probe);
+              var measured = probe.getBoundingClientRect().height;
+              if (probe.parentNode) probe.parentNode.removeChild(probe);
+              if (measured > 0) ratio = measured / rootPx;
+            } catch (probeErr) {}
+            if (!(ratio >= 0.75)) ratio = 0.75;
+            if (ratio > 2.5) ratio = 2.5;
+            var followed = 0.9 * ratio;
+            if (followed < 0.85) followed = 0.85;
+            if (followed > 1.25) followed = 1.25;
+            fontScale = followed;
+          }
         } catch (e) {}
         var resolved =
           themePref === "system"

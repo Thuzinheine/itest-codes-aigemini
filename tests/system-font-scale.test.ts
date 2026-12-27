@@ -1,0 +1,158 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  detectSystemFont,
+  detectSystemFontRatio,
+  normalizeSystemFontRatio,
+  resolveEffectiveFontScale,
+  systemFontRatioToPercent,
+  systemFontRatioToScale,
+  watchSystemFont,
+  type SystemFontEnv,
+} from "../src/lib/systemFontScale";
+import { TEXT_SCALE_BASELINE, TEXT_SCALE_MAX, TEXT_SCALE_MIN } from "../src/lib/textScale";
+
+function fakeEnv(options: {
+  rootPx: number;
+  probeHeight: number;
+  ua?: string;
+  applePx?: number;
+}): SystemFontEnv {
+  const root = { nodeName: "HTML" };
+  let lastProbe: { style: { cssText: string } } | null = null;
+  const fakeDoc = {
+    documentElement: root,
+    body: {
+      appendChild(el: { style: { cssText: string } }) {
+        lastProbe = el;
+      },
+    },
+    createElement() {
+      return {
+        style: { cssText: "" },
+        textContent: "",
+        setAttribute() {},
+        remove() {},
+        getBoundingClientRect() {
+          return { height: options.probeHeight };
+        },
+      };
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  const fakeWin = {
+    navigator: { userAgent: options.ua ?? "Mozilla/5.0 Desktop", platform: "Win32", maxTouchPoints: 0 },
+    CSS: { supports: () => options.applePx !== undefined },
+    getComputedStyle(el: unknown) {
+      if (el === root) return { fontSize: `${options.rootPx}px` };
+      if (lastProbe && el === lastProbe && /-apple-system-body/.test(lastProbe.style.cssText)) {
+        return { fontSize: `${options.applePx}px` };
+      }
+      return { fontSize: `${options.rootPx}px` };
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  return {
+    window: fakeWin as unknown as NonNullable<SystemFontEnv["window"]>,
+    document: fakeDoc as unknown as NonNullable<SystemFontEnv["document"]>,
+  };
+}
+
+test("resolveEffectiveFontScale uses the manual scale when Follow System is off", () => {
+  assert.equal(resolveEffectiveFontScale(1.05, false, 1.4), 1.05);
+  assert.equal(resolveEffectiveFontScale(0.95, false, 0.8), 0.95);
+  // Manual values are still clamped to the slider range.
+  assert.equal(resolveEffectiveFontScale(3, false, 1), TEXT_SCALE_MAX);
+  assert.equal(resolveEffectiveFontScale(0.1, false, 1), TEXT_SCALE_MIN);
+});
+
+test("resolveEffectiveFontScale follows the platform ratio when Follow System is on", () => {
+  // No extra platform scaling: the app's 100% baseline (rem still follows the root).
+  assert.equal(resolveEffectiveFontScale(1.15, true, 1), TEXT_SCALE_BASELINE);
+  // A larger device font scale raises the multiplier, never beyond the layout max.
+  const large = resolveEffectiveFontScale(0.9, true, 1.25);
+  assert.ok(large > TEXT_SCALE_BASELINE && large <= TEXT_SCALE_MAX);
+  assert.equal(large, systemFontRatioToScale(1.25));
+  assert.equal(resolveEffectiveFontScale(0.9, true, 10), TEXT_SCALE_MAX);
+  assert.equal(resolveEffectiveFontScale(0.9, true, 0.1), TEXT_SCALE_MIN);
+  // The manual value is ignored while following the system.
+  assert.equal(
+    resolveEffectiveFontScale(1.2, true, 1.1),
+    resolveEffectiveFontScale(0.85, true, 1.1)
+  );
+});
+
+test("a larger browser root font is reported but not multiplied twice", () => {
+  // Desktop browser default font size set to 20px ("Large"): 1rem is already 20px,
+  // so the extra multiplier stays at 1 and the app text scales through rem only.
+  const detection = detectSystemFont(fakeEnv({ rootPx: 20, probeHeight: 20 }));
+  assert.equal(detection.rootRatio, 1.25);
+  assert.equal(detection.extraRatio, 1);
+  assert.equal(detection.overallRatio, 1.25);
+  assert.equal(resolveEffectiveFontScale(0.9, true, detection.extraRatio), TEXT_SCALE_BASELINE);
+  assert.equal(systemFontRatioToPercent(detection.overallRatio), 125);
+});
+
+test("platform font scaling beyond rem becomes the extra multiplier", () => {
+  // Android-style text scaling: computed root stays 16px while a 1rem probe renders at 20.8px.
+  const detection = detectSystemFont(
+    fakeEnv({ rootPx: 16, probeHeight: 20.8 })
+  );
+  assert.equal(detection.rootRatio, 1);
+  assert.ok(Math.abs(detection.extraRatio - 1.3) < 0.0001);
+  assert.equal(detectSystemFontRatio(fakeEnv({ rootPx: 16, probeHeight: 20.8 })), detection.extraRatio);
+  assert.equal(
+    resolveEffectiveFontScale(0.9, true, detection.extraRatio),
+    systemFontRatioToScale(1.3)
+  );
+  assert.ok(systemFontRatioToPercent(detection.overallRatio) > 100);
+});
+
+test("iOS Dynamic Type ratio is picked up on Apple touch devices only", () => {
+  const ios = fakeEnv({
+    rootPx: 16,
+    probeHeight: 16,
+    ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)",
+    applePx: 21.25,
+  });
+  const detection = detectSystemFont(ios);
+  assert.ok(Math.abs(detection.extraRatio - 1.25) < 0.0001);
+  assert.equal(systemFontRatioToPercent(detection.overallRatio), 125);
+  // The applied scale matches the app's percentage readout (125% → 1.125).
+  assert.ok(Math.abs(systemFontRatioToScale(detection.extraRatio) - 1.125) < 0.0001);
+
+  // Same probe sizes on a desktop UA ignore the Apple keyword.
+  const desktop = detectSystemFont(
+    fakeEnv({
+      rootPx: 16,
+      probeHeight: 16,
+      ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+      applePx: 21.25,
+    })
+  );
+  assert.equal(desktop.rootRatio, 1);
+  assert.equal(desktop.extraRatio, 1);
+  assert.equal(desktop.overallRatio, 1);
+});
+
+test("normalizeSystemFontRatio and percent readout tolerate bad values", () => {
+  assert.equal(normalizeSystemFontRatio(1.15), 1.15);
+  assert.equal(normalizeSystemFontRatio(NaN), 1);
+  assert.equal(normalizeSystemFontRatio(-2), 1);
+  assert.equal(normalizeSystemFontRatio(99), 2.5);
+  assert.equal(normalizeSystemFontRatio(0.1), 0.75);
+  assert.equal(systemFontRatioToPercent(1.25), 125);
+  assert.equal(systemFontRatioToPercent(1), 100);
+});
+
+test("detection returns defaults without a DOM and watchSystemFont is a safe no-op", () => {
+  assert.deepEqual(detectSystemFont(), { rootRatio: 1, extraRatio: 1, overallRatio: 1 });
+  assert.equal(detectSystemFont({ window: null, document: null }).extraRatio, 1);
+  const stop = watchSystemFont(() => {
+    throw new Error("should not fire without a DOM");
+  });
+  assert.doesNotThrow(() => stop());
+  assert.doesNotThrow(() => stop());
+});
