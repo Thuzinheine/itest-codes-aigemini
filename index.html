@@ -43,9 +43,9 @@
             } catch (probeErr) {}
             if (!(ratio >= 0.75)) ratio = 0.75;
             if (ratio > 2.5) ratio = 2.5;
-            var followed = 0.9 * ratio;
+            var followed = ratio;
             if (followed < 0.85) followed = 0.85;
-            if (followed > 1.25) followed = 1.25;
+            if (followed > 1.5) followed = 1.5;
             fontScale = followed;
           }
         } catch (e) {}

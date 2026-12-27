@@ -34,6 +34,9 @@
    * Without it, matching the two faces by raising the px for everything
    * made English cramp and shout. */
   size-adjust: 112%;
+  ascent-override: 112%;
+  descent-override: 60%;
+  line-gap-override: 10%;
 }
 
 @font-face {
@@ -43,6 +46,9 @@
   font-style: normal;
   font-display: swap;
   size-adjust: 112%;
+  ascent-override: 112%;
+  descent-override: 60%;
+  line-gap-override: 10%;
 }
 
 @font-face {
@@ -52,6 +58,9 @@
   font-style: normal;
   font-display: swap;
   size-adjust: 112%;
+  ascent-override: 112%;
+  descent-override: 60%;
+  line-gap-override: 10%;
 }
 
 @theme {
@@ -1402,6 +1411,9 @@ body {
   .text-2xl {
     font-size: calc(1.5rem * var(--font-scale, 1));
   }
+  .text-3xl {
+    font-size: calc(1.875rem * var(--font-scale, 1));
+  }
 
   @media (min-width: 640px) {
     .sm\:text-xs {
@@ -1416,17 +1428,56 @@ body {
     .sm\:text-lg {
       font-size: calc(1.125rem * var(--font-scale, 1));
     }
+    .sm\:text-xl {
+      font-size: calc(1.25rem * var(--font-scale, 1));
+    }
+    .sm\:text-2xl {
+      font-size: calc(1.5rem * var(--font-scale, 1));
+    }
   }
 
   @media (min-width: 768px) {
     .md\:text-\[10px\] {
       font-size: calc(0.625rem * var(--font-scale, 1));
     }
+    .md\:text-xs {
+      font-size: calc(0.75rem * var(--font-scale, 1));
+    }
     .md\:text-sm {
       font-size: calc(0.875rem * var(--font-scale, 1));
     }
     .md\:text-base {
       font-size: calc(1rem * var(--font-scale, 1));
+    }
+    .md\:text-lg {
+      font-size: calc(1.125rem * var(--font-scale, 1));
+    }
+    .md\:text-xl {
+      font-size: calc(1.25rem * var(--font-scale, 1));
+    }
+    .md\:text-2xl {
+      font-size: calc(1.5rem * var(--font-scale, 1));
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .lg\:text-xs {
+      font-size: calc(0.75rem * var(--font-scale, 1));
+    }
+    .lg\:text-sm {
+      font-size: calc(0.875rem * var(--font-scale, 1));
+    }
+    .lg\:text-base {
+      font-size: calc(1rem * var(--font-scale, 1));
+    }
+    .lg\:text-lg {
+      font-size: calc(1.125rem * var(--font-scale, 1));
+    }
+    .lg\:text-xl {
+      font-size: calc(1.25rem * var(--font-scale, 1));
+    }
+    .lg\:text-2xl {
+      font-size: calc(1.5rem * var(--font-scale, 1));
     }
   }
 
@@ -1468,15 +1519,48 @@ body {
  * The floor applies only while the interface is in Myanmar, set from
  * `document.documentElement.lang` in App.tsx, so English spacing is untouched.
  * ------------------------------------------------------------------ */
+:root[lang="my"] body {
+  line-height: 1.72;
+}
 :root[lang="my"] .leading-none,
-:root[lang="my"] .leading-[1] {
-  line-height: 1.5;
+:root[lang="my"] .leading-\[1\],
+:root[lang="my"] .leading-tight,
+:root[lang="my"] .leading-snug,
+:root[lang="my"] .leading-3,
+:root[lang="my"] .leading-4,
+:root[lang="my"] .leading-5 {
+  line-height: 1.72;
 }
-:root[lang="my"] .leading-tight {
-  line-height: 1.45;
+:root[lang="my"] .leading-normal {
+  line-height: 1.78;
 }
-:root[lang="my"] .leading-snug {
-  line-height: 1.5;
+:root[lang="my"] .leading-relaxed {
+  line-height: 1.9;
+}
+/* Give single-line truncated Myanmar labels an expanded top/bottom clip box
+   with zero layout height shift so stacked marks (ိ ီ ု ူ ံ ျ ြ ွ ှ) never slice off. */
+:root[lang="my"] .truncate {
+  line-height: 1.74;
+  padding-top: 0.14em;
+  padding-bottom: 0.18em;
+  margin-top: -0.14em;
+  margin-bottom: -0.18em;
+}
+/* Multi-line clamped Myanmar blocks need generous inter-line clearance so
+   line 1's bottom tails never collide with line 2's top vowel stacks. */
+:root[lang="my"] [class*="line-clamp-"] {
+  line-height: 1.85;
+  padding-top: 0.14em;
+  padding-bottom: 0.18em;
+}
+/* Keep wrapped Myanmar paragraphs and descriptions comfortably spaced. */
+:root[lang="my"] p,
+:root[lang="my"] li,
+:root[lang="my"] label {
+  line-height: 1.7;
+}
+:root[lang="my"] button {
+  line-height: 1.55;
 }
 
 @media (max-width: 767px) {

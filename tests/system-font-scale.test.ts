@@ -10,7 +10,7 @@ import {
   watchSystemFont,
   type SystemFontEnv,
 } from "../src/lib/systemFontScale";
-import { TEXT_SCALE_BASELINE, TEXT_SCALE_MAX, TEXT_SCALE_MIN } from "../src/lib/textScale";
+import { TEXT_SCALE_MAX, TEXT_SCALE_MIN } from "../src/lib/textScale";
 
 function fakeEnv(options: {
   rootPx: number;
@@ -69,13 +69,12 @@ test("resolveEffectiveFontScale uses the manual scale when Follow System is off"
 });
 
 test("resolveEffectiveFontScale follows the platform ratio when Follow System is on", () => {
-  // No extra platform scaling: the app's 100% baseline (rem still follows the root).
-  assert.equal(resolveEffectiveFontScale(1.15, true, 1), TEXT_SCALE_BASELINE);
-  // A larger device font scale raises the multiplier, never beyond the layout max.
+  // No extra platform scaling: true 1.0x native size (rem still follows the root).
+  assert.equal(resolveEffectiveFontScale(1.15, true, 1), 1);
+  // A larger device font scale raises the multiplier directly, capped at 1.5x.
   const large = resolveEffectiveFontScale(0.9, true, 1.25);
-  assert.ok(large > TEXT_SCALE_BASELINE && large <= TEXT_SCALE_MAX);
-  assert.equal(large, systemFontRatioToScale(1.25));
-  assert.equal(resolveEffectiveFontScale(0.9, true, 10), TEXT_SCALE_MAX);
+  assert.equal(large, 1.25);
+  assert.equal(resolveEffectiveFontScale(0.9, true, 10), 1.5);
   assert.equal(resolveEffectiveFontScale(0.9, true, 0.1), TEXT_SCALE_MIN);
   // The manual value is ignored while following the system.
   assert.equal(
@@ -91,7 +90,7 @@ test("a larger browser root font is reported but not multiplied twice", () => {
   assert.equal(detection.rootRatio, 1.25);
   assert.equal(detection.extraRatio, 1);
   assert.equal(detection.overallRatio, 1.25);
-  assert.equal(resolveEffectiveFontScale(0.9, true, detection.extraRatio), TEXT_SCALE_BASELINE);
+  assert.equal(resolveEffectiveFontScale(0.9, true, detection.extraRatio), 1);
   assert.equal(systemFontRatioToPercent(detection.overallRatio), 125);
 });
 
@@ -120,8 +119,8 @@ test("iOS Dynamic Type ratio is picked up on Apple touch devices only", () => {
   const detection = detectSystemFont(ios);
   assert.ok(Math.abs(detection.extraRatio - 1.25) < 0.0001);
   assert.equal(systemFontRatioToPercent(detection.overallRatio), 125);
-  // The applied scale matches the app's percentage readout (125% → 1.125).
-  assert.ok(Math.abs(systemFontRatioToScale(detection.extraRatio) - 1.125) < 0.0001);
+  // The applied scale matches the native iOS Dynamic Type ratio directly (125% → 1.25).
+  assert.ok(Math.abs(systemFontRatioToScale(detection.extraRatio) - 1.25) < 0.0001);
 
   // Same probe sizes on a desktop UA ignore the Apple keyword.
   const desktop = detectSystemFont(

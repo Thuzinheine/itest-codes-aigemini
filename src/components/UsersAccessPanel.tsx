@@ -1196,19 +1196,17 @@ function PermissionRow({
               aria-label={`${ROLE_LABEL[role][language]} — ${mm ? def.labelMm : def.labelEn}`}
               disabled={locked}
               onClick={() => onToggle(role, def.key)}
-              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+              className={`relative inline-flex h-[20px] w-[36px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
                 locked ? "cursor-not-allowed opacity-70" : "cursor-pointer"
               } ${
                 checked
-                  ? "bg-green-600 border-green-600"
-                  : isLight
-                  ? "bg-slate-200 border-slate-300"
-                  : "bg-slate-800 border-slate-700"
+                  ? isLight ? "bg-[#34c759]" : "bg-[#30d158]"
+                  : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"
               }`}
             >
               <span
-                className={`inline-flex h-4 w-4 items-center justify-center rounded-full bg-white shadow-sm transition-transform duration-150 ${
-                  checked ? "translate-x-5" : "translate-x-1"
+                className={`inline-flex h-[16px] w-[16px] items-center justify-center rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.28)] transition-transform duration-200 ease-[cubic-bezier(0.28,1.18,0.42,1)] ${
+                  checked ? "translate-x-[16px]" : "translate-x-0"
                 }`}
               >
                 {locked && <Lock className="h-2.5 w-2.5 text-slate-600" />}

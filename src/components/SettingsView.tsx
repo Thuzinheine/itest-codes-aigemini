@@ -162,19 +162,19 @@ function IosSwitch({
       aria-label={ariaLabel}
       disabled={disabled}
       onClick={onChange}
-      className={`relative inline-flex h-[30px] w-[50px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:opacity-60 disabled:cursor-wait ${
+      className={`relative inline-flex h-[20px] w-[36px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:opacity-60 disabled:cursor-wait ${
         checked
           ? isLight
             ? "bg-[#34c759]"
             : "bg-[#30d158]"
           : isLight
-          ? "bg-black/[0.14]"
-          : "bg-white/[0.18]"
+          ? "bg-black/[0.16]"
+          : "bg-white/[0.2]"
       }`}
     >
       <span
-        className={`inline-block h-[26px] w-[26px] rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.22)] transition-transform duration-200 ease-[cubic-bezier(0.28,1.18,0.42,1)] ${
-          checked ? "translate-x-[20px]" : "translate-x-0"
+        className={`inline-block h-[16px] w-[16px] rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.28)] transition-transform duration-200 ease-[cubic-bezier(0.28,1.18,0.42,1)] ${
+          checked ? "translate-x-[16px]" : "translate-x-0"
         }`}
       />
     </button>
@@ -658,19 +658,19 @@ export function SettingsView({
                   </div>
 
                   {/* Minimal centered live preview (no nested box) */}
-                  <div className="px-5 py-4 text-center space-y-1">
+                  <div className="px-5 py-4 text-center space-y-1.5">
                     <p
-                      className={`font-bold leading-snug tracking-tight transition-[font-size] duration-150 ${titleText}`}
+                      className={`font-bold leading-relaxed tracking-tight transition-[font-size] duration-150 ${titleText}`}
                       style={{
-                        fontSize: `${(15 * previewScale) / TEXT_SCALE_BASELINE / 16}rem`,
+                        fontSize: `${(15 * previewScale) / (followSystem ? 1 : TEXT_SCALE_BASELINE) / 16}rem`,
                       }}
                     >
                       Arsenal <span className="font-mono tabular-nums px-1">2 – 1</span> Chelsea
                     </p>
                     <p
-                      className={`leading-snug transition-[font-size] duration-150 ${mutedText}`}
+                      className={`leading-relaxed transition-[font-size] duration-150 ${mutedText}`}
                       style={{
-                        fontSize: `${(12.5 * previewScale) / TEXT_SCALE_BASELINE / 16}rem`,
+                        fontSize: `${(12.5 * previewScale) / (followSystem ? 1 : TEXT_SCALE_BASELINE) / 16}rem`,
                       }}
                     >
                       {mm ? "ပွဲပြီး · စာလုံးအရွယ်အစား နမူနာ" : "FT · Live text size preview"}

@@ -1201,11 +1201,13 @@ export function UserAppPreview({
                   role="switch"
                   aria-checked={oddsAlertsEnabled}
                   onClick={onToggleOddsAlerts}
-                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition ${
-                    oddsAlertsEnabled ? "bg-emerald-600 border-emerald-600" : isLight ? "bg-slate-200 border-slate-300" : "bg-slate-800 border-slate-700"
+                  className={`relative inline-flex h-[20px] w-[36px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 ${
+                    oddsAlertsEnabled
+                      ? isLight ? "bg-[#34c759]" : "bg-[#30d158]"
+                      : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"
                   }`}
                 >
-                  <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${oddsAlertsEnabled ? "translate-x-5" : "translate-x-1"}`} />
+                  <span className={`inline-block h-[16px] w-[16px] rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.28)] transition-transform duration-200 ease-[cubic-bezier(0.28,1.18,0.42,1)] ${oddsAlertsEnabled ? "translate-x-[16px]" : "translate-x-0"}`} />
                 </button>
               </div>
               {(
@@ -1224,11 +1226,13 @@ export function UserAppPreview({
                       role="switch"
                       aria-checked={on}
                       onClick={() => onToggleMatchAlert(row.key)}
-                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition ${
-                        on ? "bg-emerald-600 border-emerald-600" : isLight ? "bg-slate-200 border-slate-300" : "bg-slate-800 border-slate-700"
+                      className={`relative inline-flex h-[20px] w-[36px] shrink-0 items-center rounded-full p-[2px] transition-colors duration-200 ${
+                        on
+                          ? isLight ? "bg-[#34c759]" : "bg-[#30d158]"
+                          : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"
                       }`}
                     >
-                      <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${on ? "translate-x-5" : "translate-x-1"}`} />
+                      <span className={`inline-block h-[16px] w-[16px] rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.28)] transition-transform duration-200 ease-[cubic-bezier(0.28,1.18,0.42,1)] ${on ? "translate-x-[16px]" : "translate-x-0"}`} />
                     </button>
                   </div>
                 );

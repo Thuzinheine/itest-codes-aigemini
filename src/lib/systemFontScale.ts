@@ -17,12 +17,7 @@
  * `extraRatio` which `resolveEffectiveFontScale()` folds into the app's single
  * `--font-scale` multiplier so PC, phone, and tablet all follow the device.
  */
-import {
-  TEXT_SCALE_BASELINE,
-  TEXT_SCALE_MAX,
-  TEXT_SCALE_MIN,
-  clampFontScale,
-} from "./textScale";
+import { clampFontScale } from "./textScale";
 
 type FontWindow = Window & typeof globalThis;
 
@@ -32,6 +27,8 @@ export const SYSTEM_FONT_BASELINE_PX = 16;
 const IOS_BODY_BASELINE_PX = 17;
 const SYSTEM_RATIO_MIN = 0.75;
 const SYSTEM_RATIO_MAX = 2.5;
+const SYSTEM_FOLLOW_MIN = 0.85;
+const SYSTEM_FOLLOW_MAX = 1.5;
 
 export interface SystemFontEnv {
   window?: FontWindow | null;
@@ -147,12 +144,10 @@ export function detectSystemFont(env?: SystemFontEnv): SystemFontDetection {
   const appleRatio = measureAppleDynamicTypeRatio(doc, win);
   const extraRatio = normalizeSystemFontRatio(Math.max(probeBoost, appleRatio));
 
-  // What the reader actually sees: rem already applies rootRatio, and the app
-  // caps extraRatio through its slider range.
+  // Follow System uses true 1.0x device scale: rem already carries rootRatio,
+  // and extraRatio adds any platform boost beyond rem (Android font scale / iOS Dynamic Type).
   const effectiveScale = systemFontRatioToScale(extraRatio);
-  const overallRatio = normalizeSystemFontRatio(
-    (rootRatio * effectiveScale) / TEXT_SCALE_BASELINE
-  );
+  const overallRatio = normalizeSystemFontRatio(rootRatio * effectiveScale);
 
   return { rootRatio, extraRatio, overallRatio };
 }
@@ -162,10 +157,15 @@ export function detectSystemFontRatio(env?: SystemFontEnv): number {
   return detectSystemFont(env).extraRatio;
 }
 
-/** Effective `--font-scale` for a detected device extra ratio (baseline = 100%). */
+/**
+ * Effective `--font-scale` when Follow System is enabled.
+ * Uses true 1.0x baseline so PC, phone, and tablet render at their native
+ * system text sizes (16px body, 14px sm, 12px xs at 100%) instead of shrinking
+ * to the compact 0.9x manual default.
+ */
 export function systemFontRatioToScale(ratio: number): number {
-  const scaled = TEXT_SCALE_BASELINE * normalizeSystemFontRatio(ratio);
-  return Math.min(TEXT_SCALE_MAX, Math.max(TEXT_SCALE_MIN, scaled));
+  const scaled = normalizeSystemFontRatio(ratio);
+  return Math.min(SYSTEM_FOLLOW_MAX, Math.max(SYSTEM_FOLLOW_MIN, scaled));
 }
 
 /** Manual slider value when Follow System is off, device-derived scale when on. */
