@@ -392,6 +392,7 @@ interface MatchComparison {
 interface ComparisonResult {
   summary: string;
   matches: MatchComparison[];
+  comparedSource?: "online" | "mix555";
 }
 
 interface SavedHistoryItem {
@@ -3836,6 +3837,19 @@ export default function App() {
   const localScanLoading = scanSubTab === "local" && (loadingLocal || loadingBoth);
   /** The Online tab only appears once there is at least one Online scan row. */
   const showOnlineTab = onlineScanned.length > 0;
+  const [compareTargetChoice, setCompareTargetChoice] = useState<"mix555" | "online">("mix555");
+  const effectiveCompareTarget: "online" | "mix555" | null =
+    onlineScanned.length > 0 && mix555Scanned.length > 0
+      ? scanSubTab === "online"
+        ? "online"
+        : scanSubTab === "mix555"
+        ? "mix555"
+        : compareTargetChoice
+      : onlineScanned.length > 0
+      ? "online"
+      : mix555Scanned.length > 0
+      ? "mix555"
+      : null;
 
   useEffect(() => {
     if (scanSubTab === "online" && !showOnlineTab) {
@@ -5782,7 +5796,7 @@ export default function App() {
     }
   };
 
-  const handleCompareScanned = async () => {
+  const handleCompareScanned = async (overrideTarget?: "online" | "mix555") => {
     if (localScanned.length === 0) {
       setError(
         language === "mm"
@@ -5791,14 +5805,55 @@ export default function App() {
       );
       return;
     }
-    if (onlineScanned.length === 0) {
+    const targetSource: "online" | "mix555" | null =
+      overrideTarget === "online" && onlineScanned.length > 0
+        ? "online"
+        : overrideTarget === "mix555" && mix555Scanned.length > 0
+        ? "mix555"
+        : effectiveCompareTarget;
+    if (!targetSource) {
       setError(
         language === "mm"
-          ? "Online Scan ဒေတာ မရှိသေးပါ။ Online ကိုပါ Scan ဖတ်ပြီးမှ တိုက်စစ်ပါ။"
-          : "Please scan Online website odds before comparing."
+          ? "တိုက်စစ်ရန် 555mix သို့မဟုတ် Online ဒေတာ မရှိသေးပါ။ 555mix ဆွဲယူပါ (သို့) Online Scan ဖတ်ပါ။"
+          : "Please pull 555mix or scan Online website odds before comparing."
       );
       return;
     }
+    const rawTargetRows = targetSource === "mix555" ? mix555Scanned : onlineScanned;
+    // Backend /api/compare-scanned enforces a 300-row cap per sheet. When a large
+    // 555mix slate exceeds that cap, prioritize rows whose teams/leagues match
+    // the Local sheet so every relevant fixture is included.
+    const MAX_CLIENT_COMPARE_ROWS = 300;
+    let targetRows = rawTargetRows;
+    if (rawTargetRows.length > MAX_CLIENT_COMPARE_ROWS) {
+      const localLeagueSet = new Set(
+        localScanned.map((r) => normalizeTeamKey(r.league || "")).filter(Boolean)
+      );
+      const localTeamSet = new Set<string>();
+      for (const r of localScanned) {
+        const h = normalizeTeamKey(r.homeTeam || "");
+        const a = normalizeTeamKey(r.awayTeam || "");
+        if (h) localTeamSet.add(h);
+        if (a) localTeamSet.add(a);
+      }
+      const scored = rawTargetRows.map((row, idx) => {
+        const h = normalizeTeamKey(row.homeTeam || "");
+        const a = normalizeTeamKey(row.awayTeam || "");
+        const lg = normalizeTeamKey(row.league || "");
+        const score =
+          (h && localTeamSet.has(h) ? 4 : 0) +
+          (a && localTeamSet.has(a) ? 4 : 0) +
+          (lg && localLeagueSet.has(lg) ? 2 : 0);
+        return { row, idx, score };
+      });
+      scored.sort((x, y) => y.score - x.score || x.idx - y.idx);
+      targetRows = scored.slice(0, MAX_CLIENT_COMPARE_ROWS).map((s) => s.row);
+    }
+    const localRowsForCompare =
+      localScanned.length > MAX_CLIENT_COMPARE_ROWS
+        ? localScanned.slice(0, MAX_CLIENT_COMPARE_ROWS)
+        : localScanned;
+
     setCompareLoading(true);
     setError(null);
 
@@ -5807,8 +5862,8 @@ export default function App() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          localScanned,
-          onlineScanned,
+          localScanned: localRowsForCompare,
+          onlineScanned: targetRows,
           customApiKey: apiProvider === "openrouter" ? "" : geminiApiKey,
           apiProvider,
           ...(apiProvider === "openrouter"
@@ -5830,18 +5885,22 @@ export default function App() {
       if (!data) throw new Error(describeBadResponse(response, raw));
       if (!response.ok) throw new Error(data.error || "Failed to compare");
 
-      setResult(data);
-      safeSetLocalStorage("odds_compare_result", JSON.stringify(data));
+      const labeledResult: ComparisonResult = {
+        ...data,
+        comparedSource: targetSource,
+      };
+      setResult(labeledResult);
+      safeSetLocalStorage("odds_compare_result", JSON.stringify(labeledResult));
       setActiveTab("compare");
 
       const newHistoryItem: SavedHistoryItem = {
         id: Date.now().toString(),
         date: new Date().toLocaleString(),
-        summary: data.summary || "တိုက်စစ်ပြီးစီးပါပြီ",
-        count: data.matches?.length || 0,
-        result: data,
-        localScanned: [...localScanned],
-        onlineScanned: [...onlineScanned],
+        summary: labeledResult.summary || "တိုက်စစ်ပြီးစီးပါပြီ",
+        count: labeledResult.matches?.length || 0,
+        result: labeledResult,
+        localScanned: [...localRowsForCompare],
+        onlineScanned: [...targetRows],
       };
       const updatedHistory = [newHistoryItem, ...history.slice(0, 19)];
       setHistory(updatedHistory);
@@ -8677,7 +8736,7 @@ export default function App() {
   const mix555PullBlock = (
     <div className="liquid-glass-card rounded-2xl px-3.5 py-2.5 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             onClick={() =>
@@ -8686,10 +8745,10 @@ export default function App() {
                 : void pullMix555()
             }
             disabled={mix555IsArchive ? mix555ArchiveLoading : mix555Loading}
-            className={`inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed ${
+            className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed ${
               isLight
-                ? "bg-amber-100 text-warn hover:bg-amber-200"
-                : "bg-warn-fill/20 text-warn border border-amber-500/30 hover:bg-warn-fill/30"
+                ? "bg-black/[0.06] text-[#111113] hover:bg-black/[0.1]"
+                : "bg-white/[0.1] text-[#f5f5f7] hover:bg-white/[0.16]"
             }`}
           >
             <RefreshCw
@@ -8717,20 +8776,20 @@ export default function App() {
           </button>
           <span
             className={`min-w-0 truncate text-[11px] tabular-nums ${
-              isLight ? "text-slate-500" : "text-slate-400"
+              isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
             }`}
           >
             {mix555IsArchive ? (
-              <span className="font-semibold text-warn">
+              <span className={`font-medium ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
                 {mix555ArchiveDate || `#${mix555SelectedSlateId}`}
               </span>
             ) : mix555UpdatedAt ? (
               <>
                 {language === "mm" ? "ရယူချိန်" : "Updated"} {formatMix555ClockFromMs(mix555UpdatedAt)}
                 {mix555SyncSource === "cloud" ? (
-                  <span className="ml-1.5 font-semibold text-good">· Cloud</span>
+                  <span className="ml-1.5 opacity-80">· Cloud</span>
                 ) : mix555SyncSource === "direct" ? (
-                  <span className="ml-1.5 opacity-75">· Direct</span>
+                  <span className="ml-1.5 opacity-70">· Direct</span>
                 ) : null}
               </>
             ) : (
@@ -8759,15 +8818,17 @@ export default function App() {
                   : "Result history: Today"
               }
               title={language === "mm" ? "နေ့စွဲအလိုက် Result မှတ်တမ်း" : "Result history by date"}
-              className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
                 mix555IsArchive || mix555DateMenuOpen
-                  ? "bg-warn-fill text-on-warn-fill border-transparent shadow-sm"
+                  ? isLight
+                    ? "bg-black/[0.1] text-[#111113]"
+                    : "bg-white/[0.18] text-white"
                   : isLight
-                  ? "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
-                  : "bg-slate-800/80 border-slate-700 text-slate-200 hover:bg-slate-700"
+                  ? "bg-black/[0.04] text-[#3a3a3c] hover:bg-black/[0.08]"
+                  : "bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.11]"
               }`}
             >
-              <Calendar className="h-3.5 w-3.5 shrink-0" />
+              <Calendar className="h-3.5 w-3.5 shrink-0 opacity-80" />
               <span className="hidden sm:inline whitespace-nowrap">
                 {mix555IsArchive
                   ? language === "mm"
@@ -8778,34 +8839,34 @@ export default function App() {
                   : "Today"}
               </span>
               <ChevronDown
-                className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
+                className={`h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-150 ${
                   mix555DateMenuOpen ? "rotate-180" : ""
                 }`}
               />
             </button>
           </div>
 
-          {/* Odds-change Notice Bell (always reachable inside 555mix tab on phone/tablet/desktop) */}
+          {/* Odds-change Notice Bell */}
           <button
             type="button"
             onClick={() => setMix555NoticeOpen(true)}
             aria-label={language === "mm" ? "ကြေးပြောင်း အသိပေးချက်များ" : "Odds change notices"}
             title={language === "mm" ? "ကြေးပြောင်း အသိပေးချက်များ" : "Odds change notices"}
-            className={`relative inline-flex h-10 w-10 items-center justify-center rounded-lg border transition ${
+            className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
               isLight
-                ? "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
-                : "bg-slate-800/80 border-slate-700 text-slate-200 hover:bg-slate-700"
+                ? "bg-black/[0.04] text-[#3a3a3c] hover:bg-black/[0.08]"
+                : "bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.11]"
             }`}
           >
-            <Bell className="h-4 w-4 shrink-0" />
+            <Bell className="h-4 w-4 shrink-0 opacity-85" />
             {mix555UnreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[#DC2626] px-1 font-mono text-[10px] font-bold leading-none text-white shadow-sm">
+              <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-[16px] h-[16px] items-center justify-center rounded-full bg-[#ff453a] px-1 font-mono text-[10px] font-bold leading-none text-white">
                 {mix555UnreadCount > 99 ? "99+" : mix555UnreadCount}
               </span>
             )}
           </button>
 
-          {/* Compact sort/filter dropdown replacing the wide 3-button toggle. */}
+          {/* Compact sort/filter dropdown */}
           <div className="relative shrink-0">
             <button
               type="button"
@@ -8816,18 +8877,20 @@ export default function App() {
               aria-expanded={mix555OrderMenuOpen}
               aria-label={language === "mm" ? `အစီအစဉ်: ${activeMix555Order.label}` : `Order: ${activeMix555Order.label}`}
               title={activeMix555Order.label}
-              className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
                 mix555OrderMenuOpen
-                  ? "bg-warn-fill text-on-warn-fill border-transparent shadow-sm"
+                  ? isLight
+                    ? "bg-black/[0.1] text-[#111113]"
+                    : "bg-white/[0.18] text-white"
                   : isLight
-                  ? "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
-                  : "bg-slate-800/80 border-slate-700 text-slate-200 hover:bg-slate-700"
+                  ? "bg-black/[0.04] text-[#3a3a3c] hover:bg-black/[0.08]"
+                  : "bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.11]"
               }`}
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 opacity-80" />
               <span className="hidden sm:inline whitespace-nowrap">{activeMix555Order.short}</span>
               <ChevronDown
-                className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
+                className={`h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-150 ${
                   mix555OrderMenuOpen ? "rotate-180" : ""
                 }`}
               />
@@ -8838,18 +8901,18 @@ export default function App() {
 
       {mix555IsArchive && (
         <div
-          className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] ${
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-[11px] ${
             isLight
-              ? "border-amber-200 bg-amber-50/70 text-slate-700"
-              : "border-amber-500/25 bg-amber-500/10 text-slate-200"
+              ? "bg-black/[0.04] text-[#3a3a3c]"
+              : "bg-white/[0.05] text-[#d1d1d6]"
           }`}
         >
           <span className="flex items-center gap-1.5 min-w-0">
-            <History className="h-3.5 w-3.5 shrink-0 text-warn" />
-            <span className="font-semibold text-warn truncate">
+            <History className="h-3.5 w-3.5 shrink-0 opacity-75" />
+            <span className="font-semibold truncate">
               {language === "mm" ? "မနေ့က Result မှတ်တမ်း" : "Yesterday's Result History"}
             </span>
-            <span className="font-mono tabular-nums opacity-80">
+            <span className="font-mono tabular-nums opacity-70">
               · {mix555ArchiveDate || mix555SelectedSlate?.slateDate || `#${mix555SelectedSlateId}`} ·{" "}
               {mix555ArchiveRows.length} {language === "mm" ? "ပွဲ" : "matches"}
             </span>
@@ -8857,7 +8920,9 @@ export default function App() {
           <button
             type="button"
             onClick={() => void selectMix555Slate(null)}
-            className="shrink-0 font-semibold text-warn underline underline-offset-2 hover:opacity-80"
+            className={`shrink-0 font-semibold underline underline-offset-2 hover:opacity-75 ${
+              isLight ? "text-[#111113]" : "text-white"
+            }`}
           >
             {language === "mm" ? "ဒီနေ့သို့ ပြန်" : "Back to Today"}
           </button>
@@ -8868,7 +8933,7 @@ export default function App() {
         <p className="text-[11px] font-medium text-bad">{mix555ArchiveError}</p>
       )}
       {!mix555IsArchive && mix555SyncSource === "direct" && mix555SyncNote && (
-        <p className={`text-[11px] leading-tight font-mono break-all ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+        <p className={`text-[11px] leading-tight font-mono break-all ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
           {mix555SyncNote}
         </p>
       )}
@@ -11668,26 +11733,25 @@ export default function App() {
                       type="button"
                       onClick={() => setScanToolsOpen((open) => !open)}
                       aria-expanded={scanToolsOpen}
-                      className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition ${
+                      className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition ${
                         scanToolsOpen
                           ? isLight
-                            ? "bg-slate-900 border-slate-900 text-white"
-                            : "bg-slate-700 border-slate-600 text-white"
+                            ? "bg-black/[0.1] text-[#111113]"
+                            : "bg-white/[0.16] text-white"
                           : isLight
-                          ? "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
-                          : "bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800"
+                          ? "bg-black/[0.05] text-[#3a3a3c] hover:bg-black/[0.09]"
+                          : "bg-white/[0.07] text-[#d1d1d6] hover:bg-white/[0.12]"
                       }`}
                     >
                       <span>{language === "mm" ? "လုပ်ဆောင်ချက်" : "Tools"}</span>
-                      <ChevronDown className={`w-3.5 h-3.5 transition-transform ${scanToolsOpen ? "rotate-180" : ""}`} />
+                      <ChevronDown className={`w-3.5 h-3.5 opacity-75 transition-transform ${scanToolsOpen ? "rotate-180" : ""}`} />
                     </button>
                   </div>
 
-                  {/* Three equal columns. Short labels keep every one of them on
-                      a single line at 360px, where a third column is ~110px. */}
+                  {/* Unified Liquid Glass segmented control */}
                   <div
-                    className={`grid ${showOnlineTab ? "grid-cols-3" : "grid-cols-2"} gap-1 p-1 rounded-xl border ${
-                      isLight ? "bg-slate-100 border-slate-200" : "bg-slate-900 border-slate-800"
+                    className={`grid ${showOnlineTab ? "grid-cols-3" : "grid-cols-2"} gap-1 p-1 rounded-full ${
+                      isLight ? "bg-black/[0.05]" : "bg-white/[0.07]"
                     }`}
                   >
                     <button
@@ -11696,12 +11760,14 @@ export default function App() {
                         setScanSubTab("local");
                         setRefImageIdx(0);
                       }}
-                      className={`inline-flex min-w-0 min-h-11 items-center justify-center whitespace-nowrap rounded-lg px-1 text-[11px] sm:text-xs font-bold transition ${
+                      className={`inline-flex min-w-0 h-10 md:h-9 items-center justify-center whitespace-nowrap rounded-full px-2 text-[11px] sm:text-xs font-semibold transition ${
                         scanSubTab === "local"
-                          ? "bg-fill text-on-fill shadow-sm"
+                          ? isLight
+                            ? "bg-white text-[#111113] shadow-[0_1px_3px_rgba(0,0,0,0.1)]"
+                            : "bg-white/[0.16] text-white shadow-[0_1px_4px_rgba(0,0,0,0.3)]"
                           : isLight
-                          ? "text-slate-600 hover:text-slate-900"
-                          : "text-slate-300 hover:text-white"
+                          ? "text-[#6e6e73] hover:text-[#111113]"
+                          : "text-[#8e8e93] hover:text-white"
                       }`}
                     >
                       <span className="truncate tabular-nums">Local ({localScanned.length})</span>
@@ -11712,12 +11778,14 @@ export default function App() {
                         setScanSubTab("mix555");
                         setRefImageIdx(0);
                       }}
-                      className={`inline-flex min-w-0 min-h-11 items-center justify-center whitespace-nowrap rounded-lg px-1 text-[11px] sm:text-xs font-bold transition ${
+                      className={`inline-flex min-w-0 h-10 md:h-9 items-center justify-center whitespace-nowrap rounded-full px-2 text-[11px] sm:text-xs font-semibold transition ${
                         scanSubTab === "mix555"
-                          ? "bg-warn-fill text-on-warn-fill shadow-sm"
+                          ? isLight
+                            ? "bg-white text-[#111113] shadow-[0_1px_3px_rgba(0,0,0,0.1)]"
+                            : "bg-white/[0.16] text-white shadow-[0_1px_4px_rgba(0,0,0,0.3)]"
                           : isLight
-                          ? "text-slate-600 hover:text-slate-900"
-                          : "text-slate-300 hover:text-white"
+                          ? "text-[#6e6e73] hover:text-[#111113]"
+                          : "text-[#8e8e93] hover:text-white"
                       }`}
                     >
                       <span className="truncate tabular-nums">555mix ({mix555Scanned.length})</span>
@@ -11729,12 +11797,14 @@ export default function App() {
                           setScanSubTab("online");
                           setRefImageIdx(0);
                         }}
-                        className={`inline-flex min-w-0 min-h-11 items-center justify-center whitespace-nowrap rounded-lg px-1 text-[11px] sm:text-xs font-bold transition ${
+                        className={`inline-flex min-w-0 h-10 md:h-9 items-center justify-center whitespace-nowrap rounded-full px-2 text-[11px] sm:text-xs font-semibold transition ${
                           scanSubTab === "online"
-                            ? "bg-info-fill text-on-info-fill shadow-sm"
+                            ? isLight
+                              ? "bg-white text-[#111113] shadow-[0_1px_3px_rgba(0,0,0,0.1)]"
+                              : "bg-white/[0.16] text-white shadow-[0_1px_4px_rgba(0,0,0,0.3)]"
                             : isLight
-                            ? "text-slate-600 hover:text-slate-900"
-                            : "text-slate-300 hover:text-white"
+                            ? "text-[#6e6e73] hover:text-[#111113]"
+                            : "text-[#8e8e93] hover:text-white"
                         }`}
                       >
                         <span className="truncate tabular-nums">Online ({onlineScanned.length})</span>
@@ -11746,25 +11816,23 @@ export default function App() {
                       sits under the tab switch and appears on that tab only. */}
                   {scanSubTab === "mix555" && mix555PullBlock}
 
-                  {/* Collapsible secondary toolbar so match cards sit above the fold */}
+                  {/* Collapsible secondary toolbar — calm neutral Liquid Glass */}
                   {scanToolsOpen && (
                     <div
-                      className={`grid grid-cols-2 ${
+                      className={`liquid-glass-card grid grid-cols-2 ${
                         currentReferenceImage ? "sm:grid-cols-4" : "sm:grid-cols-3"
-                      } gap-2 rounded-xl border p-2.5 ${
-                        isLight ? "bg-white border-slate-200" : "bg-slate-900/90 border-slate-800"
-                      }`}
+                      } gap-2 rounded-2xl p-2`}
                     >
                       <button
                         type="button"
                         onClick={() => handleAddMatchRow(scanSubTab)}
-                        className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
+                        className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium transition ${
                           isLight
-                            ? "bg-slate-100 text-slate-800 hover:bg-slate-200"
-                            : "bg-fill/15 text-good border border-emerald-500/30 hover:bg-fill/25"
+                            ? "bg-black/[0.04] text-[#111113] hover:bg-black/[0.08]"
+                            : "bg-white/[0.06] text-[#f5f5f7] hover:bg-white/[0.12]"
                         }`}
                       >
-                        <Plus className="w-4 h-4 shrink-0" />
+                        <Plus className="w-3.5 h-3.5 shrink-0 opacity-80" />
                         <span>{language === "mm" ? "ပွဲထည့်" : "Add Match"}</span>
                       </button>
 
@@ -11772,15 +11840,17 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setShowReferenceImage(!showReferenceImage)}
-                          className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition ${
+                          className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium transition ${
                             showReferenceImage
-                              ? "bg-info-fill text-on-info-fill"
+                              ? isLight
+                                ? "bg-black/[0.12] text-[#111113]"
+                                : "bg-white/[0.18] text-white"
                               : isLight
-                              ? "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                              : "bg-slate-800 text-slate-200 hover:bg-slate-700"
+                              ? "bg-black/[0.04] text-[#111113] hover:bg-black/[0.08]"
+                              : "bg-white/[0.06] text-[#f5f5f7] hover:bg-white/[0.12]"
                           }`}
                         >
-                          <ZoomIn className="w-4 h-4 shrink-0" />
+                          <ZoomIn className="w-3.5 h-3.5 shrink-0 opacity-80" />
                           <span>{language === "mm" ? "မူရင်းပုံ" : "Image"}</span>
                         </button>
                       )}
@@ -11789,13 +11859,13 @@ export default function App() {
                         type="button"
                         onClick={handleExportScanCsv}
                         disabled={currentScannedList.length === 0}
-                        className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed ${
+                        className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium transition disabled:opacity-35 disabled:cursor-not-allowed ${
                           isLight
-                            ? "bg-slate-100 text-slate-800 hover:bg-slate-200"
-                            : "bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700"
+                            ? "bg-black/[0.04] text-[#111113] hover:bg-black/[0.08]"
+                            : "bg-white/[0.06] text-[#f5f5f7] hover:bg-white/[0.12]"
                         }`}
                       >
-                        <Download className="w-4 h-4 shrink-0" />
+                        <Download className="w-3.5 h-3.5 shrink-0 opacity-80" />
                         <span>{language === "mm" ? "CSV ထုတ်" : "CSV"}</span>
                       </button>
 
@@ -11822,13 +11892,13 @@ export default function App() {
                             ? "Online Website ဖျက်မည်"
                             : "Clear Online Website"
                         }
-                        className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed ${
+                        className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium transition disabled:opacity-35 disabled:cursor-not-allowed ${
                           isLight
-                            ? "bg-red-50 text-bad hover:bg-red-100 border border-red-200"
-                            : "bg-red-950/60 text-bad hover:bg-red-900/60 border border-red-500/30"
+                            ? "bg-black/[0.04] text-[#d70015] hover:bg-[#d70015]/[0.08]"
+                            : "bg-white/[0.06] text-[#ff453a] hover:bg-[#ff453a]/[0.14]"
                         }`}
                       >
-                        <Trash2 className="w-4 h-4 shrink-0" />
+                        <Trash2 className="w-3.5 h-3.5 shrink-0" />
                         <span>
                           {scanSubTab === "local"
                             ? language === "mm"
@@ -12003,23 +12073,19 @@ export default function App() {
                       }`}
                     >
                       <h3
-                        className={`font-bold text-base md:text-sm flex items-center gap-2.5 ${
-                          scanSubTab === "local" ? goodText : scanSubTab === "mix555" ? warnText : "text-info"
+                        className={`font-bold text-base md:text-sm flex items-center gap-2 ${
+                          isLight ? "text-[#111113]" : "text-[#f5f5f7]"
                         }`}
                       >
-                        <FileText className="w-4 h-4" />
+                        <FileText className="w-4 h-4 opacity-70" />
                         {scanSubTab === "local"
                           ? "Local Odds Sheet"
                           : scanSubTab === "mix555"
                           ? "555mix Odds Sheet"
                           : "Online Website Odds Sheet"}
                       </h3>
-                      {/* The mode label belongs beside the switch that changes
-                          it. As a third flex child of a justify-between row it
-                          drifted into the middle of the header, reading as a
-                          separate column title. */}
-                      <div className="flex items-center gap-2 ml-auto">
-                        <span className={`hidden md:inline text-xs font-mono ${warnText}`}>
+                      <div className="flex items-center gap-2.5 ml-auto">
+                        <span className={`hidden md:inline text-xs ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                           {isEditMode
                             ? language === "mm"
                               ? "ပြင်ဆင်နေသည်"
@@ -12030,29 +12096,26 @@ export default function App() {
                         </span>
                         {currentChangedCount > 0 && (
                           <span
-                            className={`hidden sm:inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-                              isLight
-                                ? "border-red-200 bg-red-50 text-bad"
-                                : "border-red-500/30 bg-red-500/10 text-bad"
+                            className={`hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium tabular-nums ${
+                              isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"
                             }`}
                           >
-                            <span className="h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden="true" />
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#ff453a]" aria-hidden="true" />
                             {currentChangedCount} {t("changedRows")}
                           </span>
                         )}
-                        {/* One explicit switch for every screen. Rows used to be
-                            toggled by double-click, but that hid the control on
-                            PC and fought with text selection. */}
                         <button
                           type="button"
                           onClick={() => setIsEditMode((on) => !on)}
                           aria-pressed={isEditMode}
-                          className={`hidden xl:inline-flex min-h-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+                          className={`hidden xl:inline-flex min-h-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                             isEditMode
-                              ? "bg-amber-500 border-amber-400 text-slate-950"
+                              ? isLight
+                                ? "bg-[#111113] text-white"
+                                : "bg-white/[0.18] text-white"
                               : isLight
-                              ? "bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200"
-                              : "bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700"
+                              ? "bg-black/[0.05] text-[#111113] hover:bg-black/[0.09]"
+                              : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.14]"
                           }`}
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -12122,8 +12185,8 @@ export default function App() {
                                   grouped under their league headers. */}
                               {leagueName && (
                               <tr
-                                className={`font-bold text-center ${
-                                  isLight ? "bg-slate-200 text-slate-900" : "bg-slate-800 text-good"
+                                className={`font-semibold text-center ${
+                                  isLight ? "bg-black/[0.03] text-[#111113]" : "bg-white/[0.05] text-[#f5f5f7]"
                                 }`}
                               >
                                 <td
@@ -12238,7 +12301,7 @@ export default function App() {
                                             title="နှိပ်ရင် ↑ ဤအသင်း (ပေါ်အသင်း) ဘက်သို့ ရောက်မည်"
                                             className={`shrink-0 w-6 h-6 rounded text-xs font-bold border ${
                                               isSet(m.homeHasArrow)
-                                                ? "bg-sky-500/25 border-sky-400 text-info"
+                                                ? isLight ? "bg-black/[0.1] border-black/25 text-[#111113]" : "bg-white/[0.18] border-white/30 text-white"
                                                 : "border-dashed border-slate-600 text-slate-600 hover:text-slate-400"
                                             }`}
                                           >
@@ -12323,7 +12386,7 @@ export default function App() {
                                             title="နှိပ်ရင် ↑ ဤအသင်း (ပေါ်အသင်း) ဘက်သို့ ရောက်မည်"
                                             className={`shrink-0 w-6 h-6 rounded text-xs font-bold border ${
                                               isSet(m.awayHasArrow)
-                                                ? "bg-sky-500/25 border-sky-400 text-info"
+                                                ? isLight ? "bg-black/[0.1] border-black/25 text-[#111113]" : "bg-white/[0.18] border-white/30 text-white"
                                                 : "border-dashed border-slate-600 text-slate-600 hover:text-slate-400"
                                             }`}
                                           >
@@ -12671,8 +12734,8 @@ export default function App() {
                                     !isCollapsed ? "border-b" : ""
                                   } ${
                                     isLight
-                                      ? "bg-slate-100/90 border-slate-200 text-slate-900"
-                                      : "bg-slate-800/90 border-slate-700/80 text-good"
+                                      ? "bg-black/[0.03] border-black/[0.06] text-[#111113]"
+                                      : "bg-white/[0.04] border-white/[0.07] text-[#f5f5f7]"
                                   }`}
                                 >
                                   {isEditMode ? (
@@ -12794,7 +12857,7 @@ export default function App() {
                                       const arrowButtonClass = (on: boolean) =>
                                         `inline-flex h-11 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-bold border transition-colors ${
                                           on
-                                            ? "bg-sky-500/20 border-sky-400 text-info"
+                                            ? isLight ? "bg-black/[0.1] border-black/25 text-[#111113]" : "bg-white/[0.18] border-white/30 text-white"
                                             : isLight
                                             ? "border-dashed border-slate-300 text-slate-400 hover:text-slate-700"
                                             : "border-dashed border-slate-600 text-slate-500 hover:text-slate-300"
@@ -13349,8 +13412,12 @@ export default function App() {
                         }
                         className={`xl:hidden fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-5 right-4 md:right-5 z-30 inline-flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition active:scale-95 ${
                           isEditMode
-                            ? "bg-amber-500 text-slate-950 shadow-amber-500/25"
-                            : "bg-fill text-on-fill shadow-black/25"
+                            ? isLight
+                              ? "bg-[#111113] text-white shadow-black/20"
+                              : "bg-white/[0.22] text-white ring-1 ring-white/25 backdrop-blur-xl shadow-black/40"
+                            : isLight
+                            ? "bg-white/90 text-[#111113] ring-1 ring-black/10 backdrop-blur-xl shadow-black/15"
+                            : "bg-[#1c1c1e]/85 text-[#f5f5f7] ring-1 ring-white/15 backdrop-blur-xl shadow-black/40"
                         }`}
                       >
                         {isEditMode ? <Check className="w-5 h-5" /> : <Pencil className="w-5 h-5" />}
@@ -13534,29 +13601,68 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* Proceed to Compare Button */}
-                  <div className="flex justify-center pt-4">
+                  {/* Proceed to Compare Button — supports Local vs 555mix even when Online Scan is hidden */}
+                  <div className="flex flex-col items-center gap-2.5 pt-4">
+                    {onlineScanned.length > 0 && mix555Scanned.length > 0 && scanSubTab === "local" && (
+                      <div
+                        className={`inline-flex items-center gap-1 rounded-full p-0.5 text-[11px] font-medium ${
+                          isLight ? "bg-black/[0.05]" : "bg-white/[0.07]"
+                        }`}
+                      >
+                        {(["mix555", "online"] as const).map((src) => (
+                          <button
+                            key={src}
+                            type="button"
+                            onClick={() => setCompareTargetChoice(src)}
+                            className={`rounded-full px-3 py-1 transition ${
+                              compareTargetChoice === src
+                                ? isLight
+                                  ? "bg-white text-[#111113] shadow-sm"
+                                  : "bg-white/[0.16] text-white"
+                                : isLight
+                                ? "text-[#6e6e73] hover:text-[#111113]"
+                                : "text-[#8e8e93] hover:text-white"
+                            }`}
+                          >
+                            {src === "mix555" ? "555mix" : "Online"}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     <button
-                      onClick={handleCompareScanned}
+                      type="button"
+                      onClick={() => void handleCompareScanned()}
                       disabled={compareLoading}
-                      className={`h-12 md:h-11 rounded-xl font-bold text-sm leading-none transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer relative overflow-hidden ${
+                      className={`h-11 rounded-full font-semibold text-sm leading-none transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer relative overflow-hidden active:scale-[0.98] ${
                         compareLoading
-                          ? "min-w-[18rem] scan-btn-orbit scan-btn-orbit-both text-good cursor-wait"
-                          : "px-8 bg-fill text-on-fill shadow-md hover:opacity-90"
+                          ? "min-w-[17rem] scan-btn-orbit scan-btn-orbit-both cursor-wait"
+                          : isLight
+                          ? "px-7 bg-[#111113]/[0.9] text-white hover:bg-[#111113] shadow-sm"
+                          : "px-7 bg-white/[0.14] text-[#f5f5f7] ring-1 ring-white/[0.18] hover:bg-white/[0.2] backdrop-blur-md"
                       }`}
                     >
                       {compareLoading ? (
                         <span className="scan-btn-inner">
-                          <Sparkles className={`w-4 h-4 shrink-0 animate-spin ${goodSoftText}`} />
+                          <Sparkles className="w-4 h-4 shrink-0 animate-spin opacity-80" />
                           <span className="truncate">
                             {language === "mm" ? "ဒေတာများကို တိုက်စစ်နေသည်..." : "Comparing verified data..."}
                           </span>
-                          <span className={`font-mono shrink-0 text-xs ${goodSoftText}`}>{scanElapsed}s</span>
+                          <span className="font-mono shrink-0 text-xs opacity-75">{scanElapsed}s</span>
                         </span>
                       ) : (
                         <>
-                          <CheckCheck className="w-4 h-4 shrink-0" />
-                          <span>{t("compareVerifiedBtn")}</span>
+                          <CheckCheck className="w-4 h-4 shrink-0 opacity-85" />
+                          <span>
+                            {effectiveCompareTarget === "mix555"
+                              ? language === "mm"
+                                ? "Local နှင့် 555mix တိုက်စစ်မည်"
+                                : "Compare Local vs 555mix"
+                              : effectiveCompareTarget === "online"
+                              ? language === "mm"
+                                ? "Local နှင့် Online တိုက်စစ်မည်"
+                                : "Compare Local vs Online"
+                              : t("compareVerifiedBtn")}
+                          </span>
                         </>
                       )}
                     </button>
@@ -13576,7 +13682,11 @@ export default function App() {
                   </h2>
                   <p className={`text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                     {language === "mm"
-                      ? "Local Baseline နှင့် Online ကြေး နှိုင်းယှဉ်ချက်"
+                      ? result?.comparedSource === "mix555"
+                        ? "Local Baseline နှင့် 555mix ကြေး နှိုင်းယှဉ်ချက်"
+                        : "Local Baseline နှင့် Online ကြေး နှိုင်းယှဉ်ချက်"
+                      : result?.comparedSource === "mix555"
+                      ? "Local vs 555mix comparison"
                       : "Side-by-side comparison table"}
                   </p>
                 </div>
@@ -13723,7 +13833,7 @@ export default function App() {
                               <th className="py-4 px-4">{language === "mm" ? "အချိန်" : "Time"}</th>
                               <th className="py-4 px-4">{language === "mm" ? "ပွဲစဉ် (Teams)" : "Match (Teams)"}</th>
                               <th className={`py-4 px-4 bg-fill/10 ${goodText}`}>Local Baseline</th>
-                              <th className="py-4 px-4 bg-sky-500/10 text-info">Online Website</th>
+                              <th className="py-4 px-4 bg-white/[0.04]">{result.comparedSource === "mix555" ? "555mix" : "Online Website"}</th>
                               <th className="py-4 px-4">{language === "mm" ? "အခြေအနေ" : "Status"}</th>
                               <th className="py-4 px-4">{language === "mm" ? "သုံးသပ်ချက်" : "Analysis"}</th>
                             </tr>
@@ -13851,7 +13961,7 @@ export default function App() {
                               </div>
                             </div>
                             <div className={`rounded-lg p-3 ${isLight ? "bg-slate-100 border border-slate-200" : "bg-sky-500/10 border border-sky-500/30"}`}>
-                              <div className={`text-xs font-semibold uppercase tracking-wide mb-2 ${"text-info"}`}>Online Website</div>
+                              <div className={`text-xs font-semibold uppercase tracking-wide mb-2 ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>{result.comparedSource === "mix555" ? "555mix" : "Online Website"}</div>
                               <div className="space-y-1 text-sm">
                                 <div className="flex items-center justify-between"><span className="font-bold text-info">Body:</span><span className={`font-mono ${isLight ? "text-slate-900" : "text-slate-100"}`}>{m.online?.handicap || "-"}</span></div>
                                 <div className={`text-xs ${isLight ? "text-slate-600" : "text-slate-400"}`}>အိမ် {m.online?.homeOdds || "-"} / ဧည့် {m.online?.awayOdds || "-"}</div>
@@ -16651,95 +16761,54 @@ export default function App() {
               : "bg-green-500"
             : dir === "down"
             ? isLight
-              ? "bg-[#DC2626]"
-              : "bg-[#EF4444]"
+              ? "bg-[#d70015]"
+              : "bg-[#ff453a]"
             : isLight
             ? "bg-slate-400"
             : "bg-slate-500";
 
-        const moveRingClass = (dir: Mix555MoveDirection) =>
-          dir === "up"
-            ? isLight
-              ? "ring-4 ring-green-500/15"
-              : "ring-4 ring-green-500/20"
-            : dir === "down"
-            ? isLight
-              ? "ring-4 ring-[#DC2626]/15"
-              : "ring-4 ring-[#EF4444]/20"
-            : isLight
-            ? "ring-4 ring-slate-200/80"
-            : "ring-4 ring-slate-700/70";
-
-        const movePillClass = (dir: Mix555MoveDirection) =>
-          dir === "up"
-            ? isLight
-              ? "bg-green-50 text-green-700"
-              : "bg-green-500/15 text-green-400"
-            : dir === "down"
-            ? isLight
-              ? "bg-red-50 text-[#DC2626]"
-              : "bg-[#EF4444]/15 text-[#EF4444]"
-            : isLight
-            ? "bg-slate-100 text-slate-700"
-            : "bg-slate-800 text-slate-200";
-
         const renderSlashedValue = (val: string, className = "text-[12.5px] font-mono tabular-nums leading-tight") => (
           <span
             className={`relative inline-flex items-center justify-center px-0.5 ${className} ${
-              isLight ? "text-slate-500" : "text-slate-400"
+              isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
             }`}
           >
             {val || "—"}
             <span
               aria-hidden="true"
-              className={`pointer-events-none absolute -inset-x-0.5 top-1/2 h-[1.25px] -translate-y-1/2 -rotate-[14deg] rounded-full ${
-                isLight ? "bg-slate-400/85" : "bg-slate-500/90"
+              className={`pointer-events-none absolute -inset-x-0.5 top-1/2 h-[1px] -translate-y-1/2 -rotate-[14deg] rounded-full ${
+                isLight ? "bg-black/35" : "bg-white/40"
               }`}
             />
           </span>
         );
 
         const renderMarketSection = (
-          market: "body" | "goal",
+          _market: "body" | "goal",
           title: string,
           subtitle: string,
-          openValue: string,
-          currValue: string,
           items: typeof bodyChanges
         ) => {
-          const latestItem = items[0];
-          const latestDir = latestItem
-            ? mix555MoveDirection(latestItem.from, latestItem.to)
-            : null;
-          const latestColor = latestDir ? mix555MoveColorClass(latestDir) : "";
-          const marketDotCls = market === "body" ? (isLight ? "bg-slate-700" : "bg-slate-200") : "bg-slate-400";
-          const lineCls = isLight ? "bg-slate-200/90" : "bg-slate-800";
+          const lineCls = isLight ? "bg-black/[0.08]" : "bg-white/[0.1]";
 
           return (
-            <section
-              className={`flex flex-col overflow-hidden rounded-2xl border ${
-                isLight
-                  ? "border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
-                  : "border-slate-800/90 bg-slate-900/70"
-              }`}
-            >
+            <section className="flex flex-col">
               <div
-                className={`flex items-center justify-between gap-2 px-4 py-3 border-b ${
-                  isLight ? "border-slate-100" : "border-slate-800/80"
+                className={`flex items-center justify-between gap-2 pb-2 border-b ${
+                  isLight ? "border-black/[0.07]" : "border-white/[0.08]"
                 }`}
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${marketDotCls}`} />
-                  <span className={`text-[13px] font-bold tracking-tight ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+                <div className="flex items-baseline gap-2 min-w-0">
+                  <span className={`text-[13px] font-bold tracking-tight ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
                     {title}
                   </span>
-                  <span className={`text-xs truncate ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                  <span className={`text-[11px] truncate ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                     {subtitle}
                   </span>
                 </div>
                 <span
-                  className={`shrink-0 font-mono text-[11px] font-medium tabular-nums ${
-                    isLight ? "text-slate-400" : "text-slate-500"
+                  className={`shrink-0 font-mono text-[11px] tabular-nums ${
+                    isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
                   }`}
                 >
                   {items.length}
@@ -16749,65 +16818,55 @@ export default function App() {
 
               <div className="flex-1">
                 {items.length === 0 ? (
-                  <p className={`px-4 py-9 text-center text-xs ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                  <p className={`py-6 text-center text-xs ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                     {language === "mm"
                       ? `${title} ကြေးမပြောင်းသေးပါ။`
-                      : `No ${title} changes recorded yet.`}
+                      : `No ${title} changes yet.`}
                   </p>
                 ) : (
-                  <ul className="py-2">
+                  <ul className="py-1.5">
                     {items.map((change, idx) => {
                       const dir = mix555MoveDirection(change.from, change.to);
                       const isLatest = idx === 0;
                       const isLast = idx === items.length - 1;
                       return (
                         <li
-                          key={`${market}-${change.at}-${idx}`}
-                          className={`relative flex items-center justify-between gap-3 px-4 py-2.5 ${
-                            isLatest
-                              ? isLight
-                                ? "bg-slate-50/75"
-                                : "bg-white/[0.03]"
-                              : ""
-                          }`}
+                          key={`${_market}-${change.at}-${idx}`}
+                          className="relative flex items-center justify-between gap-3 py-2"
                         >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <span className="relative flex h-5 w-2.5 shrink-0 items-center justify-center">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="relative flex h-5 w-2 shrink-0 items-center justify-center">
                               {idx > 0 && (
                                 <span
                                   aria-hidden="true"
-                                  className={`absolute -top-3 bottom-1/2 w-px ${lineCls}`}
+                                  className={`absolute -top-2.5 bottom-1/2 w-px ${lineCls}`}
                                 />
                               )}
-                              {(!isLast || opening) && (
+                              {!isLast && (
                                 <span
                                   aria-hidden="true"
-                                  className={`absolute top-1/2 -bottom-3 w-px ${lineCls}`}
+                                  className={`absolute top-1/2 -bottom-2.5 w-px ${lineCls}`}
                                 />
                               )}
                               <span
                                 aria-hidden="true"
-                                className={`relative z-10 h-2 w-2 rounded-full ${moveDotClass(dir)} ${
-                                  isLatest ? moveRingClass(dir) : ""
+                                className={`relative z-10 h-1.5 w-1.5 rounded-full ${moveDotClass(dir)} ${
+                                  isLatest ? "scale-125" : "opacity-75"
                                 }`}
                               />
                             </span>
-                            <div className="grid grid-cols-[minmax(3.5rem,auto)_1rem_minmax(4.25rem,auto)] items-center gap-x-2 min-w-0 font-mono tabular-nums">
-                              <span className="flex justify-end">
-                                {renderSlashedValue(change.from)}
-                              </span>
+                            <div className="flex items-center gap-2 min-w-0 font-mono tabular-nums">
+                              {renderSlashedValue(change.from)}
                               <span
                                 aria-hidden="true"
-                                className={`text-center text-[11px] leading-none ${isLight ? "text-slate-300" : "text-slate-600"}`}
+                                className={`text-[11px] leading-none ${isLight ? "text-black/25" : "text-white/25"}`}
                               >
                                 →
                               </span>
                               <span
-                                className={`inline-flex min-w-[4.25rem] items-center justify-center rounded-md px-2 py-0.5 text-[13px] leading-tight whitespace-nowrap ${
-                                  isLatest
-                                    ? `font-bold ${movePillClass(dir)}`
-                                    : `font-semibold ${mix555MoveColorClass(dir)}`
-                                }`}
+                                className={`text-[13.5px] leading-tight whitespace-nowrap ${
+                                  isLatest ? "font-bold" : "font-semibold"
+                                } ${mix555MoveColorClass(dir)}`}
                               >
                                 {change.to || "—"}
                               </span>
@@ -16817,11 +16876,11 @@ export default function App() {
                             className={`shrink-0 font-mono text-[11px] tabular-nums ${
                               isLatest
                                 ? isLight
-                                  ? "font-semibold text-slate-600"
-                                  : "font-semibold text-slate-300"
+                                  ? "font-medium text-[#3a3a3c]"
+                                  : "font-medium text-[#d1d1d6]"
                                 : isLight
-                                ? "text-slate-400"
-                                : "text-slate-500"
+                                ? "text-[#8e8e93]"
+                                : "text-[#636366]"
                             }`}
                           >
                             {formatMix555ClockFromMs(change.at)}
@@ -16832,47 +16891,6 @@ export default function App() {
                   </ul>
                 )}
               </div>
-
-              {opening && (
-                <div
-                  className={`mt-auto flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs border-t ${
-                    isLight
-                      ? "border-amber-200/50 bg-amber-50/55 text-slate-800"
-                      : "border-amber-500/15 bg-amber-500/[0.06] text-slate-200"
-                  }`}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      aria-hidden="true"
-                      className="inline-flex h-2 w-2 shrink-0 rounded-full bg-amber-500/90"
-                    />
-                    <span className="text-[11px] font-semibold text-warn shrink-0">
-                      {language === "mm" ? "အထိုင်" : "Open"}
-                    </span>
-                    <div className="flex items-center gap-1.5 font-mono tabular-nums min-w-0">
-                      <span className={`text-[12.5px] font-semibold ${isLight ? "text-slate-800" : "text-slate-100"}`}>
-                        {openValue || "—"}
-                      </span>
-                      {market === "body" && (
-                        <span className={`font-sans text-[10px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                          ({opening.homeUpper ? (language === "mm" ? "အိမ် ↑" : "H ↑") : (language === "mm" ? "ဧည့် ↑" : "A ↑")})
-                        </span>
-                      )}
-                      {currValue && currValue !== openValue && (
-                        <>
-                          <span aria-hidden="true" className={`text-[11px] ${isLight ? "text-slate-300" : "text-slate-600"}`}>→</span>
-                          <span className={`text-[12.5px] font-bold ${latestColor}`}>
-                            {currValue}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  <span className={`shrink-0 font-mono text-[11px] tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                    {formatMix555ClockFromMs(opening.recordedAt)}
-                  </span>
-                </div>
-              )}
             </section>
           );
         };
@@ -16881,43 +16899,40 @@ export default function App() {
           <div
             role="presentation"
             onClick={() => setMix555MoveTarget(null)}
-            className="confirm-dialog-backdrop fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/60 p-0 lg:p-4 backdrop-blur-[3px]"
+            className="confirm-dialog-backdrop fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/55 p-0 lg:p-4 backdrop-blur-[3px]"
           >
             <div
               role="dialog"
               aria-modal="true"
               aria-label={language === "mm" ? "555mix ကြေးပြောင်းမှတ်တမ်း" : "555mix odds change history"}
               onClick={(e) => e.stopPropagation()}
-              className={`mix555-sheet-panel flex w-full max-w-none md:max-w-2xl lg:max-w-2xl max-h-[88dvh] lg:max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] flex-col overflow-hidden rounded-t-[28px] lg:rounded-2xl border-t md:border-x lg:border border-b-0 lg:border-b shadow-[0_-12px_40px_rgba(2,6,23,0.35)] lg:shadow-2xl ${
-                isLight ? "bg-slate-50 border-slate-200/90 text-slate-900" : "bg-slate-950 border-slate-800 text-slate-100"
+              className={`mix555-sheet-panel liquid-glass-sheet flex w-full max-w-none md:max-w-xl lg:max-w-xl max-h-[86dvh] lg:max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] flex-col overflow-hidden rounded-t-[28px] lg:rounded-3xl ${
+                isLight ? "text-[#111113]" : "text-[#f5f5f7]"
               }`}
             >
               {/* Drag handle indicator for mobile & tablet bottom sheet */}
-              <div
-                className={`flex shrink-0 justify-center pt-2.5 pb-1 lg:hidden ${
-                  isLight ? "bg-white" : "bg-slate-900/95"
-                }`}
-              >
+              <div className="flex shrink-0 justify-center pt-2.5 pb-1 lg:hidden">
                 <span
                   aria-hidden="true"
-                  className={`h-1 w-10 rounded-full ${isLight ? "bg-slate-300/90" : "bg-slate-700"}`}
+                  className={`h-1 w-10 rounded-full ${isLight ? "bg-[#d1d1d6]" : "bg-[#48484a]"}`}
                 />
               </div>
 
+              {/* Clean open header — sits directly on the frosted glass sheet */}
               <div
-                className={`flex shrink-0 items-start justify-between gap-3 border-b px-4 pt-2 pb-3.5 sm:px-5 lg:py-4 ${
-                  isLight ? "border-slate-200/80 bg-white" : "border-slate-800/80 bg-slate-900/95"
+                className={`flex shrink-0 items-start justify-between gap-3 border-b px-5 pt-2 pb-3.5 lg:py-4 ${
+                  isLight ? "border-black/[0.06]" : "border-white/[0.07]"
                 }`}
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
-                    <span className={isLight ? "text-slate-500" : "text-slate-400"}>
-                      {language === "mm" ? "555mix ကြေးပြောင်းမှတ်တမ်း" : "555mix odds change history"}
+                    <span className={isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}>
+                      {language === "mm" ? "555mix ကြေးပြောင်းမှတ်တမ်း" : "555mix odds history"}
                     </span>
                     {mix555MoveTarget.league && (
                       <>
-                        <span aria-hidden="true" className={isLight ? "text-slate-300" : "text-slate-700"}>·</span>
-                        <span className={`truncate ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                        <span aria-hidden="true" className={isLight ? "text-black/20" : "text-white/20"}>·</span>
+                        <span className={`truncate ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                           {mix555MoveTarget.league}
                         </span>
                       </>
@@ -16925,7 +16940,7 @@ export default function App() {
                   </div>
                   <h3 className="mt-1 text-[16px] sm:text-lg font-bold leading-snug tracking-tight lg:truncate">
                     {mix555MoveTarget.homeTeam}{" "}
-                    <span className={`mx-0.5 font-normal ${isLight ? "text-slate-300" : "text-slate-600"}`}>Vs</span>{" "}
+                    <span className={`mx-0.5 font-normal ${isLight ? "text-[#8e8e93]" : "text-[#636366]"}`}>vs</span>{" "}
                     {mix555MoveTarget.awayTeam}
                   </h3>
                 </div>
@@ -16935,127 +16950,92 @@ export default function App() {
                   aria-label={language === "mm" ? "ပိတ်ရန်" : "Close"}
                   className={`shrink-0 rounded-full p-2 transition ${
                     isLight
-                      ? "bg-slate-100/90 text-slate-500 hover:bg-slate-200 hover:text-slate-700"
-                      : "bg-slate-800/90 text-slate-400 hover:bg-slate-700 hover:text-slate-200"
+                      ? "bg-black/[0.05] text-[#3a3a3c] hover:bg-black/[0.1]"
+                      : "bg-white/[0.08] text-[#d1d1d6] hover:bg-white/[0.14]"
                   }`}
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-5 sm:pt-4 lg:pb-5 space-y-3">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-3.5 pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:pb-5 space-y-5">
+                {/* Inline opening odds strip — zero nested boxes or amber tint */}
                 {opening && (
                   <div
-                    className={`rounded-2xl border px-4 py-2.5 ${
-                      isLight
-                        ? "border-amber-200/70 bg-amber-50/75 text-slate-800"
-                        : "border-amber-500/20 bg-amber-500/[0.08] text-slate-200"
+                    className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 pb-3 border-b text-xs ${
+                      isLight ? "border-black/[0.06]" : "border-white/[0.07]"
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-warn">
-                        <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                        {language === "mm" ? "အထိုင်ကြေး (Opening)" : "Opening Odds"}
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                      <span className={`text-[11px] font-medium ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                        {language === "mm" ? "အထိုင်ကြေး" : "Opening"}
                       </span>
-                      <span className={`font-mono tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                        {formatMix555ClockFromMs(opening.recordedAt)}
+                      <span className="inline-flex items-baseline gap-1.5 font-mono tabular-nums">
+                        <span className={`font-sans text-[11px] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>Body</span>
+                        <span className="font-semibold">{opening.handicap || "—"}</span>
+                        <span className={`font-sans text-[10px] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                          ({opening.homeUpper ? (language === "mm" ? "အိမ် ↑" : "H ↑") : (language === "mm" ? "ဧည့် ↑" : "A ↑")})
+                        </span>
+                      </span>
+                      <span className="inline-flex items-baseline gap-1.5 font-mono tabular-nums">
+                        <span className={`font-sans text-[11px] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>Goal</span>
+                        <span className="font-semibold">{opening.goalLine || "—"}</span>
                       </span>
                     </div>
-                    <div className="mt-2 grid grid-cols-2 gap-2 text-xs font-mono tabular-nums">
-                      <div
-                        className={`flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 rounded-lg px-2.5 py-1.5 ${
-                          isLight ? "bg-white/75" : "bg-black/20"
-                        }`}
-                      >
-                        <span className={`font-sans text-[11px] font-medium ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                          Body
-                        </span>
-                        <span className="inline-flex items-baseline gap-1">
-                          <span className={`text-[13px] font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
-                            {opening.handicap || "—"}
-                          </span>
-                          <span className={`font-sans text-[10px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                            ({opening.homeUpper ? (language === "mm" ? "အိမ် ↑" : "H ↑") : (language === "mm" ? "ဧည့် ↑" : "A ↑")})
-                          </span>
-                        </span>
-                      </div>
-                      <div
-                        className={`flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 rounded-lg px-2.5 py-1.5 ${
-                          isLight ? "bg-white/75" : "bg-black/20"
-                        }`}
-                      >
-                        <span className={`font-sans text-[11px] font-medium ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                          Goal
-                        </span>
-                        <span className={`text-[13px] font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
-                          {opening.goalLine || "—"}
-                        </span>
-                      </div>
-                    </div>
+                    <span className={`font-mono text-[11px] tabular-nums ${isLight ? "text-[#8e8e93]" : "text-[#636366]"}`}>
+                      {formatMix555ClockFromMs(opening.recordedAt)}
+                    </span>
                   </div>
                 )}
 
                 {changes.length === 0 && !opening ? (
-                  <p className={`py-10 text-center text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                  <p className={`py-10 text-center text-sm ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                     {language === "mm" ? "ကြေးပြောင်းမှတ်တမ်း မရှိသေးပါ။" : "No odds changes recorded yet."}
                   </p>
                 ) : (
                   <>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5 items-stretch">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 items-start">
                       {renderMarketSection(
                         "body",
                         "Body",
                         language === "mm" ? "ဘော်ဒီ" : "Handicap",
-                        opening?.handicap || "",
-                        currentBody,
                         bodyChanges
                       )}
                       {renderMarketSection(
                         "goal",
                         "Goal",
                         language === "mm" ? "ဂိုးပေါင်း" : "Total",
-                        opening?.goalLine || "",
-                        currentGoal,
                         goalChanges
                       )}
                     </div>
 
                     {sideChanges.length > 0 && (
-                      <section
-                        className={`rounded-2xl border overflow-hidden ${
-                          isLight
-                            ? "border-amber-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
-                            : "border-amber-500/20 bg-slate-900/70"
-                        }`}
-                      >
+                      <section className="pt-1">
                         <div
-                          className={`flex items-center justify-between gap-2 px-4 py-2.5 border-b ${
-                            isLight ? "border-amber-100 bg-amber-50/60" : "border-amber-500/15 bg-amber-500/[0.06]"
+                          className={`flex items-center justify-between gap-2 pb-2 border-b ${
+                            isLight ? "border-black/[0.07]" : "border-white/[0.08]"
                           }`}
                         >
-                          <div className="flex items-center gap-2">
-                            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-amber-500" />
-                            <span className="text-xs font-bold text-warn">
-                              {language === "mm" ? "ဘက်ပြောင်းမှတ်တမ်း (Side Flip)" : "Side Flip History"}
-                            </span>
-                          </div>
-                          <span className="font-mono text-[11px] font-medium tabular-nums text-warn/80">
+                          <span className={`text-[13px] font-bold tracking-tight ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                            {language === "mm" ? "ဘက်ပြောင်းမှတ်တမ်း" : "Side Flip History"}
+                          </span>
+                          <span className={`font-mono text-[11px] tabular-nums ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                             {sideChanges.length}
                             {language === "mm" ? " ကြိမ်" : "×"}
                           </span>
                         </div>
-                        <ul className={`divide-y ${isLight ? "divide-amber-100/70" : "divide-amber-500/10"}`}>
+                        <ul className={`divide-y ${isLight ? "divide-black/[0.05]" : "divide-white/[0.06]"}`}>
                           {sideChanges.map((change, idx) => (
                             <li
                               key={`side-${change.at}-${idx}`}
-                              className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm"
+                              className="flex items-center justify-between gap-2 py-2.5 text-sm"
                             >
                               <span className="flex items-center gap-2 font-medium">
                                 {renderSlashedValue(formatSide(change.from), "text-xs font-sans")}
-                                <span aria-hidden="true" className={`text-[11px] ${isLight ? "text-slate-300" : "text-slate-600"}`}>→</span>
-                                <span className="text-[13px] font-bold text-warn">{formatSide(change.to)}</span>
+                                <span aria-hidden="true" className={`text-[11px] ${isLight ? "text-black/25" : "text-white/25"}`}>→</span>
+                                <span className={`text-[13px] font-semibold ${isLight ? "text-[#111113]" : "text-white"}`}>{formatSide(change.to)}</span>
                               </span>
-                              <span className={`shrink-0 font-mono text-[11px] tabular-nums ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                              <span className={`shrink-0 font-mono text-[11px] tabular-nums ${isLight ? "text-[#8e8e93]" : "text-[#636366]"}`}>
                                 {formatMix555ClockFromMs(change.at)}
                               </span>
                             </li>
@@ -17135,8 +17115,8 @@ export default function App() {
                   className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition-colors ${
                     !mix555IsArchive
                       ? isLight
-                        ? "bg-amber-50 text-warn"
-                        : "bg-amber-500/15 text-warn"
+                        ? "bg-black/[0.06] text-[#111113]"
+                        : "bg-white/[0.12] text-white"
                       : isLight
                       ? "text-slate-700 hover:bg-slate-100"
                       : "text-slate-200 hover:bg-slate-800"
@@ -17168,8 +17148,8 @@ export default function App() {
                         className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition-colors ${
                           active
                             ? isLight
-                              ? "bg-amber-50 text-warn"
-                              : "bg-amber-500/15 text-warn"
+                              ? "bg-black/[0.06] text-[#111113]"
+                              : "bg-white/[0.12] text-white"
                             : isLight
                             ? "text-slate-700 hover:bg-slate-100"
                             : "text-slate-200 hover:bg-slate-800"
@@ -17231,8 +17211,8 @@ export default function App() {
                       className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold transition-colors ${
                         active
                           ? isLight
-                            ? "bg-amber-50 text-warn"
-                            : "bg-amber-500/15 text-warn"
+                            ? "bg-black/[0.06] text-[#111113]"
+                            : "bg-white/[0.12] text-white"
                           : isLight
                           ? "text-slate-700 hover:bg-slate-100"
                           : "text-slate-200 hover:bg-slate-800"
