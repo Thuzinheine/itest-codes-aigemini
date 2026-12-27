@@ -9406,12 +9406,6 @@ export default function App() {
       /\bjuventus\b/i,
       /\bnapoli\b/i,
       /\b(?:as\s+)?roma\b/i,
-      /\batalanta\b/i,
-      /\blazio\b/i,
-      /\bbenfica\b/i,
-      /\bfc\s*porto\b|\bporto\b/i,
-      /\bsporting\s*(?:cp|lisbon)\b/i,
-      /\bajax\b/i,
     ];
     const BIG_CLUB_MM_NAMES = [
       "ရီးရဲ",
@@ -9436,12 +9430,6 @@ export default function App() {
       "ဂျူဗင်တပ်",
       "နာပိုလီ",
       "ရိုးမား",
-      "အတ္တလန်တာ",
-      "လာဇီယို",
-      "ဘင်ဖီကာ",
-      "ပေါ်တို",
-      "စပို့တင်း",
-      "အေဂျက်စ်",
     ];
     const NON_SENIOR_RE =
       /\(\s*w\s*\)|\bwomen\b|\bfemenino\b|\bfeminine\b|\bfrauen\b|\bu-?(?:17|18|19|20|21|23)\b|\byouth\b|\bacademy\b|\breserves?\b|\bii\b|\s+b$/i;
@@ -9490,7 +9478,14 @@ export default function App() {
       };
     });
 
-    ranked.sort((a, b) => {
+    // Strict selection: when live matches exist show live matches only (big clubs first);
+    // otherwise show strictly Big-5 giant club matches — never pad with smaller leagues.
+    const filtered =
+      liveCount > 0
+        ? ranked.filter((item) => item.isLive)
+        : ranked.filter((item) => item.bigScore > 0 && item.leagueRank < 100);
+
+    filtered.sort((a, b) => {
       if (a.isLive !== b.isLive) return a.isLive ? -1 : 1;
       if (a.bigScore !== b.bigScore) return b.bigScore - a.bigScore;
       if (a.leagueRank !== b.leagueRank) return a.leagueRank - b.leagueRank;
@@ -9501,7 +9496,7 @@ export default function App() {
 
     const limit = liveCount > 0 ? 4 : 3;
     return {
-      items: ranked.slice(0, limit),
+      items: filtered.slice(0, limit),
       liveCount,
     };
   }, [activeTab, mix555Scanned, liveDay, homeLiveNowCount, activeLiveRegistry, language]);
@@ -11118,27 +11113,27 @@ export default function App() {
                     setScanSubTab("local");
                     setActiveTab("scan");
                   }}
-                  className={`liquid-glass-card rounded-2xl p-3 sm:p-3.5 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[82px] ${
-                    isLight ? "hover:bg-white/80" : "hover:bg-white/[0.06]"
+                  className={`liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[94px] ${
+                    isLight ? "hover:bg-white/85" : "hover:bg-white/[0.07]"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className={`text-[11px] font-medium truncate ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                    <span className={`min-w-0 truncate text-[13px] font-semibold tracking-[-0.01em] ${isLight ? "text-[#1c1c1e]" : "text-[#e5e5ea]"}`}>
                       Local
                     </span>
                     <span
-                      className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
-                        isLight ? "bg-black/[0.05] text-[#3a3a3c]" : "bg-white/[0.08] text-[#d1d1d6]"
+                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                        isLight ? "bg-black/[0.06] text-[#111113]" : "bg-white/[0.11] text-[#f5f5f7]"
                       }`}
                     >
-                      <FileText className="h-3.5 w-3.5" strokeWidth={2} />
+                      <FileText className="h-4 w-4" strokeWidth={2.1} />
                     </span>
                   </div>
-                  <div className="mt-2">
-                    <div className={`font-mono text-xl sm:text-[22px] font-bold tabular-nums leading-none ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                  <div className="mt-2.5">
+                    <div className={`font-mono text-2xl sm:text-[26px] font-bold tabular-nums leading-none ${isLight ? "text-[#111113]" : "text-[#ffffff]"}`}>
                       {localScanned.length}
                     </div>
-                    <div className={`mt-1 text-[10.5px] truncate ${isLight ? "text-[#8e8e93]" : "text-[#6e6e73]"}`}>
+                    <div className={`mt-1.5 text-[11.5px] font-medium truncate ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
                       {localScanned.length > 0
                         ? language === "mm" ? "ဖတ်ပြီး" : "Ready"
                         : localImages.length > 0
@@ -11154,27 +11149,27 @@ export default function App() {
                     setScanSubTab("mix555");
                     setActiveTab("scan");
                   }}
-                  className={`liquid-glass-card rounded-2xl p-3 sm:p-3.5 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[82px] ${
-                    isLight ? "hover:bg-white/80" : "hover:bg-white/[0.06]"
+                  className={`liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[94px] ${
+                    isLight ? "hover:bg-white/85" : "hover:bg-white/[0.07]"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className={`text-[11px] font-medium truncate ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                    <span className={`min-w-0 truncate text-[13px] font-semibold tracking-[-0.01em] ${isLight ? "text-[#1c1c1e]" : "text-[#e5e5ea]"}`}>
                       555mix
                     </span>
                     <span
-                      className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
-                        isLight ? "bg-black/[0.05] text-[#3a3a3c]" : "bg-white/[0.08] text-[#d1d1d6]"
+                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                        isLight ? "bg-black/[0.06] text-[#111113]" : "bg-white/[0.11] text-[#f5f5f7]"
                       }`}
                     >
-                      <Zap className="h-3.5 w-3.5" strokeWidth={2} />
+                      <Zap className="h-4 w-4" strokeWidth={2.1} />
                     </span>
                   </div>
-                  <div className="mt-2">
-                    <div className={`font-mono text-xl sm:text-[22px] font-bold tabular-nums leading-none ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                  <div className="mt-2.5">
+                    <div className={`font-mono text-2xl sm:text-[26px] font-bold tabular-nums leading-none ${isLight ? "text-[#111113]" : "text-[#ffffff]"}`}>
                       {mix555Scanned.length}
                     </div>
-                    <div className={`mt-1 text-[10.5px] tabular-nums truncate ${isLight ? "text-[#8e8e93]" : "text-[#6e6e73]"}`}>
+                    <div className={`mt-1.5 text-[11.5px] font-medium tabular-nums truncate ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
                       {mix555UpdatedAt
                         ? formatMix555ClockFromMs(mix555UpdatedAt)
                         : "Auto · 60s"}
@@ -11185,33 +11180,35 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab("liveScores")}
-                  className={`liquid-glass-card rounded-2xl p-3 sm:p-3.5 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[82px] ${
-                    isLight ? "hover:bg-white/80" : "hover:bg-white/[0.06]"
+                  className={`liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[94px] ${
+                    isLight ? "hover:bg-white/85" : "hover:bg-white/[0.07]"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className={`inline-flex items-center gap-1.5 text-[11px] font-medium truncate ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                    <span className="inline-flex min-w-0 items-center gap-2">
                       {homeLiveNowCount > 0 && (
                         <span
                           className={`live-blink-dot ${isLight ? "" : "live-blink-dot-dark"}`}
                           aria-hidden="true"
                         />
                       )}
-                      <span>Live</span>
+                      <span className={`truncate text-[13px] font-semibold tracking-[-0.01em] ${isLight ? "text-[#1c1c1e]" : "text-[#e5e5ea]"}`}>
+                        Live
+                      </span>
                     </span>
                     <span
-                      className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
-                        isLight ? "bg-black/[0.05] text-[#3a3a3c]" : "bg-white/[0.08] text-[#d1d1d6]"
+                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                        isLight ? "bg-black/[0.06] text-[#111113]" : "bg-white/[0.11] text-[#f5f5f7]"
                       }`}
                     >
-                      <Radio className="h-3.5 w-3.5" strokeWidth={2} />
+                      <Radio className="h-4 w-4" strokeWidth={2.1} />
                     </span>
                   </div>
-                  <div className="mt-2">
-                    <div className={`font-mono text-xl sm:text-[22px] font-bold tabular-nums leading-none ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                  <div className="mt-2.5">
+                    <div className={`font-mono text-2xl sm:text-[26px] font-bold tabular-nums leading-none ${isLight ? "text-[#111113]" : "text-[#ffffff]"}`}>
                       {homeLiveNowCount > 0 ? homeLiveNowCount : liveTotalCount || "—"}
                     </div>
-                    <div className={`mt-1 text-[10.5px] truncate ${isLight ? "text-[#8e8e93]" : "text-[#6e6e73]"}`}>
+                    <div className={`mt-1.5 text-[11.5px] font-medium truncate ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
                       {homeLiveNowCount > 0
                         ? language === "mm" ? "ကစားနေဆဲ" : "Playing now"
                         : language === "mm" ? "ယနေ့ပွဲစဉ်" : "Today"}
@@ -11222,35 +11219,35 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab(hasResult ? "compare" : "scan")}
-                  className={`liquid-glass-card rounded-2xl p-3 sm:p-3.5 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[82px] ${
-                    isLight ? "hover:bg-white/80" : "hover:bg-white/[0.06]"
+                  className={`liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[94px] ${
+                    isLight ? "hover:bg-white/85" : "hover:bg-white/[0.07]"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className={`text-[11px] font-medium truncate ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                    <span className={`min-w-0 truncate text-[13px] font-semibold tracking-[-0.01em] ${isLight ? "text-[#1c1c1e]" : "text-[#e5e5ea]"}`}>
                       {language === "mm" ? "ကွာဟချက်" : "Diff"}
                     </span>
                     <span
-                      className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
-                        isLight ? "bg-black/[0.05] text-[#3a3a3c]" : "bg-white/[0.08] text-[#d1d1d6]"
+                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                        isLight ? "bg-black/[0.06] text-[#111113]" : "bg-white/[0.11] text-[#f5f5f7]"
                       }`}
                     >
-                      <Scale className="h-3.5 w-3.5" strokeWidth={2} />
+                      <Scale className="h-4 w-4" strokeWidth={2.1} />
                     </span>
                   </div>
-                  <div className="mt-2">
+                  <div className="mt-2.5">
                     <div
-                      className={`font-mono text-xl sm:text-[22px] font-bold tabular-nums leading-none ${
+                      className={`font-mono text-2xl sm:text-[26px] font-bold tabular-nums leading-none ${
                         hasResult && compareDiffCount > 0
                           ? "text-warn"
                           : isLight
                           ? "text-[#111113]"
-                          : "text-[#f5f5f7]"
+                          : "text-[#ffffff]"
                       }`}
                     >
                       {hasResult ? compareDiffCount : "—"}
                     </div>
-                    <div className={`mt-1 text-[10.5px] truncate ${isLight ? "text-[#8e8e93]" : "text-[#6e6e73]"}`}>
+                    <div className={`mt-1.5 text-[11.5px] font-medium truncate ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
                       {hasResult
                         ? compareDiffCount > 0
                           ? language === "mm" ? "မတူညီ" : "Mismatch"
@@ -11627,52 +11624,13 @@ export default function App() {
                       )}
                     </div>
 
-                    {/* Live-first, big-club featured match preview from 555mix */}
+                    {/* Live-first, strict Big-5 big-club preview from 555mix */}
                     {homeMix555Highlights.items.length > 0 && (
                       <div
                         className={`mt-3.5 rounded-xl overflow-hidden ${
-                          isLight ? "bg-black/[0.025]" : "bg-white/[0.035]"
+                          isLight ? "bg-black/[0.025]" : "bg-white/[0.04]"
                         }`}
                       >
-                        <div
-                          className={`flex items-center justify-between gap-2 px-3 py-1.5 border-b ${
-                            isLight ? "border-black/[0.05]" : "border-white/[0.06]"
-                          }`}
-                        >
-                          <span className={`inline-flex items-center gap-1.5 text-[10.5px] font-semibold ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
-                            {homeMix555Highlights.liveCount > 0 && (
-                              <span
-                                className={`live-blink-dot ${isLight ? "" : "live-blink-dot-dark"}`}
-                                aria-hidden="true"
-                              />
-                            )}
-                            <span>
-                              {homeMix555Highlights.liveCount > 0
-                                ? language === "mm"
-                                  ? `Live ပွဲစဉ်များ (${homeMix555Highlights.liveCount})`
-                                  : `Live now (${homeMix555Highlights.liveCount})`
-                                : language === "mm"
-                                ? "အသင်းကြီး ပွဲစဉ်များ"
-                                : "Top matches"}
-                            </span>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setScanSubTab("mix555");
-                              setScanLiveOnly(homeMix555Highlights.liveCount > 0);
-                              setActiveTab("scan");
-                            }}
-                            className={`text-[10.5px] font-medium transition hover:opacity-100 ${
-                              isLight ? "text-[#6e6e73] hover:text-[#111113]" : "text-[#8e8e93] hover:text-white"
-                            }`}
-                          >
-                            {homeMix555Highlights.liveCount > 0
-                              ? language === "mm" ? "Live သာကြည့်" : "Live only"
-                              : language === "mm" ? "အားလုံးကြည့်" : "View all"}
-                          </button>
-                        </div>
-
                         <div className={`divide-y ${isLight ? "divide-black/[0.05]" : "divide-white/[0.06]"}`}>
                           {homeMix555Highlights.items.map(({ index, row, isLive, liveScore, liveState }) => (
                             <button
@@ -11680,16 +11638,16 @@ export default function App() {
                               type="button"
                               onClick={() => {
                                 setScanSubTab("mix555");
-                                setScanLiveOnly(false);
+                                setScanLiveOnly(isLive);
                                 setActiveTab("scan");
                               }}
-                              className={`w-full px-3 py-2 flex items-center gap-2.5 text-left transition ${
+                              className={`w-full px-3.5 py-2.5 flex items-center gap-2.5 text-left transition ${
                                 isLight ? "hover:bg-black/[0.035]" : "hover:bg-white/[0.05]"
                               }`}
                             >
-                              <div className="w-[54px] shrink-0 text-[10.5px] font-mono tabular-nums">
+                              <div className="w-[56px] shrink-0 text-[10.5px] font-mono tabular-nums pl-0.5">
                                 {isLive ? (
-                                  <span className={`inline-flex items-center gap-1 font-semibold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                                  <span className={`inline-flex items-center gap-2 font-semibold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
                                     <span
                                       className={`live-blink-dot ${isLight ? "" : "live-blink-dot-dark"}`}
                                       aria-hidden="true"
@@ -11697,7 +11655,7 @@ export default function App() {
                                     <span className="truncate">{liveState}</span>
                                   </span>
                                 ) : (
-                                  <span className={isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}>
+                                  <span className={isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}>
                                     {row.time || "—"}
                                   </span>
                                 )}
