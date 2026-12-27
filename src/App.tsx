@@ -198,6 +198,13 @@ import {
   type CreateBroadcastInput,
 } from "./lib/broadcastNoticeStore";
 import {
+  buildTabHash,
+  loadStoredTab,
+  parseTabFromHash,
+  saveStoredTab,
+  type AppTabId,
+} from "./lib/tabRouting";
+import {
   registerLiveLeagueBadges,
   rememberLeagueBadge,
   resolveCachedLeagueBadgeFile,
@@ -1797,9 +1804,47 @@ function googleSignInErrorMessage(err: unknown, language: "mm" | "en"): string {
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<AppTab>("dashboard");
+  /**
+   * Restore the screen from the URL hash first (`#tab=broadcast`), then the
+   * localStorage mirror, then fall back to the Dashboard. Without this, a hard
+   * refresh re-initialised state to "dashboard" and dropped the user's page.
+   */
+  const [activeTab, setActiveTab] = useState<AppTab>(() => {
+    const fromHash = typeof window !== "undefined" ? parseTabFromHash(window.location.hash) : null;
+    return (fromHash ?? loadStoredTab() ?? "dashboard") as AppTab;
+  });
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
   const [scanSubTab, setScanSubTab] = useState<ScanSubTab>("local");
+
+  /** Mirror the active tab into the hash + localStorage so refresh/share stays put. */
+  useEffect(() => {
+    saveStoredTab(activeTab as AppTabId);
+    if (typeof window === "undefined") return;
+    const targetHash = buildTabHash(activeTab as AppTabId);
+    if (window.location.hash !== targetHash) {
+      try {
+        const base = `${window.location.pathname}${window.location.search}`;
+        window.history.replaceState(null, "", `${base}${targetHash}`);
+      } catch {
+        /* History API can be blocked in sandboxed frames; localStorage still covers refresh. */
+      }
+    }
+  }, [activeTab]);
+
+  /** Manual hash edits, shared links, and browser back/forward stay in sync with the shell. */
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncFromLocation = () => {
+      const tab = parseTabFromHash(window.location.hash);
+      if (tab) setActiveTab((prev) => (prev === (tab as AppTab) ? prev : (tab as AppTab)));
+    };
+    window.addEventListener("hashchange", syncFromLocation);
+    window.addEventListener("popstate", syncFromLocation);
+    return () => {
+      window.removeEventListener("hashchange", syncFromLocation);
+      window.removeEventListener("popstate", syncFromLocation);
+    };
+  }, []);
   const [isEditMode, setIsEditMode] = useState(false);
   /**
    * The Scan Result sheet has a desktop table (xl and up) and a phone/tablet
@@ -10726,6 +10771,22 @@ export default function App() {
               </div>
               {dashboardBroadcast && (() => {
                 const tone = dashboardBroadcast.tone;
+                const toneLabel =
+                  tone === "alert"
+                    ? language === "mm"
+                      ? "သတိပေး"
+                      : "Alert"
+                    : tone === "important"
+                    ? language === "mm"
+                      ? "အရေးကြီး"
+                      : "Important"
+                    : tone === "promo"
+                    ? language === "mm"
+                      ? "ပရိုမိုးရှင်း"
+                      : "Promo"
+                    : language === "mm"
+                    ? "အသိပေးချက်"
+                    : "Announcement";
                 const toneChip =
                   tone === "alert"
                     ? isLight
@@ -10742,24 +10803,54 @@ export default function App() {
                     : isLight
                     ? "border-slate-200 bg-slate-50 text-slate-600"
                     : "border-slate-700 bg-slate-800 text-slate-300";
+                const toneBar =
+                  tone === "alert"
+                    ? "bg-red-500"
+                    : tone === "important"
+                    ? "bg-amber-500"
+                    : tone === "promo"
+                    ? isLight
+                      ? "bg-green-600"
+                      : "bg-green-500"
+                    : isLight
+                    ? "bg-slate-400"
+                    : "bg-slate-600";
                 return (
                   <div
                     role="region"
                     aria-label={language === "mm" ? "Admin အသိပေးချက်" : "Announcement"}
-                    className={`rounded-2xl border p-4 sm:p-5 shadow-xs ${
+                    className={`relative overflow-hidden rounded-2xl border p-4 sm:p-5 shadow-xs ${
                       isLight
                         ? "bg-white border-slate-200"
                         : "bg-slate-900/80 border-slate-800"
                     }`}
                   >
-                    <div className="flex items-start gap-3.5">
+                    <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${toneBar}`} />
+                    <div className="flex items-start gap-3.5 pl-2">
                       <span
                         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${toneChip}`}
                       >
                         <Megaphone className="h-4 w-4" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className={`text-sm sm:text-[15px] font-bold leading-snug break-words ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+                        <span
+                          className={`inline-block text-[10px] font-bold uppercase tracking-wider ${
+                            tone === "alert"
+                              ? "text-bad"
+                              : tone === "important"
+                              ? "text-warn"
+                              : tone === "promo"
+                              ? isLight
+                                ? "text-green-700"
+                                : "text-green-400"
+                              : isLight
+                              ? "text-slate-500"
+                              : "text-slate-400"
+                          }`}
+                        >
+                          {toneLabel}
+                        </span>
+                        <p className={`mt-0.5 text-sm sm:text-[15px] font-bold leading-snug break-words ${isLight ? "text-slate-900" : "text-slate-100"}`}>
                           {dashboardBroadcast.title}
                         </p>
                         <p className={`mt-1 text-xs sm:text-[13px] leading-relaxed whitespace-pre-line break-words ${isLight ? "text-slate-600" : "text-slate-300"}`}>
