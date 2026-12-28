@@ -10,6 +10,7 @@ import {
   FileText,
   Image as ImageIcon,
   Sparkles,
+  Shield,
   ShieldAlert,
   TrendingUp,
   Trash2,
@@ -10731,10 +10732,29 @@ export default function App() {
             isLight ? "text-slate-900/[0.04]" : "text-good/[0.06]"
           }`}
         >
-          <circle cx="320" cy="450" r="240" stroke="currentColor" strokeWidth="1.2" />
-          <circle cx="320" cy="450" r="6" fill="currentColor" />
-          <line x1="320" y1="60" x2="320" y2="840" stroke="currentColor" strokeWidth="1.2" />
-          <rect x="60" y="180" width="520" height="540" rx="28" stroke="currentColor" strokeWidth="1.2" />
+          {/* Pitch outline */}
+          <rect x="60" y="180" width="740" height="540" rx="28" stroke="currentColor" strokeWidth="1.2" />
+          {/* Halfway line */}
+          <line x1="430" y1="180" x2="430" y2="720" stroke="currentColor" strokeWidth="1.2" />
+          {/* Center circle */}
+          <circle cx="430" cy="450" r="95" stroke="currentColor" strokeWidth="1.2" />
+          <circle cx="430" cy="450" r="5" fill="currentColor" />
+
+          {/* Left penalty box */}
+          <path d="M 60 285 H 172 A 18 18 0 0 1 190 303 V 597 A 18 18 0 0 1 172 615 H 60" stroke="currentColor" strokeWidth="1.2" />
+          {/* Left goal area */}
+          <path d="M 60 365 H 101 A 14 14 0 0 1 115 379 V 521 A 14 14 0 0 1 101 535 H 60" stroke="currentColor" strokeWidth="1.2" />
+          {/* Left goal (inside) */}
+          <path d="M 60 410 H 74 A 8 8 0 0 1 82 418 V 482 A 8 8 0 0 1 74 490 H 60" stroke="currentColor" strokeWidth="1.2" />
+          <circle cx="165" cy="450" r="4" fill="currentColor" />
+
+          {/* Right penalty box */}
+          <path d="M 800 285 H 688 A 18 18 0 0 0 670 303 V 597 A 18 18 0 0 0 688 615 H 800" stroke="currentColor" strokeWidth="1.2" />
+          {/* Right goal area */}
+          <path d="M 800 365 H 759 A 14 14 0 0 0 745 379 V 521 A 14 14 0 0 0 759 535 H 800" stroke="currentColor" strokeWidth="1.2" />
+          {/* Right goal (inside) */}
+          <path d="M 800 410 H 786 A 8 8 0 0 0 778 418 V 482 A 8 8 0 0 0 786 490 H 800" stroke="currentColor" strokeWidth="1.2" />
+          <circle cx="695" cy="450" r="4" fill="currentColor" />
         </svg>
 
         {/* Minimal single-row utility bar. The title hides on the narrowest
@@ -10817,49 +10837,64 @@ export default function App() {
 
             <div className="md:col-span-5">
               <div
-                className={`w-full max-w-md mx-auto rounded-2xl border p-5 sm:p-7 lg:p-9 shadow-xl space-y-5 sm:space-y-6 backdrop-blur-sm ${
+                className={`relative w-full max-w-md mx-auto overflow-hidden rounded-[28px] border p-6 sm:p-8 shadow-2xl backdrop-blur-xl ${
                   isLight
-                    ? "bg-white/95 border-slate-200 shadow-slate-200/70"
-                    : "bg-slate-900/90 border-slate-800 shadow-black/50"
+                    ? "bg-white/80 border-white/70 shadow-slate-300/40"
+                    : "bg-white/[0.06] border-white/[0.10] shadow-black/40"
                 }`}
               >
-                <div className="space-y-1.5">
-                  <h2 className={`text-xl sm:text-2xl font-bold tracking-tight ${isLight ? "text-slate-900" : "text-white"}`}>
-                    {language === "mm" ? "အကောင့်ဝင်ရောက်ရန်" : "Sign in"}
-                  </h2>
-                  <p className={`text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                    {language === "mm"
-                      ? "Google Account ဖြင့် ဆက်လုပ်ပါ"
-                      : "Continue with your Google Account"}
-                  </p>
+                <div className={`pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full blur-3xl ${isLight ? "bg-emerald-400/20" : "bg-emerald-400/10"}`} />
+                <div className={`pointer-events-none absolute -left-8 -bottom-8 h-28 w-28 rounded-full blur-3xl ${isLight ? "bg-sky-400/15" : "bg-sky-400/10"}`} />
+
+                <div className="relative space-y-6">
+                  <div className="space-y-2">
+                    <div className="space-y-1.5">
+                      <h2 className={`text-2xl sm:text-[28px] font-bold tracking-tight ${isLight ? "text-slate-900" : "text-white"}`}>
+                        {language === "mm" ? "အကောင့်ဝင်ရောက်ရန်" : "Sign in"}
+                      </h2>
+                      <p className={`text-sm leading-relaxed ${isLight ? "text-slate-600" : "text-slate-300/80"}`}>
+                        {language === "mm"
+                          ? "သင့် Google Account ဖြင့် ဆက်လက်ဝင်ရောက်ပြီး စတင်အသုံးပြုပါ"
+                          : "Continue with your Google account to get started"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {authNotice && (
+                    <p
+                      className={`rounded-2xl px-4 py-3 text-xs border ${
+                        isLight
+                          ? "bg-red-50 border-red-200 text-bad"
+                          : "bg-red-500/10 border-red-500/30 text-bad"
+                      }`}
+                    >
+                      {authNotice}
+                    </p>
+                  )}
+
+                  <div className="space-y-4">
+                    <GoogleSignInButton
+                      onClick={() => void handleGoogleSheetsSignIn()}
+                      disabled={googleAuthLoading}
+                      label={
+                        googleAuthLoading
+                          ? language === "mm"
+                            ? "ဝင်ရောက်နေသည်…"
+                            : "Signing in…"
+                          : language === "mm"
+                          ? "Google ဖြင့် ဝင်ရောက်ရန်"
+                          : "Sign in with Google"
+                      }
+                      className="w-full h-12 text-sm font-semibold !rounded-2xl"
+                    />
+
+                    <div className={`flex items-center gap-3 text-[11px] ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                      <div className={`h-px flex-1 ${isLight ? "bg-slate-200" : "bg-white/10"}`} />
+                      <span className="shrink-0">{language === "mm" ? "လုံခြုံစိတ်ချရသော ဝင်ရောက်မှု" : "Secure sign-in"}</span>
+                      <div className={`h-px flex-1 ${isLight ? "bg-slate-200" : "bg-white/10"}`} />
+                    </div>
+                  </div>
                 </div>
-
-                {authNotice && (
-                  <p
-                    className={`rounded-xl px-3.5 py-2.5 text-xs border ${
-                      isLight
-                        ? "bg-red-50 border-red-200 text-bad"
-                        : "bg-red-500/10 border-red-500/30 text-bad"
-                    }`}
-                  >
-                    {authNotice}
-                  </p>
-                )}
-
-                <GoogleSignInButton
-                  onClick={() => void handleGoogleSheetsSignIn()}
-                  disabled={googleAuthLoading}
-                  label={
-                    googleAuthLoading
-                      ? language === "mm"
-                        ? "ဝင်ရောက်နေသည်…"
-                        : "Signing in…"
-                      : language === "mm"
-                      ? "Google ဖြင့် ဝင်ရောက်ရန်"
-                      : "Sign in with Google"
-                  }
-                  className="w-full h-12 text-sm font-semibold shadow-sm hover:shadow-md"
-                />
               </div>
             </div>
           </div>
