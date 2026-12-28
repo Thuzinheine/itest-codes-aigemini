@@ -160,6 +160,39 @@ describe("linkScannedFixtures", () => {
     assert.equal(reasonMeta?.get(2), "missing");
   });
 
+  it("matches women's W-League rows against A-League Women feed fixtures", () => {
+    assert.equal(leaguesLikelySame("Australia W-League", "Australia A-League Women"), true);
+    assert.equal(leaguesConflict("Australia W-League", "Australia A-League Women"), false);
+
+    const { hits, reasons } = linkScannedFixtures({
+      rows: [
+        {
+          league: "Australia W-League",
+          homeTeam: "WSဝမ်ဒါးရား (w)",
+          homeTeamEn: "WS Wanderers (w)",
+          awayTeam: "ကမ်ဘာရာUtd (w)",
+          awayTeamEn: "Canberra United (w)",
+          startTime: "2026-12-28T06:00:00Z",
+          time: "12:30 PM",
+        },
+      ],
+      registry: [],
+      fixtures: [
+        fixture({
+          id: "1884874",
+          leagueId: "aleague-w",
+          kickoff: "2026-12-28T06:00:00.000Z",
+          home: { name: "Western Sydney Wanderers FC W", score: null },
+          away: { name: "Canberra United FC W", score: null },
+        }),
+      ],
+      leagues: [{ id: "aleague-w", name: "A-League Women", country: "Australia" }],
+    });
+
+    assert.equal(reasons.get(0), undefined);
+    assert.equal(hits.get(0)?.fixture.id, "1884874");
+  });
+
   it("recovers slightly different English spellings via kickoff-time anchoring (Pass 1.5)", () => {
     const { hits, timeMatched } = linkScannedFixtures({
       rows: [

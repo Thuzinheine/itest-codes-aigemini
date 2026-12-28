@@ -99,7 +99,7 @@ export function isNonSeniorFixture(fixture: LiveFixtureLike): boolean {
 }
 
 const AGE_GROUP_PATTERN = /\bU-?(\d{2})\b/i;
-const WOMEN_PATTERN = /\b(women|womens|women's|femenino|feminine|frauen)\b|\sW$/i;
+const WOMEN_PATTERN = /\b(women|womens|women's|ladies|femenino|feminine|frauen|femininas|femminile|damer)\b|\sW$|\(W\)|\bW[\s-]+League\b/i;
 const RESERVE_PATTERN = /\b(academy|reserves?|youth|primavera|juvenil)\b|\sII$/i;
 const BURMESE_WOMEN_PATTERN = /အမျိုးသမီး/;
 const BURMESE_RESERVE_PATTERN = /အရန်|လူငယ်/;
@@ -305,6 +305,15 @@ const ORDINAL_TOKENS: Record<string, string> = {
   cymru: "league",
 };
 
+/** Common aliases that name the same league qualifier. */
+const LEAGUE_QUALIFIER_ALIASES: Record<string, string> = {
+  w: "women",
+  womens: "women",
+  woman: "women",
+  ladies: "women",
+  girls: "women",
+};
+
 /** Sponsor prefixes that are not part of a competition's identity. */
 const LEAGUE_SPONSOR_TOKENS = new Set(["jd"]);
 
@@ -315,11 +324,15 @@ const LEAGUE_SPONSOR_TOKENS = new Set(["jd"]);
  * keyed as country-then-competition.
  */
 function leagueSignature(text?: string): string {
-  return liveNameKey(String(text ?? "").replace(/\b(and|&)\b/gi, " "))
+  const tokens = liveNameKey(String(text ?? "").replace(/\b(and|&)\b/gi, " "))
     .split(" ")
     .filter((token) => token && !LEAGUE_SPONSOR_TOKENS.has(token))
     .map((token) => ORDINAL_TOKENS[token] ?? token)
-    .join(" ");
+    .map((token) => LEAGUE_QUALIFIER_ALIASES[token] ?? token);
+  // "A-League" is a brand prefix; keeping "a" makes "A-League Women" and
+  // "W-League" look different after W->women normalization.
+  const filtered = tokens.includes("league") ? tokens.filter((token) => token !== "a") : tokens;
+  return filtered.join(" ");
 }
 
 function liveLeagueSignature(league?: LiveLeagueLike): string {
