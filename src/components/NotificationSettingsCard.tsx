@@ -326,7 +326,7 @@ export function NotificationSettingsCard({
           onClick={onMarkAllRead}
           className={`inline-flex h-10 flex-1 min-w-[130px] items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition disabled:opacity-45 disabled:cursor-not-allowed ${
             isLight
-              ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+              ? "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
               : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
           }`}
         >

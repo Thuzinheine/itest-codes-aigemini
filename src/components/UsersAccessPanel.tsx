@@ -346,8 +346,8 @@ export function UsersAccessPanel({
               onClick={openAddSheet}
               className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-semibold whitespace-nowrap transition ${
                 isLight
-                  ? "bg-slate-900 text-white hover:bg-slate-800"
-                  : "bg-white text-slate-950 hover:bg-slate-200"
+                  ? "bg-fill text-on-fill hover:opacity-90"
+                  : "bg-fill text-on-fill hover:opacity-90"
               }`}
             >
               <Plus className="h-4 w-4 shrink-0" />
@@ -359,7 +359,7 @@ export function UsersAccessPanel({
               onClick={onResetPermissions}
               className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border px-3.5 text-xs font-semibold whitespace-nowrap transition ${
                 isLight
-                  ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                  ? "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                   : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
               }`}
             >
@@ -514,8 +514,8 @@ export function UsersAccessPanel({
                   onClick={openAddSheet}
                   className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition ${
                     isLight
-                      ? "bg-slate-900 text-white hover:bg-slate-800"
-                      : "bg-white text-slate-950 hover:bg-slate-200"
+                      ? "bg-fill text-on-fill hover:opacity-90"
+                      : "bg-fill text-on-fill hover:opacity-90"
                   }`}
                 >
                   <Plus className="h-4 w-4" />
@@ -663,7 +663,7 @@ export function UsersAccessPanel({
                                 onClick={() => openEditSheet(member)}
                                 className={`inline-flex h-8 items-center rounded-lg border px-3 text-xs font-semibold transition ${
                                   isLight
-                                    ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                                    ? "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                                     : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
                                 }`}
                               >
@@ -1128,8 +1128,8 @@ export function UsersAccessPanel({
                     type="submit"
                     className={`h-10 rounded-lg px-5 text-xs font-semibold transition ${
                       isLight
-                        ? "bg-slate-900 text-white hover:bg-slate-800"
-                        : "bg-white text-slate-950 hover:bg-slate-200"
+                        ? "bg-fill text-on-fill hover:opacity-90"
+                        : "bg-fill text-on-fill hover:opacity-90"
                     }`}
                   >
                     {sheetMode === "add"

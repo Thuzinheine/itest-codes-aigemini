@@ -295,7 +295,7 @@ export function LocalScanReviewModal({
               disabled={saving}
               className={`inline-flex h-10 items-center justify-center rounded-xl border px-3.5 text-xs font-semibold transition disabled:opacity-50 ${
                 isLight
-                  ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                  ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
                   : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
               }`}
             >

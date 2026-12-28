@@ -366,7 +366,7 @@ export function TeamNameField({
                             }
                             className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-semibold transition disabled:opacity-50 ${
                               isLight
-                                ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                                ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
                                 : "border-slate-600 bg-slate-900 text-slate-200 hover:bg-slate-700"
                             }`}
                           >

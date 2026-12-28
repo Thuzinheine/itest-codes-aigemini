@@ -689,19 +689,18 @@ export function Mix555TeamsPanel({
             </span>
             {seenNew && (
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-bold ${
+                className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[11px] font-medium ${
                   isLight
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                    ? "border-slate-200 bg-slate-100 text-slate-600"
+                    : "border-slate-700 bg-slate-800/80 text-slate-300"
                 }`}
               >
-                <Sparkles className="w-2.5 h-2.5" />
                 {language === "mm" ? "အသစ်" : "New"}
               </span>
             )}
             {liveIndex.size === 0 ? (
               <span
-                className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${
+                className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[11px] font-semibold ${
                   isLight
                     ? "border-slate-200 bg-slate-100 text-slate-500"
                     : "border-slate-700 bg-slate-800/70 text-slate-400"
@@ -716,10 +715,10 @@ export function Mix555TeamsPanel({
                     ? `LiveScores နာမည်: ${linkStatus.matchedName}`
                     : `Matched LiveScores name: ${linkStatus.matchedName}`
                 }
-                className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-bold ${
+                className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] font-medium ${
                   isLight
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                    ? "border-emerald-200/80 bg-emerald-50/70 text-emerald-700"
+                    : "border-emerald-500/20 bg-emerald-500/10 text-emerald-300/90"
                 }`}
               >
                 <Check className="w-2.5 h-2.5" />
@@ -732,10 +731,10 @@ export function Mix555TeamsPanel({
                     ? "LiveScores ရဲ့ ဒီနေ့ပွဲစဉ်ထဲမှာ ဒီအသင်းနာမည် မတွေ့သေးပါ — Alias ထည့်ပြီး ချိတ်နိုင်ပါတယ်"
                     : "Not found in the loaded LiveScores fixtures yet — add an alias to link it"
                 }
-                className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-bold ${
+                className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] font-medium ${
                   isLight
-                    ? "border-amber-200 bg-amber-50 text-amber-800"
-                    : "border-amber-500/30 bg-amber-500/10 text-warn"
+                    ? "border-slate-200 bg-slate-100 text-slate-500"
+                    : "border-slate-700 bg-slate-800/70 text-slate-400"
                 }`}
               >
                 <Link2 className="w-2.5 h-2.5" />
@@ -747,21 +746,17 @@ export function Mix555TeamsPanel({
             <span className={isLight ? "text-slate-600" : "text-slate-300"}>
               {team.engName || (language === "mm" ? "English မရှိသေး" : "No English name")}
             </span>
-            <span className={`text-[10px] tabular-nums ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+            <span className={`text-[11px] tabular-nums ${isLight ? "text-slate-400" : "text-slate-500"}`}>
               {formatMyanmarDate(team.firstSeenAt)} · {team.matchCount}{" "}
               {language === "mm" ? "ပွဲ" : team.matchCount === 1 ? "match" : "matches"}
             </span>
             {matchedDiffers && (
-              <span
-                className={`text-[10px] font-medium ${
-                  isLight ? "text-emerald-700" : "text-emerald-300"
-                }`}
-              >
+              <span className={`text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                 LiveScores: {linkStatus.matchedName}
               </span>
             )}
             {liveIndex.size > 0 && !linkStatus.linked && (
-              <span className={`text-[10px] ${isLight ? "text-amber-700" : "text-warn"}`}>
+              <span className={`text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                 {language === "mm"
                   ? "LiveScores ဒီနေ့ပွဲစဉ်မှာ မတွေ့ပါ"
                   : "Not in loaded LiveScores fixtures"}
@@ -783,10 +778,10 @@ export function Mix555TeamsPanel({
                     ? `${suggestion} ကို LiveScores alias အဖြစ် ချိတ်ရန်`
                     : `Link this club to LiveScores name "${suggestion}"`
                 }
-                className={`inline-flex min-h-8 md:min-h-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold transition ${
+                className={`inline-flex min-h-8 md:min-h-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition ${
                   isLight
-                    ? "border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100"
-                    : "border-sky-500/30 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20"
+                    ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                    : "border-slate-600 bg-slate-800/80 text-slate-200 hover:bg-slate-700"
                 }`}
               >
                 <Link2 className="w-3 h-3" />
@@ -796,8 +791,8 @@ export function Mix555TeamsPanel({
           {(team.aliases ?? []).map((alias) => (
             <span
               key={`auto-${alias}`}
-              className={`rounded-full px-2 py-0.5 text-[11px] ${
-                isLight ? "bg-slate-200/80 text-slate-600" : "bg-slate-800 text-slate-400"
+              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] ${
+                isLight ? "border-slate-200 bg-slate-100 text-slate-600" : "border-slate-700 bg-slate-800/80 text-slate-300"
               }`}
             >
               {alias}
@@ -806,8 +801,8 @@ export function Mix555TeamsPanel({
           {userAliases.map((alias) => (
             <span
               key={`usr-${alias}`}
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                isLight ? "bg-amber-100 text-amber-800" : "bg-amber-500/15 text-warn"
+              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                isLight ? "border-slate-200 bg-slate-100 text-slate-600" : "border-slate-700 bg-slate-800/80 text-slate-300"
               }`}
             >
               {alias}
@@ -901,14 +896,10 @@ export function Mix555TeamsPanel({
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-                  source === "cloud"
-                    ? isLight
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                      : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                    : isLight
-                    ? "border-amber-200 bg-amber-50 text-amber-800"
-                    : "border-amber-500/30 bg-amber-500/10 text-warn"
+                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                  isLight
+                    ? "border-slate-200 bg-slate-100 text-slate-600"
+                    : "border-slate-700 bg-slate-800/80 text-slate-300"
                 }`}
               >
                 {source === "cloud"
@@ -919,20 +910,19 @@ export function Mix555TeamsPanel({
                   ? "Live Feed (Local)"
                   : "Live Feed (Local)"}
               </span>
-              <span className={`text-xs font-mono tabular-nums ${isLight ? "text-slate-600" : "text-slate-300"}`}>
+              <span className={`text-xs font-mono tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
                 {summary.totalLeagues}L · {summary.totalTeams}T
               </span>
               {summary.newTeams > 0 && (
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${
                     isLight
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                      : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                      ? "border-slate-200 bg-slate-100 text-slate-700"
+                      : "border-slate-700 bg-slate-800/80 text-slate-300"
                   }`}
                 >
-                  <Sparkles className="w-3 h-3" />
                   {language === "mm"
-                    ? `ဒီနေ့ အသစ် +${summary.newTeams} သင်း`
+                    ? `ဒီနေ့ အသစ် +${summary.newTeams}`
                     : `+${summary.newTeams} new today`}
                 </span>
               )}
@@ -952,9 +942,9 @@ export function Mix555TeamsPanel({
             type="button"
             onClick={onRefresh}
             disabled={loading}
-            className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition disabled:opacity-50 ${
+            className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition disabled:opacity-50 ${
               isLight
-                ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
                 : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
             }`}
           >
@@ -1029,15 +1019,14 @@ export function Mix555TeamsPanel({
             setNewOnly((prev) => !prev);
             setRenderLimit(DEFAULT_TEAM_RENDER_LIMIT);
           }}
-          className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
+          className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
             newOnly
-              ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-400"
+              ? "border-transparent bg-fill text-on-fill shadow-sm"
               : isLight
               ? "border-slate-300 bg-white text-slate-600 hover:bg-slate-100"
               : "border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800"
           }`}
         >
-          <Sparkles className="w-3.5 h-3.5" />
           {language === "mm" ? `ဒီနေ့ အသစ် (${summary.newTeams})` : `New today (${summary.newTeams})`}
         </button>
 
@@ -1160,8 +1149,8 @@ export function Mix555TeamsPanel({
                   <span className="flex items-center gap-1.5 shrink-0">
                     {newCount > 0 && (
                       <span
-                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                          isLight ? "bg-emerald-50 text-emerald-700" : "bg-emerald-500/15 text-emerald-300"
+                        className={`rounded-full px-1.5 py-0.5 text-[11px] font-medium ${
+                          isLight ? "bg-slate-100 text-slate-600" : "bg-slate-800 text-slate-300"
                         }`}
                       >
                         +{newCount}
@@ -1250,7 +1239,7 @@ export function Mix555TeamsPanel({
                           setRenderLimit(DEFAULT_TEAM_RENDER_LIMIT);
                           startTransition(() => setActiveLeagueKey(key));
                         }}
-                        className="inline-flex shrink-0 items-center gap-1 px-1 text-xs font-medium text-good hover:opacity-80"
+                        className={`inline-flex shrink-0 items-center gap-1 px-1 text-xs font-medium transition ${isLight ? "text-slate-500 hover:text-slate-900" : "text-slate-400 hover:text-slate-200"}`}
                       >
                         {language === "mm" ? "အားလုံး ဖွင့်" : "Open all"}
                         <ChevronRight className="w-3.5 h-3.5" />
@@ -1274,7 +1263,7 @@ export function Mix555TeamsPanel({
                       onClick={() => setRenderLimit((prev) => prev + DEFAULT_TEAM_RENDER_LIMIT)}
                       className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-colors ${
                         isLight
-                          ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                          ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
                           : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
                       }`}
                     >

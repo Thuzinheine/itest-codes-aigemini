@@ -379,7 +379,7 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
                   title={language === "mm" ? "မူလစာရင်းအတိုင်း ပြန်ထားမည်" : "Reset to base list"}
                   className={`inline-flex h-9 items-center gap-1.5 rounded-btn border px-3 text-xs font-semibold transition ${
                     isLight
-                      ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                      ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
                       : "border-slate-700 bg-slate-800/60 text-slate-200 hover:bg-slate-800"
                   }`}
                 >
@@ -395,7 +395,7 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
                 onClick={props.onClose}
                 className={`inline-flex h-9 items-center rounded-btn border px-3.5 text-xs font-semibold transition ${
                   isLight
-                    ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                    ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
                     : "border-slate-700 bg-slate-800/60 text-slate-200 hover:bg-slate-800"
                 }`}
               >
