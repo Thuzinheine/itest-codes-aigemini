@@ -30,6 +30,9 @@ export type MatchPredictionInput = {
   leagueAvgGoals?: number;
   /** max goals per side in matrix */
   maxGoals?: number;
+  /** optional lineup/injury/form adjustment % applied directly to expected goals (e.g. -10 or +10) */
+  homeAdjPct?: number;
+  awayAdjPct?: number;
 };
 
 export type ScoreMatrix = number[][]; // [homeGoals][awayGoals] probability
@@ -97,9 +100,11 @@ export function expectedGoals(input: MatchPredictionInput): { home: number; away
   const homeDef = teamDefenceStrength(input.home, leagueAvg, "home");
   const awayAtt = teamAttackStrength(input.away, leagueAvg, "away");
   const awayDef = teamDefenceStrength(input.away, leagueAvg, "away");
-  // home advantage factor mild
-  const home = clamp(leagueAvg * homeAtt * awayDef * 1.1, 0.05, 5);
-  const away = clamp(leagueAvg * awayAtt * homeDef * 0.9, 0.05, 5);
+  // Apply mild home advantage plus optional direct lineup/injury % adjustment.
+  const hScale = clamp(1 + (Number(input.homeAdjPct) || 0) / 100, 0.4, 1.8);
+  const aScale = clamp(1 + (Number(input.awayAdjPct) || 0) / 100, 0.4, 1.8);
+  const home = clamp(leagueAvg * homeAtt * awayDef * 1.1 * hScale, 0.05, 5);
+  const away = clamp(leagueAvg * awayAtt * homeDef * 0.9 * aScale, 0.05, 5);
   return { home, away };
 }
 
@@ -176,13 +181,33 @@ export type ManualMatchStatsInput = {
   awayGoalsFor: number;
   awayGoalsAgainst: number;
   leagueAvgGoals?: number;
+  homeAdjPct?: number;
+  awayAdjPct?: number;
+  homeXgOverride?: number;
+  awayXgOverride?: number;
 };
 
 export function predictFromManual(input: ManualMatchStatsInput): MatchPrediction {
+  const hasHXg = typeof input.homeXgOverride === "number" && Number.isFinite(input.homeXgOverride) && input.homeXgOverride > 0;
+  const hasAXg = typeof input.awayXgOverride === "number" && Number.isFinite(input.awayXgOverride) && input.awayXgOverride > 0;
   return predictMatch({
-    home: { name: input.homeName, played: input.homePlayed, goalsFor: input.homeGoalsFor, goalsAgainst: input.homeGoalsAgainst },
-    away: { name: input.awayName, played: input.awayPlayed, goalsFor: input.awayGoalsFor, goalsAgainst: input.awayGoalsAgainst },
+    home: {
+      name: input.homeName,
+      played: input.homePlayed,
+      goalsFor: input.homeGoalsFor,
+      goalsAgainst: input.homeGoalsAgainst,
+      xgForPerMatch: hasHXg ? input.homeXgOverride : undefined,
+    },
+    away: {
+      name: input.awayName,
+      played: input.awayPlayed,
+      goalsFor: input.awayGoalsFor,
+      goalsAgainst: input.awayGoalsAgainst,
+      xgForPerMatch: hasAXg ? input.awayXgOverride : undefined,
+    },
     leagueAvgGoals: input.leagueAvgGoals,
+    homeAdjPct: input.homeAdjPct,
+    awayAdjPct: input.awayAdjPct,
   });
 }
 

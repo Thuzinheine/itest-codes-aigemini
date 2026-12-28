@@ -68,8 +68,7 @@ import {
 } from "./lib/noticeSound";
 import { UsersAccessPanel } from "./components/UsersAccessPanel";
 import { BroadcastNoticePanel } from "./components/BroadcastNoticePanel";
-import PredictionPanel from "./components/PredictionPanel";
-import PredictionCalibrationPanel from "./components/PredictionCalibrationPanel";
+import PredictionScreen, { type PredictionMarketRow } from "./components/PredictionScreen";
 import { UserAppPreview } from "./components/UserAppPreview";
 import {
   cloneDefaultRolePermissions,
@@ -10550,6 +10549,10 @@ export default function App() {
       ? language === "mm"
         ? "Live ရလဒ်"
         : "Live Scores"
+      : activeTab === "prediction"
+      ? language === "mm"
+        ? "ခန့်မှန်းချက်"
+        : "Prediction"
       : activeTab === "users"
       ? language === "mm"
         ? "Users & ခွင့်ပြုချက်"
@@ -10606,6 +10609,8 @@ export default function App() {
         : `${result?.matches?.length || 0} matched · ${compareDiffCount} diff`
       : activeTab === "teamNames"
       ? `${leagueTeams.length}L · ${totalTeamCount}T`
+      : activeTab === "prediction"
+      ? "Market % · Poisson · Calibration"
       : activeTab === "users"
       ? language === "mm"
         ? `အဖွဲ့ဝင် ${managedMembers.length} ဦး · စောင့်ဆိုင်း ${pendingUsersCount}`
@@ -11160,7 +11165,9 @@ export default function App() {
                     ? language === "mm" ? "နှိုင်းယှဉ်ချက်" : "Compare"
                     : activeTab === "liveScores"
                       ? language === "mm" ? "တိုက်ရိုက်ရလဒ်" : "Live scores"
-                      : activeTab === "history"
+                      : activeTab === "prediction"
+                        ? language === "mm" ? "ခန့်မှန်းချက်" : "Prediction"
+                        : activeTab === "history"
                         ? language === "mm" ? "မှတ်တမ်း" : "History"
                         : activeTab === "teamNames"
                           ? language === "mm" ? "အသင်းနာမည်များ" : "Team names"
@@ -14864,21 +14871,6 @@ export default function App() {
                     </div>
                   </div>
                 )}
-
-                {/* Secondary Prediction / Calibration accordions positioned cleanly below the comparison sheet */}
-                <div className="space-y-3 pt-2">
-                  <PredictionPanel
-                    key={`pred-${String(result?.matches?.[0]?.homeTeam || "")}__${String(result?.matches?.[0]?.awayTeam || "")}`}
-                    isLight={isLight}
-                    defaultHome={String(result?.matches?.[0]?.homeTeam || "")}
-                    defaultAway={String(result?.matches?.[0]?.awayTeam || "")}
-                  />
-                  <PredictionCalibrationPanel
-                    isLight={isLight}
-                    defaultHome={String(result?.matches?.[0]?.homeTeam || "")}
-                    defaultAway={String(result?.matches?.[0]?.awayTeam || "")}
-                  />
-                </div>
               </div>
             );
           })()}
@@ -16441,6 +16433,74 @@ export default function App() {
             </div>
           )}
 
+          {activeTab === "prediction" && (() => {
+            const seen = new Set<string>();
+            const marketRows: PredictionMarketRow[] = [];
+            const pushRow = (row: PredictionMarketRow) => {
+              const home = row.homeTeam.trim();
+              const away = row.awayTeam.trim();
+              if (!home || !away) return;
+              const key = `${home.toLowerCase()}__${away.toLowerCase()}`;
+              if (seen.has(key)) return;
+              seen.add(key);
+              marketRows.push({ ...row, homeTeam: home, awayTeam: away });
+            };
+
+            (result?.matches || []).forEach((m, idx) => {
+              pushRow({
+                id: `cmp-${m.id || idx}`,
+                homeTeam: String(m.homeTeam || ""),
+                awayTeam: String(m.awayTeam || ""),
+                time: m.time,
+                handicap: m.local?.handicap || m.online?.handicap,
+                awayOdds: m.local?.awayOdds || m.online?.awayOdds,
+                overOdds: m.local?.overOdds || m.online?.overOdds,
+                underOdds: m.local?.underOdds || m.online?.underOdds,
+                source: "compare",
+              });
+            });
+
+            mix555Scanned.forEach((m, idx) => {
+              pushRow({
+                id: `mix-${m.mix555Id ?? idx}`,
+                league: m.league || m.leagueEn,
+                homeTeam: String(m.homeTeam || m.homeTeamEn || ""),
+                awayTeam: String(m.awayTeam || m.awayTeamEn || ""),
+                time: m.time,
+                handicap: m.handicap,
+                awayOdds: m.awayOdds,
+                overOdds: m.overOdds,
+                underOdds: m.underOdds,
+                source: "mix555",
+              });
+            });
+
+            localScanned.forEach((m, idx) => {
+              pushRow({
+                id: `loc-${idx}`,
+                league: m.league,
+                homeTeam: String(m.homeTeam || ""),
+                awayTeam: String(m.awayTeam || ""),
+                time: m.time,
+                handicap: m.handicap,
+                awayOdds: m.awayOdds,
+                overOdds: m.overOdds,
+                underOdds: m.underOdds,
+                source: "local",
+              });
+            });
+
+            return (
+              <div className="mx-auto max-w-5xl animate-fadeIn">
+                <PredictionScreen
+                  isLight={isLight}
+                  language={language}
+                  marketRows={marketRows}
+                />
+              </div>
+            );
+          })()}
+
           {activeTab === "users" && (
             <UsersAccessPanel
               isLight={isLight}
@@ -17320,6 +17380,7 @@ export default function App() {
           {(() => {
             const menuActive =
               mobileMenuOpen ||
+              activeTab === "prediction" ||
               activeTab === "history" ||
               activeTab === "teamNames" ||
               activeTab === "users" ||

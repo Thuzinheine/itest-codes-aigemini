@@ -14,6 +14,7 @@ export const APP_TAB_IDS = [
   "history",
   "teamNames",
   "liveScores",
+  "prediction",
   "users",
   "broadcast",
   "userPreview",

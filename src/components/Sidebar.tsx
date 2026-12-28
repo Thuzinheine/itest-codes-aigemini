@@ -33,6 +33,7 @@ import {
   Settings as SettingsIcon,
   ShieldCheck,
   Smartphone,
+  Target,
   Users,
   X,
 } from "lucide-react";
@@ -43,6 +44,7 @@ export type AppTab =
   | "dashboard"
   | "scan"
   | "compare"
+  | "prediction"
   | "history"
   | "teamNames"
   | "liveScores"
@@ -134,6 +136,12 @@ export function Sidebar({
     { id: "dashboard", icon: LayoutDashboard, labelKey: "dash", chevron: true },
     { id: "scan", icon: ScanText, labelKey: "scan", count: scanCount, tone: "emerald" },
     { id: "compare", icon: Scale, labelKey: "compare", count: compareCount, tone: "amber" },
+    {
+      id: "prediction",
+      icon: Target,
+      labelText: language === "mm" ? "ခန့်မှန်းချက်" : "Prediction",
+      chevron: true,
+    },
     { id: "history", icon: History, labelKey: "history", count: historyCount, tone: "neutral" },
     {
       id: "teamNames",

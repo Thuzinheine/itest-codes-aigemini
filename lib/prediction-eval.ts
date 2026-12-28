@@ -101,44 +101,61 @@ export type EvalSummary = {
   count: number;
   brierAvg: number | null;
   logLossAvg: number | null;
-  byModel: Record<string, { count: number; brierAvg: number; logLossAvg: number }>;
+  hitRatePct: number | null;
+  byModel: Record<string, { count: number; brierAvg: number; logLossAvg: number; hitRatePct: number }>;
   homeWinBins: CalibrationBin[];
 };
+
+function topOutcome(p: ProbTriplet): Outcome {
+  if (p.home >= p.draw && p.home >= p.away) return "home";
+  if (p.away >= p.draw && p.away >= p.home) return "away";
+  return "draw";
+}
 
 export function evaluatePredictions(items: EvaluatedPrediction[]): EvalSummary {
   const scored = items.filter((x) => x.actual && x.probs);
   const byModel: EvalSummary["byModel"] = {};
+  const modelHits: Record<string, number> = {};
   const homeRows: Array<{ predicted: number; actual: 0 | 1 }> = [];
   let brierSum = 0;
   let logSum = 0;
+  let hitSum = 0;
 
   for (const item of scored) {
     const actual = outcomeFromScore(item.actual!.homeGoals, item.actual!.awayGoals);
     const b = brierScore(item.probs, actual);
     const l = logLoss(item.probs, actual);
+    const p = normalizeTriplet(item.probs);
+    const hit = topOutcome(p) === actual ? 1 : 0;
     brierSum += b;
     logSum += l;
+    hitSum += hit;
     const key = item.modelVersion || "unknown";
-    if (!byModel[key]) byModel[key] = { count: 0, brierAvg: 0, logLossAvg: 0 };
+    if (!byModel[key]) {
+      byModel[key] = { count: 0, brierAvg: 0, logLossAvg: 0, hitRatePct: 0 };
+      modelHits[key] = 0;
+    }
     byModel[key].count += 1;
     byModel[key].brierAvg += b;
     byModel[key].logLossAvg += l;
+    modelHits[key] += hit;
 
-    const p = normalizeTriplet(item.probs);
     homeRows.push({ predicted: p.home / 100, actual: actual === "home" ? 1 : 0 });
   }
 
   for (const k of Object.keys(byModel)) {
     const m = byModel[k];
-    m.brierAvg = m.count ? +(m.brierAvg / m.count).toFixed(5) : 0;
-    m.logLossAvg = m.count ? +(m.logLossAvg / m.count).toFixed(5) : 0;
+    m.brierAvg = m.count ? +(m.brierAvg / m.count).toFixed(4) : 0;
+    m.logLossAvg = m.count ? +(m.logLossAvg / m.count).toFixed(4) : 0;
+    m.hitRatePct = m.count ? Math.round(((modelHits[k] || 0) / m.count) * 1000) / 10 : 0;
   }
 
   const count = scored.length;
   return {
     count,
-    brierAvg: count ? +(brierSum / count).toFixed(5) : null,
-    logLossAvg: count ? +(logSum / count).toFixed(5) : null,
+    brierAvg: count ? +(brierSum / count).toFixed(4) : null,
+    logLossAvg: count ? +(logSum / count).toFixed(4) : null,
+    hitRatePct: count ? Math.round((hitSum / count) * 1000) / 10 : null,
     byModel,
     homeWinBins: calibrationBins(homeRows, 10),
   };

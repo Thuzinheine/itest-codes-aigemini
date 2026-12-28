@@ -49,6 +49,12 @@ export function upsertPredictionSnapshot(snapshot: PredictionSnapshot): Evaluate
   return row;
 }
 
+export function deletePredictionSnapshot(id: string): EvaluatedPrediction[] {
+  const rows = readAll().filter((r) => r.id !== id);
+  writeAll(rows);
+  return rows.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
 export function clearPredictionSnapshots() {
   localStorage.removeItem(KEY);
 }

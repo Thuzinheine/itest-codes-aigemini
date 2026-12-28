@@ -12,7 +12,14 @@ type Props = {
   className?: string;
 };
 
-export default function SelectField({ value, options, onChange, isLight, placeholder = "Select...", className = "" }: Props) {
+export default function SelectField({
+  value,
+  options,
+  onChange,
+  isLight,
+  placeholder = "Select...",
+  className = "",
+}: Props) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const selected = options.find((o) => o.value === value);
@@ -33,18 +40,36 @@ export default function SelectField({ value, options, onChange, isLight, placeho
     };
   }, [open]);
 
-  const field = `h-10 w-full rounded-lg px-3 pr-8 text-[13px] outline-none transition flex items-center text-left ${isLight ? "bg-slate-100 text-slate-900 hover:bg-slate-200/70 focus:ring-1 focus:ring-slate-300" : "bg-white/[0.06] text-slate-100 hover:bg-white/[0.09] focus:ring-1 focus:ring-white/15"}`;
-  const menu = `absolute z-30 mt-1 w-full max-h-60 overflow-auto rounded-xl border p-1 shadow-lg ${isLight ? "bg-white border-slate-200" : "bg-[#1c1c1e] border-white/[0.1]"}`;
-  const muted = isLight ? "text-slate-500" : "text-slate-400";
+  const field = `h-10 w-full rounded-full px-4 pr-9 text-[12.5px] font-medium leading-[1.45] outline-none transition flex items-center text-left focus-visible:ring-2 focus-visible:ring-focus/40 ${
+    isLight
+      ? "bg-black/[0.045] text-[#111113] hover:bg-black/[0.08]"
+      : "bg-white/[0.07] text-[#f5f5f7] hover:bg-white/[0.11]"
+  }`;
+  const muted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
 
   return (
     <div ref={rootRef} className={`relative ${className}`}>
-      <button type="button" className={field} onClick={() => setOpen((v) => !v)} aria-haspopup="listbox" aria-expanded={open}>
-        <span className={`min-w-0 truncate ${selected ? "" : muted}`}>{selected?.label || placeholder}</span>
-        <ChevronDown className={`pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 transition-transform ${open ? "rotate-180" : ""} ${muted}`} />
+      <button
+        type="button"
+        className={field}
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+      >
+        <span className={`min-w-0 truncate ${selected ? "" : muted}`}>
+          {selected?.label || placeholder}
+        </span>
+        <ChevronDown
+          className={`pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 transition-transform ${
+            open ? "rotate-180" : ""
+          } ${muted}`}
+        />
       </button>
       {open && (
-        <div className={menu} role="listbox">
+        <div
+          className="liquid-glass-menu absolute z-40 mt-1.5 w-full max-h-60 overflow-auto rounded-2xl p-1.5"
+          role="listbox"
+        >
           {options.map((opt) => {
             const active = opt.value === value;
             return (
@@ -53,10 +78,18 @@ export default function SelectField({ value, options, onChange, isLight, placeho
                 type="button"
                 role="option"
                 aria-selected={active}
-                onClick={() => { onChange(opt.value); setOpen(false); }}
-                className={`w-full flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-[13px] text-left transition ${active
-                  ? (isLight ? "bg-slate-100 text-slate-900" : "bg-white/[0.08] text-slate-100")
-                  : (isLight ? "text-slate-700 hover:bg-slate-50" : "text-slate-200 hover:bg-white/[0.05]")
+                onClick={() => {
+                  onChange(opt.value);
+                  setOpen(false);
+                }}
+                className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[12.5px] leading-[1.45] text-left transition ${
+                  active
+                    ? isLight
+                      ? "bg-black/[0.07] text-[#111113] font-semibold"
+                      : "bg-white/[0.12] text-white font-semibold"
+                    : isLight
+                    ? "text-[#48484a] hover:bg-black/[0.04]"
+                    : "text-[#c7c7cc] hover:bg-white/[0.06]"
                 }`}
               >
                 <span className="min-w-0 truncate">{opt.label}</span>
