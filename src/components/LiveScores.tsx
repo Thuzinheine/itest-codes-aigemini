@@ -992,7 +992,7 @@ export const LiveScores = memo(function LiveScores({
             onChange={(event) => setQuery(event.target.value)}
             placeholder={copy.searchPlaceholder}
             inputMode="search"
-            className={`h-full w-full min-w-0 bg-transparent text-sm outline-none placeholder:opacity-60 ${strong}`}
+            className={`h-full w-full min-w-0 bg-transparent text-[13px] outline-none placeholder:opacity-60 ${strong}`}
           />
           {query && (
             <button

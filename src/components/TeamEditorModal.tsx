@@ -256,7 +256,7 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
               maxLength={120}
               disabled={saving || aiLoading}
               placeholder={language === "mm" ? "ဥပမာ — Wales Premier League" : "e.g. Wales Premier League"}
-              className={`w-full rounded-xl px-3 py-2 text-sm border focus:outline-none focus:ring-1 focus:ring-focus disabled:opacity-60 ${
+              className={`w-full rounded-xl px-3 py-2 text-[13px] border focus:outline-none focus:ring-1 focus:ring-focus disabled:opacity-60 ${
                 isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"
               }`}
             />
@@ -285,7 +285,7 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
               maxLength={120}
               autoFocus
               placeholder={language === "mm" ? "ဥပမာ — အာဆင်နယ်" : "e.g. Arsenal"}
-              className={`w-full rounded-xl px-3 py-2 text-sm border focus:outline-none focus:ring-1 focus:ring-focus ${
+              className={`w-full rounded-xl px-3 py-2 text-[13px] border focus:outline-none focus:ring-1 focus:ring-focus ${
                 isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"
               }`}
             />
@@ -302,7 +302,7 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
               value={aliasesText}
               onChange={(e) => setAliasesText(e.target.value)}
               placeholder="Arsenal, Arsenal FC, Gunners"
-              className={`w-full rounded-xl px-3 py-2 text-sm border focus:outline-none focus:ring-1 focus:ring-focus ${
+              className={`w-full rounded-xl px-3 py-2 text-[13px] border focus:outline-none focus:ring-1 focus:ring-focus ${
                 isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"
               }`}
             />

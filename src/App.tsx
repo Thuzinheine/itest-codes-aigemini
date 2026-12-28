@@ -161,6 +161,8 @@ import {
   type PushPreferences,
 } from "./lib/pushPrefs";
 import {
+  DEFAULT_ALERT_TEMPLATES_MM,
+  normalizeAlertTemplates,
   renderAlertTemplate,
   type AlertTemplates,
 } from "../lib/alertTemplates";
@@ -923,7 +925,7 @@ function LeagueNameField({
         }}
         placeholder={language === "mm" ? "လိဂ်နာမည်" : "League name"}
         aria-label={language === "mm" ? "လိဂ်နာမည် ပြင်ရန်" : "Edit league name"}
-        className={`min-w-0 flex-1 rounded border px-2 py-1 text-center text-sm font-bold focus:outline-none focus:ring-1 ${
+        className={`min-w-0 flex-1 rounded border px-2 py-1 text-center text-[13px] font-bold focus:outline-none focus:ring-1 ${
           isLight
             ? "border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:ring-slate-400"
             : "border-slate-600 bg-slate-900 text-slate-100 placeholder:text-slate-500 focus:ring-focus"
@@ -4410,7 +4412,7 @@ export default function App() {
 
     const sig = `${pushPrefs.kickoff}|${pushPrefs.score}|${pushPrefs.finished}|${pushPrefs.odds}|${watches
       .map((w) => w.key)
-      .join(",")}`;
+      .join(",")}|${JSON.stringify(alertTemplatesRef.current)}`;
     if (sig === pushSyncSigRef.current) return;
     pushSyncSigRef.current = sig;
 
@@ -4426,6 +4428,7 @@ export default function App() {
     pushPrefs.score,
     pushPrefs.finished,
     pushPrefs.odds,
+    alertTemplates,
     liveDay,
     localScanned,
     mix555Scanned,
@@ -6827,6 +6830,16 @@ export default function App() {
       const collapsed = normalized[SIDEBAR_COLLAPSED_KEY];
       if (collapsed === "1" || collapsed === "0") setSidebarCollapsed(collapsed === "1");
       else if (collapsed === null) setSidebarCollapsed(false);
+      const alertTemplatesRaw = readJson("odds_alert_templates_v1");
+      if (alertTemplatesRaw && typeof alertTemplatesRaw === "object" && !Array.isArray(alertTemplatesRaw)) {
+        const nextTemplates = normalizeAlertTemplates(alertTemplatesRaw, DEFAULT_ALERT_TEMPLATES_MM);
+        alertTemplatesRef.current = nextTemplates;
+        setAlertTemplates(nextTemplates);
+      } else if (normalized["odds_alert_templates_v1"] === null) {
+        const defaults = { ...DEFAULT_ALERT_TEMPLATES_MM };
+        alertTemplatesRef.current = defaults;
+        setAlertTemplates(defaults);
+      }
       return;
     }
 
@@ -7011,6 +7024,7 @@ export default function App() {
     scanMode,
     apiProvider,
     rememberApiKey,
+    alertTemplates,
   ]);
 
   /**
@@ -13008,7 +13022,7 @@ export default function App() {
                                           onChange={(e) =>
                                             handleMatchFieldChange(scanSubTab, globalIndex, "handicap", e.target.value)
                                           }
-                                          className="w-full bg-transparent text-center font-mono text-sm focus:outline-none focus:ring-1 focus:ring-focus rounded px-1"
+                                          className="w-full bg-transparent text-center font-mono text-[13px] focus:outline-none focus:ring-1 focus:ring-focus rounded px-1"
                                         />
                                       ) : bodyChanged ? (
                                         <PriceChange
@@ -13070,7 +13084,7 @@ export default function App() {
                                           onChange={(e) =>
                                             handleMatchFieldChange(scanSubTab, globalIndex, "goalLine", e.target.value)
                                           }
-                                          className={`w-full bg-transparent text-center font-mono text-sm focus:outline-none focus:ring-1 focus:ring-focus rounded px-1 ${
+                                          className={`w-full bg-transparent text-center font-mono text-[13px] focus:outline-none focus:ring-1 focus:ring-focus rounded px-1 ${
                                             isLight ? "text-slate-900" : "text-slate-100"
                                           }`}
                                         />
@@ -14851,7 +14865,7 @@ export default function App() {
                       }}
                       placeholder={language === "mm" ? "ဥပမာ — အင်္ဂလန် ပရီမီယာလိဂ်" : "e.g. English Premier League"}
                       maxLength={120}
-                      className={`w-full rounded-xl px-3 py-2.5 text-sm border focus:outline-none focus:ring-1 focus:ring-focus ${
+                      className={`w-full rounded-xl px-3 py-2.5 text-[13px] border focus:outline-none focus:ring-1 focus:ring-focus ${
                         isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"
                       }`}
                     />
@@ -14869,7 +14883,7 @@ export default function App() {
                         aria-label={language === "mm" ? "ရာသီ ရွေးချယ်ရန်" : "Select season"}
                         aria-expanded={teamSeasonMenuOpen}
                         onClick={() => setTeamSeasonMenuOpen((open) => !open)}
-                        className={`flex min-h-11 md:min-h-0 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-sm text-left focus:outline-none focus:ring-1 focus:ring-focus ${
+                        className={`flex min-h-11 md:min-h-0 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-[13px] text-left focus:outline-none focus:ring-1 focus:ring-focus ${
                           isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"
                         }`}
                       >
@@ -15034,7 +15048,7 @@ export default function App() {
                                   onChange={(event) => { setTeamSaveMessage(null); setTeamSuggestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, burmese: event.target.value } : item)); }}
                                   maxLength={120}
                                   placeholder={language === "mm" ? "မြန်မာအမည်" : "Burmese name"}
-                                  className={`w-full min-w-0 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-sm font-medium outline-none transition hover:border-slate-500/30 focus:border-focus focus:bg-transparent focus:ring-1 focus:ring-focus/40 ${
+                                  className={`w-full min-w-0 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[13px] font-medium outline-none transition hover:border-slate-500/30 focus:border-focus focus:bg-transparent focus:ring-1 focus:ring-focus/40 ${
                                     isLight ? "text-slate-900 placeholder:text-slate-400" : "text-slate-100 placeholder:text-slate-600"
                                   }`}
                                 />
@@ -15044,7 +15058,7 @@ export default function App() {
                                   onChange={(event) => { setTeamSaveMessage(null); setTeamSuggestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item)); }}
                                   maxLength={120}
                                   placeholder={language === "mm" ? "အင်္ဂလိပ်အမည်" : "English name"}
-                                  className={`w-full min-w-0 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-sm outline-none transition hover:border-slate-500/30 focus:border-focus focus:ring-1 focus:ring-focus/40 ${
+                                  className={`w-full min-w-0 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[13px] outline-none transition hover:border-slate-500/30 focus:border-focus focus:ring-1 focus:ring-focus/40 ${
                                     isLight ? "text-slate-600 placeholder:text-slate-400" : "text-slate-300 placeholder:text-slate-600"
                                   }`}
                                 />
@@ -15896,7 +15910,7 @@ export default function App() {
                         ? "လိဂ် / အသင်းနာမည် / alias ရှာရန်"
                         : "Search league, team, or alias"
                     }
-                    className={`w-full min-h-11 md:min-h-0 text-sm rounded-xl pl-9 pr-12 md:pr-9 py-2 border focus:outline-none focus:ring-1 focus:ring-focus ${
+                    className={`w-full min-h-11 md:min-h-0 text-[13px] rounded-xl pl-9 pr-12 md:pr-9 py-2 border focus:outline-none focus:ring-1 focus:ring-focus ${
                       isLight
                         ? "bg-white border-slate-300 text-slate-900"
                         : "bg-slate-950 border-slate-700 text-slate-100"
@@ -16468,7 +16482,7 @@ export default function App() {
                             setTestResult(null);
                           }}
                           placeholder="AIza... (blank = server .env)"
-                          className={`w-full h-11 rounded-xl pl-3.5 pr-24 text-sm border font-mono outline-none transition ${
+                          className={`w-full h-11 rounded-xl pl-3.5 pr-24 text-[13px] border font-mono outline-none transition ${
                             isLight
                               ? "bg-slate-50 border-slate-200 text-slate-900 focus:border-emerald-500 focus:bg-white"
                               : "bg-slate-950/70 border-slate-800 text-slate-100 focus:border-emerald-500/70"
@@ -16701,7 +16715,7 @@ export default function App() {
                                 placeholder="sk-or-v1-..."
                                 spellCheck={false}
                                 autoComplete="off"
-                                className={`w-full h-11 rounded-xl pl-3 pr-24 text-sm border font-mono outline-none transition ${
+                                className={`w-full h-11 rounded-xl pl-3 pr-24 text-[13px] border font-mono outline-none transition ${
                                   isLight
                                     ? "bg-white border-slate-200 text-slate-900 focus:border-emerald-500"
                                     : "bg-slate-950 border-slate-800 text-slate-100 focus:border-emerald-500/70"
@@ -16731,7 +16745,7 @@ export default function App() {
                               onChange={(e) => updateConnectionForm({ endpoint: e.target.value })}
                               placeholder={DEFAULT_OPENROUTER_ENDPOINT}
                               spellCheck={false}
-                              className={`w-full h-11 rounded-xl px-3 text-sm border font-mono outline-none transition ${
+                              className={`w-full h-11 rounded-xl px-3 text-[13px] border font-mono outline-none transition ${
                                 isLight
                                   ? "bg-white border-slate-200 text-slate-900 focus:border-emerald-500"
                                   : "bg-slate-950 border-slate-800 text-slate-100 focus:border-emerald-500/70"
@@ -16833,7 +16847,7 @@ export default function App() {
                                       placeholder={
                                         language === "mm" ? "Model ရှာရန်..." : "Search models..."
                                       }
-                                      className={`w-full rounded-lg pl-9 pr-3 py-2 text-sm border font-mono outline-none ${
+                                      className={`w-full rounded-lg pl-9 pr-3 py-2 text-[13px] border font-mono outline-none ${
                                         isLight
                                           ? "bg-slate-50 border-slate-200 text-slate-900"
                                           : "bg-slate-900 border-slate-800 text-slate-100"

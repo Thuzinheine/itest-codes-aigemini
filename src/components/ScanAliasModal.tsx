@@ -262,7 +262,7 @@ export function ScanAliasModal(props: ScanAliasModalProps) {
                   ? "ရှိပြီးသား အသင်းနာမည် / English / လိဂ် ရှာရန်…"
                   : "Search existing team, alias, or league…"
               }
-              className={`w-full rounded-xl border py-2 pl-9 pr-8 text-sm focus:outline-none focus:ring-1 focus:ring-focus ${
+              className={`w-full rounded-xl border py-2 pl-9 pr-8 text-[13px] focus:outline-none focus:ring-1 focus:ring-focus ${
                 isLight
                   ? "border-slate-300 bg-white text-slate-900 placeholder:text-slate-400"
                   : "border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-500"

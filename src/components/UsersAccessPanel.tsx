@@ -258,7 +258,7 @@ export function UsersAccessPanel({
     : "bg-slate-900 border-slate-800";
   const mutedText = isLight ? "text-slate-500" : "text-slate-400";
   const subtleBorder = isLight ? "border-slate-200" : "border-slate-800";
-  const inputClass = `w-full h-10 rounded-lg border px-3 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-focus ${
+  const inputClass = `w-full h-10 rounded-lg border px-3 text-[13px] outline-none transition focus-visible:ring-2 focus-visible:ring-focus ${
     isLight
       ? "bg-white border-slate-200 text-slate-900 placeholder:text-slate-400"
       : "bg-slate-950 border-slate-700 text-slate-100 placeholder:text-slate-500"

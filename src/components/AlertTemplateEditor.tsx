@@ -474,14 +474,14 @@ export function AlertTemplateEditor({
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
                 <span
-                  className={`text-xs font-bold uppercase tracking-wider ${cfg.accent}`}
+                  className={`text-xs font-semibold uppercase tracking-wide ${cfg.accent}`}
                 >
                   {mm ? "အသိပေးချက်" : "Alert"}
                 </span>
                 <span className={`text-xs ${mutedText}`}>{mm ? "ယခု" : "now"}</span>
               </div>
               <p
-                className={`mt-0.5 text-sm font-bold leading-snug break-words ${
+                className={`mt-0.5 text-[13px] font-semibold leading-snug break-words ${
                   previewTitle ? titleText : mutedText
                 }`}
               >
@@ -519,7 +519,7 @@ export function AlertTemplateEditor({
             <span className={`shrink-0 text-xs ${mutedText}`}>{mm ? "ယခု" : "now"}</span>
           </div>
           <p
-            className={`mt-2 text-sm font-bold leading-snug break-words ${
+            className={`mt-2 text-[13px] font-semibold leading-snug break-words ${
               previewTitle ? titleText : mutedText
             }`}
           >
@@ -553,7 +553,7 @@ export function AlertTemplateEditor({
                 <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-md bg-slate-900 text-white">
                   <EventIcon className="h-2.5 w-2.5" />
                 </span>
-                <span className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                   Odds Matcher
                 </span>
                 <span className="ml-auto text-xs text-slate-400">
@@ -561,7 +561,7 @@ export function AlertTemplateEditor({
                 </span>
               </div>
               <p
-                className={`mt-1 text-xs font-bold leading-snug break-words ${
+                className={`mt-1 text-[13px] font-semibold leading-snug break-words ${
                   previewTitle ? "text-slate-900" : "text-slate-400"
                 }`}
               >
@@ -641,7 +641,7 @@ export function AlertTemplateEditor({
               </span>
               <span className="min-w-0 flex-1">
                 <span
-                  className={`block truncate text-sm font-bold ${
+                  className={`block truncate text-[13px] font-semibold ${
                     selected ? (isLight ? "text-[#111113]" : "text-white") : titleText
                   }`}
                 >
@@ -693,7 +693,7 @@ export function AlertTemplateEditor({
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className={`text-sm font-bold tracking-tight ${titleText}`}>
+                <h3 className={`text-sm font-semibold tracking-tight ${titleText}`}>
                   {mm ? cfg.labelMm : cfg.labelEn}
                 </h3>
                 {eventCustom && (
@@ -757,7 +757,7 @@ export function AlertTemplateEditor({
                 onFocus={() => setActiveField(cfg.titleKey)}
                 onChange={(e) => updateField(cfg.titleKey, e.target.value)}
                 placeholder={defaults[cfg.titleKey]}
-                className={`w-full rounded-xl px-3.5 py-2.5 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
+                className={`w-full rounded-xl px-3.5 py-2.5 text-[13px] outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
               />
               {titleBlank && (
                 <p
@@ -804,7 +804,7 @@ export function AlertTemplateEditor({
                 onFocus={() => setActiveField(cfg.bodyKey)}
                 onChange={(e) => updateField(cfg.bodyKey, e.target.value)}
                 placeholder={defaults[cfg.bodyKey]}
-                className={`w-full rounded-xl px-3.5 py-2.5 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
+                className={`w-full rounded-xl px-3.5 py-2.5 text-[13px] outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
               />
               {bodyBlank && (
                 <p
@@ -960,7 +960,7 @@ export function AlertTemplateEditor({
                       type="button"
                       onClick={handleAddCustomEmoji}
                       disabled={!customEmojiDraft.trim()}
-                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-fill px-2.5 py-1.5 text-xs font-bold text-on-fill shadow-sm transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-fill px-2.5 py-1.5 text-xs font-semibold text-on-fill shadow-sm transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <Plus className="h-3 w-3" />
                       {mm ? "ထည့်ရန်" : "Add"}
@@ -1011,7 +1011,7 @@ export function AlertTemplateEditor({
       >
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className={`text-sm font-bold tracking-tight ${titleText}`}>
+            <h2 className={`text-sm font-semibold tracking-tight ${titleText}`}>
               {mm ? "စိတ်ကြိုက်ပြင်ဆင်မှု အခြေအနေ" : "Customization status"}
             </h2>
             <span
@@ -1078,7 +1078,7 @@ export function AlertTemplateEditor({
             type="button"
             disabled={saving || !hasChanges}
             onClick={() => void handleSave()}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-fill px-4 py-2 text-xs font-bold text-on-fill shadow-sm transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-fill px-4 py-2 text-xs font-semibold text-on-fill shadow-sm transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {saving ? (
               <LoaderCircle className="h-3.5 w-3.5 animate-spin" />

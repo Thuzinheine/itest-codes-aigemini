@@ -178,7 +178,7 @@ export function GlobalSearch({
         placeholder={language === "mm" ? "တစ်ခုခု ရှာရန်…" : "Search…"}
         className={`h-11 w-full rounded-full border pl-10 ${
           showShortcutHint && !query ? "pr-16" : "pr-11"
-        } text-sm outline-none transition ${fieldLook}`}
+        } text-[13px] outline-none transition ${fieldLook}`}
       />
       {showShortcutHint && !query && (
         <kbd

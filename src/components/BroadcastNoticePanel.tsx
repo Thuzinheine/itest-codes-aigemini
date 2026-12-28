@@ -932,7 +932,7 @@ export function BroadcastNoticePanel({
                         if (feedback) setFeedback(null);
                       }}
                       placeholder={mm ? "ဥပမာ — ယနေ့ Odds အသစ်တင်ပြီး" : "e.g. Tonight's slate is live"}
-                      className={`w-full rounded-xl px-3.5 py-2.5 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
+                      className={`w-full rounded-xl px-3.5 py-2.5 text-[13px] outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
                     />
                   </div>
 
@@ -958,7 +958,7 @@ export function BroadcastNoticePanel({
                         if (feedback) setFeedback(null);
                       }}
                       placeholder={mm ? "အသုံးပြုသူများ မြင်ရမည့် စာသားကို ရေးပါ..." : "Write the message users will see..."}
-                      className={`w-full resize-y min-h-[132px] rounded-xl px-3.5 py-2.5 text-sm leading-relaxed outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
+                      className={`w-full resize-y min-h-[132px] rounded-xl px-3.5 py-2.5 text-[13px] leading-relaxed outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
                     />
                   </div>
 
@@ -1105,7 +1105,7 @@ export function BroadcastNoticePanel({
                         value={linkUrl}
                         onChange={(e) => setLinkUrl(e.target.value)}
                         placeholder="https://example.com"
-                        className={`w-full rounded-xl py-2.5 pl-9 pr-10 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
+                        className={`w-full rounded-xl py-2.5 pl-9 pr-10 text-[13px] outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
                       />
                       {linkUrl.trim() !== "" && (
                         <span className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5">
@@ -1211,10 +1211,10 @@ export function BroadcastNoticePanel({
                               </span>
                             )}
                           </div>
-                          <p className={`mt-1.5 text-sm font-semibold leading-snug break-words ${title.trim() ? titleText : mutedText}`}>
+                          <p className={`mt-1.5 text-[13px] font-semibold leading-snug break-words ${title.trim() ? titleText : mutedText}`}>
                             {title.trim() || (mm ? "ခေါင်းစဉ် နမူနာ" : "Sample notice title")}
                           </p>
-                          <p className={`mt-1 whitespace-pre-wrap text-sm leading-relaxed break-words ${body.trim() ? (isLight ? "text-slate-700" : "text-slate-300") : mutedText}`}>
+                          <p className={`mt-1 whitespace-pre-wrap text-xs leading-relaxed break-words ${body.trim() ? (isLight ? "text-slate-700" : "text-slate-300") : mutedText}`}>
                             {body.trim() || (mm ? "ဒီနေရာတွင် သင်ရေးထားသော စာသား ပေါ်လာပါမည်။" : "Your message text will appear here.")}
                           </p>
                           {urlCheck.valid && urlCheck.url && (
@@ -1259,7 +1259,7 @@ export function BroadcastNoticePanel({
                 {feedback && (
                   <div
                     role={feedback.kind === "err" ? "alert" : "status"}
-                    className={`flex items-start gap-2 rounded-xl border px-3.5 py-3 text-sm leading-relaxed ${
+                    className={`flex items-start gap-2 rounded-xl border px-3.5 py-3 text-xs leading-relaxed ${
                       feedback.kind === "ok"
                         ? isLight
                           ? "border-emerald-200 bg-emerald-50 text-emerald-800"
@@ -1314,7 +1314,7 @@ export function BroadcastNoticePanel({
                       onChange={(e) => setQuery(e.target.value)}
                       placeholder={mm ? "ခေါင်းစဉ် သို့မဟုတ် စာသား ရှာရန်..." : "Search title or message..."}
                       aria-label={mm ? "Notice ရှာရန်" : "Search notices"}
-                      className={`w-full rounded-xl py-2 pl-9 pr-9 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
+                      className={`w-full rounded-xl py-2 pl-9 pr-9 text-[13px] outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
                     />
                     {query && (
                       <button
@@ -1408,13 +1408,13 @@ export function BroadcastNoticePanel({
                           </span>
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                              <h3 className={`text-sm font-semibold leading-snug break-words ${titleText}`}>{item.title}</h3>
+                              <h3 className={`text-[13px] font-semibold leading-snug break-words ${titleText}`}>{item.title}</h3>
                               <span className={`inline-flex shrink-0 items-center gap-1 text-xs tabular-nums ${mutedText}`}>
                                 <Clock className="h-3.5 w-3.5" />
                                 {formatDateLabel(item.atMs)}
                               </span>
                             </div>
-                            <p className={`mt-1.5 whitespace-pre-wrap text-sm leading-relaxed break-words ${isLight ? "text-slate-600" : "text-slate-300"}`}>
+                            <p className={`mt-1.5 whitespace-pre-wrap text-xs leading-relaxed break-words ${isLight ? "text-slate-600" : "text-slate-300"}`}>
                               {item.body}
                             </p>
                             {item.linkUrl && (
