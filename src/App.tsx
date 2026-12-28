@@ -6698,19 +6698,25 @@ export default function App() {
   };
 
   /** Write one slot's current local state to Firestore. */
-  const pushAppDataSlot = async (slot: AppDataSlot, onlyIfChanged = true) => {
+  const pushAppDataSlot = async (slot: AppDataSlot, onlyIfChanged = true): Promise<boolean> => {
     const uid = firebaseUidRef.current;
-    if (!uid) return;
+    if (!uid) return false;
     const raw = snapshotAppDataSlot(slot);
     const snapshot = normalizeAppDataSnapshot(slot, raw);
     const serialized = JSON.stringify(snapshot);
-    if (onlyIfChanged && serialized === appDataLastPushedRef.current[slot]) return;
+    if (onlyIfChanged && serialized === appDataLastPushedRef.current[slot]) return true;
     const limited = limitPayload(snapshot);
     const exists = appDataExistsRef.current[slot];
-    appDataLastPushedRef.current[slot] = JSON.stringify(limited);
     appDataLastWriteMsRef.current[slot] = Date.now();
-    await writeAppData(uid, slot, limited, !exists);
+    const savedAtMs = await writeAppData(uid, slot, limited, !exists);
+    if (!savedAtMs) {
+      appDataLastWriteMsRef.current[slot] = 0;
+      return false;
+    }
+    appDataLastPushedRef.current[slot] = JSON.stringify(limited);
+    appDataLastWriteMsRef.current[slot] = savedAtMs;
     appDataExistsRef.current[slot] = true;
+    return true;
   };
 
   /** Put a cloud slot into localStorage and the matching React state. */
@@ -16292,18 +16298,27 @@ export default function App() {
               onOpenSignIn={() => setActiveTab("settings")}
               alertTemplates={alertTemplates}
               onSaveAlertTemplates={async (next) => {
-                setAlertTemplates(next);
-                alertTemplatesRef.current = next;
-                saveAlertTemplates(next);
+                const cleaned = next;
+                setAlertTemplates(cleaned);
+                alertTemplatesRef.current = cleaned;
+                saveAlertTemplates(cleaned);
                 pushSyncSigRef.current = "";
+
+                let cloudSynced = false;
+                if (firebaseUidRef.current) {
+                  cloudSynced = await pushAppDataSlot("prefs");
+                }
+
+                let pushSynced = false;
                 if (pushPrefsRef.current.enabled && !pushPrefsRef.current.desktopFallback) {
-                  return ensurePushSubscription({
+                  pushSynced = await ensurePushSubscription({
                     kinds: pushKinds(pushPrefsRef.current),
                     uid: firebaseUidRef.current ?? undefined,
-                    templates: next as unknown as Record<string, string>,
+                    templates: cleaned as unknown as Record<string, string>,
                   });
                 }
-                return false;
+
+                return cloudSynced || pushSynced;
               }}
             />
           )}

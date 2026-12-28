@@ -413,11 +413,16 @@ export function AlertTemplateEditor({
         setSavedMsg({
           kind: "ok",
           text: mm
-            ? "သိမ်းဆည်းပြီး App ပိတ်ထားချိန် Push ဆီပါ Sync လုပ်ပြီးပါပြီ။"
-            : "Saved and synced to closed-app Push.",
+            ? "သိမ်းဆည်းပြီး Server သို့ sync လုပ်ပြီးပါပြီ။"
+            : "Saved and synced.",
         });
       } else {
-        setSavedMsg({ kind: "ok", text: mm ? "သိမ်းဆည်းပြီးပါပြီ။" : "Saved." });
+        setSavedMsg({
+          kind: "ok",
+          text: mm
+            ? "ဒီ device မှာ သိမ်းဆည်းပြီးပါပြီ။"
+            : "Saved on this device.",
+        });
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
