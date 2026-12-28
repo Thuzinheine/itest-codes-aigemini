@@ -48,17 +48,20 @@ type HistoryFilter = "all" | "active" | "pinned" | "hidden";
 type NoticePageTab = "send" | "templates";
 type IconType = React.ComponentType<{ className?: string }>;
 
-export interface BroadcastNoticePanelProps {
+interface BroadcastNoticePanelProps {
   isLight: boolean;
   language: "mm" | "en";
   notices: BroadcastNotice[];
   loading: boolean;
   isAdmin: boolean;
   signedInEmail?: string | null;
-  onCreate: (input: CreateBroadcastInput, opts?: { sendPush: boolean }) => Promise<string | void>;
-  onTogglePin: (notice: BroadcastNotice) => Promise<void>;
-  onToggleActive: (notice: BroadcastNotice) => Promise<void>;
-  onDelete: (noticeId: string) => Promise<void>;
+  onCreate: (
+    input: CreateBroadcastInput,
+    options?: { sendPush: boolean }
+  ) => Promise<string | void> | string | void;
+  onTogglePin: (notice: BroadcastNotice) => Promise<void> | void;
+  onToggleActive: (notice: BroadcastNotice) => Promise<void> | void;
+  onDelete: (noticeId: string) => Promise<void> | void;
   onOpenSignIn: () => void;
   alertTemplates: AlertTemplates;
   onSaveAlertTemplates: (next: AlertTemplates) => Promise<boolean | void> | void;
@@ -70,9 +73,8 @@ interface ToneMeta {
   mmDesc: string;
   enDesc: string;
   icon: IconType;
-  accent: string;
   chip: string;
-  rail: string;
+  accent: string;
   activeCard: string;
 }
 
@@ -80,48 +82,54 @@ const TONE_META: Record<BroadcastTone, ToneMeta> = {
   info: {
     mm: "သတင်း",
     en: "Info",
-    mmDesc: "သာမန် အသိပေးချက်",
-    enDesc: "General update",
+    mmDesc: "ပုံမှန် အသိပေးချက်",
+    enDesc: "General announcement",
     icon: Info,
+    chip: isChip("info"),
     accent: "text-info",
-    chip: "bg-info/12 text-info",
-    rail: "bg-info",
-    activeCard: "bg-info/12",
+    activeCard: "border-info/30 bg-info/5",
   },
   important: {
     mm: "အရေးကြီး",
     en: "Important",
-    mmDesc: "အာရုံစိုက်စေလိုသော အချက်",
-    enDesc: "Needs attention",
-    icon: Megaphone,
+    mmDesc: "ဦးစားပေး ကြေညာချက်",
+    enDesc: "Priority notice",
+    icon: CircleAlert,
+    chip: isChip("warn"),
     accent: "text-warn",
-    chip: "bg-warn/12 text-warn",
-    rail: "bg-warn",
-    activeCard: "bg-warn/12",
+    activeCard: "border-warn/30 bg-warn/5",
   },
   alert: {
-    mm: "သတိပေး",
+    mm: "အရေးပေါ်",
     en: "Alert",
-    mmDesc: "အရေးပေါ် သတိပေးချက်",
-    enDesc: "Urgent warning",
+    mmDesc: "ချက်ချင်း သိရမည့် သတင်း",
+    enDesc: "Urgent message",
     icon: TriangleAlert,
+    chip: isChip("bad"),
     accent: "text-bad",
-    chip: "bg-bad/12 text-bad",
-    rail: "bg-bad",
-    activeCard: "bg-bad/12",
+    activeCard: "border-bad/30 bg-bad/5",
   },
   promo: {
     mm: "ပရိုမိုးရှင်း",
     en: "Promo",
-    mmDesc: "ပရိုမိုးရှင်း / အထူးအခွင့်အရေး",
-    enDesc: "Promotion or bonus",
+    mmDesc: "ကမ်းလှမ်းချက် / အထူးသတင်း",
+    enDesc: "Offer or special update",
     icon: Sparkles,
+    chip: isChip("good"),
     accent: "text-good",
-    chip: "bg-good/12 text-good",
-    rail: "bg-good",
-    activeCard: "bg-good/12",
+    activeCard: "border-good/30 bg-good/5",
   },
 };
+
+function isChip(kind: "info" | "warn" | "bad" | "good"): string {
+  const map = {
+    info: "bg-info/10 text-info border-info/20",
+    warn: "bg-warn/10 text-warn border-warn/20",
+    bad: "bg-bad/10 text-bad border-bad/20",
+    good: "bg-good/10 text-good border-good/20",
+  } as const;
+  return map[kind];
+}
 
 interface AudienceMeta {
   mm: string;
@@ -135,28 +143,28 @@ const AUDIENCE_META: Record<BroadcastAudience, AudienceMeta> = {
   all: {
     mm: "အားလုံး",
     en: "Everyone",
-    mmHint: "Notice Bell၊ Users App နဲ့ Web အားလုံးဆီ ရောက်မည်။",
+    mmHint: "Notice Bell၊ Users App နှင့် Web အားလုံးသို့ ပို့မည်။",
     enHint: "Reaches Notice Bell, Users App, and Web.",
     icon: Globe,
   },
   app: {
     mm: "Users App",
     en: "Users App",
-    mmHint: "Users App ထဲက Notice Bell မှာ သာ ပြမည်။",
+    mmHint: "Users App Notice Bell တွင်သာ ပြမည်။",
     enHint: "Shows in the Users App notice bell only.",
     icon: Smartphone,
   },
   web: {
     mm: "Web",
     en: "Web",
-    mmHint: "Web မျက်နှာပြင်ရဲ့ Notice Bell မှာ သာ ပြမည်။",
+    mmHint: "Web Notice Bell တွင်သာ ပြမည်။",
     enHint: "Shows on the Web notice bell only.",
     icon: Monitor,
   },
   vip: {
     mm: "VIP",
     en: "VIP",
-    mmHint: "VIP အဖွဲ့ဝင်များထံ သာ ဦးစားပေးပြမည်။",
+    mmHint: "VIP အသုံးပြုသူများသို့သာ ပြမည်။",
     enHint: "Shown to VIP members only.",
     icon: Crown,
   },
@@ -179,6 +187,138 @@ interface ComposerDraft {
   sendWebPush: boolean;
 }
 
+type NoticePreset = {
+  id: string;
+  labelMm: string;
+  labelEn: string;
+  icon: IconType;
+  values: Partial<ComposerDraft>;
+  valuesEn?: Partial<ComposerDraft>;
+};
+
+const PRESETS: NoticePreset[] = [
+  {
+    id: "odds",
+    labelMm: "Odds အသစ်",
+    labelEn: "New odds",
+    icon: Sparkles,
+    values: {
+      title: "📊 Odds အသစ်တင်ပြီးပါပြီ",
+      body: "ယနေ့ပွဲစဉ်များအတွက် Odds အသစ်များ ထည့်သွင်းပြီးပါပြီ။ App/Web ထဲ ဝင်ကြည့်နိုင်ပါပြီ။",
+      tone: "info",
+      audience: "all",
+      pinned: false,
+      sendWebPush: true,
+      linkUrl: "",
+    },
+    valuesEn: {
+      title: "📊 New odds are live",
+      body: "New odds have been posted for today's matches. Open the app or web to check them.",
+      tone: "info",
+      audience: "all",
+      pinned: false,
+      sendWebPush: true,
+      linkUrl: "",
+    },
+  },
+  {
+    id: "maintenance",
+    labelMm: "ပြုပြင်မည်",
+    labelEn: "Maintenance",
+    icon: ShieldAlert,
+    values: {
+      title: "⚠️ စနစ် ပြုပြင်မည်",
+      body: "စနစ်အဆင့်မြှင့်တင်မှု ပြုလုပ်မည်ဖြစ်ပါသဖြင့် ခဏတာ အသုံးပြု၍ မရနိုင်ပါ။ ပြီးဆုံးပါက ပြန်လည်အသိပေးပါမည်။",
+      tone: "important",
+      audience: "all",
+      pinned: true,
+      sendWebPush: true,
+      linkUrl: "",
+    },
+    valuesEn: {
+      title: "⚠️ Scheduled maintenance",
+      body: "We are upgrading the system and service may be unavailable for a short time. We'll notify you when it's back.",
+      tone: "important",
+      audience: "all",
+      pinned: true,
+      sendWebPush: true,
+      linkUrl: "",
+    },
+  },
+  {
+    id: "match",
+    labelMm: "ပွဲသတိပေး",
+    labelEn: "Match reminder",
+    icon: BellRing,
+    values: {
+      title: "⚽ ပွဲကြီး စတော့မည်",
+      body: "မကြာမီ စတင်မည့် ပွဲကြီးအတွက် Odds နှင့် Live Score ကို App/Web တွင် စောင့်ကြည့်နိုင်ပါပြီ။",
+      tone: "important",
+      audience: "all",
+      pinned: false,
+      sendWebPush: true,
+      linkUrl: "",
+    },
+    valuesEn: {
+      title: "⚽ Big match starting soon",
+      body: "A big match is about to start. Check odds and live scores in the app or web.",
+      tone: "important",
+      audience: "all",
+      pinned: false,
+      sendWebPush: true,
+      linkUrl: "",
+    },
+  },
+  {
+    id: "vip",
+    labelMm: "VIP",
+    labelEn: "VIP promo",
+    icon: Crown,
+    values: {
+      title: "💎 VIP အထူးသတင်း",
+      body: "VIP အသုံးပြုသူများအတွက် အထူးအကြောင်းကြားချက်။",
+      tone: "promo",
+      audience: "vip",
+      pinned: false,
+      sendWebPush: true,
+      linkUrl: "",
+    },
+    valuesEn: {
+      title: "💎 VIP update",
+      body: "A special announcement for VIP members.",
+      tone: "promo",
+      audience: "vip",
+      pinned: false,
+      sendWebPush: true,
+      linkUrl: "",
+    },
+  },
+  {
+    id: "urgent",
+    labelMm: "အရေးပေါ်",
+    labelEn: "Urgent",
+    icon: TriangleAlert,
+    values: {
+      title: "🚨 အရေးပေါ် အသိပေးချက်",
+      body: "",
+      tone: "alert",
+      audience: "all",
+      pinned: true,
+      sendWebPush: true,
+      linkUrl: "",
+    },
+    valuesEn: {
+      title: "🚨 Urgent notice",
+      body: "",
+      tone: "alert",
+      audience: "all",
+      pinned: true,
+      sendWebPush: true,
+      linkUrl: "",
+    },
+  },
+];
+
 function readComposerDraft(): Partial<ComposerDraft> {
   try {
     const raw = window.localStorage.getItem(DRAFT_KEY);
@@ -188,20 +328,10 @@ function readComposerDraft(): Partial<ComposerDraft> {
     const out: Partial<ComposerDraft> = {};
     if (typeof parsed.title === "string") out.title = parsed.title.slice(0, TITLE_MAX);
     if (typeof parsed.body === "string") out.body = parsed.body.slice(0, BODY_MAX);
-    if (
-      parsed.tone === "info" ||
-      parsed.tone === "important" ||
-      parsed.tone === "alert" ||
-      parsed.tone === "promo"
-    ) {
+    if (parsed.tone === "info" || parsed.tone === "important" || parsed.tone === "alert" || parsed.tone === "promo") {
       out.tone = parsed.tone;
     }
-    if (
-      parsed.audience === "all" ||
-      parsed.audience === "app" ||
-      parsed.audience === "web" ||
-      parsed.audience === "vip"
-    ) {
+    if (parsed.audience === "all" || parsed.audience === "app" || parsed.audience === "web" || parsed.audience === "vip") {
       out.audience = parsed.audience;
     }
     if (typeof parsed.linkUrl === "string") out.linkUrl = parsed.linkUrl.slice(0, LINK_MAX);
@@ -284,13 +414,12 @@ export function BroadcastNoticePanel({
   const rowActionNeutral = isLight
     ? "text-[#3a3a3c] hover:bg-black/[0.06] hover:text-[#111113]"
     : "text-[#d1d1d6] hover:bg-white/[0.1] hover:text-white";
+  const softPanel = isLight ? "bg-black/[0.02]" : "bg-white/[0.03]";
 
-  // Custom emojis saved in Text & Emojis → Quick emoji also appear in the composer.
   useEffect(() => {
     if (pageTab === "send") setCustomEmojis(loadCustomEmojis());
   }, [pageTab]);
 
-  // Auto-save the composer as a local draft so a refresh never loses a half-written notice.
   const hasContent =
     Boolean(title.trim() || body.trim() || linkUrl.trim()) ||
     pinned ||
@@ -366,8 +495,8 @@ export function BroadcastNoticePanel({
       : "Sending…"
     : mm
     ? audience === "all"
-      ? "အားလုံးဆီ ပို့မည်"
-      : `${AUDIENCE_META[audience].mm} ဆီ ပို့မည်`
+      ? "အားလုံးသို့ ပို့မည်"
+      : `${AUDIENCE_META[audience].mm} သို့ ပို့မည်`
     : audience === "all"
     ? "Send to everyone"
     : `Send to ${AUDIENCE_META[audience].en}`;
@@ -381,15 +510,13 @@ export function BroadcastNoticePanel({
       : "Sign in as admin to send."
     : !title.trim() || !body.trim()
     ? mm
-      ? "ခေါင်းစဉ်နဲ့ စာသား ထည့်ပြီးမှ ပို့နိုင်ပါမည်။"
+      ? "ခေါင်းစဉ်နှင့် စာသား ဖြည့်ပြီးမှ ပို့နိုင်ပါမည်။"
       : "Add a title and message to enable sending."
     : !urlCheck.valid
     ? mm
       ? "Link လိပ်စာ မှန်ကန်အောင် ပြင်ပေးပါ။"
       : "Fix the link URL to enable sending."
-    : `${mm ? "ပို့မည့်နေရာ" : "Delivers to"}: ${deliveryTargets}${
-        pinned ? ` · ${mm ? "Pin ထိုး" : "Pinned"}` : ""
-      }${sendWebPush ? ` · ${mm ? "Closed-app Push" : "Closed-app Push"}` : ""} · Ctrl/⌘ + Enter`;
+    : `${mm ? "ပို့မည့်နေရာ" : "Delivers to"}: ${deliveryTargets}`;
 
   const insertEmoji = (emoji: string) => {
     if (lastField === "title") {
@@ -439,6 +566,21 @@ export function BroadcastNoticePanel({
     } catch {
       /* ignore */
     }
+  };
+
+  const applyPreset = (preset: NoticePreset) => {
+    const v = !mm && preset.valuesEn ? preset.valuesEn : preset.values;
+    if (typeof v.title === "string") setTitle(v.title.slice(0, TITLE_MAX));
+    if (typeof v.body === "string") setBody(v.body.slice(0, BODY_MAX));
+    if (v.tone) setTone(v.tone);
+    if (v.audience) setAudience(v.audience);
+    if (typeof v.linkUrl === "string") setLinkUrl(v.linkUrl.slice(0, LINK_MAX));
+    if (typeof v.pinned === "boolean") setPinned(v.pinned);
+    if (typeof v.sendWebPush === "boolean") setSendWebPush(v.sendWebPush);
+    setFeedback(null);
+    requestAnimationFrame(() => {
+      titleRef.current?.focus();
+    });
   };
 
   const handleComposerKeyDown = (
@@ -511,7 +653,7 @@ export function BroadcastNoticePanel({
         text: pushSummary
           ? pushSummary
           : mm
-          ? "Notice ခေါင်းလောင်း၊ Users App နဲ့ Web အားလုံးဆီ ပို့ပြီးပါပြီ။"
+          ? "Notice ကို Notice Bell၊ Users App နှင့် Web သို့ ပို့ပြီးပါပြီ။"
           : "Sent live to Notice Bell, Users App, and Web.",
       });
     } catch (err) {
@@ -525,7 +667,7 @@ export function BroadcastNoticePanel({
     }
   };
 
-  const runAction = async (id: string, task: () => Promise<void>) => {
+  const runAction = async (id: string, task: () => Promise<void> | void) => {
     setBusyId(id);
     setFeedback(null);
     try {
@@ -567,41 +709,11 @@ export function BroadcastNoticePanel({
     { id: "templates" as const, label: mm ? "စာသား & Emoji" : "Text & Emojis", icon: Smile },
   ];
 
-  const statCards: Array<{
-    id: string;
-    label: string;
-    value: number;
-    icon: IconType;
-    accent: string;
-  }> = [
-    {
-      id: "active",
-      label: mm ? "ပြနေဆဲ Notice" : "Live now",
-      value: counts.active,
-      icon: Radio,
-      accent: "text-good",
-    },
-    {
-      id: "pinned",
-      label: mm ? "Pin ထိုးထားသည်" : "Pinned",
-      value: counts.pinned,
-      icon: Pin,
-      accent: "text-warn",
-    },
-    {
-      id: "hidden",
-      label: mm ? "ဖျောက်ထားသည်" : "Hidden",
-      value: counts.hidden,
-      icon: EyeOff,
-      accent: "text-info",
-    },
-    {
-      id: "total",
-      label: mm ? "စုစုပေါင်း" : "Total notices",
-      value: counts.total,
-      icon: Inbox,
-      accent: "text-info",
-    },
+  const statCards: Array<{ id: string; label: string; value: number; icon: IconType }> = [
+    { id: "active", label: mm ? "ပြနေဆဲ" : "Live", value: counts.active, icon: Radio },
+    { id: "pinned", label: mm ? "Pin" : "Pinned", value: counts.pinned, icon: Pin },
+    { id: "hidden", label: mm ? "ဖျောက်" : "Hidden", value: counts.hidden, icon: EyeOff },
+    { id: "total", label: mm ? "စုစုပေါင်း" : "Total", value: counts.total, icon: Inbox },
   ];
 
   const filterTabs: Array<{ id: HistoryFilter; label: string; count: number }> = [
@@ -618,7 +730,7 @@ export function BroadcastNoticePanel({
       : "No matching notices"
     : filter === "hidden"
     ? mm
-      ? "ဖျောက်ထားတဲ့ Notice မရှိပါ"
+      ? "ဖျောက်ထားသော Notice မရှိပါ"
       : "No hidden notices"
     : filter === "active"
     ? mm
@@ -626,26 +738,25 @@ export function BroadcastNoticePanel({
       : "No active notices"
     : filter === "pinned"
     ? mm
-      ? "Pin ထိုးထားတဲ့ Notice မရှိပါ"
+      ? "Pin ထိုးထားသော Notice မရှိပါ"
       : "No pinned notices"
     : mm
     ? "Notice မရှိသေးပါ"
     : "No notices yet";
   const emptyDesc = hasQuery
     ? mm
-      ? "အခြားစကားလုံးနဲ့ ပြန်ရှာကြည့်ပါ။"
+      ? "အခြားစကားလုံးဖြင့် ပြန်ရှာကြည့်ပါ။"
       : "Try a different keyword or reset the filters."
     : filter !== "all"
     ? mm
-      ? "အခြားစစ်ထုတ်မှုကို ရွေးကြည့်ပါ သို့မဟုတ် စစ်ထုတ်မှုကို ရှင်းလင်းပါ။"
-      : "Pick another filter or clear the current filter."
+      ? "အခြား filter ကို ရွေးကြည့်ပါ။"
+      : "Pick another filter or clear the current one."
     : mm
-    ? "ဘယ်ဘက်က ဖောင်နဲ့ Notice အသစ်ရေးပြီး Users App & Web ဆီ ပို့နိုင်ပါတယ်။"
+    ? "ဘယ်ဘက် composer မှ Notice အသစ် ရေးပြီး ပို့နိုင်ပါသည်။"
     : "Compose a notice on the left to reach Users App and Web.";
 
   return (
     <div className="space-y-5 animate-fadeIn">
-      {/* Workspace tabs + access chip */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           role="tablist"
@@ -673,21 +784,9 @@ export function BroadcastNoticePanel({
           })}
         </div>
 
-        <span
-          className={`inline-flex items-center gap-1.5 text-xs font-medium ${
-            isAdmin
-              ? "text-good"
-              : mutedText
-          }`}
-        >
-          {isAdmin ? <CircleCheck className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-          {isAdmin
-            ? mm
-              ? "Admin အခွင့်အရေး"
-              : "Admin access"
-            : mm
-            ? "ကြည့်ရုံသာ"
-            : "View only"}
+        <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${isAdmin ? "text-good" : mutedText}`}>
+          {isAdmin ? <CircleCheck className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+          {isAdmin ? (mm ? "Admin အခွင့်အရေး" : "Admin access") : mm ? "ကြည့်ရုံသာ" : "View only"}
         </span>
       </div>
 
@@ -700,428 +799,347 @@ export function BroadcastNoticePanel({
         />
       ) : (
         <>
-          {/* Admin Auth Notice */}
           {!isAdmin && (
-            <div
-              className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl p-4 sm:p-5 ${cardClass}`}
-            >
+            <div className={`flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between ${cardClass}`}>
               <div className="flex items-start gap-3 min-w-0">
-                <span
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
-                    isLight
-                      ? "border-amber-200 bg-amber-50 text-amber-800"
-                      : "border-amber-500/30 bg-amber-500/10 text-warn"
-                  }`}
-                >
-                  <ShieldAlert className="h-5 w-5" />
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${isLight ? "bg-amber-50 text-amber-700" : "bg-amber-500/10 text-warn"}`}>
+                  <ShieldAlert className="h-4 w-4" />
                 </span>
                 <div className="min-w-0">
-                  <p className={`text-sm font-bold ${titleText}`}>
+                  <p className={`text-sm font-semibold ${titleText}`}>
+                    {mm ? "Notice ပို့ရန် Admin အကောင့်ဖြင့် ဝင်ရန် လိုအပ်သည်" : "Admin sign-in required to send notices"}
+                  </p>
+                  <p className={`mt-1 text-xs leading-relaxed ${mutedText}`}>
                     {mm
-                      ? "Notice ပို့ရန် Admin အကောင့်ဖြင့် ဝင်ရန် လိုအပ်သည်"
-                      : "Admin sign-in required to publish"}
+                      ? `Users App နှင့် Web သို့ Notice ပို့ရန် ${BROADCAST_ADMIN_EMAIL} ဖြင့် ဝင်ပါ။`
+                      : `Sign in as ${BROADCAST_ADMIN_EMAIL} to publish notices to Users App and Web.`}
                   </p>
-                  <p className={`text-xs mt-1 leading-relaxed ${mutedText}`}>
-                    {signedInEmail
-                      ? mm
-                        ? `လက်ရှိအကောင့် (${signedInEmail}) က ကြည့်ရုံသာ ရပါသည်။ Notice အသစ်ပို့ရန် ${BROADCAST_ADMIN_EMAIL} ဖြင့် ဝင်ပါ။`
-                        : `Signed in as ${signedInEmail} (view only). Sign in with ${BROADCAST_ADMIN_EMAIL} to send or manage notices.`
-                      : mm
-                      ? `Users App & Web ဆီ စိတ်ကြိုက် Notice ပို့ရန် Admin Google အကောင့် (${BROADCAST_ADMIN_EMAIL}) ဖြင့် ဝင်ပါ။`
-                      : `Sign in with the admin Google account (${BROADCAST_ADMIN_EMAIL}) to send custom notices to Users App and Web.`}
-                  </p>
+                  {signedInEmail && (
+                    <p className={`mt-1 text-xs ${mutedText}`}>
+                      {mm ? "လက်ရှိ ဝင်ထားသောအကောင့်: " : "Signed in as: "}
+                      <span className="font-medium">{signedInEmail}</span>
+                    </p>
+                  )}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={onOpenSignIn}
-                className={`shrink-0 inline-flex items-center justify-center whitespace-nowrap rounded-xl bg-fill px-4 py-2.5 text-xs font-bold text-on-fill shadow-sm transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50`}
+                className="inline-flex h-9 shrink-0 items-center justify-center rounded-xl border px-3.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 bg-fill text-on-fill border-transparent hover:opacity-90"
               >
-                {mm ? "Settings သို့ သွားရန်" : "Open Settings"}
+                {mm ? "Google ဖြင့် ဝင်ရန်" : "Sign in with Google"}
               </button>
             </div>
           )}
 
-          {/* Overview stat strip */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {statCards.map((stat) => {
-              const StatIcon = stat.icon;
+              const Icon = stat.icon;
               return (
-                <div
-                  key={stat.id}
-                  className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${cardClass}`}
-                >
-                  <span
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                      isLight
-                        ? "bg-black/[0.05]"
-                        : "bg-white/[0.09]"
-                    } ${stat.accent}`}
-                  >
-                    <StatIcon className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className={`text-xl font-bold leading-none tabular-nums ${titleText}`}>
-                      {stat.value}
-                    </p>
-                    <p className={`mt-1 truncate text-[11px] leading-tight ${mutedText}`}>
-                      {stat.label}
-                    </p>
+                <div key={stat.id} className={`rounded-2xl px-4 py-3 ${cardClass}`}>
+                  <div className="flex items-center justify-between gap-3">
+                    <p className={`text-xs font-medium ${mutedText}`}>{stat.label}</p>
+                    <Icon className={`h-4 w-4 ${mutedText}`} />
                   </div>
+                  <p className={`mt-2 text-xl font-semibold tabular-nums ${titleText}`}>{stat.value}</p>
                 </div>
               );
             })}
           </div>
 
-          {/* Main 2-column workspace: Composer + Sent History */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Composer */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
             <section
               ref={composerRef}
-              className={`lg:col-span-6 xl:col-span-5 rounded-2xl p-5 sm:p-6 space-y-5 scroll-mt-24 ${cardClass}`}
+              className={`lg:col-span-6 xl:col-span-5 rounded-2xl p-5 space-y-5 scroll-mt-24 ${cardClass}`}
             >
               <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-3 min-w-0">
-                  <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
-                      isLight
-                        ? "border-slate-200 bg-slate-50 text-slate-800"
-                        : "border-slate-700 bg-slate-800/80 text-slate-100"
-                    }`}
-                  >
-                    <Megaphone className="h-5 w-5" />
-                  </span>
-                  <div className="min-w-0">
-                    <h2 className={`text-base font-bold tracking-tight ${titleText}`}>
-                      {mm ? "Notice အသစ် ရေးပို့ရန်" : "Compose notice"}
-                    </h2>
-                    <p className={`text-xs mt-0.5 leading-relaxed ${mutedText}`}>
-                      {mm
-                        ? "ဖွင့်ထားတဲ့ Users App နဲ့ Web တိုင်းဆီ ချက်ချင်း ရောက်သွားပါမည်။"
-                        : "Delivered immediately to every open Users App and Web screen."}
-                    </p>
-                  </div>
+                <div className="min-w-0">
+                  <h2 className={`text-sm font-semibold ${titleText}`}>
+                    {mm ? "Notice အသစ် ရေးပို့ရန်" : "Compose notice"}
+                  </h2>
+                  <p className={`mt-1 text-xs leading-relaxed ${mutedText}`}>
+                    {mm
+                      ? "ပို့မည့် အကြောင်းအရာ၊ ပို့မည့်နေရာနှင့် Delivery ကို တစ်နေရာတည်းတွင် သတ်မှတ်နိုင်ပါသည်။"
+                      : "Set content, audience, and delivery options in one place."}
+                  </p>
                 </div>
                 {hasContent && (
                   <button
                     type="button"
                     onClick={resetComposer}
                     title={mm ? "မူကြမ်းကို ရှင်းလင်းရန်" : "Clear draft"}
-                    className={`shrink-0 inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${rowActionNeutral}`}
+                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${rowActionNeutral}`}
                   >
-                    <RotateCcw className="h-3 w-3" />
+                    <RotateCcw className="h-3.5 w-3.5" />
                     {mm ? "ရှင်းလင်းရန်" : "Clear"}
                   </button>
                 )}
               </div>
 
+              <div className={`rounded-xl border p-3 ${isLight ? "border-black/[0.06] bg-black/[0.02]" : "border-white/[0.07] bg-white/[0.03]"}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <p className={`text-xs font-semibold ${titleText}`}>{mm ? "အမြန် စာသားနမူနာ" : "Quick presets"}</p>
+                  <p className={`text-xs ${mutedText}`}>{mm ? "နှိပ်ပြီး စိတ်ကြိုက် ပြင်နိုင်သည်" : "Tap to prefill, then edit"}</p>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {PRESETS.map((preset) => {
+                    const PIcon = preset.icon;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => applyPreset(preset)}
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+                          isLight
+                            ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                            : "border-slate-700 bg-slate-900/60 text-slate-200 hover:bg-slate-800"
+                        }`}
+                      >
+                        <PIcon className="h-3.5 w-3.5" />
+                        {mm ? preset.labelMm : preset.labelEn}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
-                {/* Title */}
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <label htmlFor="broadcast-title" className={`text-xs font-semibold ${titleText}`}>
-                      {mm ? "ခေါင်းစဉ်" : "Title"}
-                    </label>
-                    <span
-                      className={`text-[11px] font-mono tabular-nums ${counterClass(
-                        title.length,
-                        TITLE_MAX
-                      )}`}
-                    >
-                      {title.length}/{TITLE_MAX}
-                    </span>
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <span className={`text-xs font-semibold ${titleText}`}>{mm ? "စာသား အကြောင်းအရာ" : "Message content"}</span>
+                    <span className={`h-px flex-1 ${isLight ? "bg-black/[0.06]" : "bg-white/[0.08]"}`} />
                   </div>
-                  <input
-                    ref={titleRef}
-                    id="broadcast-title"
-                    type="text"
-                    maxLength={TITLE_MAX}
-                    value={title}
-                    onFocus={() => setLastField("title")}
-                    onKeyDown={handleComposerKeyDown}
-                    onChange={(e) => {
-                      setTitle(e.target.value);
-                      if (feedback) setFeedback(null);
-                    }}
-                    placeholder={
-                      mm ? "ဥပမာ — ယနေ့ ပွဲကြီး အချိန်ဇယား" : "e.g. Tonight's slate is live"
-                    }
-                    className={`w-full rounded-xl px-3.5 py-2.5 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
-                  />
-                </div>
 
-                {/* Body */}
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <label htmlFor="broadcast-body" className={`text-xs font-semibold ${titleText}`}>
-                      {mm ? "စာသား" : "Message"}
-                    </label>
-                    <span
-                      className={`text-[11px] font-mono tabular-nums ${counterClass(
-                        body.length,
-                        BODY_MAX
-                      )}`}
-                    >
-                      {body.length}/{BODY_MAX}
-                    </span>
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <label htmlFor="broadcast-title" className={`text-xs font-medium ${mutedText}`}>
+                        {mm ? "ခေါင်းစဉ်" : "Title"}
+                      </label>
+                      <span className={`text-xs tabular-nums ${counterClass(title.length, TITLE_MAX)}`}>
+                        {title.length}/{TITLE_MAX}
+                      </span>
+                    </div>
+                    <input
+                      ref={titleRef}
+                      id="broadcast-title"
+                      type="text"
+                      maxLength={TITLE_MAX}
+                      value={title}
+                      onFocus={() => setLastField("title")}
+                      onKeyDown={handleComposerKeyDown}
+                      onChange={(e) => {
+                        setTitle(e.target.value);
+                        if (feedback) setFeedback(null);
+                      }}
+                      placeholder={mm ? "ဥပမာ — ယနေ့ Odds အသစ်တင်ပြီး" : "e.g. Tonight's slate is live"}
+                      className={`w-full rounded-xl px-3.5 py-2.5 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
+                    />
                   </div>
-                  <textarea
-                    ref={bodyRef}
-                    id="broadcast-body"
-                    rows={5}
-                    maxLength={BODY_MAX}
-                    value={body}
-                    onFocus={() => setLastField("body")}
-                    onKeyDown={handleComposerKeyDown}
-                    onChange={(e) => {
-                      setBody(e.target.value);
-                      if (feedback) setFeedback(null);
-                    }}
-                    placeholder={
-                      mm
-                        ? "User များထံ ပို့ချင်တဲ့ စာသားကို ရေးထည့်ပါ..."
-                        : "Write the announcement users will see..."
-                    }
-                    className={`w-full resize-y min-h-[120px] rounded-xl px-3.5 py-2.5 text-sm leading-relaxed outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
-                  />
-                </div>
 
-                {/* Quick emoji toolbar */}
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <span className={`text-[11px] font-semibold ${mutedText}`}>
-                      {mm ? "Emoji လျင်မြန်စွာ ထည့်ရန်" : "Quick emoji"}
-                    </span>
-                    <span className={`text-[11px] ${mutedText}`}>
-                      {lastField === "title"
-                        ? mm
-                          ? "ခေါင်းစဉ်ထဲ ထည့်မည်"
-                          : "Inserts in title"
-                        : mm
-                        ? "စာသားထဲ ထည့်မည်"
-                        : "Inserts in message"}
-                    </span>
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <label htmlFor="broadcast-body" className={`text-xs font-medium ${mutedText}`}>
+                        {mm ? "စာသား" : "Message"}
+                      </label>
+                      <span className={`text-xs tabular-nums ${counterClass(body.length, BODY_MAX)}`}>
+                        {body.length}/{BODY_MAX}
+                      </span>
+                    </div>
+                    <textarea
+                      ref={bodyRef}
+                      id="broadcast-body"
+                      rows={5}
+                      maxLength={BODY_MAX}
+                      value={body}
+                      onFocus={() => setLastField("body")}
+                      onKeyDown={handleComposerKeyDown}
+                      onChange={(e) => {
+                        setBody(e.target.value);
+                        if (feedback) setFeedback(null);
+                      }}
+                      placeholder={mm ? "အသုံးပြုသူများ မြင်ရမည့် စာသားကို ရေးပါ..." : "Write the message users will see..."}
+                      className={`w-full resize-y min-h-[132px] rounded-xl px-3.5 py-2.5 text-sm leading-relaxed outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
+                    />
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {EMOJIS.map((emoji) => (
-                      <button
-                        key={emoji}
-                        type="button"
-                        onClick={() => insertEmoji(emoji)}
-                        aria-label={mm ? `Emoji ${emoji} ထည့်ရန်` : `Insert ${emoji}`}
-                        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border text-base leading-none transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
-                          isLight
-                            ? "border-slate-200 bg-slate-50 hover:border-slate-300 hover:bg-slate-100"
-                            : "border-slate-800 bg-slate-950/50 hover:border-slate-700 hover:bg-slate-800"
-                        }`}
-                      >
-                        {emoji}
-                      </button>
-                    ))}
-                    {customEmojis.map((emoji) => (
-                      <button
-                        key={`custom-${emoji}`}
-                        type="button"
-                        onClick={() => insertEmoji(emoji)}
-                        aria-label={mm ? `Emoji ${emoji} ထည့်ရန်` : `Insert ${emoji}`}
-                        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border text-base leading-none transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
-                          isLight
-                            ? "border-fill/30 bg-fill/5 hover:border-fill/50 hover:bg-fill/10"
-                            : "border-fill/30 bg-fill/10 hover:border-fill/50 hover:bg-fill/20"
-                        }`}
-                      >
-                        {emoji}
-                      </button>
-                    ))}
-                  </div>
-                </div>
 
-                {/* Tone selector cards */}
-                <div>
-                  <p className={`text-xs font-semibold mb-1.5 ${titleText}`}>
-                    {mm ? "အမျိုးအစား" : "Type"}
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {(Object.keys(TONE_META) as BroadcastTone[]).map((key) => {
-                      const meta = TONE_META[key];
-                      const Icon = meta.icon;
-                      const active = tone === key;
-                      return (
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className={`text-xs font-medium ${mutedText}`}>{mm ? "Emoji ထည့်ရန်" : "Insert emoji"}</span>
+                      <span className={`text-xs ${mutedText}`}>
+                        {lastField === "title" ? (mm ? "ခေါင်းစဉ်ထဲ ထည့်မည်" : "Inserts into title") : (mm ? "စာသားထဲ ထည့်မည်" : "Inserts into message")}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {EMOJIS.map((emoji) => (
                         <button
-                          key={key}
+                          key={emoji}
                           type="button"
-                          aria-pressed={active}
-                          onClick={() => setTone(key)}
-                          className={`relative flex items-start gap-2.5 rounded-xl border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/40 ${
-                            active
-                              ? meta.activeCard
-                              : isLight
-                              ? "border-slate-200 bg-slate-50/70 hover:border-slate-300"
-                              : "border-slate-800 bg-slate-950/40 hover:border-slate-700"
+                          onClick={() => insertEmoji(emoji)}
+                          aria-label={mm ? `Emoji ${emoji} ထည့်ရန်` : `Insert ${emoji}`}
+                          className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border text-base leading-none transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+                            isLight
+                              ? "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+                              : "border-slate-700 bg-slate-900/50 hover:border-slate-600 hover:bg-slate-800"
                           }`}
                         >
-                          <span
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${meta.chip}`}
+                          {emoji}
+                        </button>
+                      ))}
+                      {customEmojis.map((emoji) => (
+                        <button
+                          key={`custom-${emoji}`}
+                          type="button"
+                          onClick={() => insertEmoji(emoji)}
+                          aria-label={mm ? `Emoji ${emoji} ထည့်ရန်` : `Insert ${emoji}`}
+                          className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border text-base leading-none transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+                            isLight
+                              ? "border-slate-200 bg-slate-50 hover:border-slate-300 hover:bg-slate-100"
+                              : "border-slate-700 bg-slate-800/70 hover:border-slate-600 hover:bg-slate-800"
+                          }`}
+                        >
+                          {emoji}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className={`border-t pt-5 space-y-4 ${dividerClass}`}>
+                  <div className="flex items-center gap-2">
+                    <span className={`text-xs font-semibold ${titleText}`}>{mm ? "အမျိုးအစား နှင့် ပို့မည့်နေရာ" : "Type and audience"}</span>
+                    <span className={`h-px flex-1 ${isLight ? "bg-black/[0.06]" : "bg-white/[0.08]"}`} />
+                  </div>
+
+                  <div>
+                    <p className={`mb-2 text-xs font-medium ${mutedText}`}>{mm ? "အမျိုးအစား" : "Type"}</p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {(Object.keys(TONE_META) as BroadcastTone[]).map((key) => {
+                        const meta = TONE_META[key];
+                        const Icon = meta.icon;
+                        const active = tone === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setTone(key)}
+                            className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/40 ${
+                              active
+                                ? meta.activeCard
+                                : isLight
+                                ? "border-slate-200 bg-white hover:border-slate-300"
+                                : "border-slate-800 bg-slate-950/30 hover:border-slate-700"
+                            }`}
+                          >
+                            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${meta.chip}`}>
+                              <Icon className="h-4 w-4" />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className={`block text-sm font-semibold ${active ? titleText : titleText}`}>
+                                {mm ? meta.mm : meta.en}
+                              </span>
+                              <span className={`mt-0.5 block text-xs leading-snug ${mutedText}`}>
+                                {mm ? meta.mmDesc : meta.enDesc}
+                              </span>
+                            </span>
+                            {active && <CircleCheck className={`h-4 w-4 shrink-0 ${meta.accent}`} />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className={`mb-2 text-xs font-medium ${mutedText}`}>{mm ? "ပို့မည့်နေရာ" : "Audience"}</p>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {(["all", "app", "web", "vip"] as const).map((key) => {
+                        const meta = AUDIENCE_META[key];
+                        const Icon = meta.icon;
+                        const active = audience === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setAudience(key)}
+                            className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/40 ${
+                              active
+                                ? "border-transparent bg-fill text-on-fill shadow-sm"
+                                : isLight
+                                ? "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"
+                                : "border-slate-800 bg-slate-950/30 text-slate-300 hover:border-slate-700 hover:text-white"
+                            }`}
                           >
                             <Icon className="h-4 w-4" />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span
-                              className={`block text-xs font-bold ${
-                                active ? meta.accent : titleText
-                              }`}
-                            >
-                              {mm ? meta.mm : meta.en}
-                            </span>
-                            <span
-                              className={`mt-0.5 block text-[11px] leading-snug break-words ${mutedText}`}
-                            >
-                              {mm ? meta.mmDesc : meta.enDesc}
-                            </span>
-                          </span>
-                          {active && (
-                            <CircleCheck className={`h-4 w-4 shrink-0 ${meta.accent}`} />
-                          )}
-                        </button>
-                      );
-                    })}
+                            <span className="text-xs font-semibold leading-tight">{mm ? meta.mm : meta.en}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className={`mt-2 text-xs leading-relaxed ${mutedText}`}>
+                      {mm ? AUDIENCE_META[audience].mmHint : AUDIENCE_META[audience].enHint}
+                    </p>
                   </div>
                 </div>
 
-                {/* Audience selector */}
-                <div>
-                  <p className={`text-xs font-semibold mb-1.5 ${titleText}`}>
-                    {mm ? "ပို့မည့်နေရာ" : "Audience"}
-                  </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {(["all", "app", "web", "vip"] as const).map((key) => {
-                      const meta = AUDIENCE_META[key];
-                      const Icon = meta.icon;
-                      const active = audience === key;
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setAudience(key)}
-                          className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/40 ${
-                            active
-                              ? "border-transparent bg-fill text-on-fill shadow-sm"
-                              : isLight
-                              ? "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:text-slate-900"
-                              : "border-slate-800 bg-slate-950/40 text-slate-400 hover:border-slate-700 hover:text-slate-100"
-                          }`}
-                        >
-                          <Icon className="h-4 w-4" />
-                          <span className="whitespace-nowrap text-xs font-semibold leading-tight">
-                            {mm ? meta.mm : meta.en}
-                          </span>
-                        </button>
-                      );
-                    })}
+                <div className={`border-t pt-5 space-y-4 ${dividerClass}`}>
+                  <div className="flex items-center gap-2">
+                    <span className={`text-xs font-semibold ${titleText}`}>{mm ? "Delivery နှင့် Link" : "Delivery and link"}</span>
+                    <span className={`h-px flex-1 ${isLight ? "bg-black/[0.06]" : "bg-white/[0.08]"}`} />
                   </div>
-                  <p className={`mt-1.5 text-[11px] leading-snug ${mutedText}`}>
-                    {mm ? AUDIENCE_META[audience].mmHint : AUDIENCE_META[audience].enHint}
-                  </p>
-                </div>
 
-                {/* Optional HTTPS link */}
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <label htmlFor="broadcast-link" className={`text-xs font-semibold ${titleText}`}>
-                      {mm ? "Link (မလိုအပ်ပါ)" : "Link (optional)"}
-                    </label>
-                    <span className={`text-[11px] font-mono tabular-nums ${mutedText}`}>
-                      {linkUrl.length}/{LINK_MAX}
-                    </span>
-                  </div>
-                  <div className="relative">
-                    <Link2
-                      className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${mutedText}`}
-                    />
-                    <input
-                      id="broadcast-link"
-                      type="url"
-                      inputMode="url"
-                      maxLength={LINK_MAX}
-                      value={linkUrl}
-                      onChange={(e) => setLinkUrl(e.target.value)}
-                      placeholder="https://example.com"
-                      className={`w-full rounded-xl pl-9 pr-10 py-2.5 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
-                    />
-                    {linkUrl.trim() !== "" && (
-                      <span className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5">
-                        {urlCheck.valid && <CircleCheck className="h-4 w-4 text-good" />}
-                        <button
-                          type="button"
-                          onClick={() => setLinkUrl("")}
-                          aria-label={mm ? "Link ဖျက်ရန်" : "Clear link"}
-                          className={`inline-flex h-6 w-6 items-center justify-center rounded-md transition ${
-                            isLight
-                              ? "text-slate-400 hover:bg-slate-200 hover:text-slate-900"
-                              : "text-slate-500 hover:bg-slate-800 hover:text-slate-100"
-                          }`}
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </span>
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <label htmlFor="broadcast-link" className={`text-xs font-medium ${mutedText}`}>
+                        {mm ? "Link (မလိုအပ်ပါ)" : "Link (optional)"}
+                      </label>
+                      <span className={`text-xs tabular-nums ${mutedText}`}>{linkUrl.length}/{LINK_MAX}</span>
+                    </div>
+                    <div className="relative">
+                      <Link2 className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${mutedText}`} />
+                      <input
+                        id="broadcast-link"
+                        type="url"
+                        inputMode="url"
+                        maxLength={LINK_MAX}
+                        value={linkUrl}
+                        onChange={(e) => setLinkUrl(e.target.value)}
+                        placeholder="https://example.com"
+                        className={`w-full rounded-xl py-2.5 pl-9 pr-10 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
+                      />
+                      {linkUrl.trim() !== "" && (
+                        <span className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5">
+                          {urlCheck.valid && <CircleCheck className="h-4 w-4 text-good" />}
+                          <button
+                            type="button"
+                            onClick={() => setLinkUrl("")}
+                            aria-label={mm ? "Link ဖျက်ရန်" : "Clear link"}
+                            className={`inline-flex h-6 w-6 items-center justify-center rounded-md transition ${
+                              isLight ? "text-slate-400 hover:bg-slate-200 hover:text-slate-900" : "text-slate-500 hover:bg-slate-800 hover:text-slate-100"
+                            }`}
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </span>
+                      )}
+                    </div>
+                    {!urlCheck.valid && (
+                      <p className={`mt-1.5 flex items-start gap-1.5 text-xs ${isLight ? "text-red-600" : "text-red-400"}`}>
+                        <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>{mm ? "https:// ဖြင့် စတင်သော မှန်ကန်သည့် URL သာ လက်ခံပါသည်။" : "Enter a valid https:// URL without spaces."}</span>
+                      </p>
                     )}
                   </div>
-                  {!urlCheck.valid && (
-                    <p
-                      className={`mt-1.5 flex items-start gap-1 text-[11px] font-medium ${
-                        isLight ? "text-red-600" : "text-red-400"
-                      }`}
-                    >
-                      <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      <span>
-                        {mm
-                          ? "https:// ဖြင့် စတင်သော မှန်ကန်သည့် URL သာ လက်ခံပါသည်။"
-                          : "Enter a valid https:// URL without spaces."}
-                      </span>
-                    </p>
-                  )}
-                </div>
 
-                {/* Delivery options */}
-                <div>
-                  <p className={`text-xs font-semibold mb-1.5 ${titleText}`}>
-                    {mm ? "ပို့ဆောင်မှု ရွေးချယ်စရာ" : "Delivery options"}
-                  </p>
-                  <div
-                    className={`overflow-hidden rounded-xl border ${
-                      isLight
-                        ? "border-slate-200 divide-y divide-slate-200"
-                        : "border-slate-800 divide-y divide-slate-800"
-                    }`}
-                  >
-                    {/* Pin toggle */}
-                    <div
-                      className={`flex items-center justify-between gap-3 px-3.5 py-3 ${
-                        isLight ? "bg-slate-50/60" : "bg-slate-950/30"
-                      }`}
-                    >
+                  <div className={`overflow-hidden rounded-xl border ${isLight ? "border-slate-200 divide-y divide-slate-200" : "border-slate-800 divide-y divide-slate-800"}`}>
+                    <div className={`flex items-center justify-between gap-3 px-3.5 py-3 ${softPanel}`}>
                       <div className="flex min-w-0 items-center gap-3">
-                        <span
-                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
-                            pinned
-                              ? "border-warn/40 bg-warn/10 text-warn"
-                              : isLight
-                              ? "border-slate-200 bg-white text-slate-400"
-                              : "border-slate-800 bg-slate-900 text-slate-500"
-                          }`}
-                        >
+                        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${pinned ? "bg-warn/10 text-warn" : isLight ? "bg-slate-100 text-slate-500" : "bg-slate-800 text-slate-400"}`}>
                           <Pin className="h-4 w-4" />
                         </span>
                         <div className="min-w-0">
-                          <p className={`text-xs font-bold ${titleText}`}>
-                            {mm ? "ထိပ်ဆုံးတွင် Pin ထိုးထားရန်" : "Pin to top"}
-                          </p>
-                          <p className={`mt-0.5 text-[11px] leading-snug ${mutedText}`}>
-                            {mm
-                              ? "Dashboard နဲ့ Users App ထိပ်ဆုံးမှာ အမြဲပြထားမည်"
-                              : "Keeps this notice at the top of Web & App"}
-                          </p>
+                          <p className={`text-sm font-medium ${titleText}`}>{mm ? "ထိပ်ဆုံးတွင် Pin ထားရန်" : "Pin to top"}</p>
+                          <p className={`mt-0.5 text-xs leading-snug ${mutedText}`}>{mm ? "Notice Bell တွင် ထိပ်ဆုံး၌ ပြထားမည်။" : "Keeps this notice at the top of the notice bell."}</p>
                         </div>
                       </div>
                       <button
@@ -1130,43 +1148,20 @@ export function BroadcastNoticePanel({
                         aria-checked={pinned}
                         aria-label={mm ? "Pin ထိုးရန်" : "Pin notice"}
                         onClick={() => setPinned((prev) => !prev)}
-                        className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
-                          pinned
-                            ? isLight ? "bg-[#34c759]" : "bg-[#30d158]"
-                            : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"
-                        }`}
+                        className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${pinned ? (isLight ? "bg-[#34c759]" : "bg-[#30d158]") : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"}`}
                       >
                         <span className="liquid-switch-thumb" />
                       </button>
                     </div>
 
-                    {/* Closed-app Web Push toggle */}
-                    <div
-                      className={`flex items-center justify-between gap-3 px-3.5 py-3 ${
-                        isLight ? "bg-slate-50/60" : "bg-slate-950/30"
-                      }`}
-                    >
+                    <div className={`flex items-center justify-between gap-3 px-3.5 py-3 ${softPanel}`}>
                       <div className="flex min-w-0 items-center gap-3">
-                        <span
-                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
-                            sendWebPush
-                              ? "border-good/30 bg-good/10 text-good"
-                              : isLight
-                              ? "border-slate-200 bg-white text-slate-400"
-                              : "border-slate-800 bg-slate-900 text-slate-500"
-                          }`}
-                        >
+                        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${sendWebPush ? "bg-good/10 text-good" : isLight ? "bg-slate-100 text-slate-500" : "bg-slate-800 text-slate-400"}`}>
                           <BellRing className="h-4 w-4" />
                         </span>
                         <div className="min-w-0">
-                          <p className={`text-xs font-bold ${titleText}`}>
-                            {mm ? "App ပိတ်ထားချိန်ပါ Push ပို့မည်" : "Send closed-app Web Push"}
-                          </p>
-                          <p className={`mt-0.5 text-[11px] leading-snug ${mutedText}`}>
-                            {mm
-                              ? "ဖုန်း/ကွန်ပျူတာ ပိတ်ထားလည်း အသိပေးချက် တက်စေရန်"
-                              : "Also alerts subscribed devices when the app is closed"}
-                          </p>
+                          <p className={`text-sm font-medium ${titleText}`}>{mm ? "Closed-app Push ပို့ရန်" : "Send closed-app push"}</p>
+                          <p className={`mt-0.5 text-xs leading-snug ${mutedText}`}>{mm ? "App/Web ပိတ်ထားချိန်တွင်လည်း push notification ပို့မည်။" : "Also alerts subscribed devices when the app is closed."}</p>
                         </div>
                       </div>
                       <button
@@ -1175,11 +1170,7 @@ export function BroadcastNoticePanel({
                         aria-checked={sendWebPush}
                         aria-label={mm ? "Closed-app Push ပို့ရန်" : "Send Web Push"}
                         onClick={() => setSendWebPush((prev) => !prev)}
-                        className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
-                          sendWebPush
-                            ? isLight ? "bg-[#34c759]" : "bg-[#30d158]"
-                            : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"
-                        }`}
+                        className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${sendWebPush ? (isLight ? "bg-[#34c759]" : "bg-[#30d158]") : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"}`}
                       >
                         <span className="liquid-switch-thumb" />
                       </button>
@@ -1187,111 +1178,53 @@ export function BroadcastNoticePanel({
                   </div>
                 </div>
 
-                {/* Live Preview */}
-                <div className={`border-t pt-4 ${dividerClass}`}>
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <p className={`text-[11px] font-semibold ${mutedText}`}>
-                      {mm ? "အသုံးပြုသူမြင်ရမည့်ပုံစံ" : "Live preview"}
-                    </p>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
-                        isLight
-                          ? "border-slate-200 bg-slate-50 text-slate-500"
-                          : "border-slate-700 bg-slate-800/60 text-slate-300"
-                      }`}
-                    >
-                      <BellRing className="h-3 w-3" />
-                      Notice Bell
-                    </span>
+                <div className={`border-t pt-5 space-y-4 ${dividerClass}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className={`text-xs font-semibold ${titleText}`}>{mm ? "အစမ်းမြင်ကွင်း" : "Preview"}</span>
+                      <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${neutralChip}`}>
+                        <BellRing className="h-3 w-3" />
+                        Notice Bell
+                      </span>
+                    </div>
+                    <span className={`text-xs ${mutedText}`}>{mm ? "အသုံးပြုသူမြင်ရမည့်ပုံစံ" : "How users will see it"}</span>
                   </div>
-                  <div
-                    className={`rounded-xl p-3 ${
-                      isLight ? "bg-slate-100/70" : "bg-slate-950/60"
-                    }`}
-                  >
-                    <div
-                      className={`relative overflow-hidden rounded-xl border p-3.5 shadow-xs ${
-                        isLight ? "border-slate-200 bg-white" : "border-slate-800 bg-slate-900"
-                      }`}
-                    >
+
+                  <div className={`rounded-xl p-3 ${isLight ? "bg-slate-100/70" : "bg-slate-950/50"}`}>
+                    <div className={`overflow-hidden rounded-xl border p-3.5 ${isLight ? "border-slate-200 bg-white" : "border-slate-800 bg-slate-900"}`}>
                       <div className="flex items-start gap-3">
-                        <span
-                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${previewTone.chip}`}
-                        >
+                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${previewTone.chip}`}>
                           <PreviewIcon className="h-4 w-4" />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span
-                              className={`text-[11px] font-bold uppercase tracking-wider ${previewTone.accent}`}
-                            >
-                              {mm ? previewTone.mm : previewTone.en}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className={`text-xs font-semibold ${previewTone.accent}`}>{mm ? previewTone.mm : previewTone.en}</span>
+                            <span className={`text-xs ${mutedText}`}>·</span>
+                            <span className={`inline-flex items-center gap-1 text-xs ${mutedText}`}>
+                              <AudienceIcon className="h-3 w-3" />
+                              {mm ? AUDIENCE_META[audience].mm : AUDIENCE_META[audience].en}
                             </span>
                             {pinned && (
-                              <span
-                                className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[11px] font-semibold ${previewTone.chip}`}
-                              >
-                                <Pin className="h-2.5 w-2.5" />
+                              <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-xs font-medium ${previewTone.chip}`}>
+                                <Pin className="h-3 w-3" />
                                 {mm ? "Pin" : "Pinned"}
                               </span>
                             )}
                           </div>
-                          <p
-                            className={`mt-0.5 text-sm font-bold leading-snug break-words ${
-                              title.trim()
-                                ? titleText
-                                : isLight
-                                ? "text-slate-400"
-                                : "text-slate-500"
-                            }`}
-                          >
+                          <p className={`mt-1.5 text-sm font-semibold leading-snug break-words ${title.trim() ? titleText : mutedText}`}>
                             {title.trim() || (mm ? "ခေါင်းစဉ် နမူနာ" : "Sample notice title")}
                           </p>
-                          <p
-                            className={`mt-1 whitespace-pre-wrap text-xs leading-relaxed break-words ${
-                              body.trim()
-                                ? isLight
-                                  ? "text-slate-600"
-                                  : "text-slate-300"
-                                : isLight
-                                ? "text-slate-400"
-                                : "text-slate-500"
-                            }`}
-                          >
-                            {body.trim() ||
-                              (mm
-                                ? "ဒီနေရာမှာ သင်ရေးထည့်တဲ့ စာသား ပေါ်လာပါမည်။"
-                                : "Your message text will appear here.")}
+                          <p className={`mt-1 whitespace-pre-wrap text-sm leading-relaxed break-words ${body.trim() ? (isLight ? "text-slate-700" : "text-slate-300") : mutedText}`}>
+                            {body.trim() || (mm ? "ဒီနေရာတွင် သင်ရေးထားသော စာသား ပေါ်လာပါမည်။" : "Your message text will appear here.")}
                           </p>
                           {urlCheck.valid && urlCheck.url && (
-                            <span
-                              className={`mt-2 inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
-                                isLight
-                                  ? "bg-slate-100 text-slate-600"
-                                  : "bg-slate-800 text-slate-300"
-                              }`}
-                            >
+                            <span className={`mt-2 inline-flex max-w-full items-center gap-1 rounded-md px-2 py-1 text-xs font-medium ${isLight ? "bg-slate-100 text-slate-600" : "bg-slate-800 text-slate-300"}`}>
                               <ExternalLink className="h-3 w-3 shrink-0" />
                               <span className="truncate">{urlCheck.url}</span>
                             </span>
                           )}
-                          <div
-                            className={`mt-2.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] ${mutedText}`}
-                          >
-                            <span className="inline-flex items-center gap-1">
-                              <AudienceIcon className="h-3 w-3" />
-                              {mm ? AUDIENCE_META[audience].mm : AUDIENCE_META[audience].en}
-                            </span>
-                            <span aria-hidden="true">·</span>
-                            <span>
-                              {sendWebPush
-                                ? mm
-                                  ? "Closed-app Push ပါ"
-                                  : "Closed-app push on"
-                                : mm
-                                ? "In-app သာ"
-                                : "In-app only"}
-                            </span>
+                          <div className={`mt-2.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs ${mutedText}`}>
+                            <span>{sendWebPush ? (mm ? "Closed-app Push ပါ" : "Closed-app push on") : (mm ? "In-app သာ" : "In-app only")}</span>
                             <span aria-hidden="true">·</span>
                             <span>{mm ? "ယခု" : "now"}</span>
                           </div>
@@ -1299,12 +1232,34 @@ export function BroadcastNoticePanel({
                       </div>
                     </div>
                   </div>
+
+                  <div className={`rounded-xl border px-3.5 py-3 ${isLight ? "border-slate-200 bg-slate-50/80" : "border-slate-800 bg-slate-950/30"}`}>
+                    <p className={`text-xs font-medium ${mutedText}`}>{mm ? "ပို့မည့်အချက်အလက်" : "Delivery summary"}</p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium ${neutralChip}`}>
+                        <AudienceIcon className="h-3 w-3" />
+                        {mm ? AUDIENCE_META[audience].mm : AUDIENCE_META[audience].en}
+                      </span>
+                      <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium ${neutralChip}`}>
+                        <PreviewIcon className="h-3 w-3" />
+                        {mm ? previewTone.mm : previewTone.en}
+                      </span>
+                      <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium ${neutralChip}`}>
+                        <Pin className="h-3 w-3" />
+                        {pinned ? (mm ? "Pin လုပ်မည်" : "Pinned") : (mm ? "Pin မလုပ်" : "Not pinned")}
+                      </span>
+                      <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium ${neutralChip}`}>
+                        <BellRing className="h-3 w-3" />
+                        {sendWebPush ? (mm ? "Push ပါမည်" : "Push on") : (mm ? "Push မပါ" : "Push off")}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
                 {feedback && (
                   <div
                     role={feedback.kind === "err" ? "alert" : "status"}
-                    className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium leading-relaxed ${
+                    className={`flex items-start gap-2 rounded-xl border px-3.5 py-3 text-sm leading-relaxed ${
                       feedback.kind === "ok"
                         ? isLight
                           ? "border-emerald-200 bg-emerald-50 text-emerald-800"
@@ -1327,32 +1282,23 @@ export function BroadcastNoticePanel({
                   <button
                     type="submit"
                     disabled={!canSubmit}
-                    className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-fill px-4 py-3 text-sm font-bold text-on-fill shadow-sm transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-fill px-4 py-3 text-sm font-semibold text-on-fill shadow-sm transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    {submitting ? (
-                      <LoaderCircle className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Send className="h-4 w-4" />
-                    )}
+                    {submitting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                     {sendLabel}
                   </button>
-                  <p className={`text-center text-[11px] leading-snug ${mutedText}`}>
-                    {sendHint}
+                  <p className={`text-center text-xs leading-relaxed ${mutedText}`}>
+                    {sendHint}{!(!isAdmin || !title.trim() || !body.trim() || !urlCheck.valid) ? ` · Ctrl/⌘ + Enter` : ""}
                   </p>
                 </div>
               </form>
             </section>
 
-            {/* Sent History */}
-            <section
-              className={`lg:col-span-6 xl:col-span-7 rounded-2xl overflow-hidden ${cardClass}`}
-            >
+            <section className={`lg:col-span-6 xl:col-span-7 rounded-2xl overflow-hidden ${cardClass}`}>
               <div className={`space-y-3 border-b px-5 py-4 ${dividerClass}`}>
                 <div>
-                  <h2 className={`text-base font-bold tracking-tight ${titleText}`}>
-                    {mm ? "ပို့ပြီးသား Notice များ" : "Sent notices"}
-                  </h2>
-                  <p className={`mt-0.5 text-xs tabular-nums ${mutedText}`}>
+                  <h2 className={`text-sm font-semibold ${titleText}`}>{mm ? "ပို့ပြီးသား Notice များ" : "Sent notices"}</h2>
+                  <p className={`mt-1 text-xs tabular-nums ${mutedText}`}>
                     {mm
                       ? `စုစုပေါင်း ${counts.total} · ပြနေဆဲ ${counts.active} · Pin ${counts.pinned} · ဖျောက် ${counts.hidden}`
                       : `${counts.total} total · ${counts.active} active · ${counts.pinned} pinned · ${counts.hidden} hidden`}
@@ -1361,18 +1307,14 @@ export function BroadcastNoticePanel({
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <div className="relative min-w-0 flex-1">
-                    <Search
-                      className={`pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 ${mutedText}`}
-                    />
+                    <Search className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${mutedText}`} />
                     <input
                       type="text"
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
-                      placeholder={
-                        mm ? "ခေါင်းစဉ် / စာသားဖြင့် ရှာရန်..." : "Search title or message..."
-                      }
+                      placeholder={mm ? "ခေါင်းစဉ် သို့မဟုတ် စာသား ရှာရန်..." : "Search title or message..."}
                       aria-label={mm ? "Notice ရှာရန်" : "Search notices"}
-                      className={`w-full rounded-xl py-2 pl-8 pr-8 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
+                      className={`w-full rounded-xl py-2 pl-9 pr-9 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
                     />
                     {query && (
                       <button
@@ -1380,9 +1322,7 @@ export function BroadcastNoticePanel({
                         onClick={() => setQuery("")}
                         aria-label={mm ? "ရှာဖွေမှု ရှင်းလင်းရန်" : "Clear search"}
                         className={`absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md transition ${
-                          isLight
-                            ? "text-slate-400 hover:bg-slate-200 hover:text-slate-900"
-                            : "text-slate-500 hover:bg-slate-800 hover:text-slate-100"
+                          isLight ? "text-slate-400 hover:bg-slate-200 hover:text-slate-900" : "text-slate-500 hover:bg-slate-800 hover:text-slate-100"
                         }`}
                       >
                         <X className="h-3.5 w-3.5" />
@@ -1390,9 +1330,7 @@ export function BroadcastNoticePanel({
                     )}
                   </div>
 
-                  <div
-                    className={`inline-flex shrink-0 items-center gap-0.5 overflow-x-auto rounded-xl p-1 ${segmentTrack}`}
-                  >
+                  <div className={`inline-flex shrink-0 items-center gap-0.5 overflow-x-auto rounded-xl p-1 ${segmentTrack}`}>
                     {filterTabs.map((tab) => {
                       const active = filter === tab.id;
                       return (
@@ -1401,20 +1339,12 @@ export function BroadcastNoticePanel({
                           type="button"
                           aria-pressed={active}
                           onClick={() => setFilter(tab.id)}
-                          className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+                          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
                             active ? segmentActive : segmentIdle
                           }`}
                         >
                           {tab.label}
-                          <span
-                            className={`rounded-md px-1 text-[11px] tabular-nums ${
-                              active
-                                ? isLight
-                                  ? "bg-slate-100 text-slate-600"
-                                  : "bg-slate-700 text-slate-200"
-                                : "opacity-70"
-                            }`}
-                          >
+                          <span className={`rounded-md px-1 text-xs tabular-nums ${active ? (isLight ? "bg-black/[0.05] text-slate-600" : "bg-white/[0.1] text-slate-200") : "opacity-70"}`}>
                             {tab.count}
                           </span>
                         </button>
@@ -1428,46 +1358,22 @@ export function BroadcastNoticePanel({
                 <div className="space-y-4 p-5">
                   {[0, 1, 2].map((i) => (
                     <div key={i} className="flex animate-pulse items-start gap-3">
-                      <div
-                        className={`h-9 w-9 shrink-0 rounded-xl ${
-                          isLight ? "bg-slate-100" : "bg-slate-800"
-                        }`}
-                      />
+                      <div className={`h-9 w-9 shrink-0 rounded-xl ${isLight ? "bg-slate-100" : "bg-slate-800"}`} />
                       <div className="flex-1 space-y-2">
-                        <div
-                          className={`h-4 w-2/5 rounded ${
-                            isLight ? "bg-slate-200" : "bg-slate-800"
-                          }`}
-                        />
-                        <div
-                          className={`h-3 w-full rounded ${
-                            isLight ? "bg-slate-100" : "bg-slate-800/60"
-                          }`}
-                        />
-                        <div
-                          className={`h-3 w-3/5 rounded ${
-                            isLight ? "bg-slate-100" : "bg-slate-800/60"
-                          }`}
-                        />
+                        <div className={`h-4 w-2/5 rounded ${isLight ? "bg-slate-200" : "bg-slate-800"}`} />
+                        <div className={`h-3 w-full rounded ${isLight ? "bg-slate-100" : "bg-slate-800/60"}`} />
+                        <div className={`h-3 w-3/5 rounded ${isLight ? "bg-slate-100" : "bg-slate-800/60"}`} />
                       </div>
                     </div>
                   ))}
                 </div>
               ) : filtered.length === 0 ? (
                 <div className="px-5 py-14 text-center">
-                  <span
-                    className={`mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border ${
-                      isLight
-                        ? "border-slate-200 bg-slate-50 text-slate-400"
-                        : "border-slate-800 bg-slate-950/50 text-slate-500"
-                    }`}
-                  >
+                  <span className={`mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl ${isLight ? "bg-slate-100 text-slate-400" : "bg-slate-800 text-slate-500"}`}>
                     <Megaphone className="h-5 w-5" />
                   </span>
-                  <p className={`text-sm font-bold ${titleText}`}>{emptyTitle}</p>
-                  <p className={`mx-auto mt-1 max-w-xs text-xs leading-relaxed ${mutedText}`}>
-                    {emptyDesc}
-                  </p>
+                  <p className={`text-sm font-semibold ${titleText}`}>{emptyTitle}</p>
+                  <p className={`mx-auto mt-1 max-w-xs text-xs leading-relaxed ${mutedText}`}>{emptyDesc}</p>
                   {(hasQuery || filter !== "all") && (
                     <button
                       type="button"
@@ -1475,10 +1381,8 @@ export function BroadcastNoticePanel({
                         setQuery("");
                         setFilter("all");
                       }}
-                      className={`mt-4 inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
-                        isLight
-                          ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                          : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
+                      className={`mt-4 inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+                        isLight ? "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100" : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
                       }`}
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
@@ -1496,35 +1400,21 @@ export function BroadcastNoticePanel({
                     return (
                       <li
                         key={item.id}
-                        className={`px-5 py-4 transition-colors ${
-                          !item.active ? "opacity-70" : "opacity-100"
-                        } ${isLight ? "hover:bg-slate-50/70" : "hover:bg-slate-950/30"}`}
+                        className={`px-5 py-4 transition-colors ${!item.active ? "opacity-70" : "opacity-100"} ${isLight ? "hover:bg-slate-50/70" : "hover:bg-slate-950/30"}`}
                       >
                         <div className="flex items-start gap-3">
-                          <span
-                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${meta.chip}`}
-                          >
+                          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${meta.chip}`}>
                             <Icon className="h-4 w-4" />
                           </span>
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                              <h3
-                                className={`text-sm font-bold leading-snug break-words ${titleText}`}
-                              >
-                                {item.title}
-                              </h3>
-                              <span
-                                className={`inline-flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums ${mutedText}`}
-                              >
-                                <Clock className="h-3 w-3" />
+                              <h3 className={`text-sm font-semibold leading-snug break-words ${titleText}`}>{item.title}</h3>
+                              <span className={`inline-flex shrink-0 items-center gap-1 text-xs tabular-nums ${mutedText}`}>
+                                <Clock className="h-3.5 w-3.5" />
                                 {formatDateLabel(item.atMs)}
                               </span>
                             </div>
-                            <p
-                              className={`mt-1.5 whitespace-pre-wrap text-xs leading-relaxed break-words ${
-                                isLight ? "text-slate-600" : "text-slate-300"
-                              }`}
-                            >
+                            <p className={`mt-1.5 whitespace-pre-wrap text-sm leading-relaxed break-words ${isLight ? "text-slate-600" : "text-slate-300"}`}>
                               {item.body}
                             </p>
                             {item.linkUrl && (
@@ -1532,53 +1422,35 @@ export function BroadcastNoticePanel({
                                 href={item.linkUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className={`mt-2 inline-flex max-w-full items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
+                                className={`mt-2 inline-flex max-w-full items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition ${
                                   isLight
                                     ? "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:text-slate-900"
                                     : "border-slate-800 bg-slate-950/50 text-slate-300 hover:border-slate-700 hover:text-white"
                                 }`}
                               >
                                 <ExternalLink className="h-3 w-3 shrink-0" />
-                                <span className="max-w-[240px] truncate">{item.linkUrl}</span>
+                                <span className="max-w-[260px] truncate">{item.linkUrl}</span>
                               </a>
                             )}
 
                             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span
-                                  className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ${meta.chip}`}
-                                >
+                                <span className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-xs font-medium ${meta.chip}`}>
                                   {mm ? meta.mm : meta.en}
                                 </span>
-                                <span
-                                  className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${neutralChip}`}
-                                >
-                                  <ItemAudienceIcon className="h-2.5 w-2.5" />
-                                  {mm
-                                    ? AUDIENCE_META[item.audience].mm
-                                    : AUDIENCE_META[item.audience].en}
+                                <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-medium ${neutralChip}`}>
+                                  <ItemAudienceIcon className="h-3 w-3" />
+                                  {mm ? AUDIENCE_META[item.audience].mm : AUDIENCE_META[item.audience].en}
                                 </span>
                                 {item.pinned && (
-                                  <span
-                                    className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${
-                                      isLight
-                                        ? "border-amber-200 bg-amber-50 text-amber-800"
-                                        : "border-amber-500/30 bg-amber-500/10 text-warn"
-                                    }`}
-                                  >
-                                    <Pin className="h-2.5 w-2.5" />
+                                  <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-medium ${isLight ? "border-amber-200 bg-amber-50 text-amber-800" : "border-amber-500/30 bg-amber-500/10 text-warn"}`}>
+                                    <Pin className="h-3 w-3" />
                                     {mm ? "Pin" : "Pinned"}
                                   </span>
                                 )}
                                 {!item.active && (
-                                  <span
-                                    className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${
-                                      isLight
-                                        ? "border-slate-200 bg-white text-slate-500"
-                                        : "border-slate-700 bg-slate-900 text-slate-400"
-                                    }`}
-                                  >
-                                    <EyeOff className="h-2.5 w-2.5" />
+                                  <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-medium ${neutralChip}`}>
+                                    <EyeOff className="h-3 w-3" />
                                     {mm ? "ဖျောက်" : "Hidden"}
                                   </span>
                                 )}
@@ -1590,86 +1462,32 @@ export function BroadcastNoticePanel({
                                     type="button"
                                     disabled={rowBusy}
                                     onClick={() => handleReuse(item)}
-                                    title={
-                                      mm
-                                        ? "ဒီအကြောင်းအရာနဲ့ Notice အသစ်ရေးရန်"
-                                        : "Reuse as a new notice"
-                                    }
-                                    aria-label={
-                                      mm
-                                        ? "ဒီအကြောင်းအရာနဲ့ Notice အသစ်ရေးရန်"
-                                        : "Reuse as a new notice"
-                                    }
-                                    className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-semibold transition disabled:opacity-40 ${rowActionNeutral}`}
+                                    title={mm ? "ဒီအကြောင်းအရာနဲ့ Notice အသစ်ရေးရန်" : "Reuse as a new notice"}
+                                    aria-label={mm ? "ဒီအကြောင်းအရာနဲ့ Notice အသစ်ရေးရန်" : "Reuse as a new notice"}
+                                    className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg px-2 text-xs font-medium transition disabled:opacity-40 ${rowActionNeutral}`}
                                   >
                                     <CopyPlus className="h-3.5 w-3.5" />
-                                    <span className="hidden sm:inline">
-                                      {mm ? "ပြန်ရေး" : "Reuse"}
-                                    </span>
+                                    <span className="hidden sm:inline">{mm ? "ပြန်ရေး" : "Reuse"}</span>
                                   </button>
                                   <button
                                     type="button"
                                     disabled={rowBusy}
-                                    onClick={() =>
-                                      void runAction(item.id, () => onTogglePin(item))
-                                    }
-                                    title={
-                                      item.pinned
-                                        ? mm
-                                          ? "Pin ဖြုတ်"
-                                          : "Unpin"
-                                        : mm
-                                        ? "Pin ထိုး"
-                                        : "Pin"
-                                    }
-                                    aria-label={
-                                      item.pinned
-                                        ? mm
-                                          ? "Pin ဖြုတ်"
-                                          : "Unpin"
-                                        : mm
-                                        ? "Pin ထိုး"
-                                        : "Pin"
-                                    }
+                                    onClick={() => void runAction(item.id, () => onTogglePin(item))}
+                                    title={item.pinned ? (mm ? "Pin ဖြုတ်" : "Unpin") : (mm ? "Pin ထိုး" : "Pin")}
+                                    aria-label={item.pinned ? (mm ? "Pin ဖြုတ်" : "Unpin") : (mm ? "Pin ထိုး" : "Pin")}
                                     className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition disabled:opacity-40 ${rowActionNeutral}`}
                                   >
-                                    {item.pinned ? (
-                                      <PinOff className="h-3.5 w-3.5" />
-                                    ) : (
-                                      <Pin className="h-3.5 w-3.5" />
-                                    )}
+                                    {item.pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
                                   </button>
                                   <button
                                     type="button"
                                     disabled={rowBusy}
-                                    onClick={() =>
-                                      void runAction(item.id, () => onToggleActive(item))
-                                    }
-                                    title={
-                                      item.active
-                                        ? mm
-                                          ? "ဖျောက်"
-                                          : "Hide"
-                                        : mm
-                                        ? "ပြန်ပြ"
-                                        : "Show"
-                                    }
-                                    aria-label={
-                                      item.active
-                                        ? mm
-                                          ? "ဖျောက်"
-                                          : "Hide"
-                                        : mm
-                                        ? "ပြန်ပြ"
-                                        : "Show"
-                                    }
+                                    onClick={() => void runAction(item.id, () => onToggleActive(item))}
+                                    title={item.active ? (mm ? "ဖျောက်" : "Hide") : (mm ? "ပြန်ပြ" : "Show")}
+                                    aria-label={item.active ? (mm ? "ဖျောက်" : "Hide") : (mm ? "ပြန်ပြ" : "Show")}
                                     className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition disabled:opacity-40 ${rowActionNeutral}`}
                                   >
-                                    {item.active ? (
-                                      <EyeOff className="h-3.5 w-3.5" />
-                                    ) : (
-                                      <Eye className="h-3.5 w-3.5" />
-                                    )}
+                                    {item.active ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                                   </button>
                                   <button
                                     type="button"
@@ -1677,11 +1495,7 @@ export function BroadcastNoticePanel({
                                     onClick={() => setPendingDelete(item)}
                                     title={mm ? "ဖျက်" : "Delete"}
                                     aria-label={mm ? "ဖျက်" : "Delete"}
-                                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition disabled:opacity-40 ${
-                                      isLight
-                                        ? "text-red-600 hover:bg-red-50"
-                                        : "text-red-400 hover:bg-red-500/10"
-                                    }`}
+                                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition disabled:opacity-40 ${isLight ? "text-red-600 hover:bg-red-50" : "text-red-400 hover:bg-red-500/10"}`}
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
                                   </button>
@@ -1708,7 +1522,7 @@ export function BroadcastNoticePanel({
         description={
           pendingDelete
             ? mm
-              ? `"${pendingDelete.title}" ကို Users App နဲ့ Web အားလုံးကနေ အပြီးဖျက်ပါမည်။`
+              ? `"${pendingDelete.title}" ကို Users App နှင့် Web အားလုံးမှ ဖျက်ပါမည်။`
               : `"${pendingDelete.title}" will be permanently removed from Users App and Web.`
             : ""
         }
