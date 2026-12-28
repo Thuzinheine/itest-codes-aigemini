@@ -1153,7 +1153,7 @@ export function UserAppPreview({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={mm ? "အသင်း သို့မဟုတ် လိဂ် ရှာရန်..." : "Search club or league..."}
-            className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-slate-400"
+            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
             autoFocus
           />
           {query && (

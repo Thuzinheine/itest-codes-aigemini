@@ -220,7 +220,7 @@ export function HomeSearchOverlay({
                     ? "အသင်း၊ စာမျက်နှာ၊ စကန်ရလဒ် ရှာရန်…"
                     : "Search teams, pages, scans…"
                 }
-                className={`h-12 w-full rounded-full bg-transparent pl-11 text-base outline-none ${
+                className={`h-12 w-full rounded-full bg-transparent pl-11 text-sm outline-none ${
                   query ? "pr-11" : "pr-4"
                 } ${
                   isLight

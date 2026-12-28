@@ -1372,7 +1372,7 @@ export function BroadcastNoticePanel({
                         mm ? "ခေါင်းစဉ် / စာသားဖြင့် ရှာရန်..." : "Search title or message..."
                       }
                       aria-label={mm ? "Notice ရှာရန်" : "Search notices"}
-                      className={`w-full rounded-xl py-2 pl-8 pr-8 text-base outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
+                      className={`w-full rounded-xl py-2 pl-8 pr-8 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
                     />
                     {query && (
                       <button
