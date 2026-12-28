@@ -625,21 +625,23 @@ export function AlertTemplateEditor({
                 setSelectedId(item.id);
                 setSavedMsg(null);
               }}
-              className={`flex items-center gap-2.5 rounded-2xl p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+              className={`group flex items-center gap-2.5 rounded-2xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
                 selected
-                  ? "liquid-active-item"
+                  ? isLight
+                    ? "border-slate-300 bg-slate-100 shadow-sm ring-1 ring-slate-300/70"
+                    : "border-white/[0.18] bg-white/[0.1] shadow-sm ring-1 ring-white/[0.08]"
                   : isLight
-                  ? "liquid-glass-card hover:bg-white"
-                  : "liquid-glass-card hover:bg-white/[0.1]"
+                  ? "border-slate-200/80 bg-white/70 hover:border-slate-300 hover:bg-slate-50"
+                  : "border-white/[0.08] bg-white/[0.03] hover:border-white/[0.16] hover:bg-white/[0.06]"
               }`}
             >
               <span
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors ${
                   selected
-                    ? isLight
-                      ? "bg-black/[0.06] text-[#111113]"
-                      : "bg-white/[0.14] text-white"
-                    : item.chip
+                    ? item.chip + " border-transparent"
+                    : isLight
+                    ? "border-slate-200 bg-slate-100 text-slate-500 group-hover:text-slate-700"
+                    : "border-white/[0.08] bg-white/[0.05] text-slate-400 group-hover:text-slate-200"
                 }`}
               >
                 <ItemIcon className="h-4 w-4" />
@@ -647,25 +649,25 @@ export function AlertTemplateEditor({
               <span className="min-w-0 flex-1">
                 <span
                   className={`block truncate text-[13px] font-semibold ${
-                    selected ? (isLight ? "text-[#111113]" : "text-white") : titleText
+                    selected ? titleText : isLight ? "text-slate-700" : "text-slate-200"
                   }`}
                 >
                   {mm ? item.shortMm : item.shortEn}
                 </span>
                 <span
                   className={`mt-0.5 flex items-center gap-1 text-xs font-medium ${
-                    selected ? "text-on-fill/75" : mutedText
+                    selected ? (isLight ? "text-slate-600" : "text-slate-300") : mutedText
                   }`}
                 >
                   <span
                     aria-hidden="true"
                     className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                       custom
-                        ? selected
-                          ? "bg-on-fill"
-                          : "bg-amber-500"
+                        ? "bg-amber-500"
                         : selected
-                        ? "bg-on-fill/40"
+                        ? isLight
+                          ? "bg-slate-500"
+                          : "bg-slate-300"
                         : isLight
                         ? "bg-slate-300"
                         : "bg-slate-600"
@@ -680,6 +682,14 @@ export function AlertTemplateEditor({
                     : "Default"}
                 </span>
               </span>
+              {selected && (
+                <span
+                  aria-hidden="true"
+                  className={`ml-0.5 h-2 w-2 shrink-0 rounded-full ${
+                    isLight ? "bg-slate-700" : "bg-slate-200"
+                  }`}
+                />
+              )}
             </button>
           );
         })}
