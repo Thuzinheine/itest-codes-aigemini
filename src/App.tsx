@@ -245,6 +245,7 @@ import {
   enrichLocalScanWithMix555,
   type LocalMix555ReviewItem,
 } from "../lib/local-mix555-match";
+import { impliedFromWaterPair, impliedFromOverUnder, formatPct } from "../lib/prediction";
 import {
   MIX555_DEFAULT_ORDER,
   MIX555_ENDPOINT,
@@ -9418,51 +9419,28 @@ export default function App() {
   }, [liveDay]);
 
   const homeLocalMix555LiveCount = useMemo(() => {
-    const pairKeys = new Set<string>();
-    const teamKeys = new Set<string>();
-    const addRows = (rows: any[]) => {
-      for (const row of rows) {
-        const home = liveNameKey(String(row?.homeTeam ?? ""));
-        const away = liveNameKey(String(row?.awayTeam ?? ""));
-        const homeEn = liveNameKey(String(row?.homeTeamEn ?? ""));
-        const awayEn = liveNameKey(String(row?.awayTeamEn ?? ""));
-        if (home) teamKeys.add(home);
-        if (away) teamKeys.add(away);
-        if (homeEn) teamKeys.add(homeEn);
-        if (awayEn) teamKeys.add(awayEn);
-        if (home && away) {
-          pairKeys.add(`${home}__${away}`);
-          pairKeys.add(`${away}__${home}`);
-        }
-        if (homeEn && awayEn) {
-          pairKeys.add(`${homeEn}__${awayEn}`);
-          pairKeys.add(`${awayEn}__${homeEn}`);
+    if (!liveDay || !Array.isArray(liveDay.matches) || liveDay.matches.length === 0) return 0;
+    const liveIds = new Set<string>();
+    const collect = (rows: ScannedMatch[], companions?: ScannedMatch[]) => {
+      if (!Array.isArray(rows) || rows.length === 0) return;
+      const res = linkScannedFixtures({
+        rows,
+        registry: activeLiveRegistry,
+        fixtures: liveDay.matches,
+        leagues: liveDay.leagues,
+        companions,
+      });
+      for (const hit of res.hits.values()) {
+        if (hit?.fixture?.status === "live") {
+          const fid = String((hit.fixture as any)?.fixtureId ?? (hit.fixture as any)?.id ?? `${hit.fixture.homeTeam}__${hit.fixture.awayTeam}`);
+          liveIds.add(fid);
         }
       }
     };
-    addRows(Array.isArray(localScanned) ? localScanned : []);
-    addRows(Array.isArray(mix555Scanned) ? mix555Scanned : []);
-    if (pairKeys.size === 0) return 0;
-
-    const liveFixtures = Array.isArray(liveDay?.matches) ? liveDay.matches : [];
-    const matchedFixtureIds = new Set<string>();
-    let count = 0;
-    for (const f of liveFixtures) {
-      if (f?.status !== "live") continue;
-      const fid = String((f as any)?.fixtureId ?? (f as any)?.id ?? `${String((f as any)?.homeTeam ?? "")}__${String((f as any)?.awayTeam ?? "")}`);
-      if (matchedFixtureIds.has(fid)) continue;
-      const fh = liveNameKey(String((f as any)?.homeTeam ?? ""));
-      const fa = liveNameKey(String((f as any)?.awayTeam ?? ""));
-      if (!fh || !fa) continue;
-      const pairMatch = pairKeys.has(`${fh}__${fa}`) || pairKeys.has(`${fa}__${fh}`);
-      const teamMatch = teamKeys.has(fh) && teamKeys.has(fa);
-      if (pairMatch || teamMatch) {
-        matchedFixtureIds.add(fid);
-        count += 1;
-      }
-    }
-    return count;
-  }, [localScanned, mix555Scanned, liveDay]);
+    collect(Array.isArray(mix555Scanned) ? mix555Scanned : [], undefined);
+    collect(Array.isArray(localScanned) ? localScanned : [], Array.isArray(mix555Scanned) ? mix555Scanned : undefined);
+    return liveIds.size;
+  }, [liveDay, activeLiveRegistry, localScanned, mix555Scanned]);
 
   const currentLiveIndexes = useMemo(() => {
     const set = new Set<number>();
@@ -11430,7 +11408,11 @@ export default function App() {
 
                 <button
                   type="button"
-                  onClick={() => setActiveTab("liveScores")}
+                  onClick={() => {
+                    setActiveTab("scan");
+                    setScanSubTab(mix555Scanned.length > 0 ? "mix555" : "local");
+                    setScanLiveOnly(true);
+                  }}
                   className={`group relative overflow-hidden liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[0.985] flex flex-col justify-between min-h-[104px] ${
                     homeLocalMix555LiveCount > 0
                       ? (isLight ? "ring-1 ring-emerald-500/20 hover:bg-emerald-50/50" : "ring-1 ring-emerald-400/20 hover:bg-emerald-400/[0.06]")
@@ -11886,6 +11868,18 @@ export default function App() {
                                     {row.league}
                                   </div>
                                 )}
+                                {(() => {
+                                  const bodyP = impliedFromWaterPair(row.handicap, row.awayOdds);
+                                  const ouP = impliedFromOverUnder(row.overOdds, row.underOdds);
+                                  if (!bodyP && !ouP) return null;
+                                  return (
+                                    <div className={`mt-1 text-[10px] leading-snug break-words ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                                      {bodyP ? `Mkt ${formatPct(bodyP.homeFairPct)}-${formatPct(bodyP.awayFairPct)}%` : ""}
+                                      {bodyP && ouP ? " · " : ""}
+                                      {ouP ? `O/U ${formatPct(ouP.homeFairPct)}-${formatPct(ouP.awayFairPct)}%` : ""}
+                                    </div>
+                                  );
+                                })()}
                               </div>
 
                               <div className="shrink-0 text-right font-mono tabular-nums leading-snug">
@@ -14537,6 +14531,21 @@ export default function App() {
                                       );
                                     })()}
                                     <div>{m.discrepancyNote || "-"}</div>
+                                    {(() => {
+                                      const localBody = impliedFromWaterPair(m.local?.handicap, m.local?.awayOdds);
+                                      const onlineBody = impliedFromWaterPair(m.online?.handicap, m.online?.awayOdds);
+                                      const localOU = impliedFromOverUnder(m.local?.overOdds, m.local?.underOdds);
+                                      const onlineOU = impliedFromOverUnder(m.online?.overOdds, m.online?.underOdds);
+                                      if (!localBody && !onlineBody && !localOU && !onlineOU) return null;
+                                      return (
+                                        <div className={`mt-1.5 text-[11px] leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                                          {localBody && <div>Local Mkt: {formatPct(localBody.homeFairPct)}% - {formatPct(localBody.awayFairPct)}%{localOU ? ` · O/U ${formatPct(localOU.homeFairPct)}%-${formatPct(localOU.awayFairPct)}%` : ""}</div>}
+                                          {onlineBody && <div>Online Mkt: {formatPct(onlineBody.homeFairPct)}% - {formatPct(onlineBody.awayFairPct)}%{onlineOU ? ` · O/U ${formatPct(onlineOU.homeFairPct)}%-${formatPct(onlineOU.awayFairPct)}%` : ""}</div>}
+                                          {!localBody && localOU && <div>Local O/U: {formatPct(localOU.homeFairPct)}% - {formatPct(localOU.awayFairPct)}%</div>}
+                                          {!onlineBody && onlineOU && <div>Online O/U: {formatPct(onlineOU.homeFairPct)}% - {formatPct(onlineOU.awayFairPct)}%</div>}
+                                        </div>
+                                      );
+                                    })()}
                                   </td>
                                 </tr>
                               ))}
