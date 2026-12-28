@@ -11241,32 +11241,36 @@ export default function App() {
                     setScanSubTab("local");
                     setActiveTab("scan");
                   }}
-                  className={`liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[94px] ${
-                    isLight ? "hover:bg-white/85" : "hover:bg-white/[0.07]"
+                  className={`group relative overflow-hidden liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[0.985] flex flex-col justify-between min-h-[104px] ${
+                    isLight ? "hover:bg-white/90" : "hover:bg-white/[0.08]"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={`min-w-0 truncate text-[13px] font-semibold tracking-[-0.01em] ${isLight ? "text-[#1c1c1e]" : "text-[#e5e5ea]"}`}>
+                  <div className={`pointer-events-none absolute inset-0 ${isLight ? "bg-gradient-to-br from-sky-500/[0.07] via-transparent to-transparent" : "bg-gradient-to-br from-sky-400/[0.10] via-transparent to-transparent"}`} />
+                  <div className={`pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full blur-2xl ${isLight ? "bg-sky-400/20" : "bg-sky-400/10"}`} />
+                  <div className="relative flex items-center justify-between gap-2">
+                    <span className={`min-w-0 truncate text-[12px] sm:text-[13px] font-semibold tracking-[-0.01em] ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
                       Local
                     </span>
                     <span
-                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                        isLight ? "bg-black/[0.06] text-[#111113]" : "bg-white/[0.11] text-[#f5f5f7]"
+                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ring-1 ${
+                        isLight
+                          ? "bg-sky-500/10 text-sky-700 ring-sky-500/15"
+                          : "bg-sky-400/12 text-sky-300 ring-sky-300/15"
                       }`}
                     >
                       <FileText className="h-4 w-4" strokeWidth={2.1} />
                     </span>
                   </div>
-                  <div className="mt-2.5">
-                    <div className={`font-mono text-2xl sm:text-[26px] font-bold tabular-nums leading-none ${isLight ? "text-[#111113]" : "text-[#ffffff]"}`}>
+                  <div className="relative mt-3">
+                    <div className={`font-mono text-[28px] sm:text-[30px] font-bold tabular-nums leading-none tracking-[-0.02em] ${isLight ? "text-[#111113]" : "text-[#ffffff]"}`}>
                       {localScanned.length}
                     </div>
-                    <div className={`mt-1.5 text-[11.5px] font-medium truncate ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
+                    <div className={`mt-1.5 text-[11px] sm:text-[11.5px] font-medium truncate ${isLight ? "text-[#6e6e73]" : "text-[#a1a1aa]"}`}>
                       {localScanned.length > 0
-                        ? language === "mm" ? "ဖတ်ပြီး" : "Ready"
+                        ? (language === "mm" ? "အဆင်သင့်" : "Ready")
                         : localImages.length > 0
-                        ? language === "mm" ? `${localImages.length} ပုံ တင်ထား` : `${localImages.length} queued`
-                        : language === "mm" ? "မဖတ်ရသေး" : "Empty"}
+                        ? (language === "mm" ? `${localImages.length} ပုံ စောင့်နေ` : `${localImages.length} queued`)
+                        : (language === "mm" ? "မရှိသေး" : "Empty")}
                     </div>
                   </div>
                 </button>
@@ -11277,27 +11281,31 @@ export default function App() {
                     setScanSubTab("mix555");
                     setActiveTab("scan");
                   }}
-                  className={`liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[94px] ${
-                    isLight ? "hover:bg-white/85" : "hover:bg-white/[0.07]"
+                  className={`group relative overflow-hidden liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[0.985] flex flex-col justify-between min-h-[104px] ${
+                    isLight ? "hover:bg-white/90" : "hover:bg-white/[0.08]"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={`min-w-0 truncate text-[13px] font-semibold tracking-[-0.01em] ${isLight ? "text-[#1c1c1e]" : "text-[#e5e5ea]"}`}>
+                  <div className={`pointer-events-none absolute inset-0 ${isLight ? "bg-gradient-to-br from-amber-500/[0.08] via-transparent to-transparent" : "bg-gradient-to-br from-amber-400/[0.10] via-transparent to-transparent"}`} />
+                  <div className={`pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full blur-2xl ${isLight ? "bg-amber-400/25" : "bg-amber-400/10"}`} />
+                  <div className="relative flex items-center justify-between gap-2">
+                    <span className={`min-w-0 truncate text-[12px] sm:text-[13px] font-semibold tracking-[-0.01em] ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
                       555mix
                     </span>
                     <span
-                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                        isLight ? "bg-black/[0.06] text-[#111113]" : "bg-white/[0.11] text-[#f5f5f7]"
+                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ring-1 ${
+                        isLight
+                          ? "bg-amber-500/12 text-amber-700 ring-amber-500/15"
+                          : "bg-amber-400/12 text-amber-300 ring-amber-300/15"
                       }`}
                     >
                       <Zap className="h-4 w-4" strokeWidth={2.1} />
                     </span>
                   </div>
-                  <div className="mt-2.5">
-                    <div className={`font-mono text-2xl sm:text-[26px] font-bold tabular-nums leading-none ${isLight ? "text-[#111113]" : "text-[#ffffff]"}`}>
+                  <div className="relative mt-3">
+                    <div className={`font-mono text-[28px] sm:text-[30px] font-bold tabular-nums leading-none tracking-[-0.02em] ${isLight ? "text-[#111113]" : "text-[#ffffff]"}`}>
                       {mix555Scanned.length}
                     </div>
-                    <div className={`mt-1.5 text-[11.5px] font-medium tabular-nums truncate ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
+                    <div className={`mt-1.5 text-[11px] sm:text-[11.5px] font-medium truncate ${isLight ? "text-[#6e6e73]" : "text-[#a1a1aa]"}`}>
                       {mix555UpdatedAt
                         ? formatMix555ClockFromMs(mix555UpdatedAt)
                         : "Auto · 60s"}
@@ -11308,38 +11316,51 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab("liveScores")}
-                  className={`liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[94px] ${
-                    isLight ? "hover:bg-white/85" : "hover:bg-white/[0.07]"
+                  className={`group relative overflow-hidden liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[0.985] flex flex-col justify-between min-h-[104px] ${
+                    homeLiveNowCount > 0
+                      ? (isLight ? "ring-1 ring-emerald-500/20 hover:bg-emerald-50/50" : "ring-1 ring-emerald-400/20 hover:bg-emerald-400/[0.06]")
+                      : (isLight ? "hover:bg-white/90" : "hover:bg-white/[0.08]")
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex min-w-0 items-center gap-2">
+                  <div className={`pointer-events-none absolute inset-0 ${
+                    homeLiveNowCount > 0
+                      ? (isLight ? "bg-gradient-to-br from-emerald-500/[0.08] via-transparent to-transparent" : "bg-gradient-to-br from-emerald-400/[0.12] via-transparent to-transparent")
+                      : (isLight ? "bg-gradient-to-br from-emerald-500/[0.04] via-transparent to-transparent" : "bg-gradient-to-br from-emerald-400/[0.06] via-transparent to-transparent")
+                  }`} />
+                  <div className={`pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full blur-2xl ${
+                    homeLiveNowCount > 0
+                      ? (isLight ? "bg-emerald-400/25" : "bg-emerald-400/15")
+                      : (isLight ? "bg-emerald-400/10" : "bg-emerald-400/5")
+                  }`} />
+                  <div className="relative flex items-center justify-between gap-2">
+                    <span className={`min-w-0 inline-flex items-center gap-1.5 text-[12px] sm:text-[13px] font-semibold tracking-[-0.01em] ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
                       {homeLiveNowCount > 0 && (
-                        <span
-                          className={`live-blink-dot ${isLight ? "" : "live-blink-dot-dark"}`}
-                          aria-hidden="true"
-                        />
+                        <span className={`live-blink-dot shrink-0 ${isLight ? "" : "live-blink-dot-dark"}`} aria-hidden="true" />
                       )}
-                      <span className={`truncate text-[13px] font-semibold tracking-[-0.01em] ${isLight ? "text-[#1c1c1e]" : "text-[#e5e5ea]"}`}>
-                        Live
-                      </span>
+                      <span className="truncate">Live</span>
                     </span>
                     <span
-                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                        isLight ? "bg-black/[0.06] text-[#111113]" : "bg-white/[0.11] text-[#f5f5f7]"
+                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ring-1 ${
+                        homeLiveNowCount > 0
+                          ? (isLight ? "bg-emerald-500/12 text-emerald-700 ring-emerald-500/20" : "bg-emerald-400/14 text-emerald-300 ring-emerald-300/20")
+                          : (isLight ? "bg-black/[0.04] text-[#3a3a3c] ring-black/[0.06]" : "bg-white/[0.06] text-[#d1d1d6] ring-white/[0.08]")
                       }`}
                     >
                       <Radio className="h-4 w-4" strokeWidth={2.1} />
                     </span>
                   </div>
-                  <div className="mt-2.5">
-                    <div className={`font-mono text-2xl sm:text-[26px] font-bold tabular-nums leading-none ${isLight ? "text-[#111113]" : "text-[#ffffff]"}`}>
+                  <div className="relative mt-3">
+                    <div className={`font-mono text-[28px] sm:text-[30px] font-bold tabular-nums leading-none tracking-[-0.02em] ${
+                      homeLiveNowCount > 0
+                        ? (isLight ? "text-emerald-700" : "text-emerald-300")
+                        : (isLight ? "text-[#111113]" : "text-[#ffffff]")
+                    }`}>
                       {homeLiveNowCount > 0 ? homeLiveNowCount : liveTotalCount || "—"}
                     </div>
-                    <div className={`mt-1.5 text-[11.5px] font-medium truncate ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
+                    <div className={`mt-1.5 text-[11px] sm:text-[11.5px] font-medium truncate ${isLight ? "text-[#6e6e73]" : "text-[#a1a1aa]"}`}>
                       {homeLiveNowCount > 0
-                        ? language === "mm" ? "ကစားနေဆဲ" : "Playing now"
-                        : language === "mm" ? "ယနေ့ပွဲစဉ်" : "Today"}
+                        ? (language === "mm" ? "ကစားနေဆဲ" : "Playing now")
+                        : (language === "mm" ? "ယနေ့ပွဲစဉ်" : "Today")}
                     </div>
                   </div>
                 </button>
@@ -11347,25 +11368,37 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab(hasResult ? "compare" : "scan")}
-                  className={`liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[94px] ${
-                    isLight ? "hover:bg-white/85" : "hover:bg-white/[0.07]"
+                  className={`group relative overflow-hidden liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[0.985] flex flex-col justify-between min-h-[104px] ${
+                    isLight ? "hover:bg-white/90" : "hover:bg-white/[0.08]"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={`min-w-0 truncate text-[13px] font-semibold tracking-[-0.01em] ${isLight ? "text-[#1c1c1e]" : "text-[#e5e5ea]"}`}>
-                      {language === "mm" ? "ကွာဟချက်" : "Diff"}
+                  <div className={`pointer-events-none absolute inset-0 ${
+                    hasResult && compareDiffCount > 0
+                      ? (isLight ? "bg-gradient-to-br from-rose-500/[0.07] via-transparent to-transparent" : "bg-gradient-to-br from-rose-400/[0.10] via-transparent to-transparent")
+                      : (isLight ? "bg-gradient-to-br from-violet-500/[0.06] via-transparent to-transparent" : "bg-gradient-to-br from-violet-400/[0.08] via-transparent to-transparent")
+                  }`} />
+                  <div className={`pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full blur-2xl ${
+                    hasResult && compareDiffCount > 0
+                      ? (isLight ? "bg-rose-400/20" : "bg-rose-400/10")
+                      : (isLight ? "bg-violet-400/15" : "bg-violet-400/8")
+                  }`} />
+                  <div className="relative flex items-center justify-between gap-2">
+                    <span className={`min-w-0 truncate text-[12px] sm:text-[13px] font-semibold tracking-[-0.01em] ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
+                      {language === "mm" ? "ကွာခြား" : "Diff"}
                     </span>
                     <span
-                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                        isLight ? "bg-black/[0.06] text-[#111113]" : "bg-white/[0.11] text-[#f5f5f7]"
+                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ring-1 ${
+                        hasResult && compareDiffCount > 0
+                          ? (isLight ? "bg-rose-500/10 text-rose-700 ring-rose-500/15" : "bg-rose-400/12 text-rose-300 ring-rose-300/15")
+                          : (isLight ? "bg-violet-500/10 text-violet-700 ring-violet-500/15" : "bg-violet-400/12 text-violet-300 ring-violet-300/15")
                       }`}
                     >
                       <Scale className="h-4 w-4" strokeWidth={2.1} />
                     </span>
                   </div>
-                  <div className="mt-2.5">
+                  <div className="relative mt-3">
                     <div
-                      className={`font-mono text-2xl sm:text-[26px] font-bold tabular-nums leading-none ${
+                      className={`font-mono text-[28px] sm:text-[30px] font-bold tabular-nums leading-none tracking-[-0.02em] ${
                         hasResult && compareDiffCount > 0
                           ? "text-warn"
                           : isLight
@@ -11375,12 +11408,12 @@ export default function App() {
                     >
                       {hasResult ? compareDiffCount : "—"}
                     </div>
-                    <div className={`mt-1.5 text-[11.5px] font-medium truncate ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
+                    <div className={`mt-1.5 text-[11px] sm:text-[11.5px] font-medium truncate ${isLight ? "text-[#6e6e73]" : "text-[#a1a1aa]"}`}>
                       {hasResult
                         ? compareDiffCount > 0
-                          ? language === "mm" ? "မတူညီ" : "Mismatch"
-                          : language === "mm" ? "တူညီသည်" : "All match"
-                        : language === "mm" ? "မစစ်ရသေး" : "Pending"}
+                          ? (language === "mm" ? "မကိုက်ညီ" : "Mismatch")
+                          : (language === "mm" ? "အားလုံးကိုက်" : "All match")
+                        : (language === "mm" ? "စောင့်နေ" : "Pending")}
                     </div>
                   </div>
                 </button>
