@@ -1493,16 +1493,23 @@ function TeamDisplay(props: {
   const { team, index, isLight, view, language, badge, onEdit } = props;
   const grid = view === "grid";
 
+  const inkPrimary = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
+  const inkSecondary = isLight ? "text-[#48484a]" : "text-[#c7c7cc]";
+  const inkMuted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
+  const tileSurface = isLight
+    ? "bg-black/[0.028] hover:bg-black/[0.048] border-black/[0.05]"
+    : "bg-white/[0.04] hover:bg-white/[0.068] border-white/[0.06]";
+
   const editButton = onEdit ? (
     <button
       type="button"
       onClick={onEdit}
       title={language === "mm" ? "ပြင်ရန် / ဖျက်ရန်" : "Edit / Delete"}
       aria-label={language === "mm" ? `${team.name} ပြင်ရန်` : `Edit ${team.name}`}
-      className={`shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-focus/60 ${
+      className={`shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus/60 ${
         isLight
-          ? "border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900"
-          : "border-slate-700/80 bg-slate-900/90 text-slate-400 hover:border-slate-600 hover:bg-slate-800 hover:text-slate-100"
+          ? "bg-black/[0.045] text-[#48484a] hover:bg-black/[0.09] hover:text-[#111113]"
+          : "bg-white/[0.07] text-[#a1a1aa] hover:bg-white/[0.14] hover:text-[#f5f5f7]"
       }`}
     >
       <Pencil className="w-3.5 h-3.5" />
@@ -1510,78 +1517,46 @@ function TeamDisplay(props: {
   ) : null;
 
   const badgeEl = badge ? (
-    <span
-      className={`shrink-0 text-[11px] font-medium px-1.5 py-0.5 rounded-md border ${
-        badge === "custom"
-          ? isLight
-            ? "bg-slate-100 text-slate-600 border-slate-200"
-            : "bg-slate-800 text-slate-300 border-slate-700"
-          : isLight
-          ? "bg-slate-100 text-slate-600 border-slate-200"
-          : "bg-slate-800 text-slate-300 border-slate-700"
-      }`}
-    >
-      {badge === "custom"
-        ? language === "mm"
-          ? "အသစ်"
-          : "New"
-        : language === "mm"
-        ? "ပြင်ပြီး"
-        : "Edited"}
+    <span className={`shrink-0 inline-flex items-center gap-1 text-[11px] font-medium leading-[1.4] ${inkMuted}`}>
+      <span aria-hidden="true">·</span>
+      <span>
+        {badge === "custom"
+          ? language === "mm"
+            ? "အသစ်"
+            : "New"
+          : language === "mm"
+          ? "ပြင်ပြီး"
+          : "Edited"}
+      </span>
     </span>
   ) : null;
 
   const aliasesEl =
     team.aliases.length > 0 ? (
-      <div className={`flex flex-wrap items-center gap-1.5 ${grid ? "mt-auto pt-0.5" : ""}`}>
-        {team.aliases.map((alias) => (
-          <span
-            key={alias}
-            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] leading-tight ${
-              isLight
-                ? "border-slate-200 bg-slate-100 text-slate-600"
-                : "border-slate-700/80 bg-slate-800/80 text-slate-300"
-            }`}
-          >
-            {alias}
-          </span>
-        ))}
-      </div>
+      <p className={`text-[12px] leading-[1.6] break-words ${inkMuted} ${grid ? "mt-auto pt-0.5 pl-7" : ""}`}>
+        {team.aliases.join(" · ")}
+      </p>
     ) : null;
 
   if (grid) {
     return (
       <div
-        className={`cv-auto flex flex-col gap-2 rounded-xl border p-3 transition-colors ${
-          isLight
-            ? "border-slate-200 bg-white hover:border-slate-300"
-            : "border-slate-800 bg-slate-950/60 hover:border-slate-700"
-        }`}
+        className={`cv-auto flex flex-col gap-1.5 rounded-2xl border p-3.5 transition-colors duration-150 ${tileSurface}`}
       >
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-start gap-2 min-w-0 flex-1 pt-1">
-            <span
-              className={`shrink-0 w-5 text-right text-xs font-mono tabular-nums pt-0.5 ${
-                isLight ? "text-slate-400" : "text-slate-500"
-              }`}
-            >
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="flex items-start gap-2 min-w-0 flex-1">
+            <span className={`shrink-0 w-5 text-right text-[11.5px] font-mono tabular-nums pt-[3px] ${inkMuted}`}>
               {index + 1}
             </span>
-            <div className="min-w-0 flex-1 flex flex-wrap items-center gap-1.5">
-              <span
-                className={`min-w-0 text-sm font-medium leading-snug break-words ${
-                  isLight ? "text-slate-900" : "text-slate-100"
-                }`}
-              >
-                {team.name}
-              </span>
-              {badgeEl}
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                <span className={`min-w-0 text-[13.5px] font-semibold leading-[1.55] break-words ${inkPrimary}`}>
+                  {team.name}
+                </span>
+                {badgeEl}
+              </div>
               {props.showLeague && (
-                <span
-                  className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] ${
-                    isLight ? "bg-slate-100 text-slate-600" : "bg-slate-800 text-slate-400"
-                  }`}
-                >
+                <span className={`block text-[11.5px] leading-[1.45] ${inkSecondary}`}>
                   {props.league}
                 </span>
               )}
@@ -1596,26 +1571,14 @@ function TeamDisplay(props: {
 
   return (
     <div
-      className={`cv-auto flex items-start sm:items-center gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
-        isLight
-          ? "border-slate-200 bg-white hover:border-slate-300"
-          : "border-slate-800 bg-slate-950/60 hover:border-slate-700"
-      }`}
+      className={`cv-auto flex items-start sm:items-center gap-3 rounded-2xl border px-3.5 py-3 transition-colors duration-150 ${tileSurface}`}
     >
-      <span
-        className={`shrink-0 w-6 text-right text-xs font-mono tabular-nums pt-1.5 sm:pt-0 ${
-          isLight ? "text-slate-400" : "text-slate-500"
-        }`}
-      >
+      <span className={`shrink-0 w-6 text-right text-[11.5px] font-mono tabular-nums pt-1 sm:pt-0 ${inkMuted}`}>
         {index + 1}
       </span>
-      <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-          <span
-            className={`min-w-0 text-sm font-medium leading-snug break-words ${
-              isLight ? "text-slate-900" : "text-slate-100"
-            }`}
-          >
+      <div className="min-w-0 flex-1 flex flex-col sm:flex-row sm:flex-wrap sm:items-baseline gap-x-3 gap-y-0.5">
+        <div className="flex flex-wrap items-baseline gap-x-1.5 min-w-0">
+          <span className={`min-w-0 text-[14px] font-semibold leading-[1.55] break-words ${inkPrimary}`}>
             {team.name}
           </span>
           {badgeEl}
@@ -1669,14 +1632,14 @@ function DraftAliasAdder(props: {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`inline-flex min-h-11 md:min-h-0 items-center gap-0.5 rounded-full border border-dashed px-2.5 py-1 md:px-2 md:py-0.5 text-[11px] font-medium transition ${
+        className={`inline-flex min-h-10 md:min-h-0 items-center gap-1 rounded-full px-2.5 py-1 md:py-0.5 text-[11.5px] font-medium leading-[1.45] transition-colors duration-150 ${
           props.isLight
-            ? "border-slate-300 text-slate-500 hover:border-slate-400 hover:text-slate-700"
-            : "border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-200"
+            ? "bg-black/[0.045] text-[#48484a] hover:bg-black/[0.09] hover:text-[#111113]"
+            : "bg-white/[0.07] text-[#c7c7cc] hover:bg-white/[0.13] hover:text-[#f5f5f7]"
         }`}
       >
-        <Plus className="w-3 h-3" />
-        {props.language === "mm" ? "အမည်ထည့်" : "Alias"}
+        <Plus className="w-3 h-3 shrink-0" />
+        <span>{props.language === "mm" ? "အမည်ထည့်" : "Alias"}</span>
       </button>
     );
   }
@@ -1699,17 +1662,21 @@ function DraftAliasAdder(props: {
         maxLength={120}
         placeholder={props.language === "mm" ? "မန်ယူ" : "Man Utd"}
         aria-label={props.language === "mm" ? "အခြားအမည် ထည့်ရန်" : "Add another name"}
-        className={`w-32 md:w-28 min-h-11 md:min-h-0 rounded-full px-2.5 py-1 md:px-2 md:py-0.5 text-xs border outline-none focus:ring-1 focus:ring-focus ${
+        className={`w-32 md:w-28 min-h-10 md:min-h-0 rounded-full px-3 py-1 md:py-0.5 text-[12px] leading-[1.5] border outline-none focus:ring-2 ${
           props.isLight
-            ? "bg-white border-slate-300 text-slate-900 placeholder:text-slate-400"
-            : "bg-slate-950 border-slate-700 text-slate-100 placeholder:text-slate-600"
+            ? "bg-black/[0.03] border-black/[0.1] text-[#111113] placeholder:text-[#8e8e93] focus:ring-black/[0.12]"
+            : "bg-white/[0.06] border-white/[0.12] text-[#f5f5f7] placeholder:text-[#6e6e73] focus:ring-white/[0.18]"
         }`}
       />
       <button
         type="button"
         onClick={commit}
         aria-label={props.language === "mm" ? "အမည် ထည့်မည်" : "Add name"}
-        className={`inline-flex h-11 w-11 md:h-auto md:w-auto items-center justify-center ${props.isLight ? "text-slate-700 hover:text-slate-900" : "text-slate-200 hover:text-white"}`}
+        className={`inline-flex h-9 w-9 md:h-7 md:w-7 items-center justify-center rounded-full transition-colors ${
+          props.isLight
+            ? "text-[#1c1c1e] hover:bg-black/[0.07]"
+            : "text-[#f5f5f7] hover:bg-white/[0.1]"
+        }`}
       >
         <Check className="w-3.5 h-3.5" />
       </button>
@@ -1717,7 +1684,11 @@ function DraftAliasAdder(props: {
         type="button"
         onClick={() => { setDraft(""); setOpen(false); }}
         aria-label={props.language === "mm" ? "မထည့်တော့ပါ" : "Cancel"}
-        className={`inline-flex h-11 w-11 md:h-auto md:w-auto items-center justify-center ${props.isLight ? "text-slate-400 hover:text-slate-600" : "text-slate-500 hover:text-slate-300"}`}
+        className={`inline-flex h-9 w-9 md:h-7 md:w-7 items-center justify-center rounded-full transition-colors ${
+          props.isLight
+            ? "text-[#6e6e73] hover:bg-black/[0.07]"
+            : "text-[#8e8e93] hover:bg-white/[0.1]"
+        }`}
       >
         <X className="w-3.5 h-3.5" />
       </button>
@@ -3543,7 +3514,7 @@ export default function App() {
     if (activeTab !== "dashboard") setMobileSearchOpen(false);
   }, [activeTab]);
   const [result, setResult] = useState<ComparisonResult | null>(null);
-  const [comparisonFilter, setComparisonFilter] = useState<"all" | "discrepancy" | "matched">("all");
+  const [comparisonFilter, setComparisonFilter] = useState<"all" | "discrepancy" | "matched" | "unmatched">("all");
   const [history, setHistory] = useState<SavedHistoryItem[]>([]);
   /** Base curated team spellings from `/api/team-names` (26 leagues, 452 teams). */
   const [baseLeagueTeams, setBaseLeagueTeams] = useState<LeagueTeamNames[]>([]);
@@ -14318,7 +14289,8 @@ export default function App() {
 
             const filteredMatches = allMatches.filter((m) => {
               if (comparisonFilter === "discrepancy") return m.hasDiscrepancy;
-              if (comparisonFilter === "matched") return !m.hasDiscrepancy;
+              if (comparisonFilter === "matched") return !m.hasDiscrepancy && m.status !== "UNMATCHED_ONLINE";
+              if (comparisonFilter === "unmatched") return m.status === "UNMATCHED_ONLINE";
               return true;
             });
 
@@ -14643,7 +14615,17 @@ export default function App() {
                         </span>
                       </button>
 
-                      <div className="liquid-glass-card rounded-2xl p-3.5 text-left flex flex-col justify-between min-h-[82px]">
+                      <button
+                        type="button"
+                        onClick={() => setComparisonFilter("unmatched")}
+                        className={`liquid-glass-card rounded-2xl p-3.5 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[82px] ${
+                          comparisonFilter === "unmatched"
+                            ? isLight
+                              ? "ring-[1.5px] ring-black/20"
+                              : "ring-[1.5px] ring-white/25"
+                            : ""
+                        }`}
+                      >
                         <span className={`inline-flex items-center gap-1.5 text-[12px] font-medium leading-[1.45] ${inkMuted}`}>
                           <span
                             className={`h-1.5 w-1.5 rounded-full shrink-0 ${isLight ? "bg-black/25" : "bg-white/25"}`}
@@ -14654,7 +14636,7 @@ export default function App() {
                         <span className={`mt-2 font-mono text-2xl font-bold tabular-nums leading-none ${inkPrimary}`}>
                           {unmatchedCount}
                         </span>
-                      </div>
+                      </button>
                     </div>
 
                     {/* Clean Frosted Summary Card — no nested boxes */}
@@ -14680,7 +14662,8 @@ export default function App() {
                         {([
                           ["all", language === "mm" ? "အားလုံး" : "All", totalCount],
                           ["discrepancy", language === "mm" ? "ကြေးဟ" : "Discrepant", discrepantCount],
-                          ["matched", language === "mm" ? "ကြေးတူ" : "Matched", matchedCount + unmatchedCount],
+                          ["matched", language === "mm" ? "ကြေးတူ" : "Matched", matchedCount],
+                          ["unmatched", language === "mm" ? "မတွေ့ပါ" : "Unmatched", unmatchedCount],
                         ] as const).map(([key, label, count]) => {
                           const active = comparisonFilter === key;
                           return (
@@ -14900,1690 +14883,1552 @@ export default function App() {
             );
           })()}
 
-          {/* TAB 4: SAVED HISTORY */}
-          {activeTab === "history" && (
-            <div className="space-y-6 animate-fadeIn">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className={`font-bold text-lg md:text-base ${isLight ? "text-slate-900" : "text-white"}`}>
-                    {t("history")}
-                  </h2>
-                  <p className={`text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                    {language === "mm"
-                      ? "ယခင်က သိမ်းဆည်းခဲ့သော မှတ်တမ်းဇယားများ"
-                      : "Previously saved comparison records"}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    ref={historyImportRef}
-                    type="file"
-                    accept="application/json,.json"
-                    onChange={handleImportHistoryBackup}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleExportHistoryBackup}
-                    className={`h-btn px-btn-x rounded-btn text-sm transition flex items-center gap-2 font-semibold ${
-                      isLight
-                        ? "bg-slate-200 text-slate-800 hover:bg-slate-300"
-                        : "bg-slate-800 text-slate-200 hover:bg-slate-700"
-                    }`}
-                  >
-                    <Download className="w-4 h-4" />
-                    {language === "mm" ? "Backup ထုတ်ရန်" : "Export Backup"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => historyImportRef.current?.click()}
-                    className={`h-btn px-btn-x rounded-btn text-sm transition flex items-center gap-2 font-semibold ${
-                      isLight
-                        ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                        : "bg-fill/15 text-good hover:bg-fill/25 border border-emerald-500/30"
-                    }`}
-                  >
-                    <Upload className="w-4 h-4" />
-                    {language === "mm" ? "Backup ပြန်တင်ရန်" : "Import Backup"}
-                  </button>
-                  {history.length > 0 && (
+          {/* TAB 4: SAVED HISTORY — Apple Liquid Glass Redesign */}
+          {activeTab === "history" && (() => {
+            const inkPrimary = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
+            const inkSecondary = isLight ? "text-[#48484a]" : "text-[#c7c7cc]";
+            const inkMuted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
+            const hairline = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
+            const tonalPill = isLight
+              ? "bg-black/[0.05] text-[#1c1c1e] hover:bg-black/[0.09]"
+              : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.14]";
+
+            return (
+              <div className="space-y-5 animate-fadeIn max-w-5xl mx-auto">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div className="min-w-0 space-y-0.5">
+                    <h2 className={`text-lg sm:text-xl font-bold tracking-[-0.015em] leading-[1.45] ${inkPrimary}`}>
+                      {t("history")}
+                    </h2>
+                    <p className={`text-[13px] leading-[1.6] ${inkMuted}`}>
+                      {language === "mm"
+                        ? "ယခင်က သိမ်းဆည်းခဲ့သော မှတ်တမ်းဇယားများ"
+                        : "Previously saved comparison records"}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      ref={historyImportRef}
+                      type="file"
+                      accept="application/json,.json"
+                      onChange={handleImportHistoryBackup}
+                      className="hidden"
+                    />
                     <button
-                      onClick={clearHistory}
-                      className="h-btn px-btn-x rounded-btn bg-red-500/10 text-bad text-sm hover:bg-red-500/20 transition flex items-center gap-2 font-bold"
+                      type="button"
+                      onClick={handleExportHistoryBackup}
+                      className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium leading-[1.45] whitespace-nowrap transition-colors duration-150 ${tonalPill}`}
                     >
-                      <Trash2 className="w-4 h-4" />
-                      {t("clearHistory")}
+                      <Download className="w-3.5 h-3.5 shrink-0" />
+                      <span>{language === "mm" ? "Backup ထုတ်" : "Export"}</span>
                     </button>
-                  )}
-                </div>
-              </div>
-
-              {historySearchText && (
-                <div
-                  className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-2 text-sm ${
-                    isLight
-                      ? "bg-white border-slate-200 text-slate-700"
-                      : "bg-slate-900/60 border-slate-800 text-slate-300"
-                  }`}
-                >
-                  <span className="min-w-0 truncate">
-                    {language === "mm"
-                      ? `"${historyQuery}" နှင့် ကိုက်ညီသော မှတ်တမ်းများ`
-                      : `Records matching "${historyQuery}"`}
-                    <span className="ml-2 font-mono text-xs opacity-70">{visibleHistory.length}</span>
-                  </span>
-                  <button
-                    onClick={() => setHistoryQuery("")}
-                    className={`inline-flex min-h-11 md:min-h-0 shrink-0 items-center justify-center rounded-md px-2.5 py-1 text-xs font-bold transition ${
-                      isLight
-                        ? "text-good hover:bg-emerald-50"
-                        : "text-good hover:bg-fill/10"
-                    }`}
-                  >
-                    {language === "mm" ? "ရှင်းမည်" : "Clear"}
-                  </button>
-                </div>
-              )}
-
-              {visibleHistory.length === 0 ? (
-                <div
-                  className={`text-center py-12 sm:py-20 rounded-2xl border ${
-                    isLight ? "bg-white border-slate-200" : "bg-slate-900/40 border-slate-800"
-                  }`}
-                >
-                  <History className="w-12 h-12 text-slate-500 mx-auto mb-3" />
-                  <p className={`text-base font-medium ${isLight ? "text-slate-700" : "text-slate-300"}`}>
-                    {history.length === 0
-                      ? t("noHistory")
-                      : language === "mm"
-                      ? `"${historyQuery}" နှင့် ကိုက်ညီသော မှတ်တမ်း မတွေ့ပါ`
-                      : `No saved records match "${historyQuery}".`}
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {visibleHistory.map((h) => (
-                    <div
-                      key={h.id}
-                      className={`border rounded-2xl p-4 sm:p-6 shadow-md space-y-3 ${
-                        isLight ? "bg-white border-slate-200" : "bg-slate-900/70 border-slate-800"
-                      }`}
+                    <button
+                      type="button"
+                      onClick={() => historyImportRef.current?.click()}
+                      className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium leading-[1.45] whitespace-nowrap transition-colors duration-150 ${tonalPill}`}
                     >
-                      <div
-                        className={`flex flex-wrap items-center justify-between gap-2 pb-3 border-b ${
-                          isLight ? "border-slate-200" : "border-slate-800"
+                      <Upload className="w-3.5 h-3.5 shrink-0" />
+                      <span>{language === "mm" ? "Backup တင်" : "Import"}</span>
+                    </button>
+                    {history.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={clearHistory}
+                        className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium leading-[1.45] whitespace-nowrap transition-colors duration-150 ${
+                          isLight
+                            ? "bg-[#ff3b30]/[0.09] text-[#c0261d] hover:bg-[#ff3b30]/[0.16]"
+                            : "bg-[#ff453a]/[0.14] text-[#ff6961] hover:bg-[#ff453a]/[0.22]"
                         }`}
                       >
-                        <div className="flex items-center gap-3.5">
-                          <span className={`font-mono text-sm ${goodText}`}>{h.date}</span>
-                          <span
-                            className={`px-3 py-1 rounded text-xs ${
-                              isLight ? "bg-slate-100 text-slate-700" : "bg-slate-800 text-slate-200"
-                            }`}
-                          >
-                            {h.count} {language === "mm" ? "ပွဲစဉ်" : "matches"}
-                          </span>
-                        </div>
-                        <button
-                          onClick={() => {
-                            setResult(h.result);
-                            safeSetLocalStorage("odds_compare_result", JSON.stringify(h.result));
-                            setLocalScanned(h.localScanned || []);
-                            setOnlineScanned(h.onlineScanned || []);
-                            safeSetLocalStorage("odds_local_scanned", JSON.stringify(h.localScanned || []));
-                            safeSetLocalStorage("odds_online_scanned", JSON.stringify(h.onlineScanned || []));
-                            setActiveTab("compare");
-                          }}
-                          className={`inline-flex min-h-11 md:min-h-0 items-center justify-center px-4 py-2 rounded-xl ${isLight ? "bg-emerald-50 text-good hover:bg-emerald-100" : "bg-fill/10 text-good hover:bg-fill/20"} text-sm font-medium`}
-                        >
-                          {t("viewTable")}
-                        </button>
-                      </div>
-                      <p className={`text-sm ${isLight ? "text-slate-700" : "text-slate-200"}`}>{h.summary}</p>
-                    </div>
-                  ))}
+                        <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>{t("clearHistory")}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
-              )}
-            </div>
-          )}
 
-          {/* TAB 5: TEAM NAMES */}
-          {activeTab === "teamNames" && (
-            <div className="space-y-5 animate-fadeIn max-w-5xl mx-auto">
-              <div>
-                <h2 className={`text-base font-semibold ${isLight ? "text-slate-900" : "text-white"}`}>
-                  {language === "mm" ? "အသင်းနာမည်များ" : "Team Names"}
-                </h2>
-              </div>
+                {historySearchText && (
+                  <div className="liquid-glass-card rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3">
+                    <span className={`min-w-0 truncate text-[13px] leading-[1.55] ${inkSecondary}`}>
+                      {language === "mm"
+                        ? `"${historyQuery}" နှင့် ကိုက်ညီသော မှတ်တမ်းများ`
+                        : `Records matching "${historyQuery}"`}
+                      <span className={`ml-2 font-mono text-[12px] tabular-nums ${inkMuted}`}>
+                        {visibleHistory.length}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setHistoryQuery("")}
+                      className={`inline-flex h-8 shrink-0 items-center justify-center rounded-full px-3 text-[12px] font-medium leading-[1.4] transition-colors ${tonalPill}`}
+                    >
+                      {language === "mm" ? "ရှင်းမည်" : "Clear"}
+                    </button>
+                  </div>
+                )}
 
-              {/* Separate Local OCR registry from daily auto-collected 555mix API teams */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div
-                  className={`inline-flex flex-wrap items-center gap-1 rounded-xl border p-1 ${
-                    isLight ? "border-slate-200 bg-slate-100" : "border-slate-800 bg-slate-900/70"
-                  }`}
-                  role="tablist"
-                  aria-label={language === "mm" ? "အသင်းနာမည် ရင်းမြစ်" : "Team names source"}
-                >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={teamNamesSubTab === "local"}
-                  onClick={() => startTransition(() => setTeamNamesSubTab("local"))}
-                  className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
-                    teamNamesSubTab === "local"
-                      ? "bg-fill text-on-fill shadow-sm"
-                      : isLight
-                      ? "text-slate-600 hover:bg-slate-200/60"
-                      : "text-slate-300 hover:bg-slate-800/60"
-                  }`}
-                >
-                  <span>{language === "mm" ? "Local (Scan / OCR)" : "Local (Scan / OCR)"}</span>
-                  <span className="font-mono text-[11px] opacity-80">{leagueTeams.length}</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={teamNamesSubTab === "mix555"}
-                  onClick={() => {
-                    startTransition(() => setTeamNamesSubTab("mix555"));
-                    if (mix555CloudCatalog.length === 0 && !mix555CatalogLoading) {
-                      void fetchMix555Catalog(false);
-                    }
-                  }}
-                  className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
-                    teamNamesSubTab === "mix555"
-                      ? "bg-fill text-on-fill shadow-sm"
-                      : isLight
-                      ? "text-slate-600 hover:bg-slate-200/60"
-                      : "text-slate-300 hover:bg-slate-800/60"
-                  }`}
-                >
-                  <span>555mix API</span>
-                  <span className="font-mono text-[11px] opacity-80">{mix555CatalogLeagues.length}</span>
-                  {mix555NewToday.newTeams > 0 && (
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
-                        teamNamesSubTab === "mix555"
-                          ? "bg-black/15"
-                          : isLight
-                          ? "bg-slate-200 text-slate-600"
-                          : "bg-slate-700 text-slate-300"
+                {visibleHistory.length === 0 ? (
+                  <div className="liquid-glass-card rounded-2xl px-6 py-16 text-center space-y-3">
+                    <div
+                      className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full ${
+                        isLight ? "bg-black/[0.045] text-[#6e6e73]" : "bg-white/[0.07] text-[#8e8e93]"
                       }`}
                     >
-                      +{mix555NewToday.newTeams}
-                    </span>
-                  )}
-                </button>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => openAddTeamModal()}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-fill px-3 text-xs font-semibold text-on-fill transition hover:opacity-90"
-                  >
-                    <Plus className="w-3.5 h-3.5 shrink-0" />
-                    {language === "mm" ? "အသင်းထည့်ရန်" : "Add team"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void syncTeamNames(true)}
-                    disabled={registryLoading}
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition disabled:cursor-wait disabled:opacity-60 ${
-                      isLight
-                        ? "border-slate-300 bg-transparent text-slate-600 hover:bg-slate-100"
-                        : "border-slate-700 bg-transparent text-slate-300 hover:bg-slate-800"
-                    }`}
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${registryLoading ? "animate-spin" : ""}`} />
-                    {registryLoading
-                      ? language === "mm"
-                        ? "Sync လုပ်နေသည်…"
-                        : "Syncing…"
-                      : language === "mm"
-                      ? "ယခု Sync လုပ်"
-                      : "Sync now"}
-                  </button>
-                </div>
+                      <History className="w-5 h-5" />
+                    </div>
+                    <p className={`text-[14.5px] font-semibold leading-[1.55] ${inkPrimary}`}>
+                      {history.length === 0
+                        ? t("noHistory")
+                        : language === "mm"
+                        ? `"${historyQuery}" နှင့် ကိုက်ညီသော မှတ်တမ်း မတွေ့ပါ`
+                        : `No saved records match "${historyQuery}".`}
+                    </p>
+                    <p className={`mx-auto max-w-sm text-[13px] leading-[1.65] ${inkMuted}`}>
+                      {history.length === 0
+                        ? language === "mm"
+                          ? "ကြေးတိုက်စစ်မှု ပြုလုပ်ပြီးတိုင်း ဤနေရာတွင် အလိုအလျောက် သိမ်းဆည်းပေးပါမည်။"
+                          : "Completed odds comparisons will be saved here automatically."
+                        : language === "mm"
+                        ? "အခြားစာလုံးဖြင့် ပြန်လည်ရှာဖွေကြည့်ပါ။"
+                        : "Try clearing or changing your search keyword."}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {visibleHistory.map((h) => {
+                      const discrepantInRecord = (h.result?.matches || []).filter(
+                        (m: MatchComparison) => m.hasDiscrepancy
+                      ).length;
+                      return (
+                        <article
+                          key={h.id}
+                          className="liquid-glass-card rounded-2xl p-4 sm:p-5 space-y-3 transition-transform duration-150 hover:scale-[1.004]"
+                        >
+                          <div className={`flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b ${hairline}`}>
+                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
+                              <span className={`font-mono text-[13.5px] font-semibold tabular-nums ${inkPrimary}`}>
+                                {h.date}
+                              </span>
+                              <span aria-hidden="true" className={inkMuted}>·</span>
+                              <span className={`text-[12.5px] tabular-nums leading-[1.5] ${inkSecondary}`}>
+                                {h.count} {language === "mm" ? "ပွဲ" : h.count === 1 ? "match" : "matches"}
+                              </span>
+                              {discrepantInRecord > 0 && (
+                                <>
+                                  <span aria-hidden="true" className={inkMuted}>·</span>
+                                  <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium tabular-nums text-warn leading-[1.5]">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-[#ff9f0a] shrink-0" aria-hidden="true" />
+                                    {discrepantInRecord} {language === "mm" ? "ကြေးဟ" : "discrepant"}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setResult(h.result);
+                                safeSetLocalStorage("odds_compare_result", JSON.stringify(h.result));
+                                setLocalScanned(h.localScanned || []);
+                                setOnlineScanned(h.onlineScanned || []);
+                                safeSetLocalStorage("odds_local_scanned", JSON.stringify(h.localScanned || []));
+                                safeSetLocalStorage("odds_online_scanned", JSON.stringify(h.onlineScanned || []));
+                                setActiveTab("compare");
+                              }}
+                              className={`inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-full px-3.5 text-[12.5px] font-semibold leading-[1.45] whitespace-nowrap transition-colors duration-150 ${tonalPill}`}
+                            >
+                              <span>{t("viewTable")}</span>
+                              <ChevronRight className="w-3.5 h-3.5 opacity-60 shrink-0" />
+                            </button>
+                          </div>
+                          <p className={`text-[13.5px] leading-[1.7] ${inkSecondary}`}>{h.summary}</p>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
+            );
+          })()}
 
-              {teamNamesSubTab === "mix555" ? (
-                <Mix555TeamsPanel
-                  leagues={mix555CatalogLeagues}
-                  source={mix555CatalogSource}
-                  updatedAt={mix555CatalogUpdatedAt || mix555UpdatedAt || 0}
-                  loading={mix555CatalogLoading}
-                  error={mix555CatalogError}
-                  customAliases={mix555CustomAliases}
-                  liveMatches={liveDay?.matches}
-                  liveLeagues={liveDay?.leagues}
-                  isLight={isLight}
-                  language={language}
-                  viewMode={teamViewMode}
-                  onChangeViewMode={changeTeamView}
-                  onRefresh={() => void fetchMix555Catalog(true)}
-                  onAddAlias={addMix555CustomAlias}
-                  onRemoveAlias={removeMix555CustomAlias}
-                  findLeagueBadgeFile={findLeagueBadgeFile}
-                />
-              ) : (
-                <>
-              <section
-                className={`border rounded-2xl p-4 shadow-md space-y-4 ${
-                  isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"
-                }`}
-              >
-                <div>
-                  <h3 className={`text-sm font-semibold ${isLight ? "text-slate-900" : "text-white"}`}>
-                    {language === "mm" ? "AI ဖြင့် အသင်းစာရင်း ပြုစုရန်" : "Build a team list with AI"}
-                  </h3>
+          {/* TAB 5: TEAM NAMES — Apple Liquid Glass Redesign */}
+          {activeTab === "teamNames" && (() => {
+            const inkPrimary = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
+            const inkSecondary = isLight ? "text-[#48484a]" : "text-[#c7c7cc]";
+            const inkMuted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
+            const hairline = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
+            const divideLine = isLight ? "divide-black/[0.055]" : "divide-white/[0.065]";
+            const tonalPill = isLight
+              ? "bg-black/[0.05] text-[#1c1c1e] hover:bg-black/[0.09]"
+              : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.14]";
+            const primaryPill = isLight
+              ? "bg-[#111113] text-white hover:bg-[#2c2c2e]"
+              : "bg-[#f5f5f7] text-[#111113] hover:bg-white";
+            const inputSurface = isLight
+              ? "bg-black/[0.03] border-black/[0.08] text-[#111113] placeholder:text-[#8e8e93] focus:ring-black/[0.12]"
+              : "bg-white/[0.06] border-white/[0.1] text-[#f5f5f7] placeholder:text-[#6e6e73] focus:ring-white/[0.18]";
+            const rowHover = isLight ? "hover:bg-black/[0.035]" : "hover:bg-white/[0.05]";
+
+            return (
+              <div className="space-y-4 sm:space-y-5 animate-fadeIn max-w-5xl mx-auto">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div className="min-w-0 space-y-0.5">
+                    <h2 className={`text-lg sm:text-xl font-bold tracking-[-0.015em] leading-[1.45] ${inkPrimary}`}>
+                      {language === "mm" ? "အသင်းနာမည်များ" : "Team Names"}
+                    </h2>
+                    <p className={`text-[13px] leading-[1.6] ${inkMuted}`}>
+                      {language === "mm"
+                        ? "Local စာရင်းနှင့် 555mix API အသင်းနာမည်များ စီမံရန်"
+                        : "Manage Local registry and auto-collected 555mix API team names"}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openAddTeamModal()}
+                      className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold leading-[1.45] whitespace-nowrap transition-opacity duration-150 ${primaryPill}`}
+                    >
+                      <Plus className="w-3.5 h-3.5 shrink-0" />
+                      <span>{language === "mm" ? "အသင်းထည့်ရန်" : "Add team"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void syncTeamNames(true)}
+                      disabled={registryLoading}
+                      className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium leading-[1.45] whitespace-nowrap transition-colors duration-150 disabled:cursor-wait disabled:opacity-60 ${tonalPill}`}
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${registryLoading ? "animate-spin" : ""}`} />
+                      <span>
+                        {registryLoading
+                          ? language === "mm"
+                            ? "Sync လုပ်နေသည်…"
+                            : "Syncing…"
+                          : language === "mm"
+                          ? "ယခု Sync"
+                          : "Sync now"}
+                      </span>
+                    </button>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-[1fr_180px_auto] gap-2 items-end">
-                  <label className="space-y-1">
-                    <span className={`block text-xs font-semibold ${isLight ? "text-slate-700" : "text-slate-300"}`}>
-                      {language === "mm" ? "လိဂ်အမည်" : "League"}
-                    </span>
-                    <input
-                      value={teamListLeague}
-                      onChange={(event) => { setTeamListLeague(event.target.value); setTeamSaveMessage(null); }}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter" && teamListLeague.trim() && !teamGenerationLoading) {
-                          event.preventDefault();
-                          setTeamGenerationError(null);
-                          void generateTeamSuggestions();
+                {/* Liquid Glass Segmented Source Switch */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div
+                    className={`inline-flex flex-wrap items-center gap-1 rounded-full p-1 ${
+                      isLight ? "bg-black/[0.045]" : "bg-white/[0.06]"
+                    }`}
+                    role="tablist"
+                    aria-label={language === "mm" ? "အသင်းနာမည် ရင်းမြစ်" : "Team names source"}
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={teamNamesSubTab === "local"}
+                      onClick={() => startTransition(() => setTeamNamesSubTab("local"))}
+                      className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[12.5px] font-semibold leading-[1.45] whitespace-nowrap transition-all duration-150 ${
+                        teamNamesSubTab === "local"
+                          ? "liquid-active-item"
+                          : `${inkSecondary} hover:opacity-100 opacity-80`
+                      }`}
+                    >
+                      <span>{language === "mm" ? "Local (Scan / OCR)" : "Local (Scan / OCR)"}</span>
+                      <span className="font-mono text-[11.5px] tabular-nums opacity-70">{leagueTeams.length}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={teamNamesSubTab === "mix555"}
+                      onClick={() => {
+                        startTransition(() => setTeamNamesSubTab("mix555"));
+                        if (mix555CloudCatalog.length === 0 && !mix555CatalogLoading) {
+                          void fetchMix555Catalog(false);
                         }
                       }}
-                      placeholder={language === "mm" ? "ဥပမာ — အင်္ဂလန် ပရီမီယာလိဂ်" : "e.g. English Premier League"}
-                      maxLength={120}
-                      className={`w-full rounded-xl px-3 py-2.5 text-[13px] border focus:outline-none focus:ring-1 focus:ring-focus ${
-                        isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"
+                      className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[12.5px] font-semibold leading-[1.45] whitespace-nowrap transition-all duration-150 ${
+                        teamNamesSubTab === "mix555"
+                          ? "liquid-active-item"
+                          : `${inkSecondary} hover:opacity-100 opacity-80`
                       }`}
-                    />
-                  </label>
-                  <div className="space-y-1">
-                    <span className={`block text-xs font-semibold ${isLight ? "text-slate-700" : "text-slate-300"}`}>
-                      {language === "mm" ? "ရာသီ" : "Season"}
-                    </span>
-                    {/* The OS <select> arrow is not ours to size, so the list is
-                        drawn by hand: same 42px field, one 14px chevron centred
-                        in a 36px hit area. */}
-                    <div className="relative">
-                      <button
-                        type="button"
-                        aria-label={language === "mm" ? "ရာသီ ရွေးချယ်ရန်" : "Select season"}
-                        aria-expanded={teamSeasonMenuOpen}
-                        onClick={() => setTeamSeasonMenuOpen((open) => !open)}
-                        className={`flex min-h-11 md:min-h-0 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-[13px] text-left focus:outline-none focus:ring-1 focus:ring-focus ${
-                          isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"
-                        }`}
-                      >
-                        <span className="tabular-nums">{teamListSeason}</span>
-                        <ChevronDown className={`w-3.5 h-3.5 shrink-0 text-slate-400 transition ${teamSeasonMenuOpen ? "rotate-180" : ""}`} />
-                      </button>
-                      {teamSeasonMenuOpen && (
+                    >
+                      <span>555mix API</span>
+                      <span className="font-mono text-[11.5px] tabular-nums opacity-70">{mix555CatalogLeagues.length}</span>
+                      {mix555NewToday.newTeams > 0 && (
+                        <span className={`font-mono text-[11px] tabular-nums opacity-75`}>
+                          +{mix555NewToday.newTeams}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {teamNamesSubTab === "mix555" ? (
+                  <Mix555TeamsPanel
+                    leagues={mix555CatalogLeagues}
+                    source={mix555CatalogSource}
+                    updatedAt={mix555CatalogUpdatedAt || mix555UpdatedAt || 0}
+                    loading={mix555CatalogLoading}
+                    error={mix555CatalogError}
+                    customAliases={mix555CustomAliases}
+                    liveMatches={liveDay?.matches}
+                    liveLeagues={liveDay?.leagues}
+                    isLight={isLight}
+                    language={language}
+                    viewMode={teamViewMode}
+                    onChangeViewMode={changeTeamView}
+                    onRefresh={() => void fetchMix555Catalog(true)}
+                    onAddAlias={addMix555CustomAlias}
+                    onRemoveAlias={removeMix555CustomAlias}
+                    findLeagueBadgeFile={findLeagueBadgeFile}
+                  />
+                ) : (
+                  <>
+                <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+                  <div className="space-y-0.5">
+                    <h3 className={`text-[14.5px] font-semibold leading-[1.5] ${inkPrimary}`}>
+                      {language === "mm" ? "AI ဖြင့် အသင်းစာရင်း ပြုစုရန်" : "Build a team list with AI"}
+                    </h3>
+                    <p className={`text-[12.5px] leading-[1.6] ${inkMuted}`}>
+                      {language === "mm"
+                        ? "လိဂ်အမည်နှင့် ရာသီရွေးပြီး မြန်မာ/အင်္ဂလိပ် အသင်းစာရင်း ထုတ်ယူနိုင်ပါသည်။"
+                        : "Enter a league and season to generate bilingual team names and aliases."}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-[1fr_170px_auto] gap-2.5 items-end">
+                    <label className="space-y-1.5">
+                      <span className={`block text-[12px] font-medium leading-[1.45] ${inkSecondary}`}>
+                        {language === "mm" ? "လိဂ်အမည်" : "League"}
+                      </span>
+                      <input
+                        value={teamListLeague}
+                        onChange={(event) => { setTeamListLeague(event.target.value); setTeamSaveMessage(null); }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" && teamListLeague.trim() && !teamGenerationLoading) {
+                            event.preventDefault();
+                            setTeamGenerationError(null);
+                            void generateTeamSuggestions();
+                          }
+                        }}
+                        placeholder={language === "mm" ? "ဥပမာ — အင်္ဂလန် ပရီမီယာလိဂ်" : "e.g. English Premier League"}
+                        maxLength={120}
+                        className={`w-full h-10 rounded-full px-4 text-[13.5px] leading-[1.5] border focus:outline-none focus:ring-2 ${inputSurface}`}
+                      />
+                    </label>
+                    <div className="space-y-1.5">
+                      <span className={`block text-[12px] font-medium leading-[1.45] ${inkSecondary}`}>
+                        {language === "mm" ? "ရာသီ" : "Season"}
+                      </span>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          aria-label={language === "mm" ? "ရာသီ ရွေးချယ်ရန်" : "Select season"}
+                          aria-expanded={teamSeasonMenuOpen}
+                          onClick={() => setTeamSeasonMenuOpen((open) => !open)}
+                          className={`flex h-10 w-full items-center justify-between gap-2 rounded-full border px-4 text-[13.5px] text-left focus:outline-none focus:ring-2 ${inputSurface}`}
+                        >
+                          <span className="font-mono tabular-nums">{teamListSeason}</span>
+                          <ChevronDown className={`w-3.5 h-3.5 shrink-0 ${inkMuted} transition-transform ${teamSeasonMenuOpen ? "rotate-180" : ""}`} />
+                        </button>
+                        {teamSeasonMenuOpen && (
+                          <>
+                            <div className="fixed inset-0 z-30" onClick={() => setTeamSeasonMenuOpen(false)} />
+                            <ul
+                              role="listbox"
+                              aria-label={language === "mm" ? "ရာသီများ" : "Seasons"}
+                              className="liquid-glass-menu team-season-menu absolute left-0 right-0 z-40 mt-1.5 max-h-56 overflow-y-auto rounded-2xl p-1.5"
+                            >
+                              {TEAM_SEASON_OPTIONS.map((season) => {
+                                const active = season === teamListSeason;
+                                return (
+                                  <li key={season}>
+                                    <button
+                                      type="button"
+                                      role="option"
+                                      aria-selected={active}
+                                      onClick={() => { setTeamListSeason(season); setTeamSeasonMenuOpen(false); setTeamSaveMessage(null); }}
+                                      className={`flex min-h-10 md:min-h-0 w-full items-center justify-between rounded-xl px-3 py-1.5 text-[13px] font-mono tabular-nums transition-colors ${
+                                        active
+                                          ? isLight ? "bg-black/[0.07] text-[#111113] font-semibold" : "bg-white/[0.12] text-white font-semibold"
+                                          : `${inkSecondary} ${rowHover}`
+                                      }`}
+                                    >
+                                      <span>{season}</span>
+                                      {season === DEFAULT_TEAM_SEASON && (
+                                        <span className={`font-sans text-[11px] font-medium ${inkMuted}`}>
+                                          {language === "mm" ? "လက်ရှိ" : "Current"}
+                                        </span>
+                                      )}
+                                    </button>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { setTeamGenerationError(null); void generateTeamSuggestions(); }}
+                      disabled={teamGenerationLoading || !teamListLeague.trim()}
+                      className={`flex h-10 items-center justify-center gap-2 rounded-full text-[13px] font-semibold leading-[1.45] whitespace-nowrap transition-opacity relative overflow-hidden ${
+                        teamGenerationLoading
+                          ? "scan-btn-orbit scan-btn-orbit-local text-good cursor-wait"
+                          : `px-5 ${primaryPill} disabled:opacity-45 disabled:cursor-not-allowed`
+                      }`}
+                    >
+                      {teamGenerationLoading ? (
+                        <span className="scan-btn-inner">
+                          <Sparkles className="w-4 h-4 shrink-0 animate-pulse" />
+                          <span>{language === "mm" ? "ပြုစုနေသည်…" : "Generating…"}</span>
+                        </span>
+                      ) : (
                         <>
-                          <div className="fixed inset-0 z-30" onClick={() => setTeamSeasonMenuOpen(false)} />
-                          <ul
-                            role="listbox"
-                            aria-label={language === "mm" ? "ရာသီများ" : "Seasons"}
-                            className={`team-season-menu absolute left-0 right-0 z-40 mt-1 max-h-56 overflow-y-auto rounded-xl border p-1 shadow-xl ${
-                              isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-700"
-                            }`}
-                          >
-                            {TEAM_SEASON_OPTIONS.map((season) => {
-                              const active = season === teamListSeason;
-                              return (
-                                <li key={season}>
-                                  <button
-                                    type="button"
-                                    role="option"
-                                    aria-selected={active}
-                                    onClick={() => { setTeamListSeason(season); setTeamSeasonMenuOpen(false); setTeamSaveMessage(null); }}
-                                    className={`flex min-h-11 md:min-h-0 w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-sm tabular-nums ${
-                                      active
-                                        ? isLight ? "bg-slate-100 text-slate-900 font-semibold" : "bg-white/10 text-white font-semibold"
-                                        : isLight ? "text-slate-700 hover:bg-slate-100" : "text-slate-200 hover:bg-slate-800"
-                                    }`}
-                                  >
-                                    {season}
-                                    {season === DEFAULT_TEAM_SEASON && (
-                                      <span className={`text-[11px] uppercase tracking-wide ${isLight ? "text-slate-400" : "text-slate-500"}`}>
-                                        {language === "mm" ? "လက်ရှိ" : "current"}
-                                      </span>
-                                    )}
-                                  </button>
-                                </li>
-                              );
-                            })}
-                          </ul>
+                          <Sparkles className="w-4 h-4 shrink-0" />
+                          <span>{language === "mm" ? "အမည်ထုတ်ရန်" : "Generate"}</span>
                         </>
                       )}
+                    </button>
+                  </div>
+
+                  {teamGenerationError && (
+                    <div className={`rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-[1.6] ${isLight ? "bg-[#ff3b30]/[0.07] text-[#c0261d]" : "bg-[#ff453a]/[0.12] text-[#ff6961]"}`}>
+                      <p>{teamGenerationError}</p>
+                      {teamProviderInfo?.serverOpenRouterConfigured && (
+                        <button
+                          type="button"
+                          onClick={() => { setTeamGenerationError(null); window.setTimeout(() => void generateTeamSuggestions("openrouter"), 0); }}
+                          className="mt-1 inline-flex min-h-9 md:min-h-0 items-center text-[12px] font-semibold underline underline-offset-2"
+                        >
+                          {language === "mm" ? "OpenRouter နဲ့ ထပ်စမ်းရန်" : "Try with OpenRouter"}
+                        </button>
+                      )}
                     </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => { setTeamGenerationError(null); void generateTeamSuggestions(); }}
-                    disabled={teamGenerationLoading || !teamListLeague.trim()}
-                    className={`flex h-11 md:h-10 items-center justify-center gap-2 rounded-xl text-sm font-semibold leading-none transition relative overflow-hidden ${
-                      teamGenerationLoading
-                        ? "scan-btn-orbit scan-btn-orbit-local text-good cursor-wait"
-                        : "px-4 bg-fill text-on-fill hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
-                    }`}
-                  >
-                    {teamGenerationLoading ? (
-                      <span className="scan-btn-inner">
-                        <Sparkles className="w-4 h-4 shrink-0 animate-pulse" />
-                        <span>{language === "mm" ? "စာရင်းပြုစုနေသည်…" : "Generating…"}</span>
-                      </span>
-                    ) : (
-                      <>
-                        <Sparkles className="w-4 h-4 shrink-0" />
-                        <span>{language === "mm" ? "အမည်များ ထုတ်ရန်" : "Generate names"}</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                {teamGenerationError && (
-                  <div className={`rounded-xl px-3 py-2 text-xs border ${isLight ? "bg-red-50 border-red-200 text-bad" : "bg-red-500/10 border-red-500/30 text-bad"}`}>
-                    <p>{teamGenerationError}</p>
-                    {teamProviderInfo?.serverOpenRouterConfigured && (
-                      <button
-                        type="button"
-                        onClick={() => { setTeamGenerationError(null); window.setTimeout(() => void generateTeamSuggestions("openrouter"), 0); }}
-                        className="mt-1.5 inline-flex min-h-11 md:min-h-0 items-center text-xs font-bold underline underline-offset-2"
-                      >
-                        {language === "mm" ? "OpenRouter နဲ့ ထပ်စမ်းရန်" : "Try with OpenRouter"}
-                      </button>
-                    )}
-                  </div>
-                )}
-                {teamSaveError && !teamSaveDialogOpen && (
-                  <p className={`rounded-xl px-3 py-2 text-xs border ${isLight ? "bg-red-50 border-red-200 text-bad" : "bg-red-500/10 border-red-500/30 text-bad"}`}>
-                    {teamSaveError}
-                  </p>
-                )}
-                {teamSaveMessage && (
-                  <div
-                    className={`flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs border ${
-                      isLight
-                        ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                        : "bg-fill/10 border-emerald-500/30 text-good"
-                    }`}
-                  >
-                    <span>{teamSaveMessage}</span>
-                    {lastSavedSheetUrl && (
-                      <a
-                        href={lastSavedSheetUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-bold underline underline-offset-2 hover:opacity-80"
-                      >
-                        {language === "mm" ? "Google Sheet ဖွင့်ကြည့်ရန်" : "Open Google Sheet"}
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-                    )}
-                  </div>
-                )}
-
-                {teamSuggestions.length > 0 && (
-                  <div className={`space-y-3 border-t pt-4 ${isLight ? "border-slate-200" : "border-slate-800"}`}>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className={`text-sm font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
-                          {teamSuggestionsLeague} {teamSuggestionsSeason ? `· ${teamSuggestionsSeason}` : ""}
-                        </p>
-                        <p className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                          {language === "mm"
-                            ? `${teamSuggestions.length} သင်း — အမည်တိုင်းကို စစ်ဆေးပါ။ ကွက်လပ်ကို နှိပ်ပြီး တိုက်ရိုက် ပြင်နိုင်သည်။`
-                            : `${teamSuggestions.length} teams — review every name. Click any line to edit it in place.`}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => { setTeamSaveMessage(null); setTeamSuggestions((current) => [...current, { name: "", burmese: "", aliases: [] }]); }}
-                        className={`inline-flex min-h-11 md:min-h-0 items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${isLight ? "border-slate-300 text-slate-700 hover:bg-slate-100" : "border-slate-700 text-slate-200 hover:bg-slate-800"}`}
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        {language === "mm" ? "အသင်းထည့်ရန်" : "Add team"}
-                      </button>
-                    </div>
-
-                    {/* A team block follows the sheet order: number + Burmese primary
-                        name on top, standard English name below, then "အခြားအမည်"
-                        with each alias stacked cleanly underneath. */}
+                  )}
+                  {teamSaveError && !teamSaveDialogOpen && (
+                    <p className={`rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-[1.6] ${isLight ? "bg-[#ff3b30]/[0.07] text-[#c0261d]" : "bg-[#ff453a]/[0.12] text-[#ff6961]"}`}>
+                      {teamSaveError}
+                    </p>
+                  )}
+                  {teamSaveMessage && (
                     <div
-                      className={`team-draft-scroll max-h-[520px] overflow-y-auto rounded-2xl border ${
-                        isLight ? "border-slate-200 bg-white" : "border-slate-800 bg-slate-950/40"
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-[1.6] ${
+                        isLight
+                          ? "bg-[#34c759]/[0.1] text-[#176e2d]"
+                          : "bg-[#30d158]/[0.14] text-[#6ce88a]"
                       }`}
                     >
-                      <ul className={isLight ? "divide-y divide-slate-100" : "divide-y divide-slate-800/80"}>
-                        {teamSuggestions.map((team, index) => (
-                          <li
-                            key={`suggestion-${index}`}
-                            className="group px-3 py-3 sm:px-4 transition-colors hover:bg-slate-500/[0.04]"
-                          >
-                            <div className="flex items-start gap-2">
-                              <span
-                                className={`mt-2 w-6 shrink-0 text-right text-[11px] font-mono tabular-nums ${
-                                  isLight ? "text-slate-400" : "text-slate-500"
-                                }`}
-                              >
-                                {index + 1}
-                              </span>
-                              <div className="min-w-0 flex-1 space-y-0.5">
-                                <input
-                                  aria-label={language === "mm" ? `အသင်း ${index + 1} မြန်မာအမည်` : `Team ${index + 1} Burmese name`}
-                                  value={team.burmese}
-                                  onChange={(event) => { setTeamSaveMessage(null); setTeamSuggestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, burmese: event.target.value } : item)); }}
-                                  maxLength={120}
-                                  placeholder={language === "mm" ? "မြန်မာအမည်" : "Burmese name"}
-                                  className={`w-full min-w-0 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[13px] font-medium outline-none transition hover:border-slate-500/30 focus:border-focus focus:bg-transparent focus:ring-1 focus:ring-focus/40 ${
-                                    isLight ? "text-slate-900 placeholder:text-slate-400" : "text-slate-100 placeholder:text-slate-600"
-                                  }`}
-                                />
-                                <input
-                                  aria-label={language === "mm" ? `အသင်း ${index + 1} အင်္ဂလိပ်အမည်` : `Team ${index + 1} English name`}
-                                  value={team.name}
-                                  onChange={(event) => { setTeamSaveMessage(null); setTeamSuggestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item)); }}
-                                  maxLength={120}
-                                  placeholder={language === "mm" ? "အင်္ဂလိပ်အမည်" : "English name"}
-                                  className={`w-full min-w-0 rounded-md border border-transparent bg-transparent px-1.5 py-1 text-[13px] outline-none transition hover:border-slate-500/30 focus:border-focus focus:ring-1 focus:ring-focus/40 ${
-                                    isLight ? "text-slate-600 placeholder:text-slate-400" : "text-slate-300 placeholder:text-slate-600"
-                                  }`}
-                                />
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => { setTeamSaveMessage(null); setTeamSuggestions((current) => current.filter((_, itemIndex) => itemIndex !== index)); }}
-                                aria-label={language === "mm" ? "အသင်းကို ဖယ်ရှားရန်" : "Remove team"}
-                                className={`mt-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md p-1.5 opacity-50 transition md:h-auto md:w-auto hover:opacity-100 group-hover:opacity-100 ${
-                                  isLight ? "text-slate-400 hover:bg-red-50 hover:text-bad" : "text-slate-500 hover:bg-red-500/10 hover:text-bad"
-                                }`}
-                              >
-                                <X className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-
-                            <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-8">
-                              <span className={`text-[11px] uppercase tracking-wide ${isLight ? "text-slate-400" : "text-slate-500"}`}>
-                                {language === "mm" ? "အခြားအမည်" : "Also"}
-                              </span>
-                              {team.aliases.map((alias) => (
-                                <span
-                                  key={alias}
-                                  className={`inline-flex items-center gap-1 rounded-full px-2 max-md:py-1 text-xs ${
-                                    isLight ? "bg-slate-100 text-slate-600 border border-slate-200/80" : "bg-slate-800/80 text-slate-300 border border-slate-700/80"
-                                  }`}
-                                >
-                                  {alias}
-                                  <button
-                                    type="button"
-                                    onClick={() => { setTeamSaveMessage(null); setTeamSuggestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, aliases: item.aliases.filter((value) => value !== alias) } : item)); }}
-                                    aria-label={language === "mm" ? `${alias} ကို ဖယ်ရှားရန်` : `Remove ${alias}`}
-                                    className="inline-flex h-11 w-11 -my-2.5 items-center justify-center opacity-60 transition hover:opacity-100 md:my-0 md:h-auto md:w-auto"
-                                  >
-                                    <X className="w-3 h-3" />
-                                  </button>
-                                </span>
-                              ))}
-                              <DraftAliasAdder
-                                isLight={isLight}
-                                language={language}
-                                taken={[team.name, team.burmese, ...team.aliases]}
-                                onAdd={(alias) => { setTeamSaveMessage(null); setTeamSuggestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, aliases: [...item.aliases, alias] } : item)); }}
-                              />
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
+                      <span>{teamSaveMessage}</span>
+                      {lastSavedSheetUrl && (
+                        <a
+                          href={lastSavedSheetUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-semibold underline underline-offset-2 hover:opacity-80"
+                        >
+                          {language === "mm" ? "Google Sheet ဖွင့်ရန်" : "Open Google Sheet"}
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      )}
                     </div>
+                  )}
 
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className={`text-[11px] max-w-xl ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                        {language === "mm"
-                          ? "AI အမည်များ မှားနိုင်ပါသည်။ လိုအပ်ရင် Alias ကို + နှိပ်ပြီး ထည့်နိုင်ပါတယ်။"
-                          : "AI can be wrong. Add aliases with + when needed."}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => { setTeamSaveError(null); setTeamSaveDialogOpen(true); }}
-                        disabled={!teamSuggestionsLeague.trim() || !teamSuggestions.length || teamSaveLoading || teamSaveFocused}
-                        className="flex min-h-11 md:min-h-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold bg-fill text-on-fill hover:opacity-90 transition disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        <CheckCheck className="w-4 h-4" />
-                        {language === "mm" ? "စစ်ဆေးပြီး Sheet သိမ်းရန်" : "Review & save to Sheet"}
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </section>
+                  {teamSuggestions.length > 0 && (
+                    <div className={`space-y-3 border-t pt-4 ${hairline}`}>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="space-y-0.5">
+                          <p className={`text-[14.5px] font-semibold leading-[1.5] ${inkPrimary}`}>
+                            {teamSuggestionsLeague}
+                            {teamSuggestionsSeason ? (
+                              <span className={`font-mono font-normal ${inkMuted}`}> · {teamSuggestionsSeason}</span>
+                            ) : null}
+                          </p>
+                          <p className={`text-[12.5px] leading-[1.6] ${inkMuted}`}>
+                            {language === "mm"
+                              ? `${teamSuggestions.length} သင်း — ကွက်လပ်ကို နှိပ်ပြီး တိုက်ရိုက် ပြင်နိုင်သည်။`
+                              : `${teamSuggestions.length} teams — click any line to edit in place.`}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => { setTeamSaveMessage(null); setTeamSuggestions((current) => [...current, { name: "", burmese: "", aliases: [] }]); }}
+                          className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold leading-[1.45] transition-colors ${tonalPill}`}
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>{language === "mm" ? "အသင်းထည့်" : "Add team"}</span>
+                        </button>
+                      </div>
 
-              {teamSaveDialogOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 pt-[max(0.75rem,env(safe-area-inset-top))]" role="presentation">
-                  <div
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby="team-save-title"
-                    className={`w-full max-w-lg max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain rounded-2xl border p-4 sm:p-5 shadow-xl space-y-4 ${isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-700"}`}
-                  >
-                    <div>
-                      <h3 id="team-save-title" className={`text-base font-semibold ${isLight ? "text-slate-900" : "text-white"}`}>
-                        {language === "mm" ? "Google Sheet ထဲ သိမ်းရန် အတည်ပြုပါ" : "Confirm saving to Google Sheet"}
-                      </h3>
-                      <p className={`mt-1 text-sm ${isLight ? "text-slate-600" : "text-slate-300"}`}>
-                        {language === "mm"
-                          ? `${teamSuggestionsLeague} အတွက် အသင်း ${teamSuggestions.length} သင်းကို Leagues, Teams, Aliases tab များထဲသို့ သိမ်းပါမည်။`
-                          : `Save ${teamSuggestions.length} teams for ${teamSuggestionsLeague} into your Google Sheet's Leagues, Teams, and Aliases tabs.`}
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-1.5 rounded-xl p-1 border border-slate-500/20 bg-slate-500/5">
-                      <button
-                        type="button"
-                        onClick={() => { setTeamSheetSaveChannel("google"); setTeamSaveError(null); }}
-                        className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                          teamSheetSaveChannel === "google"
-                            ? "bg-fill text-on-fill shadow-sm"
-                            : isLight ? "text-slate-600 hover:bg-slate-100" : "text-slate-300 hover:bg-slate-800"
-                        }`}
-                      >
-                        {language === "mm" ? "Google Sign-In (တိုက်ရိုက်သိမ်းမည်)" : "Google Sign-In (Direct)"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => { setTeamSheetSaveChannel("apps_script"); setTeamSaveError(null); }}
-                        className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                          teamSheetSaveChannel === "apps_script"
-                            ? "bg-fill text-on-fill shadow-sm"
-                            : isLight ? "text-slate-600 hover:bg-slate-100" : "text-slate-300 hover:bg-slate-800"
-                        }`}
-                      >
-                        {language === "mm" ? "Apps Script (/exec)" : "Apps Script (/exec)"}
-                      </button>
-                    </div>
-
-                    {teamSheetSaveChannel === "google" ? (
-                      <div className="space-y-3">
-                        {!googleAccessToken ? (
-                          <div
-                            className={`rounded-xl border p-3.5 space-y-3 ${
-                              isLight ? "border-slate-200 bg-slate-50" : "border-slate-700/80 bg-slate-950/60"
-                            }`}
-                          >
-                            <p className={`text-xs leading-relaxed ${isLight ? "text-slate-600" : "text-slate-300"}`}>
-                              {googleAuthUser
-                                ? language === "mm"
-                                  ? `${googleAuthUser.email || "Google Account"} အတွက် Google Sheets ခွင့်ပြုချက် ပြန်လည်အတည်ပြုရန် “Sign in with Google” ကို နှိပ်ပါ။`
-                                  : `Re-authorize Google Sheets access for ${googleAuthUser.email || "your account"} by clicking Sign in with Google.`
-                                : language === "mm"
-                                ? "Apps Script / သော့များ ထည့်စရာမလိုဘဲ သင့် Google Account ဖြင့် ဝင်ရောက်ပြီး Google Sheet ထဲ တိုက်ရိုက်သိမ်းနိုင်ပါသည်။"
-                                : "Sign in with your Google account to save directly to Google Sheets without Apps Script URLs or approval keys."}
-                            </p>
-                            <GoogleSignInButton
-                              onClick={() => void handleGoogleSheetsSignIn()}
-                              disabled={googleAuthLoading}
-                              label={
-                                googleAuthLoading
-                                  ? language === "mm" ? "Google ချိတ်ဆက်နေသည်…" : "Signing in…"
-                                  : language === "mm" ? "Google ဖြင့် Sign in ဝင်ရန်" : "Sign in with Google"
-                              }
-                              className="w-full"
-                            />
-                          </div>
-                        ) : (
-                          <>
-                            <div
-                              className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
-                                isLight
-                                  ? "border-emerald-200 bg-emerald-50/70 text-emerald-900"
-                                  : "border-emerald-500/30 bg-fill/10 text-good"
-                              }`}
+                      <div className={`team-draft-scroll max-h-[520px] overflow-y-auto rounded-2xl border ${hairline} ${isLight ? "bg-black/[0.02]" : "bg-white/[0.025]"}`}>
+                        <ul className={`divide-y ${divideLine}`}>
+                          {teamSuggestions.map((team, index) => (
+                            <li
+                              key={`suggestion-${index}`}
+                              className={`group px-3.5 py-3 transition-colors duration-150 ${rowHover}`}
                             >
-                              <div className="min-w-0">
-                                <span className="block text-[11px] uppercase tracking-wide opacity-75">
-                                  {language === "mm" ? "ချိတ်ဆက်ထားသော Google Account" : "Signed in as"}
+                              <div className="flex items-start gap-2">
+                                <span className={`mt-2 w-6 shrink-0 text-right text-[11.5px] font-mono tabular-nums ${inkMuted}`}>
+                                  {index + 1}
                                 </span>
-                                <span className="block truncate font-semibold">
-                                  {googleAuthUser?.email || googleAuthUser?.displayName || "Google Account"}
-                                </span>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={requestGoogleSignOut}
-                                className="inline-flex items-center gap-1 rounded-lg border border-current/20 px-2.5 py-1 text-[11px] font-semibold hover:bg-black/5 transition"
-                              >
-                                <LogOut className="w-3 h-3" />
-                                {language === "mm" ? "ပြောင်းမည် / ထွက်မည်" : "Sign out"}
-                              </button>
-                            </div>
-
-                            <div className="space-y-1.5">
-                              <div className="flex items-center justify-between gap-2">
-                                <label
-                                  htmlFor="google-sheet-ref-input"
-                                  className={`text-xs font-semibold ${isLight ? "text-slate-700" : "text-slate-300"}`}
-                                >
-                                  {language === "mm" ? "Google Sheet လိပ်စာ (သို့) ID" : "Google Sheet URL or ID"}
-                                </label>
+                                <div className="min-w-0 flex-1 space-y-0.5">
+                                  <input
+                                    aria-label={language === "mm" ? `အသင်း ${index + 1} မြန်မာအမည်` : `Team ${index + 1} Burmese name`}
+                                    value={team.burmese}
+                                    onChange={(event) => { setTeamSaveMessage(null); setTeamSuggestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, burmese: event.target.value } : item)); }}
+                                    maxLength={120}
+                                    placeholder={language === "mm" ? "မြန်မာအမည်" : "Burmese name"}
+                                    className={`w-full min-w-0 rounded-lg border border-transparent bg-transparent px-2 py-1 text-[14px] font-semibold leading-[1.55] outline-none transition hover:border-current/15 focus:ring-2 ${
+                                      isLight ? "text-[#111113] placeholder:text-[#8e8e93] focus:ring-black/[0.12]" : "text-[#f5f5f7] placeholder:text-[#6e6e73] focus:ring-white/[0.18]"
+                                    }`}
+                                  />
+                                  <input
+                                    aria-label={language === "mm" ? `အသင်း ${index + 1} အင်္ဂလိပ်အမည်` : `Team ${index + 1} English name`}
+                                    value={team.name}
+                                    onChange={(event) => { setTeamSaveMessage(null); setTeamSuggestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item)); }}
+                                    maxLength={120}
+                                    placeholder={language === "mm" ? "အင်္ဂလိပ်အမည်" : "English name"}
+                                    className={`w-full min-w-0 rounded-lg border border-transparent bg-transparent px-2 py-1 text-[13px] leading-[1.5] outline-none transition hover:border-current/15 focus:ring-2 ${
+                                      isLight ? "text-[#48484a] placeholder:text-[#8e8e93] focus:ring-black/[0.12]" : "text-[#c7c7cc] placeholder:text-[#6e6e73] focus:ring-white/[0.18]"
+                                    }`}
+                                  />
+                                </div>
                                 <button
                                   type="button"
-                                  onClick={() => void handleCreateGoogleSheet()}
-                                  disabled={creatingGoogleSheet || teamSaveLoading}
-                                  className={`inline-flex items-center gap-1 text-[11px] font-bold underline underline-offset-2 disabled:opacity-50 ${
-                                    isLight ? "text-slate-900 hover:text-slate-700" : "text-white hover:text-slate-200"
+                                  onClick={() => { setTeamSaveMessage(null); setTeamSuggestions((current) => current.filter((_, itemIndex) => itemIndex !== index)); }}
+                                  aria-label={language === "mm" ? "အသင်းကို ဖယ်ရှားရန်" : "Remove team"}
+                                  className={`mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full opacity-55 transition md:h-8 md:w-8 hover:opacity-100 group-hover:opacity-100 ${
+                                    isLight ? "text-[#6e6e73] hover:bg-[#ff3b30]/[0.09] hover:text-[#c0261d]" : "text-[#8e8e93] hover:bg-[#ff453a]/[0.15] hover:text-[#ff6961]"
                                   }`}
                                 >
-                                  <FileSpreadsheet className="w-3.5 h-3.5" />
-                                  {creatingGoogleSheet
-                                    ? language === "mm" ? "Sheet ဖန်တီးနေသည်…" : "Creating Sheet…"
-                                    : language === "mm" ? "Sheet အသစ် ဖန်တီးမည်" : "Create new Sheet"}
+                                  <X className="w-3.5 h-3.5" />
                                 </button>
                               </div>
-                              <div className="flex items-center gap-2">
-                                <input
-                                  id="google-sheet-ref-input"
-                                  type="text"
-                                  value={googleSpreadsheetRef}
-                                  onChange={(event) => {
-                                    const val = event.target.value;
-                                    setGoogleSpreadsheetRef(val);
-                                    try {
-                                      localStorage.setItem(GOOGLE_SPREADSHEET_REF_KEY, val);
-                                    } catch {}
-                                  }}
-                                  placeholder="https://docs.google.com/spreadsheets/d/.../edit"
-                                  className={`w-full rounded-xl px-3 py-2 text-xs border focus:outline-none focus:ring-1 focus:ring-focus ${
-                                    isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"
-                                  }`}
-                                />
-                                {extractSpreadsheetId(googleSpreadsheetRef) && (
-                                  <a
-                                    href={`https://docs.google.com/spreadsheets/d/${extractSpreadsheetId(googleSpreadsheetRef)}/edit`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    title={language === "mm" ? "Google Sheet ဖွင့်ရန်" : "Open Google Sheet"}
-                                    className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
-                                      isLight ? "border-slate-300 text-slate-600 hover:bg-slate-100" : "border-slate-700 text-slate-300 hover:bg-slate-800"
+
+                              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-8">
+                                <span className={`text-[11.5px] leading-[1.45] ${inkMuted}`}>
+                                  {language === "mm" ? "အခြားအမည်" : "Aliases"}
+                                </span>
+                                {team.aliases.map((alias) => (
+                                  <span
+                                    key={alias}
+                                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] leading-[1.45] ${
+                                      isLight ? "bg-black/[0.045] text-[#3a3a3c]" : "bg-white/[0.07] text-[#e5e5ea]"
                                     }`}
                                   >
-                                    <ExternalLink className="w-4 h-4" />
-                                  </a>
-                                )}
-                              </div>
-                              <p className={`text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                                {language === "mm"
-                                  ? "သင့် Google Sheet လိပ်စာကို ကူးထည့်ပါ — သို့မဟုတ် “Sheet အသစ် ဖန်တီးမည်” ကိုနှိပ်ပြီး ဇယားအသစ်တစ်ခု တန်းဖန်တီးနိုင်ပါသည်။"
-                                  : "Paste your existing Google Sheet link, or click “Create new Sheet” to create one automatically."}
-                              </p>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    ) : (
-                      <>
-                        {effectiveTeamSaveMode === "auto" ? (
-                          <p className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                            {language === "mm"
-                              ? "သင့်ဆာဗာက သိမ်းပေးပါမည် — သော့ ရိုက်ထည့်ရန် မလိုပါ။"
-                              : "Your server writes it for you — no key to type."}
-                          </p>
-                        ) : (
-                          <p className={`text-xs ${"text-warn"}`}>
-                            {language === "mm"
-                              ? "ဒီသော့က AI key မဟုတ်ပါ။ ဆာဗာ၏ TEAM_SHEETS_WRITE_TOKEN နှင့် Apps Script Script Properties ထဲက တူညီသောတန်ဖိုးကို ရိုက်ထည့်ပါ။ သော့မထည့်ဘဲ သိမ်းချင်ရင် အောက်က “သော့မပါဘဲ သိမ်းမည်” ကို ရွေးပါ။"
-                              : "This is not your AI key. Type the same value as the server's TEAM_SHEETS_WRITE_TOKEN and the Apps Script Script Property. To save without a key, choose “Save without a key” below."}
-                          </p>
-                        )}
-                        {!sheetWebAppConfigured && (
-                          <label className="block space-y-1.5">
-                            <span className={`text-xs font-semibold ${isLight ? "text-slate-700" : "text-slate-300"}`}>
-                              {language === "mm" ? "Apps Script Web App လိပ်စာ (TEAM_SHEETS_WEB_APP_URL)" : "Apps Script Web App URL"}
-                            </span>
-                            <input
-                              type="url"
-                              value={teamWebAppUrl}
-                              onChange={(event) => {
-                                const val = event.target.value;
-                                setTeamWebAppUrl(val);
-                                try {
-                                  localStorage.setItem(TEAM_WEB_APP_URL_KEY, val);
-                                } catch {}
-                              }}
-                              placeholder="https://script.google.com/macros/s/.../exec"
-                              className={`w-full rounded-xl px-3 py-2 text-xs border focus:outline-none focus:ring-1 focus:ring-focus ${isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"}`}
-                            />
-                            <span className={`block text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                              {language === "mm"
-                                ? "Apps Script မှ Deploy လုပ်ထားသော /exec လိပ်စာကို ထည့်ပါ (သို့) အပေါ်က Google Sign-In ကို ပြောင်းသုံးပါ။"
-                                : "Paste the deployed Apps Script /exec URL, or switch to Google Sign-In above."}
-                            </span>
-                          </label>
-                        )}
-                        {effectiveTeamSaveMode !== "auto" && (
-                          <>
-                            <div className="flex flex-wrap items-center gap-1.5 -mt-1">
-                              <span className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                                {language === "mm" ? "အတည်ပြုနည်း" : "Approval mode"}
-                              </span>
-                              {(["key", "open"] as const).map((mode) => (
-                                <button
-                                  key={mode}
-                                  type="button"
-                                  onClick={() => changeTeamSaveMode(mode)}
-                                  className={`inline-flex min-h-11 md:min-h-0 items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
-                                    effectiveTeamSaveMode === mode
-                                      ? isLight
-                                        ? "border-slate-900/20 bg-slate-900/[0.07] text-slate-900"
-                                        : "border-white/25 bg-white/[0.12] text-white"
-                                      : isLight
-                                      ? "border-slate-300 text-slate-600 hover:bg-slate-100"
-                                      : "border-slate-700 text-slate-300 hover:bg-slate-800"
-                                  }`}
-                                >
-                                  {mode === "key"
-                                    ? language === "mm" ? "သော့နှင့်" : "With key"
-                                    : language === "mm" ? "သော့မပါဘဲ သိမ်းမည်" : "Save without a key"}
-                                </button>
-                              ))}
-                            </div>
-                            {effectiveTeamSaveMode === "open" ? (
-                              <p className={`rounded-xl px-3 py-2 text-xs border ${isLight ? "border-amber-300 bg-amber-50 text-amber-800" : "border-amber-500/30 bg-amber-500/10 text-warn"}`}>
-                                {language === "mm"
-                                  ? "သော့မပါဘဲ သိမ်းလျှင် သင့် Web App လိပ်စာကို သိသူတိုင်း ဒီ Sheet ထဲ အသင်းစာရင်း ရေးနိုင်ပါမည်။ ကိုယ်ပိုင်စက်/ကိုယ်ပိုင် Sheet အတွက်သာ သုံးပါ။"
-                                  : "Without a key, anyone who knows your Web App URL can write team names into this sheet. Use this only on your own machine and your own sheet."}
-                              </p>
-                            ) : (
-                              <label className="block space-y-1.5">
-                                <span className={`text-xs font-semibold ${isLight ? "text-slate-700" : "text-slate-300"}`}>
-                                  {language === "mm" ? "လျှို့ဝှက်အတည်ပြုသော့" : "Private approval key"}
-                                </span>
-                                <input
-                                  type="password"
-                                  autoComplete="off"
-                                  value={teamSaveToken}
-                                  onChange={(event) => setTeamSaveToken(event.target.value)}
-                                  onKeyDown={(event) => { if (event.key === "Enter" && !teamSaveLoading) void saveApprovedTeamSuggestions(); }}
-                                  className={`w-full rounded-xl px-3 py-2.5 text-sm border focus:outline-none focus:ring-1 focus:ring-focus ${isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"}`}
+                                    <span>{alias}</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => { setTeamSaveMessage(null); setTeamSuggestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, aliases: item.aliases.filter((value) => value !== alias) } : item)); }}
+                                      aria-label={language === "mm" ? `${alias} ကို ဖယ်ရှားရန်` : `Remove ${alias}`}
+                                      className="inline-flex items-center justify-center opacity-60 transition hover:opacity-100"
+                                    >
+                                      <X className="w-3 h-3" />
+                                    </button>
+                                  </span>
+                                ))}
+                                <DraftAliasAdder
+                                  isLight={isLight}
+                                  language={language}
+                                  taken={[team.name, team.burmese, ...team.aliases]}
+                                  onAdd={(alias) => { setTeamSaveMessage(null); setTeamSuggestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, aliases: [...item.aliases, alias] } : item)); }}
                                 />
-                              </label>
-                            )}
-                          </>
-                        )}
-                      </>
-                    )}
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
 
-                    {teamSaveError && <p className={`rounded-xl px-3 py-2 text-xs border ${isLight ? "bg-red-50 border-red-200 text-bad" : "bg-red-500/10 border-red-500/30 text-bad"}`}>{teamSaveError}</p>}
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void handleCopyTeamSuggestionsCsv()}
-                        className={`inline-flex min-h-11 md:min-h-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold border ${isLight ? "border-slate-300 text-slate-700 hover:bg-slate-100" : "border-slate-700 text-slate-200 hover:bg-slate-800"}`}
-                      >
-                        {copiedSheetCsv ? <Check className="w-3.5 h-3.5 text-good" /> : <Copy className="w-3.5 h-3.5" />}
-                        {copiedSheetCsv
-                          ? language === "mm" ? "CSV ကူးပြီး" : "CSV copied"
-                          : language === "mm" ? "CSV ကူးယူရန်" : "Copy CSV"}
-                      </button>
-                      <div className="flex justify-end gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2.5">
+                        <p className={`text-[12px] leading-[1.6] max-w-xl ${inkMuted}`}>
+                          {language === "mm"
+                            ? "AI အမည်များ မှားနိုင်ပါသည်။ လိုအပ်ရင် + အမည်ထည့် ဖြင့် ထပ်ထည့်နိုင်ပါသည်။"
+                            : "AI names may need review. Add aliases whenever needed."}
+                        </p>
                         <button
                           type="button"
-                          onClick={() => { setTeamSaveDialogOpen(false); setTeamSaveToken(""); setTeamSaveError(null); }}
-                          disabled={teamSaveLoading}
-                          className={`inline-flex min-h-11 md:min-h-0 items-center justify-center rounded-xl px-3.5 py-2 text-sm font-semibold border ${isLight ? "border-slate-300 text-slate-700 hover:bg-slate-100" : "border-slate-700 text-slate-200 hover:bg-slate-800"}`}
+                          onClick={() => { setTeamSaveError(null); setTeamSaveDialogOpen(true); }}
+                          disabled={!teamSuggestionsLeague.trim() || !teamSuggestions.length || teamSaveLoading || teamSaveFocused}
+                          className={`inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-[13px] font-semibold leading-[1.45] transition-opacity ${primaryPill} disabled:opacity-45 disabled:cursor-not-allowed`}
                         >
-                          {language === "mm" ? "မသိမ်းတော့ပါ" : "Cancel"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void saveApprovedTeamSuggestions()}
-                          disabled={teamSaveLoading || teamSaveFocused || (teamSheetSaveChannel === "google" && !googleAccessToken)}
-                          className="inline-flex min-h-11 md:min-h-0 items-center justify-center rounded-xl px-3.5 py-2 text-sm font-bold bg-fill text-on-fill hover:opacity-90 disabled:opacity-50"
-                        >
-                          {teamSaveLoading
-                            ? language === "mm" ? "သိမ်းနေသည်…" : "Saving…"
-                            : language === "mm" ? "အတည်ပြုပြီး သိမ်းမည်" : "Approve & save"}
+                          <CheckCheck className="w-4 h-4" />
+                          <span>{language === "mm" ? "စစ်ဆေးပြီး Sheet သိမ်းရန်" : "Review & save"}</span>
                         </button>
                       </div>
                     </div>
-                  </div>
-                </div>
-              )}
+                  )}
+                </section>
 
-              {/* ── Registry status ─────────────────────────────────────
-                  One card answers "which copy am I using, and is it healthy?".
-                  Errors from the API are shown verbatim: the validator's line
-                  numbers point straight at the broken JSON. */}
-              <div
-                className={`border rounded-2xl p-4 shadow-md space-y-3 ${
-                  isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"
-                }`}
-              >
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                  <span
-                    className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border font-medium ${
-                      registryMeta.stale || registryError
-                        ? warnChip
-                        : registryMeta.sha
-                        ? goodChip
-                        : isLight
-                        ? "bg-slate-100 text-slate-600 border-slate-300"
-                        : "bg-slate-800 text-slate-400 border-slate-700"
-                    }`}
-                  >
-                    {registryMeta.stale || registryError ? (
-                      <ShieldAlert className="w-3.5 h-3.5" />
-                    ) : (
-                      <CheckCheck className="w-3.5 h-3.5" />
-                    )}
-                    {registryMeta.stale
-                      ? language === "mm"
-                        ? "မိတ္တူဟောင်း"
-                        : "Stale copy"
-                      : registryError && registryMeta.sha
-                      ? language === "mm"
-                        ? "Sync မရ"
-                        : "Sync failed"
-                      : registryError
-                      ? language === "mm"
-                        ? "မရသေးပါ"
-                        : "Not synced"
-                      : registryMeta.sha
-                      ? language === "mm"
-                        ? "စစ်ပြီး"
-                        : "Validated"
-                      : language === "mm"
-                      ? "မရသေးပါ"
-                      : "Not synced"}
-                  </span>
-                  <span className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                    {language === "mm" ? "စာရင်းနောက်ဆုံးပြင်ရက်" : "Registry date"}: {registryMeta.updatedAt || "—"}
-                  </span>
-                  <span className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                    {language === "mm" ? "နောက်ဆုံး sync" : "Last sync"}: {formatSyncTime(registryMeta.syncedAt)}
-                  </span>
-                  <span className={`text-xs font-mono ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                    {leagueTeams.length}L · {leagueTeams.reduce((sum, group) => sum + group.teams.length, 0)}T
-                  </span>
-                  {registryMeta.sha && (
-                    <span
-                      title={registryMeta.sha}
-                      className={`text-[11px] font-mono ${isLight ? "text-slate-500" : "text-slate-400"}`}
+                {teamSaveDialogOpen && (
+                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 pt-[max(0.75rem,env(safe-area-inset-top))]" role="presentation">
+                    <div
+                      role="dialog"
+                      aria-modal="true"
+                      aria-labelledby="team-save-title"
+                      className="liquid-glass-menu w-full max-w-lg max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain rounded-3xl p-5 space-y-4"
                     >
-                      {registryMeta.sha.slice(0, 7)}
+                      <div className="space-y-1">
+                        <h3 id="team-save-title" className={`text-[16px] font-bold leading-[1.45] ${inkPrimary}`}>
+                          {language === "mm" ? "Google Sheet ထဲ သိမ်းရန် အတည်ပြုပါ" : "Confirm saving to Google Sheet"}
+                        </h3>
+                        <p className={`text-[13px] leading-[1.6] ${inkSecondary}`}>
+                          {language === "mm"
+                            ? `${teamSuggestionsLeague} အတွက် အသင်း ${teamSuggestions.length} သင်းကို Leagues, Teams, Aliases tab များထဲသို့ သိမ်းပါမည်။`
+                            : `Save ${teamSuggestions.length} teams for ${teamSuggestionsLeague} into your Google Sheet's Leagues, Teams, and Aliases tabs.`}
+                        </p>
+                      </div>
+
+                      <div className={`grid grid-cols-2 gap-1 rounded-full p-1 ${isLight ? "bg-black/[0.045]" : "bg-white/[0.07]"}`}>
+                        <button
+                          type="button"
+                          onClick={() => { setTeamSheetSaveChannel("google"); setTeamSaveError(null); }}
+                          className={`rounded-full px-3 py-2 text-[12px] font-semibold leading-[1.45] transition-all ${
+                            teamSheetSaveChannel === "google"
+                              ? "liquid-active-item"
+                              : inkSecondary
+                          }`}
+                        >
+                          {language === "mm" ? "Google Sign-In" : "Google Sign-In"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setTeamSheetSaveChannel("apps_script"); setTeamSaveError(null); }}
+                          className={`rounded-full px-3 py-2 text-[12px] font-semibold leading-[1.45] transition-all ${
+                            teamSheetSaveChannel === "apps_script"
+                              ? "liquid-active-item"
+                              : inkSecondary
+                          }`}
+                        >
+                          {language === "mm" ? "Apps Script (/exec)" : "Apps Script (/exec)"}
+                        </button>
+                      </div>
+
+                      {teamSheetSaveChannel === "google" ? (
+                        <div className="space-y-3">
+                          {!googleAccessToken ? (
+                            <div className={`rounded-2xl p-4 space-y-3 ${isLight ? "bg-black/[0.03]" : "bg-white/[0.05]"}`}>
+                              <p className={`text-[12.5px] leading-[1.65] ${inkSecondary}`}>
+                                {googleAuthUser
+                                  ? language === "mm"
+                                    ? `${googleAuthUser.email || "Google Account"} အတွက် Google Sheets ခွင့်ပြုချက် ပြန်လည်အတည်ပြုရန် “Sign in with Google” ကို နှိပ်ပါ။`
+                                    : `Re-authorize Google Sheets access for ${googleAuthUser.email || "your account"} by clicking Sign in with Google.`
+                                  : language === "mm"
+                                  ? "Apps Script / သော့များ ထည့်စရာမလိုဘဲ သင့် Google Account ဖြင့် ဝင်ရောက်ပြီး Google Sheet ထဲ တိုက်ရိုက်သိမ်းနိုင်ပါသည်။"
+                                  : "Sign in with your Google account to save directly to Google Sheets without Apps Script URLs or approval keys."}
+                              </p>
+                              <GoogleSignInButton
+                                onClick={() => void handleGoogleSheetsSignIn()}
+                                disabled={googleAuthLoading}
+                                label={
+                                  googleAuthLoading
+                                    ? language === "mm" ? "Google ချိတ်ဆက်နေသည်…" : "Signing in…"
+                                    : language === "mm" ? "Google ဖြင့် Sign in ဝင်ရန်" : "Sign in with Google"
+                                }
+                                className="w-full"
+                              />
+                            </div>
+                          ) : (
+                            <>
+                              <div className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-[12.5px] ${isLight ? "bg-black/[0.035]" : "bg-white/[0.06]"}`}>
+                                <div className="min-w-0">
+                                  <span className={`block text-[11px] leading-[1.4] ${inkMuted}`}>
+                                    {language === "mm" ? "ချိတ်ဆက်ထားသော Google Account" : "Signed in as"}
+                                  </span>
+                                  <span className={`block truncate font-semibold ${inkPrimary}`}>
+                                    {googleAuthUser?.email || googleAuthUser?.displayName || "Google Account"}
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={requestGoogleSignOut}
+                                  className={`inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11.5px] font-medium transition-colors ${tonalPill}`}
+                                >
+                                  <LogOut className="w-3 h-3" />
+                                  {language === "mm" ? "ထွက်မည်" : "Sign out"}
+                                </button>
+                              </div>
+
+                              <div className="space-y-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <label
+                                    htmlFor="google-sheet-ref-input"
+                                    className={`text-[12px] font-medium ${inkSecondary}`}
+                                  >
+                                    {language === "mm" ? "Google Sheet လိပ်စာ (သို့) ID" : "Google Sheet URL or ID"}
+                                  </label>
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleCreateGoogleSheet()}
+                                    disabled={creatingGoogleSheet || teamSaveLoading}
+                                    className={`inline-flex items-center gap-1 text-[11.5px] font-semibold underline underline-offset-2 disabled:opacity-50 ${inkPrimary}`}
+                                  >
+                                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                                    {creatingGoogleSheet
+                                      ? language === "mm" ? "ဖန်တီးနေသည်…" : "Creating…"
+                                      : language === "mm" ? "Sheet အသစ်" : "Create new"}
+                                  </button>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    id="google-sheet-ref-input"
+                                    type="text"
+                                    value={googleSpreadsheetRef}
+                                    onChange={(event) => {
+                                      const val = event.target.value;
+                                      setGoogleSpreadsheetRef(val);
+                                      try {
+                                        localStorage.setItem(GOOGLE_SPREADSHEET_REF_KEY, val);
+                                      } catch {}
+                                    }}
+                                    placeholder="https://docs.google.com/spreadsheets/d/.../edit"
+                                    className={`w-full h-10 rounded-full px-4 text-[12.5px] border focus:outline-none focus:ring-2 ${inputSurface}`}
+                                  />
+                                  {extractSpreadsheetId(googleSpreadsheetRef) && (
+                                    <a
+                                      href={`https://docs.google.com/spreadsheets/d/${extractSpreadsheetId(googleSpreadsheetRef)}/edit`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      title={language === "mm" ? "Google Sheet ဖွင့်ရန်" : "Open Google Sheet"}
+                                      className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors ${tonalPill}`}
+                                    >
+                                      <ExternalLink className="w-4 h-4" />
+                                    </a>
+                                  )}
+                                </div>
+                                <p className={`text-[11.5px] leading-[1.6] ${inkMuted}`}>
+                                  {language === "mm"
+                                    ? "သင့် Google Sheet လိပ်စာကို ကူးထည့်ပါ — သို့မဟုတ် “Sheet အသစ်” ကိုနှိပ်ပြီး ဇယားအသစ် ဖန်တီးနိုင်ပါသည်။"
+                                    : "Paste your existing Google Sheet link, or click “Create new” to create one automatically."}
+                                </p>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      ) : (
+                        <>
+                          {effectiveTeamSaveMode === "auto" ? (
+                            <p className={`text-[12.5px] leading-[1.6] ${inkMuted}`}>
+                              {language === "mm"
+                                ? "သင့်ဆာဗာက သိမ်းပေးပါမည် — သော့ ရိုက်ထည့်ရန် မလိုပါ။"
+                                : "Your server writes it for you — no key to type."}
+                            </p>
+                          ) : (
+                            <p className="text-[12.5px] leading-[1.6] text-warn">
+                              {language === "mm"
+                                ? "ဒီသော့က AI key မဟုတ်ပါ။ ဆာဗာ၏ TEAM_SHEETS_WRITE_TOKEN နှင့် Apps Script Script Properties ထဲက တူညီသောတန်ဖိုးကို ရိုက်ထည့်ပါ။"
+                                : "This is not your AI key. Enter the same value as TEAM_SHEETS_WRITE_TOKEN and the Apps Script Script Property."}
+                            </p>
+                          )}
+                          {!sheetWebAppConfigured && (
+                            <label className="block space-y-1.5">
+                              <span className={`text-[12px] font-medium ${inkSecondary}`}>
+                                {language === "mm" ? "Apps Script Web App လိပ်စာ" : "Apps Script Web App URL"}
+                              </span>
+                              <input
+                                type="url"
+                                value={teamWebAppUrl}
+                                onChange={(event) => {
+                                  const val = event.target.value;
+                                  setTeamWebAppUrl(val);
+                                  try {
+                                    localStorage.setItem(TEAM_WEB_APP_URL_KEY, val);
+                                  } catch {}
+                                }}
+                                placeholder="https://script.google.com/macros/s/.../exec"
+                                className={`w-full h-10 rounded-full px-4 text-[12.5px] border focus:outline-none focus:ring-2 ${inputSurface}`}
+                              />
+                            </label>
+                          )}
+                          {effectiveTeamSaveMode !== "auto" && (
+                            <>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className={`text-[12px] ${inkMuted}`}>
+                                  {language === "mm" ? "အတည်ပြုနည်း" : "Approval mode"}
+                                </span>
+                                {(["key", "open"] as const).map((mode) => (
+                                  <button
+                                    key={mode}
+                                    type="button"
+                                    onClick={() => changeTeamSaveMode(mode)}
+                                    className={`inline-flex h-8 items-center rounded-full px-3 text-[11.5px] font-semibold transition-colors ${
+                                      effectiveTeamSaveMode === mode
+                                        ? "liquid-active-item"
+                                        : tonalPill
+                                    }`}
+                                  >
+                                    {mode === "key"
+                                      ? language === "mm" ? "သော့နှင့်" : "With key"
+                                      : language === "mm" ? "သော့မပါဘဲ" : "Without key"}
+                                  </button>
+                                ))}
+                              </div>
+                              {effectiveTeamSaveMode === "open" ? (
+                                <p className={`rounded-2xl px-3.5 py-2.5 text-[12px] leading-[1.6] ${isLight ? "bg-[#ff9f0a]/[0.1] text-[#9a5200]" : "bg-[#ff9f0a]/[0.14] text-[#ffd60a]"}`}>
+                                  {language === "mm"
+                                    ? "သော့မပါဘဲ သိမ်းလျှင် Web App လိပ်စာသိသူတိုင်း ရေးနိုင်ပါမည်။ ကိုယ်ပိုင်စက်အတွက်သာ သုံးပါ။"
+                                    : "Without a key, anyone with the Web App URL can write to this sheet."}
+                                </p>
+                              ) : (
+                                <label className="block space-y-1.5">
+                                  <span className={`text-[12px] font-medium ${inkSecondary}`}>
+                                    {language === "mm" ? "လျှို့ဝှက်အတည်ပြုသော့" : "Private approval key"}
+                                  </span>
+                                  <input
+                                    type="password"
+                                    autoComplete="off"
+                                    value={teamSaveToken}
+                                    onChange={(event) => setTeamSaveToken(event.target.value)}
+                                    onKeyDown={(event) => { if (event.key === "Enter" && !teamSaveLoading) void saveApprovedTeamSuggestions(); }}
+                                    className={`w-full h-10 rounded-full px-4 text-[13.5px] border focus:outline-none focus:ring-2 ${inputSurface}`}
+                                  />
+                                </label>
+                              )}
+                            </>
+                          )}
+                        </>
+                      )}
+
+                      {teamSaveError && (
+                        <p className={`rounded-2xl px-3.5 py-2.5 text-[12px] leading-[1.6] ${isLight ? "bg-[#ff3b30]/[0.07] text-[#c0261d]" : "bg-[#ff453a]/[0.12] text-[#ff6961]"}`}>
+                          {teamSaveError}
+                        </p>
+                      )}
+                      <div className={`flex flex-wrap items-center justify-between gap-2 pt-2 border-t ${hairline}`}>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyTeamSuggestionsCsv()}
+                          className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition-colors ${tonalPill}`}
+                        >
+                          {copiedSheetCsv ? <Check className="w-3.5 h-3.5 text-good" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedSheetCsv
+                            ? language === "mm" ? "CSV ကူးပြီး" : "Copied"
+                            : language === "mm" ? "CSV ကူးရန်" : "Copy CSV"}
+                        </button>
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => { setTeamSaveDialogOpen(false); setTeamSaveToken(""); setTeamSaveError(null); }}
+                            disabled={teamSaveLoading}
+                            className={`inline-flex h-9 items-center justify-center rounded-full px-4 text-[12.5px] font-medium transition-colors ${tonalPill}`}
+                          >
+                            {language === "mm" ? "မသိမ်းတော့ပါ" : "Cancel"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void saveApprovedTeamSuggestions()}
+                            disabled={teamSaveLoading || teamSaveFocused || (teamSheetSaveChannel === "google" && !googleAccessToken)}
+                            className={`inline-flex h-9 items-center justify-center rounded-full px-4 text-[12.5px] font-semibold transition-opacity ${primaryPill} disabled:opacity-45`}
+                          >
+                            {teamSaveLoading
+                              ? language === "mm" ? "သိမ်းနေသည်…" : "Saving…"
+                              : language === "mm" ? "အတည်ပြုပြီး သိမ်းမည်" : "Approve & save"}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ── Registry status strip (quiet unboxed metadata) ── */}
+                <div className="liquid-glass-card rounded-2xl px-4 py-3 space-y-2">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] leading-[1.55]">
+                    <span className={`inline-flex items-center gap-1.5 font-semibold ${inkPrimary}`}>
+                      <span
+                        className={`h-2 w-2 rounded-full shrink-0 ${
+                          registryMeta.stale || registryError
+                            ? "bg-[#ff9f0a]"
+                            : registryMeta.sha
+                            ? isLight ? "bg-[#34c759]" : "bg-[#30d158]"
+                            : isLight ? "bg-black/25" : "bg-white/25"
+                        }`}
+                        aria-hidden="true"
+                      />
+                      {registryMeta.stale
+                        ? language === "mm"
+                          ? "မိတ္တူဟောင်း"
+                          : "Stale copy"
+                        : registryError && registryMeta.sha
+                        ? language === "mm"
+                          ? "Sync မရ"
+                          : "Sync failed"
+                        : registryError
+                        ? language === "mm"
+                          ? "မရသေးပါ"
+                          : "Not synced"
+                        : registryMeta.sha
+                        ? language === "mm"
+                          ? "စစ်ပြီး"
+                          : "Validated"
+                        : language === "mm"
+                        ? "မရသေးပါ"
+                        : "Not synced"}
                     </span>
+                    <span aria-hidden="true" className={inkMuted}>·</span>
+                    <span className={`font-mono tabular-nums ${inkSecondary}`}>
+                      {leagueTeams.length}L · {leagueTeams.reduce((sum, group) => sum + group.teams.length, 0)}T
+                    </span>
+                    <span aria-hidden="true" className={inkMuted}>·</span>
+                    <span className={inkMuted}>
+                      {language === "mm" ? "ပြင်ရက်" : "Date"} {registryMeta.updatedAt || "—"}
+                    </span>
+                    <span aria-hidden="true" className={inkMuted}>·</span>
+                    <span className={inkMuted}>
+                      {language === "mm" ? "Sync" : "Synced"} {formatSyncTime(registryMeta.syncedAt)}
+                    </span>
+                    {registryMeta.sha && (
+                      <>
+                        <span aria-hidden="true" className={inkMuted}>·</span>
+                        <span title={registryMeta.sha} className={`font-mono text-[11.5px] tabular-nums ${inkMuted}`}>
+                          {registryMeta.sha.slice(0, 7)}
+                        </span>
+                      </>
+                    )}
+                    {registryMeta.source === "bundled" && (
+                      <>
+                        <span aria-hidden="true" className={inkMuted}>·</span>
+                        <span className="text-[11.5px] text-warn">bundled snapshot</span>
+                      </>
+                    )}
+                  </div>
+
+                  {registryMeta.warnings.length > 0 && (
+                    <div className="text-[12px] leading-[1.6] space-y-1 text-warn">
+                      {registryMeta.warnings.map((warning) => (
+                        <p key={warning}>{warning}</p>
+                      ))}
+                    </div>
                   )}
-                  {registryMeta.source === "bundled" && (
-                    <span className={`text-[11px] ${"text-warn"}`}>
-                      {language === "mm" ? "bundled snapshot" : "bundled snapshot"}
-                    </span>
+
+                  {(registryError || registryMeta.errors.length > 0) && (
+                    <div className={`rounded-2xl p-3 text-[12px] leading-[1.6] space-y-1 ${isLight ? "bg-[#ff3b30]/[0.07] text-[#c0261d]" : "bg-[#ff453a]/[0.12] text-[#ff6961]"}`}>
+                      <p className="font-semibold">
+                        {language === "mm"
+                          ? "Registry ကို မဖတ်နိုင်ပါ — အောက်က error ကို ပြင်ပါ"
+                          : "Registry could not be read — fix the errors below"}
+                      </p>
+                      {(registryError ? [registryError] : registryMeta.errors).map((line, index) => (
+                        <p key={`${index}-${line.slice(0, 24)}`} className="font-mono whitespace-pre-wrap break-words">
+                          {line}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+
+                  {leagueTeams.length === 0 && !registryError && (
+                    <p className={`text-[12.5px] leading-[1.6] ${inkMuted}`}>
+                      {language === "mm"
+                        ? "data/team-names.txt ထဲ အသင်းနာမည်ထည့် → npm run teams:compile → စစ်ပြီး deploy လုပ်ပါ။"
+                        : "Add names to data/team-names.txt → run npm run teams:compile → validate and deploy."}
+                    </p>
                   )}
                 </div>
 
-                {registryMeta.warnings.length > 0 && (
-                  <div className={`text-xs space-y-1 ${isLight ? "text-amber-800" : "text-warn"}`}>
-                    {registryMeta.warnings.map((warning) => (
-                      <p key={warning}>{warning}</p>
-                    ))}
-                  </div>
-                )}
-
-                {(registryError || registryMeta.errors.length > 0) && (
-                  <div
-                    className={`rounded-xl border p-3 text-xs space-y-1 ${
-                      isLight
-                        ? "border-red-200 bg-red-50 text-bad"
-                        : "border-red-500/30 bg-red-500/10 text-bad"
-                    }`}
-                  >
-                    <p className="font-bold">
-                      {language === "mm"
-                        ? "Registry ကို မဖတ်နိုင်ပါ — အောက်က error ကို ပြင်ပါ"
-                        : "Registry could not be read — fix the errors below"}
-                    </p>
-                    {(registryError ? [registryError] : registryMeta.errors).map((line, index) => (
-                      <p key={`${index}-${line.slice(0, 24)}`} className="font-mono whitespace-pre-wrap break-words">
-                        {line}
-                      </p>
-                    ))}
-                  </div>
-                )}
-
-                {leagueTeams.length === 0 && !registryError && (
-                  <p className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                    {language === "mm"
-                      ? "data/team-names.txt ထဲ အသင်းနာမည်ထည့် → npm run teams:compile → စစ်ပြီး deploy လုပ်ပါ။"
-                      : "Add names to data/team-names.txt → run npm run teams:compile → validate and deploy."}
-                  </p>
-                )}
-              </div>
-
-              {/* ── Missing teams report ───────────────────────────────
-                  Lists every scanned spelling absent from the registry, with
-                  batch/per-league AI Eng/MM + alias resolution, duplicate
-                  alias linking, league logo/flag, source match preview, and
-                  dismiss/restore for OCR noise. */}
-              <div
-                className={`border rounded-2xl shadow-md overflow-hidden ${
-                  isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"
-                }`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start gap-2">
+                {/* ── Missing teams report ── */}
+                <div className="liquid-glass-card rounded-2xl overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+                    <div className="min-w-0 flex-1 flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => setMissingTeamsReportOpen((v) => !v)}
-                        className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition ${isLight ? "text-slate-400 hover:bg-slate-100 hover:text-slate-700" : "text-slate-500 hover:bg-slate-800 hover:text-slate-200"}`}
+                        className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${tonalPill}`}
                         aria-expanded={missingTeamsReportOpen}
                         aria-controls="missing-teams-report-panel"
                         aria-label={language === "mm" ? "Missing teams panel toggle" : "Toggle missing teams panel"}
                       >
                         <ChevronDown className={`h-4 w-4 transition-transform ${missingTeamsReportOpen ? "" : "-rotate-90"}`} />
                       </button>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
+                      <div className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setMissingTeamsReportOpen((v) => !v)}
+                          className="text-left"
+                        >
+                          <h3 className={`text-[14.5px] font-semibold leading-[1.5] ${inkPrimary}`}>
+                            {language === "mm" ? "Registry ထဲ မပါသေးသော အသင်းများ" : "Missing teams"}
+                          </h3>
+                        </button>
+                        <span
+                          className={`font-mono text-[12.5px] tabular-nums font-semibold ${
+                            missingTeams.length > 0 ? "text-warn" : inkMuted
+                          }`}
+                        >
+                          {missingTeams.length}
+                        </span>
+                        {dismissedMissingCount > 0 && (
                           <button
                             type="button"
-                            onClick={() => setMissingTeamsReportOpen((v) => !v)}
-                            className="text-left"
+                            onClick={restoreAllDismissedMissing}
+                            className={`text-[11.5px] font-medium underline underline-offset-2 transition ${inkMuted} hover:opacity-100`}
                           >
-                            <h3 className={`text-sm font-semibold ${isLight ? "text-slate-900" : "text-white"}`}>
-                              {language === "mm" ? "Registry ထဲ မပါသေးသော အသင်းများ" : "Missing teams"}
-                            </h3>
+                            {language === "mm"
+                              ? `ဖယ်ထားသည် ${dismissedMissingCount} · ပြန်ပြ`
+                              : `Hidden ${dismissedMissingCount} · Show`}
                           </button>
-                          <span
-                            className={`rounded-full px-2 py-0.5 font-mono text-[11px] ${
-                              missingTeams.length > 0
-                                ? isLight
-                                  ? "bg-amber-100 text-amber-800"
-                                  : "bg-amber-500/15 text-amber-300"
-                                : isLight
-                                ? "bg-slate-100 text-slate-500"
-                                : "bg-slate-800 text-slate-400"
-                            }`}
-                          >
-                            {missingTeams.length}
-                          </span>
-                          {dismissedMissingCount > 0 && (
-                            <button
-                              type="button"
-                              onClick={restoreAllDismissedMissing}
-                              className={`text-[11px] font-medium underline underline-offset-2 transition ${
-                                isLight ? "text-slate-500 hover:text-slate-800" : "text-slate-400 hover:text-slate-200"
-                              }`}
-                            >
-                              {language === "mm"
-                                ? `ဖယ်ထားသည် ${dismissedMissingCount} · ပြန်ပြ`
-                                : `Hidden ${dismissedMissingCount} · Show`}
-                            </button>
-                          )}
-                        </div>
+                        )}
                       </div>
                     </div>
+                    {missingTeamsReportOpen && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleResolveMissingTeams(
+                              undefined,
+                              missingTeams.map((t) => ({ league: t.league, teamName: t.name }))
+                            )
+                          }
+                          disabled={!missingTeams.length || missingTeamsLoading}
+                          className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold leading-[1.45] transition-opacity ${primaryPill} disabled:opacity-40 disabled:cursor-not-allowed`}
+                        >
+                          <Sparkles className={`h-3.5 w-3.5 shrink-0 ${missingTeamsLoading ? "animate-spin" : ""}`} />
+                          <span>{language === "mm" ? "AI Eng/MM ဖြည့်" : "AI Fill"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyMissingTeams()}
+                          disabled={!missingTeams.length}
+                          className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-medium leading-[1.45] transition-colors ${tonalPill} disabled:opacity-40 disabled:cursor-not-allowed`}
+                        >
+                          {copiedMissing ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                          <span>
+                            {copiedMissing
+                              ? language === "mm"
+                                ? "ကူးပြီး"
+                                : "Copied"
+                              : language === "mm"
+                              ? "TXT ကူး"
+                              : "Copy TXT"}
+                          </span>
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  {missingTeamsReportOpen && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleResolveMissingTeams(
-                            undefined,
-                            missingTeams.map((t) => ({ league: t.league, teamName: t.name }))
-                          )
-                        }
-                        disabled={!missingTeams.length || missingTeamsLoading}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-fill px-3.5 text-xs font-semibold text-on-fill transition hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-40 disabled:cursor-not-allowed"
-                      >
-                        <Sparkles className={`h-3.5 w-3.5 shrink-0 ${missingTeamsLoading ? "animate-spin" : ""}`} />
-                        {language === "mm" ? "AI Eng/MM ဖြည့်မည်" : "AI Fill Eng/MM"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleCopyMissingTeams()}
-                        disabled={!missingTeams.length}
-                        className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-40 disabled:cursor-not-allowed ${
-                          isLight
-                            ? "border-slate-300 text-slate-700 hover:bg-slate-100"
-                            : "border-slate-700 text-slate-300 hover:bg-slate-800"
-                        }`}
-                      >
-                        {copiedMissing ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                        {copiedMissing
-                          ? language === "mm"
-                            ? "ကူးပြီး"
-                            : "Copied"
-                          : language === "mm"
-                          ? "TXT ကူးမည်"
-                          : "Copy TXT"}
-                      </button>
+                  {missingTeamsReportOpen && missingTeams.length === 0 && (
+                    <div id="missing-teams-report-panel" className={`border-t ${hairline} px-4 py-3.5 text-[13px] leading-[1.6] ${inkMuted}`}>
+                      {language === "mm" ? "Registry နဲ့ မကိုက်သေးတဲ့ အသင်းနာမည် မရှိပါ။" : "No unmatched team names."}
                     </div>
                   )}
-                </div>
-                {missingTeamsReportOpen && missingTeams.length === 0 && (
-                  <div id="missing-teams-report-panel" className={`border-t px-4 py-3 text-xs ${isLight ? "border-slate-200 text-slate-500" : "border-slate-800 text-slate-400"}`}>
-                    {language === "mm" ? "Registry နဲ့ မကိုက်သေးတဲ့ အသင်းနာမည် မရှိပါ။" : "No unmatched team names."}
-                  </div>
-                )}
-                {missingTeamsReportOpen && missingTeams.length > 0 && (
-                  <div
-                    id="missing-teams-report-panel"
-                    className={`border-t divide-y max-h-96 overflow-auto ${
-                      isLight ? "border-slate-200 divide-slate-100" : "border-slate-800 divide-slate-800/70"
-                    }`}
-                  >
-                    {missingByLeague.map((group) => {
-                      const expandedInGroup = group.teams.find((t) => t.key === expandedMissingKey);
-                      const aliasSuggestions = group.teams.filter((t) => Boolean(t.suggestedAliasTarget));
-                      return (
-                        <div key={group.league} className="px-4 py-3 space-y-2">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-2 min-w-0">
-                              <LeagueBadge
-                                league={group.league}
-                                file={findLeagueBadgeFile(group.league)}
-                                size={18}
-                                isLight={isLight}
-                              />
-                              <span className={`text-sm font-semibold truncate ${isLight ? "text-slate-800" : "text-slate-200"}`}>
-                                {group.league}
-                              </span>
-                              {!group.leagueKnown && (
-                                <span className={`text-[11px] px-1.5 py-0.5 rounded-full border ${warnChip}`}>
-                                  {language === "mm" ? "လိဂ်အသစ်" : "new league"}
+                  {missingTeamsReportOpen && missingTeams.length > 0 && (
+                    <div
+                      id="missing-teams-report-panel"
+                      className={`border-t ${hairline} divide-y ${divideLine} max-h-96 overflow-auto`}
+                    >
+                      {missingByLeague.map((group) => {
+                        const expandedInGroup = group.teams.find((t) => t.key === expandedMissingKey);
+                        const aliasSuggestions = group.teams.filter((t) => Boolean(t.suggestedAliasTarget));
+                        return (
+                          <div key={group.league} className="px-4 py-3.5 space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                <LeagueBadge
+                                  league={group.league}
+                                  file={findLeagueBadgeFile(group.league)}
+                                  size={20}
+                                  isLight={isLight}
+                                />
+                                <span className={`text-[14px] font-semibold leading-[1.5] truncate ${inkPrimary}`}>
+                                  {group.league}
                                 </span>
-                              )}
-                              <span className={`text-[11px] font-mono ${isLight ? "text-slate-400" : "text-slate-500"}`}>
-                                {group.teams.length}
-                              </span>
+                                {!group.leagueKnown && (
+                                  <span className="text-[11.5px] font-medium text-warn">
+                                    · {language === "mm" ? "လိဂ်အသစ်" : "new league"}
+                                  </span>
+                                )}
+                                <span className={`text-[12px] font-mono tabular-nums ${inkMuted}`}>
+                                  · {group.teams.length}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={missingTeamsLoading}
+                                onClick={() =>
+                                  void handleResolveMissingTeams(
+                                    undefined,
+                                    group.teams.map((t) => ({ league: t.league, teamName: t.name }))
+                                  )
+                                }
+                                className={`inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11.5px] font-medium leading-[1.45] transition-colors ${tonalPill} disabled:opacity-40`}
+                              >
+                                <Sparkles className="w-3 h-3" />
+                                <span>{language === "mm" ? "ဒီလိဂ် AI ထုတ်" : "AI fill league"}</span>
+                              </button>
                             </div>
-                            <button
-                              type="button"
-                              disabled={missingTeamsLoading}
-                              onClick={() =>
-                                void handleResolveMissingTeams(
-                                  undefined,
-                                  group.teams.map((t) => ({ league: t.league, teamName: t.name }))
-                                )
-                              }
-                              className={`inline-flex items-center gap-1 rounded-btn border px-2 py-1 text-[11px] font-semibold transition focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-40 ${
-                                isLight
-                                  ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                                  : "border-slate-700 bg-slate-800/70 text-slate-200 hover:bg-slate-800"
-                              }`}
-                            >
-                              <Sparkles className="w-3 h-3" />
-                              {language === "mm" ? "ဒီလိဂ် AI ထုတ်" : "AI fill league"}
-                            </button>
-                          </div>
 
-                          <div className="flex flex-wrap gap-2">
-                            {group.teams.map((team) => {
-                              const addKey = `${teamKey(group.league)}::${teamKey(team.name)}`;
-                              const busy = quickAddingKey === addKey;
-                              const isExpanded = expandedMissingKey === team.key;
-                              const sourceTag = [
-                                team.sources.local ? "L" : "",
-                                team.sources.mix555 ? "M" : "",
-                                team.sources.online ? "O" : "",
-                              ]
-                                .filter(Boolean)
-                                .join("·");
-                              return (
-                                <div
-                                  key={team.key}
-                                  className={`inline-flex items-stretch overflow-hidden rounded-lg border divide-x transition ${
-                                    isExpanded
-                                      ? isLight
-                                        ? "border-slate-500 divide-slate-300 bg-slate-100"
-                                        : "border-slate-500 divide-slate-600 bg-slate-800"
-                                      : isLight
-                                      ? "border-slate-200 divide-slate-200 bg-slate-50"
-                                      : "border-slate-700 divide-slate-700 bg-slate-800/80"
-                                  }`}
-                                >
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setExpandedMissingKey((cur) => (cur === team.key ? null : team.key))
-                                    }
-                                    title={language === "mm" ? "မူရင်းပွဲစဉ် ကြည့်ရန်" : "Show source match"}
-                                    className={`inline-flex min-h-8 items-center gap-1.5 text-xs px-2.5 py-1.5 transition ${
-                                      isLight
-                                        ? "text-slate-800 hover:bg-slate-200/60"
-                                        : "text-slate-200 hover:bg-slate-700/70"
+                            <div className="flex flex-wrap gap-2">
+                              {group.teams.map((team) => {
+                                const addKey = `${teamKey(group.league)}::${teamKey(team.name)}`;
+                                const busy = quickAddingKey === addKey;
+                                const isExpanded = expandedMissingKey === team.key;
+                                const sourceTag = [
+                                  team.sources.local ? "L" : "",
+                                  team.sources.mix555 ? "M" : "",
+                                  team.sources.online ? "O" : "",
+                                ]
+                                  .filter(Boolean)
+                                  .join("·");
+                                return (
+                                  <div
+                                    key={team.key}
+                                    className={`inline-flex items-stretch overflow-hidden rounded-full border divide-x transition-colors ${
+                                      isExpanded
+                                        ? isLight
+                                          ? "border-black/20 divide-black/10 bg-black/[0.07]"
+                                          : "border-white/25 divide-white/12 bg-white/[0.12]"
+                                        : isLight
+                                        ? "border-black/[0.07] divide-black/[0.06] bg-black/[0.03]"
+                                        : "border-white/[0.09] divide-white/[0.08] bg-white/[0.05]"
                                     }`}
                                   >
-                                    <span className="leading-snug">{team.name}</span>
-                                    <span
-                                      className={`rounded px-1 py-0.5 text-[11px] font-mono leading-none ${
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedMissingKey((cur) => (cur === team.key ? null : team.key))
+                                      }
+                                      title={language === "mm" ? "မူရင်းပွဲစဉ် ကြည့်ရန်" : "Show source match"}
+                                      className={`inline-flex min-h-8 items-center gap-1.5 text-[12.5px] pl-3 pr-2.5 py-1 leading-[1.45] transition-colors ${inkPrimary} ${rowHover}`}
+                                    >
+                                      <span>{team.name}</span>
+                                      <span className={`font-mono text-[10.5px] tabular-nums ${inkMuted}`}>
+                                        {sourceTag}
+                                      </span>
+                                      {team.count > 1 && (
+                                        <span className={`font-mono text-[10.5px] tabular-nums ${inkMuted}`}>
+                                          ×{team.count}
+                                        </span>
+                                      )}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() => void handleQuickAddMissingTeam(group.league, team.name)}
+                                      title={language === "mm" ? "တစ်ချက်နှိပ်ပြီး စာရင်းထဲ ထည့်ရန်" : "Quick add to registry"}
+                                      aria-label={language === "mm" ? `${team.name} ထည့်ရန်` : `Add ${team.name}`}
+                                      className={`inline-flex w-8 items-center justify-center transition-colors disabled:opacity-50 ${inkSecondary} ${rowHover}`}
+                                    >
+                                      <Plus className="w-3.5 h-3.5 shrink-0" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => openAddTeamModal(group.league, team.name)}
+                                      title={language === "mm" ? "အမည်ခွဲထည့်ပြီး သိမ်းရန်" : "Edit aliases before adding"}
+                                      aria-label={language === "mm" ? `${team.name} ပြင်ပြီးထည့်ရန်` : `Edit ${team.name} before adding`}
+                                      className={`inline-flex w-8 items-center justify-center transition-colors ${inkMuted} ${rowHover}`}
+                                    >
+                                      <Pencil className="w-3 h-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => dismissMissingKey(team.key)}
+                                      title={language === "mm" ? "ဖယ်ထားရန် (OCR အမှား)" : "Dismiss (ignore noise)"}
+                                      aria-label={language === "mm" ? `${team.name} ဖယ်ထားရန်` : `Dismiss ${team.name}`}
+                                      className={`inline-flex w-8 items-center justify-center transition-colors ${
                                         isLight
-                                          ? "bg-slate-200/90 text-slate-600"
-                                          : "bg-slate-900/70 text-slate-400"
+                                          ? "text-[#8e8e93] hover:bg-[#ff3b30]/[0.09] hover:text-[#c0261d]"
+                                          : "text-[#6e6e73] hover:bg-[#ff453a]/[0.15] hover:text-[#ff6961]"
                                       }`}
                                     >
-                                      {sourceTag}
-                                    </span>
-                                    {team.count > 1 && (
-                                      <span className={`font-mono text-[11px] ${isLight ? "text-slate-400" : "text-slate-500"}`}>
-                                        ×{team.count}
+                                      <X className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+
+                            {aliasSuggestions.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                                {aliasSuggestions.map((team) => {
+                                  const aliasKey = `alias::${teamKey(group.league)}::${teamKey(team.suggestedAliasTarget!)}`;
+                                  const savingAlias = aliasSavingKey === aliasKey;
+                                  return (
+                                    <button
+                                      key={`alias-hint-${team.key}`}
+                                      type="button"
+                                      disabled={savingAlias}
+                                      onClick={() => void handleSaveAlias(team.name, team.suggestedAliasTarget!)}
+                                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11.5px] font-medium leading-[1.45] transition-colors ${tonalPill} disabled:opacity-50`}
+                                    >
+                                      <span>
+                                        “{team.name}” ≈ <span className="font-semibold">{team.suggestedAliasTarget}</span>
                                       </span>
-                                    )}
-                                  </button>
+                                      <span className="opacity-50">·</span>
+                                      <span className="font-semibold">
+                                        {savingAlias
+                                          ? language === "mm"
+                                            ? "ချိတ်နေသည်…"
+                                            : "Linking…"
+                                          : language === "mm"
+                                          ? "ချိတ်မည်"
+                                          : "Link"}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+
+                            {expandedInGroup && (
+                              <div className={`rounded-2xl px-3.5 py-3 text-[12.5px] leading-[1.6] space-y-1.5 ${isLight ? "bg-black/[0.03]" : "bg-white/[0.045]"}`}>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className={`font-semibold ${inkPrimary}`}>
+                                    {expandedInGroup.name}{" "}
+                                    <span className={`font-normal ${inkMuted}`}>
+                                      ({language === "mm" ? "တွေ့ရှိသော ပွဲစဉ်များ" : "Source matches"})
+                                    </span>
+                                  </span>
                                   <button
                                     type="button"
-                                    disabled={busy}
-                                    onClick={() => void handleQuickAddMissingTeam(group.league, team.name)}
-                                    title={language === "mm" ? "တစ်ချက်နှိပ်ပြီး စာရင်းထဲ ထည့်ရန်" : "Quick add to registry"}
-                                    aria-label={language === "mm" ? `${team.name} ထည့်ရန်` : `Add ${team.name}`}
-                                    className={`inline-flex w-7 items-center justify-center transition disabled:opacity-50 ${
-                                      isLight
-                                        ? "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900"
-                                        : "text-slate-300 hover:bg-slate-700 hover:text-white"
-                                    }`}
-                                  >
-                                    <Plus className="w-3.5 h-3.5 shrink-0" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => openAddTeamModal(group.league, team.name)}
-                                    title={language === "mm" ? "အမည်ခွဲထည့်ပြီး သိမ်းရန်" : "Edit aliases before adding"}
-                                    aria-label={language === "mm" ? `${team.name} ပြင်ပြီးထည့်ရန်` : `Edit ${team.name} before adding`}
-                                    className={`inline-flex w-7 items-center justify-center transition ${
-                                      isLight
-                                        ? "text-slate-500 hover:bg-slate-200/70 hover:text-slate-800"
-                                        : "text-slate-400 hover:bg-slate-700 hover:text-slate-100"
-                                    }`}
-                                  >
-                                    <Pencil className="w-3 h-3" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => dismissMissingKey(team.key)}
-                                    title={language === "mm" ? "ဖယ်ထားရန် (OCR အမှား)" : "Dismiss (ignore noise)"}
-                                    aria-label={language === "mm" ? `${team.name} ဖယ်ထားရန်` : `Dismiss ${team.name}`}
-                                    className={`inline-flex w-7 items-center justify-center transition ${
-                                      isLight
-                                        ? "text-slate-400 hover:bg-red-50 hover:text-bad"
-                                        : "text-slate-500 hover:bg-red-500/15 hover:text-bad"
-                                    }`}
+                                    onClick={() => setExpandedMissingKey(null)}
+                                    className={`inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors ${tonalPill}`}
+                                    aria-label={language === "mm" ? "ပိတ်ရန်" : "Close preview"}
                                   >
                                     <X className="w-3.5 h-3.5" />
                                   </button>
                                 </div>
-                              );
-                            })}
-                          </div>
-
-                          {/* Duplicate protection: one-click alias linking suggestions */}
-                          {aliasSuggestions.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5 pt-0.5">
-                              {aliasSuggestions.map((team) => {
-                                const aliasKey = `alias::${teamKey(group.league)}::${teamKey(team.suggestedAliasTarget!)}`;
-                                const savingAlias = aliasSavingKey === aliasKey;
-                                return (
-                                  <button
-                                    key={`alias-hint-${team.key}`}
-                                    type="button"
-                                    disabled={savingAlias}
-                                    onClick={() => void handleSaveAlias(team.name, team.suggestedAliasTarget!)}
-                                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-50 ${
-                                      isLight
-                                        ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                                        : "border-slate-700 bg-slate-800/80 text-slate-200 hover:bg-slate-700"
-                                    }`}
-                                  >
-                                    <span>
-                                      “{team.name}” ≈ <span className="font-semibold">{team.suggestedAliasTarget}</span>
-                                    </span>
-                                    <span className="opacity-70">·</span>
-                                    <span className="font-semibold">
-                                      {savingAlias
-                                        ? language === "mm"
-                                          ? "ချိတ်နေသည်…"
-                                          : "Linking…"
-                                        : language === "mm"
-                                        ? "Alias ချိတ်မည်"
-                                        : "Link alias"}
-                                    </span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
-
-                          {/* Source match preview strip + jump to Scan Result */}
-                          {expandedInGroup && (
-                            <div
-                              className={`rounded-xl border px-3 py-2.5 text-xs space-y-1.5 ${
-                                isLight
-                                  ? "border-slate-200 bg-slate-50 text-slate-700"
-                                  : "border-slate-700/80 bg-slate-950/60 text-slate-300"
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-semibold">
-                                  {expandedInGroup.name}{" "}
-                                  <span className="font-normal opacity-60">
-                                    ({language === "mm" ? "တွေ့ရှိသော ပွဲစဉ်များ" : "Source matches"})
-                                  </span>
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => setExpandedMissingKey(null)}
-                                  className="opacity-60 hover:opacity-100 transition"
-                                  aria-label={language === "mm" ? "ပိတ်ရန်" : "Close preview"}
-                                >
-                                  <X className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                              <ul className="space-y-1">
-                                {expandedInGroup.sampleMatches.map((sample, sIdx) => (
-                                  <li
-                                    key={`${expandedInGroup.key}-s-${sIdx}`}
-                                    className="flex flex-wrap items-center justify-between gap-2"
-                                  >
-                                    <span className="min-w-0 truncate">
-                                      {sample.homeTeam || "—"} <span className="opacity-50">v</span>{" "}
-                                      {sample.awayTeam || "—"}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setScanSubTab(sample.source);
-                                        setActiveTab("scan");
-                                      }}
-                                      className={`inline-flex shrink-0 items-center gap-1 rounded-btn border px-2 py-0.5 text-[11px] font-semibold transition ${
-                                        isLight
-                                          ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                                          : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
-                                      }`}
+                                <ul className="space-y-1">
+                                  {expandedInGroup.sampleMatches.map((sample, sIdx) => (
+                                    <li
+                                      key={`${expandedInGroup.key}-s-${sIdx}`}
+                                      className="flex flex-wrap items-center justify-between gap-2"
                                     >
-                                      <span>
-                                        {sample.source === "local"
-                                          ? "Local"
-                                          : sample.source === "mix555"
-                                          ? "555mix"
-                                          : "Online"}
+                                      <span className={`min-w-0 truncate ${inkSecondary}`}>
+                                        {sample.homeTeam || "—"} <span className={inkMuted}>v</span>{" "}
+                                        {sample.awayTeam || "—"}
                                       </span>
-                                      <ChevronRight className="w-3 h-3" />
-                                    </button>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* ── Search + view switch ────────────────────────────────
-                  Searching reaches every league at once, so a name can be
-                  found without opening each league in turn. The view switch
-                  trades row density (list) for scannable tiles (grid). */}
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative flex-1 min-w-[220px]">
-                  <Search
-                    className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none ${
-                      isLight ? "text-slate-400" : "text-slate-500"
-                    }`}
-                  />
-                  <input
-                    type="text"
-                    value={teamSearch}
-                    onChange={(e) => setTeamSearch(e.target.value)}
-                    placeholder={
-                      language === "mm"
-                        ? "လိဂ် / အသင်းနာမည် / alias ရှာရန်"
-                        : "Search league, team, or alias"
-                    }
-                    className={`w-full min-h-11 md:min-h-0 text-[13px] rounded-xl pl-9 pr-12 md:pr-9 py-2 border focus:outline-none focus:ring-1 focus:ring-focus ${
-                      isLight
-                        ? "bg-white border-slate-300 text-slate-900"
-                        : "bg-slate-950 border-slate-700 text-slate-100"
-                    }`}
-                  />
-                  {teamSearch && (
-                    <button
-                      type="button"
-                      onClick={() => setTeamSearch("")}
-                      title={language === "mm" ? "ရှာဖွေမှု ရှင်းရန်" : "Clear search"}
-                      className={`absolute right-1 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg transition md:right-2 md:h-auto md:w-auto md:p-1 ${
-                        isLight ? "text-slate-400 hover:bg-slate-100" : "text-slate-500 hover:bg-slate-800"
-                      }`}
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-
-                {teamSearch && (
-                  <span className={`text-xs font-mono ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                    {searchHitCount} {language === "mm" ? "ခု တွေ့သည်" : "found"}
-                  </span>
-                )}
-
-                <div
-                  className={`flex items-center rounded-xl border p-1 ${
-                    isLight ? "border-slate-300 bg-white" : "border-slate-700 bg-slate-950"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => changeTeamView("list")}
-                    title={language === "mm" ? "စာရင်းပုံစံ" : "List view"}
-                    className={`flex min-h-11 md:min-h-0 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                      teamViewMode === "list"
-                        ? "bg-fill text-on-fill"
-                        : isLight
-                        ? "text-slate-600 hover:bg-slate-100"
-                        : "text-slate-300 hover:bg-slate-800"
-                    }`}
-                  >
-                    <List className="w-3.5 h-3.5" />
-                    {language === "mm" ? "စာရင်း" : "List"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => changeTeamView("grid")}
-                    title={language === "mm" ? "ဇယားကွက်ပုံစံ" : "Grid view"}
-                    className={`flex min-h-11 md:min-h-0 items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                      teamViewMode === "grid"
-                        ? "bg-fill text-on-fill"
-                        : isLight
-                        ? "text-slate-600 hover:bg-slate-100"
-                        : "text-slate-300 hover:bg-slate-800"
-                    }`}
-                  >
-                    <LayoutGrid className="w-3.5 h-3.5" />
-                    {language === "mm" ? "ဇယားကွက်" : "Grid"}
-                  </button>
-                </div>
-              </div>
-
-              {/* ── League picker / breadcrumb ─────────────────────────── */}
-              {!activeTeamLeague && teamSearchText && filteredLeagueGroups.length > 0 ? (
-                /* A search is running and no league is open: show matched league
-                   chips when multiple leagues hit by name, plus grouped results. */
-                <div className="space-y-4">
-                  {matchedLeagueCount > 1 && (
-                    <div
-                      className={`flex flex-wrap items-center gap-2 rounded-2xl border p-3 ${
-                        isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"
-                      }`}
-                    >
-                      {filteredLeagueGroups
-                        .filter((g) => g.leagueMatched)
-                        .map((g) => (
-                          <button
-                            key={`lm-${g.league}`}
-                            type="button"
-                            onClick={() => setActiveTeamLeague(g.league)}
-                            className={`inline-flex items-center gap-1.5 rounded-btn border px-2.5 py-1.5 text-xs font-semibold transition ${
-                              isLight
-                                ? "border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100"
-                                : "border-slate-700 bg-slate-800/70 text-slate-200 hover:bg-slate-800"
-                            }`}
-                          >
-                            <LeagueBadge
-                              league={g.league}
-                              file={findLeagueBadgeFile(g.league)}
-                              size={16}
-                              isLight={isLight}
-                            />
-                            <span className="truncate max-w-[14rem]">{g.league}</span>
-                            <span className="font-mono text-[11px] opacity-60">{g.teams.length}</span>
-                          </button>
-                        ))}
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setScanSubTab(sample.source);
+                                          setActiveTab("scan");
+                                        }}
+                                        className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-medium transition-colors ${tonalPill}`}
+                                      >
+                                        <span>
+                                          {sample.source === "local"
+                                            ? "Local"
+                                            : sample.source === "mix555"
+                                            ? "555mix"
+                                            : "Online"}
+                                        </span>
+                                        <ChevronRight className="w-3 h-3 opacity-60" />
+                                      </button>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
-                  {filteredLeagueGroups.map((group) => (
-                    <div
-                      key={group.league}
-                      className={`border rounded-2xl p-4 space-y-2 shadow-md ${
-                        isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"
+                </div>
+
+                {/* ── Search + Liquid Glass View Switch ── */}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <label
+                    className={`liquid-glass-card flex h-11 min-w-[200px] flex-1 items-center gap-2.5 rounded-full border border-transparent px-4 transition-colors duration-150 focus-within:ring-2 ${
+                      isLight ? "focus-within:ring-black/[0.1]" : "focus-within:ring-white/[0.18]"
+                    }`}
+                  >
+                    <Search className={`h-4 w-4 shrink-0 ${inkMuted}`} strokeWidth={2.2} />
+                    <input
+                      type="text"
+                      value={teamSearch}
+                      onChange={(e) => setTeamSearch(e.target.value)}
+                      placeholder={
+                        language === "mm"
+                          ? "လိဂ် / အသင်းနာမည် / alias ရှာရန်"
+                          : "Search league, team, or alias"
+                      }
+                      className={`h-full w-full min-w-0 bg-transparent text-[13.5px] leading-[1.5] outline-none placeholder:opacity-60 ${inkPrimary}`}
+                    />
+                    {teamSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setTeamSearch("")}
+                        title={language === "mm" ? "ရှာဖွေမှု ရှင်းရန်" : "Clear search"}
+                        className={`-mr-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${tonalPill}`}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </label>
+
+                  {teamSearch && (
+                    <span className={`text-[12.5px] font-mono tabular-nums ${inkMuted}`}>
+                      {searchHitCount} {language === "mm" ? "ခု" : "found"}
+                    </span>
+                  )}
+
+                  <div
+                    className={`inline-flex items-center rounded-full p-1 ${
+                      isLight ? "bg-black/[0.045]" : "bg-white/[0.06]"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => changeTeamView("list")}
+                      title={language === "mm" ? "စာရင်းပုံစံ" : "List view"}
+                      className={`flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold leading-[1.45] transition-all ${
+                        teamViewMode === "list"
+                          ? "liquid-active-item"
+                          : inkSecondary
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className={`flex items-center gap-2 text-sm font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
+                      <List className="w-3.5 h-3.5" />
+                      <span>{language === "mm" ? "စာရင်း" : "List"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => changeTeamView("grid")}
+                      title={language === "mm" ? "ဇယားကွက်ပုံစံ" : "Grid view"}
+                      className={`flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold leading-[1.45] transition-all ${
+                        teamViewMode === "grid"
+                          ? "liquid-active-item"
+                          : inkSecondary
+                      }`}
+                    >
+                      <LayoutGrid className="w-3.5 h-3.5" />
+                      <span>{language === "mm" ? "ဇယားကွက်" : "Grid"}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* ── League picker / search results / open league ── */}
+                {!activeTeamLeague && teamSearchText && filteredLeagueGroups.length > 0 ? (
+                  <div className="space-y-4">
+                    {matchedLeagueCount > 1 && (
+                      <div className="liquid-glass-card rounded-2xl p-3 flex flex-wrap items-center gap-2">
+                        {filteredLeagueGroups
+                          .filter((g) => g.leagueMatched)
+                          .map((g) => (
+                            <button
+                              key={`lm-${g.league}`}
+                              type="button"
+                              onClick={() => setActiveTeamLeague(g.league)}
+                              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-medium leading-[1.45] transition-colors ${tonalPill}`}
+                            >
+                              <LeagueBadge
+                                league={g.league}
+                                file={findLeagueBadgeFile(g.league)}
+                                size={16}
+                                isLight={isLight}
+                              />
+                              <span className="truncate max-w-[14rem]">{g.league}</span>
+                              <span className="font-mono text-[11px] tabular-nums opacity-65">{g.teams.length}</span>
+                            </button>
+                          ))}
+                      </div>
+                    )}
+                    {filteredLeagueGroups.map((group) => (
+                      <div key={group.league} className="liquid-glass-card rounded-2xl p-4 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`flex items-center gap-2.5 text-[14.5px] font-semibold leading-[1.5] min-w-0 ${inkPrimary}`}>
+                            <LeagueBadge
+                              league={group.league}
+                              file={findLeagueBadgeFile(group.league)}
+                              size={22}
+                              isLight={isLight}
+                            />
+                            <span className="truncate">{group.league}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTeamLeague(group.league)}
+                            className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-[12px] font-medium leading-[1.4] transition-colors ${tonalPill}`}
+                          >
+                            <span>{language === "mm" ? "အားလုံး ဖွင့်" : "Open all"}</span>
+                            <ChevronRight className="w-3.5 h-3.5 opacity-60" />
+                          </button>
+                        </div>
+                        <div
+                          key={teamViewMode}
+                          className={`fade-swap ${
+                            teamViewMode === "grid"
+                              ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"
+                              : "space-y-2"
+                          }`}
+                        >
+                          {group.teams.map((team, index) => (
+                            <TeamDisplay
+                              key={`${team.name}-${index}`}
+                              team={team}
+                              index={index}
+                              league={group.league}
+                              isLight={isLight}
+                              language={language}
+                              view={teamViewMode}
+                              showLeague={false}
+                              badge={getTeamBadge(group.league, team.name)}
+                              onEdit={() => openEditTeamModal(group.league, team)}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : !activeTeamLeague ? (
+                  <div className="liquid-glass-card rounded-2xl p-3 sm:p-4">
+                    <div
+                      key={teamViewMode}
+                      className={`fade-swap ${
+                        teamViewMode === "grid"
+                          ? "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2"
+                          : `divide-y ${divideLine}`
+                      }`}
+                    >
+                    {leagueTeams.length === 0 ? (
+                      <p className={`text-[13.5px] leading-[1.6] py-10 text-center col-span-full ${inkMuted}`}>
+                        {language === "mm" ? "အသင်းနာမည် မရှိသေးပါ။" : "No team names yet."}
+                      </p>
+                    ) : filteredLeagueGroups.length === 0 ? (
+                      <p className={`text-[13.5px] leading-[1.6] py-10 text-center col-span-full ${inkMuted}`}>
+                        {language === "mm"
+                          ? `"${teamSearch}" နှင့် ကိုက်ညီသော အသင်းနာမည် မတွေ့ပါ။`
+                          : `No team matches "${teamSearch}".`}
+                      </p>
+                    ) : (
+                      filteredLeagueGroups.map((group) => (
+                        <button
+                          key={group.league}
+                          type="button"
+                          onClick={() => startTransition(() => setActiveTeamLeague(group.league))}
+                          className={`cv-auto flex items-center justify-between transition-all duration-150 ${
+                            teamViewMode === "grid"
+                              ? `flex-col items-center justify-center gap-2 px-3 py-4 rounded-2xl border text-center h-full hover:scale-[1.01] ${
+                                  isLight
+                                    ? "bg-black/[0.025] border-black/[0.05] hover:bg-black/[0.05]"
+                                    : "bg-white/[0.035] border-white/[0.06] hover:bg-white/[0.065]"
+                                }`
+                              : `w-full px-3 py-3 rounded-xl ${rowHover}`
+                          }`}
+                        >
+                          <span className={`flex items-center gap-3 ${teamViewMode === "grid" ? "flex-col gap-2" : "min-w-0"}`}>
+                            <LeagueBadge
+                              league={group.league}
+                              file={findLeagueBadgeFile(group.league)}
+                              size={teamViewMode === "grid" ? 30 : 22}
+                              isLight={isLight}
+                            />
+                            <span
+                              className={`text-[14px] font-semibold leading-[1.55] ${inkPrimary} ${
+                                teamViewMode === "grid" ? "break-words" : "truncate text-left"
+                              }`}
+                            >
+                              {group.league}
+                            </span>
+                          </span>
+                          <span className="flex items-center gap-2 shrink-0">
+                            <span className={`text-[12.5px] font-mono tabular-nums ${inkMuted}`}>
+                              {teamSearch
+                                ? `${group.teams.length}/${
+                                    leagueTeams.find((g) => g.league === group.league)?.teams.length ?? 0
+                                  }`
+                                : group.teams.length}
+                            </span>
+                            {teamViewMode === "list" && <ChevronRight className={`w-4 h-4 ${inkMuted} opacity-70`} />}
+                          </span>
+                        </button>
+                      ))
+                    )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {/* open league header */}
+                    <div className="liquid-glass-card rounded-2xl flex flex-wrap items-center justify-between gap-2.5 px-4 py-3">
+                      <div className="flex items-center gap-3 flex-wrap min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => setActiveTeamLeague("")}
+                          className={`inline-flex h-9 items-center gap-1 rounded-full px-3 text-[12.5px] font-medium leading-[1.45] transition-colors ${tonalPill}`}
+                        >
+                          <ChevronLeft className="w-4 h-4 shrink-0" />
+                          <span>{language === "mm" ? "League များ" : "Leagues"}</span>
+                        </button>
+                        <span className={`flex items-center gap-2 text-[15px] font-bold leading-[1.5] min-w-0 ${inkPrimary}`}>
                           <LeagueBadge
-                            league={group.league}
-                            file={findLeagueBadgeFile(group.league)}
+                            league={activeTeamLeague}
+                            file={findLeagueBadgeFile(activeTeamLeague)}
                             size={22}
                             isLight={isLight}
                           />
-                          {group.league}
+                          <span className="truncate">{activeTeamLeague}</span>
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => setActiveTeamLeague(group.league)}
-                          className={`inline-flex min-h-11 md:min-h-0 items-center gap-1 px-1 text-xs font-medium transition ${
-                            isLight ? "text-slate-500 hover:text-slate-900" : "text-slate-400 hover:text-slate-200"
+                        <span className={`text-[12.5px] font-mono tabular-nums ${inkMuted}`}>
+                          · {activeTeams().length} {language === "mm" ? "သင်း" : "teams"}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openAddTeamModal(activeTeamLeague)}
+                        className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold leading-[1.45] transition-opacity ${primaryPill}`}
+                      >
+                        <Plus className="w-3.5 h-3.5 shrink-0" />
+                        <span>{language === "mm" ? "အသင်းထည့်ရန်" : "Add team"}</span>
+                      </button>
+                    </div>
+
+                    <div className="liquid-glass-card rounded-2xl p-4 sm:p-5 space-y-3.5">
+                      <p className={`text-[12.5px] leading-[1.6] ${inkMuted}`}>
+                        {language === "mm"
+                          ? "အသင်းတစ်ခုချင်းစီဘေးက ခဲတံပုံလေးနှိပ်ပြီး နာမည်/အတိုကောက် ပြင်နိုင်၊ ဖျက်နိုင်ပါတယ်။"
+                          : "Tap the pencil icon next to any team to edit names, aliases, or delete it."}
+                      </p>
+
+                      {activeTeams().length === 0 ? (
+                        <p className={`text-[13.5px] leading-[1.6] py-8 text-center ${inkMuted}`}>
+                          {language === "mm"
+                            ? "ဤ League အတွက် အသင်းနာမည် မရှိသေးပါ။"
+                            : "No team names in this league yet."}
+                        </p>
+                      ) : filteredLeagueGroups.length === 0 || filteredLeagueGroups[0].teams.length === 0 ? (
+                        <div className="py-8 text-center space-y-3">
+                          <p className={`text-[13.5px] leading-[1.6] ${inkMuted}`}>
+                            {language === "mm"
+                              ? `"${teamSearch}" နှင့် ကိုက်ညီသော အသင်းနာမည် မတွေ့ပါ။`
+                              : `No team matches "${teamSearch}".`}
+                          </p>
+                          {teamSearchText && (
+                            <button
+                              type="button"
+                              onClick={() => setActiveTeamLeague("")}
+                              className={`inline-flex h-9 items-center gap-1 rounded-full px-4 text-[12.5px] font-semibold transition-colors ${tonalPill}`}
+                            >
+                              {language === "mm" ? "လိဂ်အားလုံးထဲ ရှာမည်" : "Search all leagues"}
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <div
+                          key={teamViewMode}
+                          className={`fade-swap ${
+                            teamViewMode === "grid" ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2" : "space-y-2"
                           }`}
                         >
-                          {language === "mm" ? "အားလုံး ဖွင့်" : "Open all"}
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                      <div
-                        key={teamViewMode}
-                        className={`fade-swap ${
-                          teamViewMode === "grid"
-                            ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-2"
-                            : "space-y-2"
-                        }`}
-                      >
-                        {group.teams.map((team, index) => (
-                          <TeamDisplay
-                            key={`${team.name}-${index}`}
-                            team={team}
-                            index={index}
-                            league={group.league}
-                            isLight={isLight}
-                            language={language}
-                            view={teamViewMode}
-                            showLeague={false}
-                            badge={getTeamBadge(group.league, team.name)}
-                            onEdit={() => openEditTeamModal(group.league, team)}
-                          />
-                        ))}
-                      </div>
+                          {filteredLeagueGroups[0].teams.map((team, index) => (
+                            <TeamDisplay
+                              key={`${team.name}-${index}`}
+                              team={team}
+                              index={index}
+                              league={activeTeamLeague}
+                              isLight={isLight}
+                              language={language}
+                              view={teamViewMode}
+                              showLeague={false}
+                              badge={getTeamBadge(activeTeamLeague, team.name)}
+                              onEdit={() => openEditTeamModal(activeTeamLeague, team)}
+                            />
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  ))}
-                </div>
-              ) : !activeTeamLeague ? (
-                <div
-                  className={`border rounded-2xl p-4 shadow-md ${
-                    teamViewMode === "list" ? "space-y-2" : ""
-                  } ${isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"}`}
-                >
-                  {/* The league list on its own step follows the same List /
-                      Grid switch as the teams inside a league, so one control
-                      governs the whole page instead of half of it. */}
-                  <div
-                    key={teamViewMode}
-                    className={`fade-swap ${
-                      teamViewMode === "grid"
-                        ? "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 gap-2"
-                        : "space-y-2"
-                    }`}
-                  >
-                  {leagueTeams.length === 0 ? (
-                    <p className={`text-sm py-8 text-center ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                      {language === "mm" ? "အသင်းနာမည် မရှိသေးပါ။" : "No team names yet."}
-                    </p>
-                  ) : filteredLeagueGroups.length === 0 ? (
-                    <p className={`text-sm py-8 text-center ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                      {language === "mm"
-                        ? `"${teamSearch}" နှင့် ကိုက်ညီသော အသင်းနာမည် မတွေ့ပါ။`
-                        : `No team matches "${teamSearch}".`}
-                    </p>
-                  ) : (
-                    filteredLeagueGroups.map((group) => (
-                      <button
-                        key={group.league}
-                        type="button"
-                        onClick={() => startTransition(() => setActiveTeamLeague(group.league))}
-                        className={`cv-auto flex items-center justify-between text-sm font-medium transition-colors ${
-                          teamViewMode === "grid"
-                            ? // Tiles: league name over its team count, centred,
-                              // so the card is readable on its own.
-                              "flex-col items-center justify-center gap-1.5 px-3 py-4 rounded-xl border text-center h-full"
-                            : "w-full px-4 py-3 rounded-xl"
-                        } ${
-                          isLight
-                            ? `hover:bg-slate-100 text-slate-800 ${teamViewMode === "grid" ? "border-slate-200" : ""}`
-                            : `hover:bg-slate-800/80 text-slate-100 ${teamViewMode === "grid" ? "border-slate-800" : ""}`
-                        }`}
-                      >
-                        <span className={`flex items-center gap-3 ${teamViewMode === "grid" ? "flex-col gap-1.5" : "min-w-0"}`}>
-                          <LeagueBadge
-                            league={group.league}
-                            file={findLeagueBadgeFile(group.league)}
-                            size={teamViewMode === "grid" ? 32 : 22}
-                            isLight={isLight}
-                          />
-                          <span className={teamViewMode === "grid" ? "break-words" : "truncate"}>{group.league}</span>
-                        </span>
-                        <span className="flex items-center gap-2 shrink-0">
-                          {/* while searching, the badge shows how many of this
-                              league's teams matched, not its full roster */}
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-xs font-mono ${
-                              isLight ? "bg-slate-200 text-slate-600" : "bg-slate-800 text-slate-400"
-                            }`}
-                          >
-                            {teamSearch
-                              ? `${group.teams.length}/${
-                                  leagueTeams.find((g) => g.league === group.league)?.teams.length ?? 0
-                                }`
-                              : group.teams.length}
-                          </span>
-                          {teamViewMode === "list" && <ChevronRight className="w-4 h-4 opacity-50" />}
-                        </span>
-                      </button>
-                    ))
-                  )}
                   </div>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {/* open league header */}
-                  <div
-                    className={`flex flex-wrap items-center justify-between gap-2 border rounded-2xl px-4 py-3 shadow-md ${
-                      isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 sm:gap-5 flex-wrap">
-                      <button
-                        type="button"
-                        onClick={() => setActiveTeamLeague("")}
-                        className={`inline-flex min-h-11 md:min-h-0 items-center gap-1.5 text-sm font-medium transition ${
-                          isLight ? "text-slate-500 hover:text-slate-800" : "text-slate-400 hover:text-slate-100"
-                        }`}
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                        {language === "mm" ? "League များ" : "Leagues"}
-                      </button>
-                      <span className={`flex items-center gap-2 text-sm font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
-                        <LeagueBadge
-                          league={activeTeamLeague}
-                          file={findLeagueBadgeFile(activeTeamLeague)}
-                          size={22}
-                          isLight={isLight}
-                        />
-                        {activeTeamLeague}
-                      </span>
-                      <span className={`text-xs ${isLight ? "text-slate-400" : "text-slate-500"}`}>
-                        {activeTeams().length} {language === "mm" ? "သင်း" : "teams"}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => openAddTeamModal(activeTeamLeague)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-fill px-3 text-xs font-semibold text-on-fill hover:opacity-90 transition"
-                    >
-                      <Plus className="w-3.5 h-3.5 shrink-0" />
-                      {language === "mm" ? "အသင်းထည့်ရန်" : "Add team"}
-                    </button>
-                  </div>
-
-                  <div
-                    className={`border rounded-2xl p-4 sm:p-5 space-y-4 shadow-md ${
-                      isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"
-                    }`}
-                  >
-                    <p className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                      {language === "mm"
-                        ? "အသင်းတစ်ခုချင်းစီဘေးက ခဲတံပုံလေးနှိပ်ပြီး နာမည်/အတိုကောက် ပြင်နိုင်၊ ဖျက်နိုင်ပါတယ်။"
-                        : "Click the pencil icon next to any team to edit names, aliases, or delete it."}
-                    </p>
-
-                    {activeTeams().length === 0 ? (
-                      <p className={`text-sm py-6 text-center ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                        {language === "mm"
-                          ? "ဤ League အတွက် အသင်းနာမည် မရှိသေးပါ။"
-                          : "No team names in this league yet."}
-                      </p>
-                    ) : filteredLeagueGroups.length === 0 || filteredLeagueGroups[0].teams.length === 0 ? (
-                      <div className="py-6 text-center space-y-2">
-                        <p className={`text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                          {language === "mm"
-                            ? `"${teamSearch}" နှင့် ကိုက်ညီသော အသင်းနာမည် မတွေ့ပါ။`
-                            : `No team matches "${teamSearch}".`}
-                        </p>
-                        {teamSearchText && (
-                          <button
-                            type="button"
-                            onClick={() => setActiveTeamLeague("")}
-                            className={`inline-flex items-center gap-1 rounded-btn border px-3 py-1.5 text-xs font-semibold transition ${
-                              isLight
-                                ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                                : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
-                            }`}
-                          >
-                            {language === "mm" ? "လိဂ်အားလုံးထဲ ရှာမည်" : "Search all leagues"}
-                          </button>
-                        )}
-                      </div>
-                    ) : (
-                      // List = one full-width row per team; Grid = tiles, two or
-                      // three to a row, so a long roster is scanned by eye
-                      // instead of read line by line.
-                      <div
-                        key={teamViewMode}
-                        className={`fade-swap ${
-                          teamViewMode === "grid" ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 gap-2" : "space-y-2"
-                        }`}
-                      >
-                        {filteredLeagueGroups[0].teams.map((team, index) => (
-                          <TeamDisplay
-                            key={`${team.name}-${index}`}
-                            team={team}
-                            index={index}
-                            league={activeTeamLeague}
-                            isLight={isLight}
-                            language={language}
-                            view={teamViewMode}
-                            showLeague={false}
-                            badge={getTeamBadge(activeTeamLeague, team.name)}
-                            onEdit={() => openEditTeamModal(activeTeamLeague, team)}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-                </>
-              )}
-            </div>
-          )}
+                )}
+                  </>
+                )}
+              </div>
+            );
+          })()}
 
 
           {activeTab === "liveScores" && (

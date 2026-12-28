@@ -659,6 +659,22 @@ export function Mix555TeamsPanel({
     setAddingKey(null);
   };
 
+  const inkPrimary = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
+  const inkSecondary = isLight ? "text-[#48484a]" : "text-[#c7c7cc]";
+  const inkMuted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
+  const hairline = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
+  const divideLine = isLight ? "divide-black/[0.055]" : "divide-white/[0.065]";
+  const tonalPill = isLight
+    ? "bg-black/[0.05] text-[#1c1c1e] hover:bg-black/[0.09]"
+    : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.14]";
+  const primaryPill = isLight
+    ? "bg-[#111113] text-white hover:bg-[#2c2c2e]"
+    : "bg-[#f5f5f7] text-[#111113] hover:bg-white";
+  const tileSurface = isLight
+    ? "bg-black/[0.026] hover:bg-black/[0.048] border-black/[0.05]"
+    : "bg-white/[0.038] hover:bg-white/[0.065] border-white/[0.06]";
+  const rowHover = isLight ? "hover:bg-black/[0.035]" : "hover:bg-white/[0.05]";
+
   const renderTeamRow = (league: Mix555CatalogLeague, team: Mix555CatalogTeam, index: number) => {
     const aliasKey = mix555TeamAliasKey(league.league, team.name, team.engName);
     const altKey = mix555TeamAliasKey(league.engName || league.league, team.name, team.engName);
@@ -674,39 +690,24 @@ export function Mix555TeamsPanel({
     return (
       <div
         key={`${aliasKey}-${index}`}
-        className={`cv-auto rounded-xl border px-3.5 py-2.5 transition-colors ${
+        className={`cv-auto rounded-2xl border px-3.5 py-3 transition-colors duration-150 ${tileSurface} ${
           viewMode === "grid" ? "flex flex-col gap-2" : "flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
-        } ${
-          isLight
-            ? "border-slate-200 bg-slate-50/70 hover:bg-slate-50"
-            : "border-slate-800 bg-slate-950/50 hover:bg-slate-900/80"
         }`}
       >
         <div className="min-w-0 flex-1 space-y-0.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={`font-semibold text-sm truncate ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className={`font-semibold text-[14px] leading-[1.55] break-words ${inkPrimary}`}>
               {team.name}
             </span>
             {seenNew && (
-              <span
-                className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[11px] font-medium ${
-                  isLight
-                    ? "border-slate-200 bg-slate-100 text-slate-600"
-                    : "border-slate-700 bg-slate-800/80 text-slate-300"
-                }`}
-              >
-                {language === "mm" ? "အသစ်" : "New"}
+              <span className={`text-[11px] font-medium leading-[1.4] ${inkMuted}`}>
+                · {language === "mm" ? "အသစ်" : "New"}
               </span>
             )}
             {liveIndex.size === 0 ? (
-              <span
-                className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[11px] font-semibold ${
-                  isLight
-                    ? "border-slate-200 bg-slate-100 text-slate-500"
-                    : "border-slate-700 bg-slate-800/70 text-slate-400"
-                }`}
-              >
-                {language === "mm" ? "LiveScores မရသေးပါ" : "No live data"}
+              <span className={`inline-flex items-center gap-1 text-[11px] font-medium leading-[1.4] ${inkMuted}`}>
+                <span aria-hidden="true">·</span>
+                <span>{language === "mm" ? "Live မရသေး" : "No live data"}</span>
               </span>
             ) : linkStatus.linked ? (
               <span
@@ -715,14 +716,12 @@ export function Mix555TeamsPanel({
                     ? `LiveScores နာမည်: ${linkStatus.matchedName}`
                     : `Matched LiveScores name: ${linkStatus.matchedName}`
                 }
-                className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] font-medium ${
-                  isLight
-                    ? "border-emerald-200/80 bg-emerald-50/70 text-emerald-700"
-                    : "border-emerald-500/20 bg-emerald-500/10 text-emerald-300/90"
+                className={`inline-flex items-center gap-1 text-[11.5px] font-medium leading-[1.4] ${
+                  isLight ? "text-[#176e2d]" : "text-[#6ce88a]"
                 }`}
               >
-                <Check className="w-2.5 h-2.5" />
-                {language === "mm" ? "ချိတ်မိပြီး" : "Linked"}
+                <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${isLight ? "bg-[#34c759]" : "bg-[#30d158]"}`} aria-hidden="true" />
+                <span>{language === "mm" ? "ချိတ်မိပြီး" : "Linked"}</span>
               </span>
             ) : (
               <span
@@ -731,36 +730,35 @@ export function Mix555TeamsPanel({
                     ? "LiveScores ရဲ့ ဒီနေ့ပွဲစဉ်ထဲမှာ ဒီအသင်းနာမည် မတွေ့သေးပါ — Alias ထည့်ပြီး ချိတ်နိုင်ပါတယ်"
                     : "Not found in the loaded LiveScores fixtures yet — add an alias to link it"
                 }
-                className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] font-medium ${
-                  isLight
-                    ? "border-slate-200 bg-slate-100 text-slate-500"
-                    : "border-slate-700 bg-slate-800/70 text-slate-400"
-                }`}
+                className={`inline-flex items-center gap-1 text-[11.5px] font-medium leading-[1.4] ${inkMuted}`}
               >
-                <Link2 className="w-2.5 h-2.5" />
-                {language === "mm" ? "မချိတ်ရသေးပါ" : "Unlinked"}
+                <Link2 className="w-3 h-3 shrink-0 opacity-70" />
+                <span>{language === "mm" ? "မချိတ်ရသေး" : "Unlinked"}</span>
               </span>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs">
-            <span className={isLight ? "text-slate-600" : "text-slate-300"}>
-              {team.engName || (language === "mm" ? "English မရှိသေး" : "No English name")}
-            </span>
-            <span className={`text-[11px] tabular-nums ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+          <div className={`flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[12px] leading-[1.6] ${inkSecondary}`}>
+            <span>{team.engName || (language === "mm" ? "English မရှိသေး" : "No English name")}</span>
+            <span aria-hidden="true" className={inkMuted}>·</span>
+            <span className={`font-mono text-[11.5px] tabular-nums ${inkMuted}`}>
               {formatMyanmarDate(team.firstSeenAt)} · {team.matchCount}{" "}
               {language === "mm" ? "ပွဲ" : team.matchCount === 1 ? "match" : "matches"}
             </span>
             {matchedDiffers && (
-              <span className={`text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                LiveScores: {linkStatus.matchedName}
-              </span>
+              <>
+                <span aria-hidden="true" className={inkMuted}>·</span>
+                <span className={`text-[11.5px] ${inkMuted}`}>
+                  LiveScores: {linkStatus.matchedName}
+                </span>
+              </>
             )}
             {liveIndex.size > 0 && !linkStatus.linked && (
-              <span className={`text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                {language === "mm"
-                  ? "LiveScores ဒီနေ့ပွဲစဉ်မှာ မတွေ့ပါ"
-                  : "Not in loaded LiveScores fixtures"}
-              </span>
+              <>
+                <span aria-hidden="true" className={inkMuted}>·</span>
+                <span className={`text-[11.5px] ${inkMuted}`}>
+                  {language === "mm" ? "ဒီနေ့ပွဲစဉ်မှာ မတွေ့ပါ" : "Not in today's live list"}
+                </span>
+              </>
             )}
           </div>
         </div>
@@ -778,21 +776,17 @@ export function Mix555TeamsPanel({
                     ? `${suggestion} ကို LiveScores alias အဖြစ် ချိတ်ရန်`
                     : `Link this club to LiveScores name "${suggestion}"`
                 }
-                className={`inline-flex min-h-8 md:min-h-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition ${
-                  isLight
-                    ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                    : "border-slate-600 bg-slate-800/80 text-slate-200 hover:bg-slate-700"
-                }`}
+                className={`inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-medium leading-[1.4] transition-colors ${tonalPill}`}
               >
-                <Link2 className="w-3 h-3" />
-                {suggestion}
+                <Link2 className="w-3 h-3 shrink-0 opacity-70" />
+                <span>{suggestion}</span>
               </button>
             ))}
           {(team.aliases ?? []).map((alias) => (
             <span
               key={`auto-${alias}`}
-              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] ${
-                isLight ? "border-slate-200 bg-slate-100 text-slate-600" : "border-slate-700 bg-slate-800/80 text-slate-300"
+              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11.5px] leading-[1.45] ${
+                isLight ? "bg-black/[0.04] text-[#48484a]" : "bg-white/[0.06] text-[#c7c7cc]"
               }`}
             >
               {alias}
@@ -801,16 +795,16 @@ export function Mix555TeamsPanel({
           {userAliases.map((alias) => (
             <span
               key={`usr-${alias}`}
-              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${
-                isLight ? "border-slate-200 bg-slate-100 text-slate-600" : "border-slate-700 bg-slate-800/80 text-slate-300"
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11.5px] font-medium leading-[1.45] ${
+                isLight ? "bg-black/[0.055] text-[#1c1c1e]" : "bg-white/[0.09] text-[#f5f5f7]"
               }`}
             >
-              {alias}
+              <span>{alias}</span>
               <button
                 type="button"
                 aria-label={language === "mm" ? `${alias} ဖယ်ရန်` : `Remove ${alias}`}
                 onClick={() => onRemoveAlias(aliasKey, alias)}
-                className="opacity-70 hover:opacity-100 transition"
+                className="opacity-60 hover:opacity-100 transition"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -837,15 +831,15 @@ export function Mix555TeamsPanel({
                 }}
                 placeholder={language === "mm" ? "Alias ထည့်ရန်…" : "Add alias…"}
                 maxLength={80}
-                className={`h-7 w-32 rounded-lg border px-2 text-xs focus:outline-none focus:ring-1 focus:ring-focus ${
+                className={`h-8 w-32 rounded-full border px-3 text-[12px] leading-[1.45] focus:outline-none focus:ring-2 ${
                   isLight
-                    ? "border-slate-300 bg-white text-slate-900"
-                    : "border-slate-700 bg-slate-900 text-slate-100"
+                    ? "bg-black/[0.03] border-black/[0.1] text-[#111113] focus:ring-black/[0.12]"
+                    : "bg-white/[0.06] border-white/[0.12] text-[#f5f5f7] focus:ring-white/[0.18]"
                 }`}
               />
               <button
                 type="submit"
-                className="h-7 rounded-lg bg-fill px-2 text-[11px] font-bold text-on-fill hover:opacity-90"
+                className={`h-8 rounded-full px-3 text-[11.5px] font-semibold transition-opacity ${primaryPill}`}
               >
                 {language === "mm" ? "သိမ်း" : "Add"}
               </button>
@@ -855,9 +849,7 @@ export function Mix555TeamsPanel({
                   setAddingKey(null);
                   setDraftAlias("");
                 }}
-                className={`h-7 w-7 inline-flex items-center justify-center rounded-lg border ${
-                  isLight ? "border-slate-300 text-slate-500" : "border-slate-700 text-slate-400"
-                }`}
+                className={`h-8 w-8 inline-flex items-center justify-center rounded-full transition-colors ${tonalPill}`}
               >
                 <X className="w-3 h-3" />
               </button>
@@ -869,14 +861,10 @@ export function Mix555TeamsPanel({
                 setAddingKey(aliasKey);
                 setDraftAlias("");
               }}
-              className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition ${
-                isLight
-                  ? "border-slate-300 bg-white text-slate-600 hover:bg-slate-100"
-                  : "border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800"
-              }`}
+              className={`inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-medium leading-[1.4] transition-colors ${tonalPill}`}
             >
-              <Plus className="w-3 h-3" />
-              {language === "mm" ? "Alias" : "Alias"}
+              <Plus className="w-3 h-3 shrink-0" />
+              <span>Alias</span>
             </button>
           )}
         </div>
@@ -887,52 +875,39 @@ export function Mix555TeamsPanel({
   return (
     <div className="space-y-4">
       {/* Status & Summary Card */}
-      <div
-        className={`border rounded-2xl p-4 shadow-md space-y-3 ${
-          isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"
-        }`}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
-                  isLight
-                    ? "border-slate-200 bg-slate-100 text-slate-600"
-                    : "border-slate-700 bg-slate-800/80 text-slate-300"
-                }`}
-              >
+      <div className="liquid-glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1 min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[12.5px] leading-[1.55]">
+              <span className={`font-semibold ${inkPrimary}`}>
                 {source === "cloud"
                   ? language === "mm"
                     ? "Cloudflare D1 · အလိုအလျောက်စုဆောင်း"
                     : "Cloudflare D1 · Auto-collected"
-                  : language === "mm"
-                  ? "Live Feed (Local)"
                   : "Live Feed (Local)"}
               </span>
-              <span className={`text-xs font-mono tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+              <span aria-hidden="true" className={inkMuted}>·</span>
+              <span className={`font-mono tabular-nums ${inkSecondary}`}>
                 {summary.totalLeagues}L · {summary.totalTeams}T
               </span>
               {summary.newTeams > 0 && (
-                <span
-                  className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${
-                    isLight
-                      ? "border-slate-200 bg-slate-100 text-slate-700"
-                      : "border-slate-700 bg-slate-800/80 text-slate-300"
-                  }`}
-                >
-                  {language === "mm"
-                    ? `ဒီနေ့ အသစ် +${summary.newTeams}`
-                    : `+${summary.newTeams} new today`}
-                </span>
+                <>
+                  <span aria-hidden="true" className={inkMuted}>·</span>
+                  <span className={`font-mono text-[12px] tabular-nums ${inkSecondary}`}>
+                    {language === "mm" ? `ဒီနေ့ +${summary.newTeams}` : `+${summary.newTeams} today`}
+                  </span>
+                </>
               )}
               {updatedAt > 0 && (
-                <span className={`text-xs tabular-nums ${isLight ? "text-slate-400" : "text-slate-500"}`}>
-                  {language === "mm" ? "နောက်ဆုံးရယူချိန်" : "Updated"} {formatClock(updatedAt)}
-                </span>
+                <>
+                  <span aria-hidden="true" className={inkMuted}>·</span>
+                  <span className={`font-mono text-[12px] tabular-nums ${inkMuted}`}>
+                    {language === "mm" ? "Updated" : "Updated"} {formatClock(updatedAt)}
+                  </span>
+                </>
               )}
             </div>
-            <p className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+            <p className={`text-[12.5px] leading-[1.65] ${inkMuted}`}>
               {language === "mm"
                 ? "555mix API ကနေ နေ့တိုင်း ဝင်လာတဲ့ မြန်မာ/အင်္ဂလိပ် နာမည်တွေကို ဒီမှာ သီးသန့်စုထားပါတယ်။ Live / Result ချိတ်တဲ့အခါ ဒီ English နာမည်နဲ့ Alias တွေကို တိုက်ရိုက်သုံးပါတယ်။"
                 : "Bilingual names arriving from 555mix API are collected here separately from your Local registry and used directly to link Live / Result scores."}
@@ -942,42 +917,36 @@ export function Mix555TeamsPanel({
             type="button"
             onClick={onRefresh}
             disabled={loading}
-            className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition disabled:opacity-50 ${
-              isLight
-                ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
-            }`}
+            className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium leading-[1.45] whitespace-nowrap transition-colors disabled:opacity-50 ${tonalPill}`}
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            {loading
-              ? language === "mm"
-                ? "ဆွဲယူနေသည်…"
-                : "Refreshing…"
-              : language === "mm"
-              ? "ပြန်ဆွဲယူ"
-              : "Refresh"}
+            <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${loading ? "animate-spin" : ""}`} />
+            <span>
+              {loading
+                ? language === "mm"
+                  ? "ဆွဲယူနေသည်…"
+                  : "Refreshing…"
+                : language === "mm"
+                ? "ပြန်ဆွဲယူ"
+                : "Refresh"}
+            </span>
           </button>
         </div>
 
         {error && (
-          <p
-            className={`rounded-xl border px-3 py-2 text-xs ${
-              isLight ? "border-amber-200 bg-amber-50 text-amber-800" : "border-amber-500/30 bg-amber-500/10 text-warn"
-            }`}
-          >
+          <p className={`rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-[1.6] ${isLight ? "bg-[#ff9f0a]/[0.1] text-[#9a5200]" : "bg-[#ff9f0a]/[0.14] text-[#ffd60a]"}`}>
             {error}
           </p>
         )}
       </div>
 
-      {/* Search + New Only + View Toggle */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[200px] flex-1">
-          <Search
-            className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${
-              isLight ? "text-slate-400" : "text-slate-500"
-            }`}
-          />
+      {/* Search + New Only + Liquid Glass View Toggle */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <label
+          className={`liquid-glass-card flex h-11 min-w-[200px] flex-1 items-center gap-2.5 rounded-full border border-transparent px-4 transition-colors duration-150 focus-within:ring-2 ${
+            isLight ? "focus-within:ring-black/[0.1]" : "focus-within:ring-white/[0.18]"
+          }`}
+        >
+          <Search className={`h-4 w-4 shrink-0 ${inkMuted}`} strokeWidth={2.2} />
           <input
             type="text"
             value={search}
@@ -990,11 +959,7 @@ export function Mix555TeamsPanel({
                 ? "555mix လိဂ် (သို့) အသင်း (မြန်မာ/English) ရှာရန်…"
                 : "Search 555mix league or team (MM/EN)…"
             }
-            className={`w-full rounded-xl border py-2.5 pl-9 pr-9 text-[13px] focus:outline-none focus:ring-1 focus:ring-focus ${
-              isLight
-                ? "border-slate-300 bg-white text-slate-900 placeholder:text-slate-400"
-                : "border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-500"
-            }`}
+            className={`h-full w-full min-w-0 bg-transparent text-[13.5px] leading-[1.5] outline-none placeholder:opacity-60 ${inkPrimary}`}
           />
           {search && (
             <button
@@ -1004,14 +969,12 @@ export function Mix555TeamsPanel({
                 setRenderLimit(DEFAULT_TEAM_RENDER_LIMIT);
               }}
               aria-label={language === "mm" ? "ရှာဖွေမှု ရှင်းရန်" : "Clear search"}
-              className={`absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 transition-colors ${
-                isLight ? "text-slate-400 hover:text-slate-700" : "text-slate-500 hover:text-slate-200"
-              }`}
+              className={`-mr-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${tonalPill}`}
             >
               <X className="w-3.5 h-3.5" />
             </button>
           )}
-        </div>
+        </label>
 
         <button
           type="button"
@@ -1019,68 +982,48 @@ export function Mix555TeamsPanel({
             setNewOnly((prev) => !prev);
             setRenderLimit(DEFAULT_TEAM_RENDER_LIMIT);
           }}
-          className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${
-            newOnly
-              ? "border-transparent bg-fill text-on-fill shadow-sm"
-              : isLight
-              ? "border-slate-300 bg-white text-slate-600 hover:bg-slate-100"
-              : "border-slate-700 bg-slate-950 text-slate-300 hover:bg-slate-800"
+          className={`inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold leading-[1.45] whitespace-nowrap transition-all ${
+            newOnly ? "liquid-active-item" : tonalPill
           }`}
         >
-          {language === "mm" ? `ဒီနေ့ အသစ် (${summary.newTeams})` : `New today (${summary.newTeams})`}
+          <span>{language === "mm" ? `ဒီနေ့ အသစ် (${summary.newTeams})` : `New today (${summary.newTeams})`}</span>
         </button>
 
         {queryText && (
-          <span className={`text-xs font-mono ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-            {searchHitCount} {language === "mm" ? "ခု တွေ့သည်" : "found"}
+          <span className={`text-[12.5px] font-mono tabular-nums ${inkMuted}`}>
+            {searchHitCount} {language === "mm" ? "ခု" : "found"}
           </span>
         )}
 
-        <div
-          className={`flex items-center rounded-xl border p-1 ${
-            isLight ? "border-slate-300 bg-white" : "border-slate-700 bg-slate-950"
-          }`}
-        >
+        <div className={`inline-flex items-center rounded-full p-1 ${isLight ? "bg-black/[0.045]" : "bg-white/[0.06]"}`}>
           <button
             type="button"
             onClick={() => onChangeViewMode("list")}
-            className={`flex min-h-9 md:min-h-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
-              viewMode === "list"
-                ? "bg-fill text-on-fill"
-                : isLight
-                ? "text-slate-600 hover:bg-slate-100"
-                : "text-slate-300 hover:bg-slate-800"
+            className={`flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold leading-[1.45] transition-all ${
+              viewMode === "list" ? "liquid-active-item" : inkSecondary
             }`}
           >
             <List className="w-3.5 h-3.5" />
-            {language === "mm" ? "စာရင်း" : "List"}
+            <span>{language === "mm" ? "စာရင်း" : "List"}</span>
           </button>
           <button
             type="button"
             onClick={() => onChangeViewMode("grid")}
-            className={`flex min-h-9 md:min-h-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
-              viewMode === "grid"
-                ? "bg-fill text-on-fill"
-                : isLight
-                ? "text-slate-600 hover:bg-slate-100"
-                : "text-slate-300 hover:bg-slate-800"
+            className={`flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold leading-[1.45] transition-all ${
+              viewMode === "grid" ? "liquid-active-item" : inkSecondary
             }`}
           >
             <LayoutGrid className="w-3.5 h-3.5" />
-            {language === "mm" ? "ဇယားကွက်" : "Grid"}
+            <span>{language === "mm" ? "ဇယားကွက်" : "Grid"}</span>
           </button>
         </div>
       </div>
 
       {/* League Browser / Search Results / Open League */}
       {!activeLeague && !queryText && !newOnly ? (
-        <div
-          className={`border rounded-2xl p-4 shadow-md ${
-            viewMode === "list" ? "space-y-2" : ""
-          } ${isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"}`}
-        >
+        <div className="liquid-glass-card rounded-2xl p-3 sm:p-4">
           {leagues.length === 0 ? (
-            <p className={`py-10 text-center text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+            <p className={`py-10 text-center text-[13.5px] leading-[1.6] ${inkMuted}`}>
               {loading
                 ? language === "mm"
                   ? "555mix စာရင်းကို ဆွဲယူနေပါသည်…"
@@ -1094,7 +1037,7 @@ export function Mix555TeamsPanel({
               className={
                 viewMode === "grid"
                   ? "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2"
-                  : "space-y-2"
+                  : `divide-y ${divideLine}`
               }
             >
               {filteredGroups.map(({ key, league, teams, newCount }) => (
@@ -1105,19 +1048,15 @@ export function Mix555TeamsPanel({
                     setRenderLimit(DEFAULT_TEAM_RENDER_LIMIT);
                     startTransition(() => setActiveLeagueKey(key));
                   }}
-                  className={`cv-auto flex items-center justify-between text-sm font-medium transition-colors ${
+                  className={`cv-auto flex items-center justify-between transition-all duration-150 ${
                     viewMode === "grid"
-                      ? "flex-col items-center justify-center gap-1.5 rounded-xl border px-3 py-4 text-center h-full"
-                      : "w-full rounded-xl px-4 py-3"
-                  } ${
-                    isLight
-                      ? `text-slate-800 hover:bg-slate-100 ${viewMode === "grid" ? "border-slate-200" : ""}`
-                      : `text-slate-100 hover:bg-slate-800/80 ${viewMode === "grid" ? "border-slate-800" : ""}`
+                      ? `flex-col items-center justify-center gap-2 rounded-2xl border px-3 py-4 text-center h-full hover:scale-[1.01] ${tileSurface}`
+                      : `w-full rounded-xl px-3 py-3 ${rowHover}`
                   }`}
                 >
                   <span
                     className={`flex items-center gap-3 ${
-                      viewMode === "grid" ? "flex-col gap-1.5" : "min-w-0"
+                      viewMode === "grid" ? "flex-col gap-2" : "min-w-0"
                     }`}
                   >
                     {(() => {
@@ -1126,44 +1065,36 @@ export function Mix555TeamsPanel({
                         <LeagueBadge
                           league={badge.label}
                           file={badge.file}
-                          size={viewMode === "grid" ? 32 : 22}
+                          size={viewMode === "grid" ? 30 : 22}
                           isLight={isLight}
                         />
                       );
                     })()}
                     <span className={`min-w-0 ${viewMode === "grid" ? "text-center" : "text-left"}`}>
-                      <span className={viewMode === "grid" ? "block break-words" : "block truncate"}>
+                      <span
+                        className={`block text-[14px] font-semibold leading-[1.55] ${inkPrimary} ${
+                          viewMode === "grid" ? "break-words" : "truncate"
+                        }`}
+                      >
                         {league.league}
                       </span>
                       {league.engName && league.engName !== league.league && (
-                        <span
-                          className={`block text-[11px] font-normal truncate ${
-                            isLight ? "text-slate-500" : "text-slate-400"
-                          }`}
-                        >
+                        <span className={`block text-[11.5px] font-normal leading-[1.45] truncate ${inkMuted}`}>
                           {league.engName}
                         </span>
                       )}
                     </span>
                   </span>
-                  <span className="flex items-center gap-1.5 shrink-0">
+                  <span className="flex items-center gap-2 shrink-0">
                     {newCount > 0 && (
-                      <span
-                        className={`rounded-full px-1.5 py-0.5 text-[11px] font-medium ${
-                          isLight ? "bg-slate-100 text-slate-600" : "bg-slate-800 text-slate-300"
-                        }`}
-                      >
+                      <span className={`font-mono text-[11.5px] tabular-nums ${inkSecondary}`}>
                         +{newCount}
                       </span>
                     )}
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-mono ${
-                        isLight ? "bg-slate-200 text-slate-600" : "bg-slate-800 text-slate-400"
-                      }`}
-                    >
+                    <span className={`text-[12.5px] font-mono tabular-nums ${inkMuted}`}>
                       {teams.length}
                     </span>
-                    {viewMode === "list" && <ChevronRight className="w-4 h-4 opacity-50" />}
+                    {viewMode === "list" && <ChevronRight className={`w-4 h-4 ${inkMuted} opacity-70`} />}
                   </span>
                 </button>
               ))}
@@ -1173,11 +1104,7 @@ export function Mix555TeamsPanel({
       ) : !activeLeague ? (
         <div className="space-y-4">
           {filteredGroups.length === 0 ? (
-            <div
-              className={`border rounded-2xl py-10 text-center text-sm ${
-                isLight ? "bg-white border-slate-200 text-slate-500" : "bg-slate-900/60 border-slate-800 text-slate-400"
-              }`}
-            >
+            <div className={`liquid-glass-card rounded-2xl py-12 text-center text-[13.5px] leading-[1.6] ${inkMuted}`}>
               {newOnly
                 ? language === "mm"
                   ? "ဒီနေ့ အသစ်တိုးလာတဲ့ အသင်း မရှိသေးပါ။"
@@ -1203,14 +1130,9 @@ export function Mix555TeamsPanel({
             return (
               <>
                 {visibleGroups.map(({ key, league, teams }) => (
-                  <div
-                    key={key}
-                    className={`cv-auto border rounded-2xl p-4 space-y-2.5 shadow-md ${
-                      isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"
-                    }`}
-                  >
+                  <div key={key} className="cv-auto liquid-glass-card rounded-2xl p-4 space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         {(() => {
                           const badge = resolveBadgeInfo(league);
                           return (
@@ -1223,11 +1145,11 @@ export function Mix555TeamsPanel({
                           );
                         })()}
                         <div className="min-w-0">
-                          <span className={`block truncate text-sm font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
+                          <span className={`block truncate text-[14.5px] font-semibold leading-[1.5] ${inkPrimary}`}>
                             {league.league}
                           </span>
                           {league.engName && league.engName !== league.league && (
-                            <span className={`block truncate text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                            <span className={`block truncate text-[11.5px] leading-[1.45] ${inkMuted}`}>
                               {league.engName}
                             </span>
                           )}
@@ -1239,10 +1161,10 @@ export function Mix555TeamsPanel({
                           setRenderLimit(DEFAULT_TEAM_RENDER_LIMIT);
                           startTransition(() => setActiveLeagueKey(key));
                         }}
-                        className={`inline-flex shrink-0 items-center gap-1 px-1 text-xs font-medium transition ${isLight ? "text-slate-500 hover:text-slate-900" : "text-slate-400 hover:text-slate-200"}`}
+                        className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-[12px] font-medium leading-[1.4] transition-colors ${tonalPill}`}
                       >
-                        {language === "mm" ? "အားလုံး ဖွင့်" : "Open all"}
-                        <ChevronRight className="w-3.5 h-3.5" />
+                        <span>{language === "mm" ? "အားလုံး ဖွင့်" : "Open all"}</span>
+                        <ChevronRight className="w-3.5 h-3.5 opacity-60" />
                       </button>
                     </div>
                     <div
@@ -1261,11 +1183,7 @@ export function Mix555TeamsPanel({
                     <button
                       type="button"
                       onClick={() => setRenderLimit((prev) => prev + DEFAULT_TEAM_RENDER_LIMIT)}
-                      className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-colors ${
-                        isLight
-                          ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                          : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
-                      }`}
+                      className={`inline-flex h-9 items-center gap-2 rounded-full px-5 text-[12.5px] font-semibold transition-colors ${tonalPill}`}
                     >
                       {language === "mm"
                         ? `နောက်ထပ် ပြရန် (${hiddenTotal} သင်း ကျန်)`
@@ -1279,23 +1197,17 @@ export function Mix555TeamsPanel({
         </div>
       ) : (
         <div className="space-y-4">
-          <div
-            className={`flex flex-wrap items-center justify-between gap-2 border rounded-2xl px-4 py-3 shadow-md ${
-              isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"
-            }`}
-          >
-            <div className="flex flex-wrap items-center gap-3">
+          <div className="liquid-glass-card rounded-2xl flex flex-wrap items-center justify-between gap-2.5 px-4 py-3">
+            <div className="flex flex-wrap items-center gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setActiveLeagueKey("")}
-                className={`inline-flex items-center gap-1.5 text-sm font-medium transition ${
-                  isLight ? "text-slate-500 hover:text-slate-800" : "text-slate-400 hover:text-slate-100"
-                }`}
+                className={`inline-flex h-9 items-center gap-1 rounded-full px-3 text-[12.5px] font-medium leading-[1.45] transition-colors ${tonalPill}`}
               >
-                <ChevronLeft className="w-4 h-4" />
-                {language === "mm" ? "League များ" : "Leagues"}
+                <ChevronLeft className="w-4 h-4 shrink-0" />
+                <span>{language === "mm" ? "League များ" : "Leagues"}</span>
               </button>
-              <span className={`flex items-center gap-2 text-sm font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
+              <span className={`flex items-center gap-2 text-[15px] font-bold leading-[1.5] min-w-0 ${inkPrimary}`}>
                 {(() => {
                   const badge = resolveBadgeInfo(activeLeague);
                   return (
@@ -1307,31 +1219,27 @@ export function Mix555TeamsPanel({
                     />
                   );
                 })()}
-                <span>{activeLeague.league}</span>
+                <span className="truncate">{activeLeague.league}</span>
               </span>
               {activeLeague.engName && activeLeague.engName !== activeLeague.league && (
-                <span className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                <span className={`text-[12.5px] ${inkMuted}`}>
                   ({activeLeague.engName})
                 </span>
               )}
-              <span className={`text-xs font-mono ${isLight ? "text-slate-400" : "text-slate-500"}`}>
-                {activeLeague.teams.length} {language === "mm" ? "သင်း" : "teams"}
+              <span className={`text-[12.5px] font-mono tabular-nums ${inkMuted}`}>
+                · {activeLeague.teams.length} {language === "mm" ? "သင်း" : "teams"}
               </span>
             </div>
           </div>
 
-          <div
-            className={`border rounded-2xl p-4 sm:p-5 space-y-3 shadow-md ${
-              isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"
-            }`}
-          >
-            <p className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+          <div className="liquid-glass-card rounded-2xl p-4 sm:p-5 space-y-3.5">
+            <p className={`text-[12.5px] leading-[1.65] ${inkMuted}`}>
               {language === "mm"
-                ? "LiveScores မှာ နာမည်တူတဲ့အသင်းကို ✅ ချိတ်မိပြီး ပြပါတယ်။ မချိတ်ရသေးတဲ့အသင်းအတွက် အကြံပြု LiveScores နာမည်ကို နှိပ်လိုက်ရင် Alias သိမ်းပြီး ချိတ်ပေးပါတယ်။ ဒါမှမဟုတ် + Alias နှိပ်ပြီး ကိုယ်တိုင်ထည့်နိုင်ပါတယ်။"
-                : "Linked clubs show a Linked badge with the Matched LiveScores name. For unlinked clubs, tap a suggested LiveScores name to save it as an alias and link it, or use + Alias to type one yourself."}
+                ? "LiveScores မှာ နာမည်တူတဲ့အသင်းကို ချိတ်မိပြီး ပြပါတယ်။ မချိတ်ရသေးတဲ့အသင်းအတွက် အကြံပြု LiveScores နာမည်ကို နှိပ်လိုက်ရင် Alias သိမ်းပြီး ချိတ်ပေးပါတယ်။ ဒါမှမဟုတ် + Alias နှိပ်ပြီး ကိုယ်တိုင်ထည့်နိုင်ပါတယ်။"
+                : "Linked clubs show the matched LiveScores name. For unlinked clubs, tap a suggested name to save it as an alias and link it, or use + Alias to add one yourself."}
             </p>
             {(filteredGroups[0]?.teams ?? []).length === 0 ? (
-              <p className={`py-6 text-center text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+              <p className={`py-8 text-center text-[13.5px] leading-[1.6] ${inkMuted}`}>
                 {language === "mm" ? "ကိုက်ညီသော အသင်း မတွေ့ပါ။" : "No matching teams in this league."}
               </p>
             ) : (

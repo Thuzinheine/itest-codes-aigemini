@@ -109,7 +109,6 @@ export function UsersAccessPanel({
         );
       })
       .sort((a, b) => {
-        // Surface pending requests first, then newest
         if (a.status === "pending" && b.status !== "pending") return -1;
         if (b.status === "pending" && a.status !== "pending") return 1;
         return b.createdAt - a.createdAt;
@@ -236,14 +235,19 @@ export function UsersAccessPanel({
   };
 
   const statusTextClass = (member: ManagedMember) => {
-    if (member.status === "suspended") {
-      return isLight ? "text-[#DC2626]" : "text-[#EF4444]";
+    if (member.status === "suspended" || isMemberExpired(member)) {
+      return isLight ? "text-[#DC2626]" : "text-[#FF453A]";
     }
     if (member.status === "pending") return "text-warn";
-    if (isMemberExpired(member)) {
-      return isLight ? "text-[#DC2626]" : "text-[#EF4444]";
+    return isLight ? "text-[#16a34a]" : "text-[#30d158]";
+  };
+
+  const statusDotClass = (member: ManagedMember) => {
+    if (member.status === "suspended" || isMemberExpired(member)) {
+      return isLight ? "bg-[#DC2626]" : "bg-[#FF453A]";
     }
-    return isLight ? "text-green-600" : "text-green-500";
+    if (member.status === "pending") return "bg-[#ff9f0a]";
+    return isLight ? "bg-[#34c759]" : "bg-[#30d158]";
   };
 
   const statusDisplayText = (member: ManagedMember) => {
@@ -253,15 +257,27 @@ export function UsersAccessPanel({
     return STATUS_LABEL[member.status][language];
   };
 
-  const surfaceCard = isLight
-    ? "bg-white border-slate-200"
-    : "bg-slate-900 border-slate-800";
-  const mutedText = isLight ? "text-slate-500" : "text-slate-400";
-  const subtleBorder = isLight ? "border-slate-200" : "border-slate-800";
-  const inputClass = `w-full h-10 rounded-lg border px-3 text-[13px] outline-none transition focus-visible:ring-2 focus-visible:ring-focus ${
+  // Unified Apple Liquid Glass palette
+  const inkPrimary = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
+  const inkSecondary = isLight ? "text-[#48484a]" : "text-[#c7c7cc]";
+  const inkMuted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
+  const hairline = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
+  const divideLine = isLight ? "divide-black/[0.055]" : "divide-white/[0.065]";
+  const segmentTrack = isLight ? "bg-black/[0.05]" : "bg-white/[0.07]";
+  const segmentIdle = isLight
+    ? "text-[#48484a] hover:text-[#111113]"
+    : "text-[#c7c7cc] hover:text-white";
+  const tonalPill = isLight
+    ? "bg-black/[0.05] text-[#1c1c1e] hover:bg-black/[0.09]"
+    : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.14]";
+  const primaryPill = isLight
+    ? "bg-[#111113] text-white hover:bg-[#2c2c2e]"
+    : "bg-[#f5f5f7] text-[#111113] hover:bg-white";
+  const rowHover = isLight ? "hover:bg-black/[0.025]" : "hover:bg-white/[0.035]";
+  const inputClass = `w-full h-10 rounded-full px-4 text-[13px] leading-[1.45] outline-none transition border focus-visible:ring-2 focus-visible:ring-focus/40 ${
     isLight
-      ? "bg-white border-slate-200 text-slate-900 placeholder:text-slate-400"
-      : "bg-slate-950 border-slate-700 text-slate-100 placeholder:text-slate-500"
+      ? "bg-black/[0.045] border-transparent text-[#111113] placeholder:text-[#6e6e73] focus:bg-white focus:border-black/[0.14]"
+      : "bg-white/[0.07] border-transparent text-[#f5f5f7] placeholder:text-[#8e8e93] focus:bg-white/[0.1] focus:border-white/[0.2]"
   }`;
 
   const editingMember =
@@ -275,63 +291,45 @@ export function UsersAccessPanel({
 
   return (
     <div className="mx-auto max-w-5xl space-y-5 animate-fadeIn">
-      {/* Mobile page title (desktop/tablet already show title in sticky header) */}
-      <div className="md:hidden">
-        <h2
-          className={`text-xl font-bold tracking-tight ${
-            isLight ? "text-slate-900" : "text-white"
-          }`}
-        >
+      {/* Header row (mobile title + desktop subtitle) */}
+      <div className="md:hidden space-y-1">
+        <h2 className={`text-lg sm:text-xl font-bold tracking-[-0.015em] leading-[1.45] ${inkPrimary}`}>
           {mm ? "Users & ခွင့်ပြုချက်" : "Users & Access"}
         </h2>
-        <p className={`text-xs mt-0.5 ${mutedText}`}>
+        <p className={`text-[12.5px] leading-[1.6] ${inkMuted}`}>
           {mm
             ? "အဖွဲ့ဝင် Approve၊ Role သက်တမ်းနှင့် ကြည့်ခွင့် စီမံခန်း"
             : "Approve members, set expiry dates, and configure permissions"}
         </p>
       </div>
 
-      {/* Top controls: view switcher + quiet summary + primary CTA */}
+      {/* Top controls: Liquid Glass segmented switcher + primary pill CTA */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div
           role="tablist"
           aria-label={mm ? "စီမံခန့်ခွဲမှု အပိုင်း" : "Access management view"}
-          className={`inline-flex w-full sm:w-auto items-center rounded-xl border p-1 ${
-            isLight ? "bg-slate-100 border-slate-200" : "bg-slate-900 border-slate-800"
-          }`}
+          className={`inline-flex w-full sm:w-auto items-center gap-1 rounded-full p-1 ${segmentTrack}`}
         >
           <button
             type="button"
             role="tab"
             aria-selected={view === "members"}
             onClick={() => setView("members")}
-            className={`flex-1 sm:flex-none inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-semibold whitespace-nowrap transition ${
-              view === "members"
-                ? isLight
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "bg-slate-800 text-white"
-                : isLight
-                ? "text-slate-600 hover:text-slate-900"
-                : "text-slate-400 hover:text-slate-200"
+            className={`flex-1 sm:flex-none inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold leading-[1.4] whitespace-nowrap transition-all ${
+              view === "members" ? "liquid-active-item" : segmentIdle
             }`}
           >
             <UserCheck className="h-3.5 w-3.5 shrink-0" />
             <span>{mm ? "အဖွဲ့ဝင်များ" : "Members"}</span>
-            <span className="font-mono tabular-nums opacity-70">{counts.total}</span>
+            <span className="font-mono text-[11px] tabular-nums opacity-65">{counts.total}</span>
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={view === "permissions"}
             onClick={() => setView("permissions")}
-            className={`flex-1 sm:flex-none inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-semibold whitespace-nowrap transition ${
-              view === "permissions"
-                ? isLight
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "bg-slate-800 text-white"
-                : isLight
-                ? "text-slate-600 hover:text-slate-900"
-                : "text-slate-400 hover:text-slate-200"
+            className={`flex-1 sm:flex-none inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold leading-[1.4] whitespace-nowrap transition-all ${
+              view === "permissions" ? "liquid-active-item" : segmentIdle
             }`}
           >
             <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
@@ -339,16 +337,12 @@ export function UsersAccessPanel({
           </button>
         </div>
 
-        <div className="flex items-center justify-between sm:justify-end gap-3">
+        <div className="flex items-center justify-end gap-2.5">
           {view === "members" ? (
             <button
               type="button"
               onClick={openAddSheet}
-              className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-semibold whitespace-nowrap transition ${
-                isLight
-                  ? "bg-fill text-on-fill hover:opacity-90"
-                  : "bg-fill text-on-fill hover:opacity-90"
-              }`}
+              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold leading-[1.4] whitespace-nowrap transition active:scale-[0.98] ${primaryPill}`}
             >
               <Plus className="h-4 w-4 shrink-0" />
               <span>{mm ? "အဖွဲ့ဝင် ထည့်ရန်" : "Add Member"}</span>
@@ -357,11 +351,7 @@ export function UsersAccessPanel({
             <button
               type="button"
               onClick={onResetPermissions}
-              className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border px-3.5 text-xs font-semibold whitespace-nowrap transition ${
-                isLight
-                  ? "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                  : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
-              }`}
+              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold leading-[1.4] whitespace-nowrap transition active:scale-[0.98] ${tonalPill}`}
             >
               <RotateCcw className="h-3.5 w-3.5 shrink-0" />
               <span>{mm ? "မူလအတိုင်း ပြန်ထား" : "Reset Defaults"}</span>
@@ -370,12 +360,10 @@ export function UsersAccessPanel({
         </div>
       </div>
 
-      {/* Draft-mode clarity note (unboxed, quiet typography) */}
+      {/* Quiet frosted note (no heavy box border) */}
       <p
-        className={`rounded-xl border px-4 py-2.5 text-xs leading-relaxed ${
-          isLight
-            ? "bg-slate-50 border-slate-200/80 text-slate-600"
-            : "bg-slate-900/60 border-slate-800 text-slate-400"
+        className={`rounded-2xl px-4 py-2.5 text-[12px] leading-[1.65] ${
+          isLight ? "bg-black/[0.03] text-[#48484a]" : "bg-white/[0.04] text-[#a1a1aa]"
         }`}
       >
         {mm
@@ -385,385 +373,361 @@ export function UsersAccessPanel({
 
       {/* MEMBERS VIEW */}
       {view === "members" && (
-        <section className={`rounded-2xl border overflow-hidden ${surfaceCard}`}>
-          {/* Quiet summary strip + search + segmented filter */}
-          <div className={`border-b px-4 py-3 sm:px-5 space-y-3 ${subtleBorder}`}>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-              <span className={mutedText}>
-                {mm ? "စုစုပေါင်း" : "Total"}{" "}
-                <strong className={`font-mono tabular-nums ${isLight ? "text-slate-900" : "text-white"}`}>
-                  {counts.total}
-                </strong>
-              </span>
-              <span aria-hidden="true" className={mutedText}>·</span>
-              <span className={counts.pending > 0 ? "text-warn font-semibold" : mutedText}>
-                {mm ? "စောင့်ဆိုင်း" : "Pending"}{" "}
-                <strong className="font-mono tabular-nums">{counts.pending}</strong>
-              </span>
-              <span aria-hidden="true" className={mutedText}>·</span>
-              <span className={mutedText}>
-                {mm ? "ဖွင့်ထား" : "Active"}{" "}
-                <strong className={`font-mono tabular-nums ${isLight ? "text-green-600" : "text-green-500"}`}>
-                  {counts.active}
-                </strong>
-              </span>
-              <span aria-hidden="true" className={mutedText}>·</span>
-              <span className={mutedText}>
-                VIP{" "}
-                <strong className={`font-mono tabular-nums ${isLight ? "text-slate-900" : "text-white"}`}>
-                  {counts.vip}
-                </strong>
-              </span>
-              <span aria-hidden="true" className={mutedText}>·</span>
-              <span className={mutedText}>
-                {mm ? "ပိတ်ထား" : "Suspended"}{" "}
-                <strong
-                  className={`font-mono tabular-nums ${
-                    counts.suspended > 0
+        <div className="space-y-4">
+          {/* Quiet unboxed 4-tile summary strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+            {([
+              { id: "all" as const, label: mm ? "စုစုပေါင်း" : "Total", value: counts.total, dot: isLight ? "bg-black/25" : "bg-white/30", valCls: inkPrimary },
+              { id: "pending" as const, label: mm ? "စောင့်ဆိုင်း" : "Pending", value: counts.pending, dot: "bg-[#ff9f0a]", valCls: counts.pending > 0 ? "text-warn" : inkPrimary },
+              { id: "active" as const, label: mm ? "ဖွင့်ထား" : "Active", value: counts.active, dot: isLight ? "bg-[#34c759]" : "bg-[#30d158]", valCls: inkPrimary },
+              { id: "suspended" as const, label: mm ? "ပိတ်ထား" : "Suspended", value: counts.suspended, dot: isLight ? "bg-[#DC2626]" : "bg-[#FF453A]", valCls: counts.suspended > 0 ? (isLight ? "text-[#DC2626]" : "text-[#FF453A]") : inkPrimary },
+            ]).map((card) => {
+              const active = statusFilter === card.id;
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={() => setStatusFilter(card.id)}
+                  className={`liquid-glass-card rounded-2xl p-3.5 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[82px] ${
+                    active
                       ? isLight
-                        ? "text-[#DC2626]"
-                        : "text-[#EF4444]"
-                      : isLight
-                      ? "text-slate-700"
-                      : "text-slate-300"
+                        ? "ring-[1.5px] ring-black/20"
+                        : "ring-[1.5px] ring-white/25"
+                      : ""
                   }`}
                 >
-                  {counts.suspended}
-                </strong>
-              </span>
-            </div>
-
-            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-              <div className="relative flex-1 max-w-sm">
-                <Search
-                  className={`pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 ${mutedText}`}
-                />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={mm ? "နာမည် သို့မဟုတ် Email ရှာရန်…" : "Search name or email…"}
-                  className={`${inputClass} pl-9`}
-                />
-              </div>
-
-              <div className="flex items-center gap-1 overflow-x-auto pb-0.5 lg:pb-0">
-                {(
-                  [
-                    { id: "all", label: mm ? "အားလုံး" : "All" },
-                    { id: "pending", label: mm ? "စောင့်ဆိုင်း" : "Pending" },
-                    { id: "active", label: mm ? "ဖွင့်ထား" : "Active" },
-                    { id: "vip", label: "VIP" },
-                    { id: "suspended", label: mm ? "ပိတ်ထား" : "Suspended" },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setStatusFilter(opt.id)}
-                    className={`h-8 shrink-0 rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition ${
-                      statusFilter === opt.id
-                        ? isLight
-                          ? "bg-slate-900 text-white"
-                          : "bg-slate-100 text-slate-950"
-                        : isLight
-                        ? "text-slate-600 hover:bg-slate-100"
-                        : "text-slate-400 hover:bg-slate-800 hover:text-slate-200"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+                  <span className={`inline-flex items-center gap-1.5 text-[12px] font-medium leading-[1.45] ${inkMuted}`}>
+                    <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${card.dot}`} aria-hidden="true" />
+                    <span>{card.label}</span>
+                  </span>
+                  <span className={`mt-2 font-mono text-2xl font-bold tabular-nums leading-none ${card.valCls}`}>
+                    {card.value}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
-          {/* Empty state */}
-          {filtered.length === 0 ? (
-            <div className="px-6 py-14 text-center space-y-3">
-              <div
-                className={`mx-auto inline-flex h-11 w-11 items-center justify-center rounded-full ${
-                  isLight ? "bg-slate-100 text-slate-400" : "bg-slate-800 text-slate-500"
-                }`}
-              >
-                <UserPlus className="h-5 w-5" />
-              </div>
-              <div className="space-y-1">
-                <p className={`text-sm font-semibold ${isLight ? "text-slate-800" : "text-slate-200"}`}>
-                  {members.length === 0
-                    ? mm
-                      ? "အဖွဲ့ဝင် စာရင်း မရှိသေးပါ။"
-                      : "No members added yet"
-                    : mm
-                    ? "ရှာဖွေမှုနှင့် ကိုက်ညီသော အဖွဲ့ဝင် မရှိပါ။"
-                    : "No members match your filter"}
-                </p>
-                <p className={`text-xs max-w-sm mx-auto ${mutedText}`}>
-                  {members.length === 0
-                    ? mm
-                      ? "Google/Email ဖြင့် စာရင်းသွင်းလာသူများ ဒီနေရာမှာ ပေါ်လာပါမည်။ အခုစမ်းကြည့်ရန် အဖွဲ့ဝင်အသစ် ထည့်နိုင်ပါသည်။"
-                      : "Users who request access will appear here. Add a member to preview approval, roles, and expiry dates."
-                    : mm
-                    ? "Filter သို့မဟုတ် ရှာဖွေစာသားကို ပြန်ပြောင်းကြည့်ပါ။"
-                    : "Try clearing the search query or switching status filter."}
-                </p>
-              </div>
-              {members.length === 0 ? (
-                <button
-                  type="button"
-                  onClick={openAddSheet}
-                  className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition ${
-                    isLight
-                      ? "bg-fill text-on-fill hover:opacity-90"
-                      : "bg-fill text-on-fill hover:opacity-90"
-                  }`}
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>{mm ? "ပထမဆုံး အဖွဲ့ဝင် ထည့်ရန်" : "Add First Member"}</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery("");
-                    setStatusFilter("all");
-                  }}
-                  className={`inline-flex h-9 items-center justify-center rounded-lg border px-3.5 text-xs font-semibold transition ${
-                    isLight
-                      ? "border-slate-200 text-slate-700 hover:bg-slate-100"
-                      : "border-slate-700 text-slate-300 hover:bg-slate-800"
-                  }`}
-                >
-                  {mm ? "Filter ရှင်းရန်" : "Clear Filters"}
-                </button>
-              )}
-            </div>
-          ) : (
-            <>
-              {/* Desktop table */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr
-                      className={`border-b text-[11px] font-semibold ${subtleBorder} ${mutedText}`}
-                    >
-                      <th className="py-2.5 pl-5 pr-3">{mm ? "အဖွဲ့ဝင်" : "Member"}</th>
-                      <th className="py-2.5 px-3">Role</th>
-                      <th className="py-2.5 px-3">{mm ? "အခြေအနေ" : "Status"}</th>
-                      <th className="py-2.5 px-3">{mm ? "သက်တမ်း" : "Expiry"}</th>
-                      <th className="py-2.5 px-3 text-right">Devices</th>
-                      <th className="py-2.5 pl-3 pr-5 text-right">{mm ? "စီမံရန်" : "Actions"}</th>
-                    </tr>
-                  </thead>
-                  <tbody className={`divide-y ${isLight ? "divide-slate-100" : "divide-slate-800/80"}`}>
-                    {filtered.map((member) => {
-                      const expired = isMemberExpired(member);
-                      return (
-                        <tr
-                          key={member.id}
-                          className={`h-14 transition ${
-                            isLight ? "hover:bg-slate-50/90" : "hover:bg-slate-800/40"
-                          }`}
-                        >
-                          <td className="py-2.5 pl-5 pr-3 min-w-0 max-w-[260px]">
-                            <div className="flex flex-col min-w-0">
-                              <span
-                                className={`text-sm font-semibold truncate ${
-                                  isLight ? "text-slate-900" : "text-slate-100"
-                                }`}
-                              >
-                                {member.name}
-                              </span>
-                              <span className={`text-xs truncate ${mutedText}`}>
-                                {member.email}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="py-2.5 px-3 whitespace-nowrap text-xs font-semibold">
-                            <span
-                              className={
-                                member.role === "admin"
-                                  ? isLight
-                                    ? "text-slate-900"
-                                    : "text-white"
-                                  : member.role === "vip"
-                                  ? "text-warn"
-                                  : mutedText
-                              }
-                            >
-                              {ROLE_LABEL[member.role][language]}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-3 whitespace-nowrap text-xs font-semibold">
-                            <span className={statusTextClass(member)}>
-                              {statusDisplayText(member)}
-                            </span>
-                          </td>
-                          <td
-                            className={`py-2.5 px-3 whitespace-nowrap font-mono text-xs tabular-nums ${
-                              expired
-                                ? isLight
-                                  ? "text-[#DC2626] font-semibold"
-                                  : "text-[#EF4444] font-semibold"
-                                : mutedText
-                            }`}
-                          >
-                            {member.expiresAt || (mm ? "အကန့်အသတ်မရှိ" : "Unlimited")}
-                          </td>
-                          <td className={`py-2.5 px-3 text-right font-mono text-xs tabular-nums ${mutedText}`}>
-                            {member.maxDevices}
-                          </td>
-                          <td className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1.5">
-                              {member.status === "pending" && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleQuickStatus(member.id, "active")}
-                                  className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition ${
-                                    isLight
-                                      ? "bg-green-600 text-white hover:bg-green-700"
-                                      : "bg-green-600 text-white hover:bg-green-500"
-                                  }`}
-                                >
-                                  <Check className="h-3.5 w-3.5" />
-                                  <span>Approve</span>
-                                </button>
-                              )}
-                              {member.status === "active" &&
-                                member.email.toLowerCase() !== currentAdminEmail?.toLowerCase() && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleQuickStatus(member.id, "suspended")}
-                                    title={mm ? "ယာယီပိတ်ရန်" : "Suspend"}
-                                    aria-label={mm ? "ယာယီပိတ်ရန်" : "Suspend"}
-                                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition ${
-                                      isLight
-                                        ? "border-slate-200 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-[#DC2626]"
-                                        : "border-slate-700 text-slate-400 hover:border-[#EF4444]/40 hover:bg-[#EF4444]/15 hover:text-[#EF4444]"
-                                    }`}
-                                  >
-                                    <Ban className="h-3.5 w-3.5" />
-                                  </button>
-                                )}
-                              {member.status === "suspended" && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleQuickStatus(member.id, "active")}
-                                  className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition ${
-                                    isLight
-                                      ? "border-slate-200 text-green-700 hover:bg-green-50"
-                                      : "border-slate-700 text-green-400 hover:bg-green-500/15"
-                                  }`}
-                                >
-                                  {mm ? "ပြန်ဖွင့်" : "Restore"}
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => openEditSheet(member)}
-                                className={`inline-flex h-8 items-center rounded-lg border px-3 text-xs font-semibold transition ${
-                                  isLight
-                                    ? "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                                    : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
-                                }`}
-                              >
-                                {mm ? "ပြင်မည်" : "Manage"}
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+          <section className="liquid-glass-card rounded-2xl overflow-hidden">
+            {/* Search & filter bar */}
+            <div className={`border-b px-4 py-3.5 sm:px-5 space-y-3 ${hairline}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] leading-[1.55]">
+                <div className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 ${inkMuted}`}>
+                  <span>
+                    {mm ? "စုစုပေါင်း" : "Total"}{" "}
+                    <strong className={`font-mono tabular-nums font-semibold ${inkPrimary}`}>{counts.total}</strong>
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    VIP{" "}
+                    <strong className={`font-mono tabular-nums font-semibold ${inkPrimary}`}>{counts.vip}</strong>
+                  </span>
+                  {counts.pending > 0 && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-warn font-semibold">
+                        {mm ? "စောင့်ဆိုင်း" : "Pending"}{" "}
+                        <span className="font-mono tabular-nums">{counts.pending}</span>
+                      </span>
+                    </>
+                  )}
+                </div>
               </div>
 
-              {/* Mobile hairline-divided list */}
-              <ul className={`md:hidden divide-y ${isLight ? "divide-slate-200/80" : "divide-slate-800"}`}>
-                {filtered.map((member) => {
-                  const expired = isMemberExpired(member);
-                  return (
-                    <li key={member.id}>
+              <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+                <div className="relative flex-1 max-w-sm">
+                  <Search
+                    className={`pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 ${inkMuted}`}
+                  />
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={mm ? "နာမည် သို့မဟုတ် Email ရှာရန်…" : "Search name or email…"}
+                    className={`${inputClass} pl-10 pr-4`}
+                  />
+                </div>
+
+                <div className={`inline-flex items-center gap-1 overflow-x-auto rounded-full p-1 self-start lg:self-auto ${segmentTrack}`}>
+                  {(
+                    [
+                      { id: "all", label: mm ? "အားလုံး" : "All" },
+                      { id: "pending", label: mm ? "စောင့်ဆိုင်း" : "Pending" },
+                      { id: "active", label: mm ? "ဖွင့်ထား" : "Active" },
+                      { id: "vip", label: "VIP" },
+                      { id: "suspended", label: mm ? "ပိတ်ထား" : "Suspended" },
+                    ] as const
+                  ).map((opt) => {
+                    const active = statusFilter === opt.id;
+                    return (
                       <button
+                        key={opt.id}
                         type="button"
-                        onClick={() => openEditSheet(member)}
-                        className={`w-full text-left px-4 py-3.5 transition flex items-start justify-between gap-3 ${
-                          isLight ? "hover:bg-slate-50 active:bg-slate-100" : "hover:bg-slate-800/50 active:bg-slate-800"
+                        onClick={() => setStatusFilter(opt.id)}
+                        className={`h-8 shrink-0 rounded-full px-3.5 text-[12px] font-semibold leading-[1.35] whitespace-nowrap transition-all ${
+                          active ? "liquid-active-item" : segmentIdle
                         }`}
                       >
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span
-                              className={`text-sm font-semibold truncate ${
-                                isLight ? "text-slate-900" : "text-slate-100"
-                              }`}
-                            >
-                              {member.name}
-                            </span>
-                          </div>
-                          <p className={`text-xs truncate ${mutedText}`}>{member.email}</p>
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
-                            <span className="font-semibold">
-                              {ROLE_LABEL[member.role][language]}
-                            </span>
-                            <span aria-hidden="true" className={mutedText}>·</span>
-                            <span className={`font-semibold ${statusTextClass(member)}`}>
-                              {statusDisplayText(member)}
-                            </span>
-                            <span aria-hidden="true" className={mutedText}>·</span>
-                            <span
-                              className={`font-mono tabular-nums ${
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Empty state */}
+            {filtered.length === 0 ? (
+              <div className="px-6 py-16 text-center space-y-3">
+                <div
+                  className={`mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full ${
+                    isLight ? "bg-black/[0.045] text-[#6e6e73]" : "bg-white/[0.06] text-[#8e8e93]"
+                  }`}
+                >
+                  <UserPlus className="h-5 w-5" />
+                </div>
+                <div className="space-y-1.5">
+                  <p className={`text-[14px] font-semibold leading-[1.5] ${inkPrimary}`}>
+                    {members.length === 0
+                      ? mm
+                        ? "အဖွဲ့ဝင် စာရင်း မရှိသေးပါ။"
+                        : "No members added yet"
+                      : mm
+                      ? "ရှာဖွေမှုနှင့် ကိုက်ညီသော အဖွဲ့ဝင် မရှိပါ။"
+                      : "No members match your filter"}
+                  </p>
+                  <p className={`text-[12.5px] leading-[1.65] max-w-sm mx-auto ${inkMuted}`}>
+                    {members.length === 0
+                      ? mm
+                        ? "Google/Email ဖြင့် စာရင်းသွင်းလာသူများ ဒီနေရာမှာ ပေါ်လာပါမည်။ အခုစမ်းကြည့်ရန် အဖွဲ့ဝင်အသစ် ထည့်နိုင်ပါသည်။"
+                        : "Users who request access will appear here. Add a member to preview approval, roles, and expiry dates."
+                      : mm
+                      ? "Filter သို့မဟုတ် ရှာဖွေစာသားကို ပြန်ပြောင်းကြည့်ပါ။"
+                      : "Try clearing the search query or switching status filter."}
+                  </p>
+                </div>
+                {members.length === 0 ? (
+                  <button
+                    type="button"
+                    onClick={openAddSheet}
+                    className={`mt-1 inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold leading-[1.4] transition active:scale-[0.98] ${primaryPill}`}
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>{mm ? "ပထမဆုံး အဖွဲ့ဝင် ထည့်ရန်" : "Add First Member"}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery("");
+                      setStatusFilter("all");
+                    }}
+                    className={`mt-1 inline-flex h-9 items-center justify-center rounded-full px-4 text-[12.5px] font-semibold leading-[1.4] transition active:scale-[0.98] ${tonalPill}`}
+                  >
+                    {mm ? "Filter ရှင်းရန်" : "Clear Filters"}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                {/* Desktop table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className={`border-b text-[11.5px] font-semibold leading-[1.45] ${hairline} ${inkMuted}`}>
+                        <th className="py-3 pl-5 pr-3">{mm ? "အဖွဲ့ဝင်" : "Member"}</th>
+                        <th className="py-3 px-3">Role</th>
+                        <th className="py-3 px-3">{mm ? "အခြေအနေ" : "Status"}</th>
+                        <th className="py-3 px-3">{mm ? "သက်တမ်း" : "Expiry"}</th>
+                        <th className="py-3 px-3 text-right">Devices</th>
+                        <th className="py-3 pl-3 pr-5 text-right">{mm ? "စီမံရန်" : "Actions"}</th>
+                      </tr>
+                    </thead>
+                    <tbody className={`divide-y ${divideLine}`}>
+                      {filtered.map((member) => {
+                        const expired = isMemberExpired(member);
+                        return (
+                          <tr key={member.id} className={`transition-colors ${rowHover}`}>
+                            <td className="py-3.5 pl-5 pr-3 min-w-0 max-w-[260px]">
+                              <div className="flex flex-col min-w-0">
+                                <span className={`text-[13.5px] font-semibold leading-[1.5] truncate ${inkPrimary}`}>
+                                  {member.name}
+                                </span>
+                                <span className={`text-[12px] leading-[1.45] truncate ${inkMuted}`}>
+                                  {member.email}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-3 whitespace-nowrap text-[12px] font-semibold leading-[1.45]">
+                              <span
+                                className={
+                                  member.role === "admin"
+                                    ? inkPrimary
+                                    : member.role === "vip"
+                                    ? "text-warn"
+                                    : inkSecondary
+                                }
+                              >
+                                {ROLE_LABEL[member.role][language]}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-3 whitespace-nowrap text-[12px] font-medium leading-[1.45]">
+                              <span className={`inline-flex items-center gap-1.5 ${statusTextClass(member)}`}>
+                                <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${statusDotClass(member)}`} aria-hidden="true" />
+                                <span>{statusDisplayText(member)}</span>
+                              </span>
+                            </td>
+                            <td
+                              className={`py-3.5 px-3 whitespace-nowrap font-mono text-[12px] tabular-nums leading-[1.45] ${
                                 expired
                                   ? isLight
-                                    ? "text-[#DC2626]"
-                                    : "text-[#EF4444]"
-                                  : mutedText
+                                    ? "text-[#DC2626] font-semibold"
+                                    : "text-[#FF453A] font-semibold"
+                                  : inkMuted
                               }`}
                             >
                               {member.expiresAt || (mm ? "အကန့်အသတ်မရှိ" : "Unlimited")}
-                            </span>
-                          </div>
-                        </div>
+                            </td>
+                            <td className={`py-3.5 px-3 text-right font-mono text-[12px] tabular-nums ${inkMuted}`}>
+                              {member.maxDevices}
+                            </td>
+                            <td className="py-3.5 pl-3 pr-5 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5">
+                                {member.status === "pending" && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleQuickStatus(member.id, "active")}
+                                    className="inline-flex h-8 items-center gap-1 rounded-full bg-[#34c759] px-3 text-[12px] font-semibold text-white transition hover:brightness-95 active:scale-[0.98]"
+                                  >
+                                    <Check className="h-3.5 w-3.5" />
+                                    <span>Approve</span>
+                                  </button>
+                                )}
+                                {member.status === "active" &&
+                                  member.email.toLowerCase() !== currentAdminEmail?.toLowerCase() && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleQuickStatus(member.id, "suspended")}
+                                      title={mm ? "ယာယီပိတ်ရန်" : "Suspend"}
+                                      aria-label={mm ? "ယာယီပိတ်ရန်" : "Suspend"}
+                                      className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition ${
+                                        isLight
+                                          ? "bg-black/[0.045] text-[#6e6e73] hover:bg-red-500/[0.12] hover:text-[#DC2626]"
+                                          : "bg-white/[0.06] text-[#8e8e93] hover:bg-[#FF453A]/[0.18] hover:text-[#FF453A]"
+                                      }`}
+                                    >
+                                      <Ban className="h-3.5 w-3.5" />
+                                    </button>
+                                  )}
+                                {member.status === "suspended" && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleQuickStatus(member.id, "active")}
+                                    className={`inline-flex h-8 items-center rounded-full px-3 text-[12px] font-semibold transition ${
+                                      isLight
+                                        ? "bg-[#34c759]/[0.12] text-[#15803d] hover:bg-[#34c759]/[0.2]"
+                                        : "bg-[#30d158]/[0.16] text-[#30d158] hover:bg-[#30d158]/[0.24]"
+                                    }`}
+                                  >
+                                    {mm ? "ပြန်ဖွင့်" : "Restore"}
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => openEditSheet(member)}
+                                  className={`inline-flex h-8 items-center rounded-full px-3.5 text-[12px] font-semibold leading-[1.35] transition active:scale-[0.98] ${tonalPill}`}
+                                >
+                                  {mm ? "ပြင်မည်" : "Manage"}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
 
-                        {member.status === "pending" && (
-                          <span
-                            role="button"
-                            tabIndex={0}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleQuickStatus(member.id, "active");
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
+                {/* Mobile hairline-divided list */}
+                <ul className={`md:hidden divide-y ${divideLine}`}>
+                  {filtered.map((member) => {
+                    const expired = isMemberExpired(member);
+                    return (
+                      <li key={member.id}>
+                        <button
+                          type="button"
+                          onClick={() => openEditSheet(member)}
+                          className={`w-full text-left px-4 py-3.5 transition flex items-start justify-between gap-3 ${rowHover}`}
+                        >
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <span className={`block text-[13.5px] font-semibold leading-[1.5] truncate ${inkPrimary}`}>
+                              {member.name}
+                            </span>
+                            <p className={`text-[12px] leading-[1.45] truncate ${inkMuted}`}>{member.email}</p>
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] leading-[1.5]">
+                              <span className={`font-semibold ${inkSecondary}`}>
+                                {ROLE_LABEL[member.role][language]}
+                              </span>
+                              <span aria-hidden="true" className={inkMuted}>·</span>
+                              <span className={`inline-flex items-center gap-1 font-medium ${statusTextClass(member)}`}>
+                                <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${statusDotClass(member)}`} aria-hidden="true" />
+                                {statusDisplayText(member)}
+                              </span>
+                              <span aria-hidden="true" className={inkMuted}>·</span>
+                              <span
+                                className={`font-mono tabular-nums ${
+                                  expired
+                                    ? isLight
+                                      ? "text-[#DC2626]"
+                                      : "text-[#FF453A]"
+                                    : inkMuted
+                                }`}
+                              >
+                                {member.expiresAt || (mm ? "အကန့်အသတ်မရှိ" : "Unlimited")}
+                              </span>
+                            </div>
+                          </div>
+
+                          {member.status === "pending" && (
+                            <span
+                              role="button"
+                              tabIndex={0}
+                              onClick={(e) => {
                                 e.stopPropagation();
                                 handleQuickStatus(member.id, "active");
-                              }
-                            }}
-                            className="shrink-0 inline-flex h-9 items-center gap-1 rounded-lg bg-green-600 px-3 text-xs font-semibold text-white"
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                            <span>Approve</span>
-                          </span>
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          )}
-        </section>
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  handleQuickStatus(member.id, "active");
+                                }
+                              }}
+                              className="shrink-0 inline-flex h-8 items-center gap-1 rounded-full bg-[#34c759] px-3 text-[12px] font-semibold text-white"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                              <span>Approve</span>
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
+          </section>
+        </div>
       )}
 
       {/* PERMISSIONS MATRIX VIEW */}
       {view === "permissions" && (
-        <section className={`rounded-2xl border overflow-hidden ${surfaceCard}`}>
-          <div className={`border-b px-4 py-3.5 sm:px-5 ${subtleBorder}`}>
-            <h3 className={`text-sm font-bold ${isLight ? "text-slate-900" : "text-white"}`}>
+        <section className="liquid-glass-card rounded-2xl overflow-hidden">
+          <div className={`border-b px-5 py-4 ${hairline}`}>
+            <h3 className={`text-[15px] font-bold tracking-[-0.01em] leading-[1.45] ${inkPrimary}`}>
               {mm ? "Role အလိုက် ခွင့်ပြုချက် ဇယား" : "Role Permission Matrix"}
             </h3>
-            <p className={`text-xs mt-0.5 ${mutedText}`}>
+            <p className={`text-[12.5px] mt-0.5 leading-[1.6] ${inkMuted}`}>
               {mm
                 ? "Role တစ်ခုချင်းစီ ဘာကိုကြည့်ခွင့်ရှိမလဲ၊ ဘာကိုပြင်ခွင့်ရှိမလဲ ဖွင့်/ပိတ် သတ်မှတ်ပါ။"
                 : "Toggle what each role can view or manage."}
@@ -773,8 +737,8 @@ export function UsersAccessPanel({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-[460px]">
               <thead>
-                <tr className={`border-b text-xs font-semibold ${subtleBorder} ${mutedText}`}>
-                  <th className="py-3 pl-4 sm:pl-5 pr-3">
+                <tr className={`border-b text-[11.5px] font-semibold leading-[1.45] ${hairline} ${inkMuted}`}>
+                  <th className="py-3 pl-5 pr-3">
                     {mm ? "လုပ်ဆောင်ချက်" : "Capability"}
                   </th>
                   {(["admin", "vip", "free"] as const).map((role) => (
@@ -785,13 +749,12 @@ export function UsersAccessPanel({
                 </tr>
               </thead>
 
-              <tbody className={`divide-y ${isLight ? "divide-slate-100" : "divide-slate-800/80"}`}>
-                {/* Group 1: View */}
+              <tbody className={`divide-y ${divideLine}`}>
                 <tr>
                   <td
                     colSpan={4}
-                    className={`px-4 sm:px-5 pt-4 pb-1.5 text-[11px] font-bold ${
-                      isLight ? "text-slate-500 bg-slate-50/70" : "text-slate-400 bg-slate-950/40"
+                    className={`px-5 pt-4 pb-2 text-[11.5px] font-semibold leading-[1.45] ${
+                      isLight ? "text-[#6e6e73] bg-black/[0.02]" : "text-[#8e8e93] bg-white/[0.025]"
                     }`}
                   >
                     {mm ? "ကြည့်ရှုခွင့် (Viewer)" : "Viewing Access"}
@@ -808,12 +771,11 @@ export function UsersAccessPanel({
                   />
                 ))}
 
-                {/* Group 2: Manage */}
                 <tr>
                   <td
                     colSpan={4}
-                    className={`px-4 sm:px-5 pt-4 pb-1.5 text-[11px] font-bold ${
-                      isLight ? "text-slate-500 bg-slate-50/70" : "text-slate-400 bg-slate-950/40"
+                    className={`px-5 pt-4 pb-2 text-[11.5px] font-semibold leading-[1.45] ${
+                      isLight ? "text-[#6e6e73] bg-black/[0.02]" : "text-[#8e8e93] bg-white/[0.025]"
                     }`}
                   >
                     {mm ? "စီမံခန့်ခွဲခွင့် (Admin)" : "Management Access"}
@@ -835,12 +797,12 @@ export function UsersAccessPanel({
         </section>
       )}
 
-      {/* ADD / EDIT MEMBER SHEET (bottom sheet on mobile/tablet, centered on desktop) */}
+      {/* ADD / EDIT MEMBER SHEET */}
       {sheetMode !== "closed" && (
         <div
           role="presentation"
           onClick={closeSheet}
-          className="confirm-dialog-backdrop fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/60 p-0 lg:p-4 backdrop-blur-[3px]"
+          className="confirm-dialog-backdrop fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/50 p-0 lg:p-4 backdrop-blur-[4px]"
         >
           <div
             role="dialog"
@@ -855,20 +817,18 @@ export function UsersAccessPanel({
                 : "Manage member"
             }
             onClick={(e) => e.stopPropagation()}
-            className={`mix555-sheet-panel flex w-full max-w-none md:max-w-lg max-h-[88dvh] flex-col overflow-hidden rounded-t-[28px] lg:rounded-2xl border-t md:border-x lg:border border-b-0 lg:border-b shadow-[0_-12px_40px_rgba(2,6,23,0.35)] lg:shadow-2xl ${
-              isLight ? "bg-white border-slate-200 text-slate-900" : "bg-slate-950 border-slate-800 text-slate-100"
-            }`}
+            className={`liquid-glass-menu mix555-sheet-panel flex w-full max-w-none md:max-w-lg max-h-[88dvh] flex-col overflow-hidden rounded-t-[28px] lg:rounded-3xl ${inkPrimary}`}
           >
             {/* Mobile drag handle */}
             <div className="flex shrink-0 justify-center pt-2.5 pb-1 lg:hidden">
               <span
                 aria-hidden="true"
-                className={`h-1 w-10 rounded-full ${isLight ? "bg-slate-300" : "bg-slate-700"}`}
+                className={`h-1 w-10 rounded-full ${isLight ? "bg-black/20" : "bg-white/25"}`}
               />
             </div>
 
-            <div className={`flex shrink-0 items-center justify-between gap-3 border-b px-5 py-3 ${subtleBorder}`}>
-              <h3 className="text-[15px] font-bold">
+            <div className={`flex shrink-0 items-center justify-between gap-3 border-b px-5 py-3.5 ${hairline}`}>
+              <h3 className="text-[15.5px] font-bold tracking-[-0.01em] leading-[1.45]">
                 {sheetMode === "add"
                   ? mm
                     ? "အဖွဲ့ဝင်အသစ် ထည့်ရန်"
@@ -881,11 +841,7 @@ export function UsersAccessPanel({
                 type="button"
                 onClick={closeSheet}
                 aria-label={mm ? "ပိတ်ရန်" : "Close"}
-                className={`h-9 w-9 inline-flex items-center justify-center rounded-full transition ${
-                  isLight
-                    ? "bg-slate-100 text-slate-500 hover:bg-slate-200"
-                    : "bg-slate-800 text-slate-400 hover:bg-slate-700"
-                }`}
+                className={`h-8 w-8 inline-flex items-center justify-center rounded-full transition ${tonalPill}`}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -897,10 +853,10 @@ export function UsersAccessPanel({
             >
               {formError && (
                 <p
-                  className={`rounded-lg border px-3 py-2 text-xs font-medium ${
+                  className={`rounded-2xl px-3.5 py-2.5 text-[12px] font-medium leading-[1.55] ${
                     isLight
-                      ? "bg-red-50 border-red-200 text-[#DC2626]"
-                      : "bg-[#EF4444]/10 border-[#EF4444]/30 text-[#EF4444]"
+                      ? "bg-red-500/[0.1] text-[#DC2626]"
+                      : "bg-[#FF453A]/[0.14] text-[#FF453A]"
                   }`}
                 >
                   {formError}
@@ -908,8 +864,8 @@ export function UsersAccessPanel({
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="block space-y-1">
-                  <span className={`text-xs font-semibold ${mutedText}`}>
+                <label className="block space-y-1.5">
+                  <span className={`text-[12px] font-semibold leading-[1.45] ${inkSecondary}`}>
                     {mm ? "နာမည်" : "Display Name"}
                   </span>
                   <input
@@ -920,8 +876,8 @@ export function UsersAccessPanel({
                     className={inputClass}
                   />
                 </label>
-                <label className="block space-y-1">
-                  <span className={`text-xs font-semibold ${mutedText}`}>Email</span>
+                <label className="block space-y-1.5">
+                  <span className={`text-[12px] font-semibold leading-[1.45] ${inkSecondary}`}>Email</span>
                   <input
                     type="email"
                     required
@@ -929,33 +885,23 @@ export function UsersAccessPanel({
                     onChange={(e) => setDraftEmail(e.target.value)}
                     placeholder="user@example.com"
                     disabled={isCurrentAdmin}
-                    className={`${inputClass} ${isCurrentAdmin ? "opacity-60 cursor-not-allowed" : ""}`}
+                    className={`${inputClass} ${isCurrentAdmin ? "opacity-55 cursor-not-allowed" : ""}`}
                   />
                 </label>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <span className={`text-xs font-semibold ${mutedText}`}>Role</span>
-                  <div
-                    className={`grid grid-cols-3 gap-1 rounded-lg border p-1 ${
-                      isLight ? "bg-slate-100 border-slate-200" : "bg-slate-900 border-slate-800"
-                    }`}
-                  >
+                <div className="space-y-1.5">
+                  <span className={`text-[12px] font-semibold leading-[1.45] ${inkSecondary}`}>Role</span>
+                  <div className={`grid grid-cols-3 gap-1 rounded-full p-1 ${segmentTrack}`}>
                     {(["admin", "vip", "free"] as const).map((r) => (
                       <button
                         key={r}
                         type="button"
                         disabled={isCurrentAdmin && r !== "admin"}
                         onClick={() => setDraftRole(r)}
-                        className={`h-8 rounded-md text-xs font-semibold transition disabled:opacity-50 ${
-                          draftRole === r
-                            ? isLight
-                              ? "bg-white text-slate-900 shadow-sm"
-                              : "bg-slate-800 text-white"
-                            : isLight
-                            ? "text-slate-600 hover:text-slate-900"
-                            : "text-slate-400 hover:text-slate-200"
+                        className={`h-8 rounded-full text-[12px] font-semibold leading-[1.35] transition-all disabled:opacity-45 ${
+                          draftRole === r ? "liquid-active-item" : segmentIdle
                         }`}
                       >
                         {ROLE_LABEL[r][language]}
@@ -964,29 +910,19 @@ export function UsersAccessPanel({
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <span className={`text-xs font-semibold ${mutedText}`}>
+                <div className="space-y-1.5">
+                  <span className={`text-[12px] font-semibold leading-[1.45] ${inkSecondary}`}>
                     {mm ? "အခြေအနေ" : "Status"}
                   </span>
-                  <div
-                    className={`grid grid-cols-3 gap-1 rounded-lg border p-1 ${
-                      isLight ? "bg-slate-100 border-slate-200" : "bg-slate-900 border-slate-800"
-                    }`}
-                  >
+                  <div className={`grid grid-cols-3 gap-1 rounded-full p-1 ${segmentTrack}`}>
                     {(["pending", "active", "suspended"] as const).map((st) => (
                       <button
                         key={st}
                         type="button"
                         disabled={isCurrentAdmin && st !== "active"}
                         onClick={() => setDraftStatus(st)}
-                        className={`h-8 rounded-md text-[11px] font-semibold transition disabled:opacity-50 ${
-                          draftStatus === st
-                            ? isLight
-                              ? "bg-white text-slate-900 shadow-sm"
-                              : "bg-slate-800 text-white"
-                            : isLight
-                            ? "text-slate-600 hover:text-slate-900"
-                            : "text-slate-400 hover:text-slate-200"
+                        className={`h-8 rounded-full text-[11px] font-semibold leading-[1.35] transition-all disabled:opacity-45 ${
+                          draftStatus === st ? "liquid-active-item" : segmentIdle
                         }`}
                       >
                         {STATUS_LABEL[st][language]}
@@ -999,7 +935,7 @@ export function UsersAccessPanel({
               {/* Expiry + quick presets */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className={`text-xs font-semibold ${mutedText}`}>
+                  <span className={`text-[12px] font-semibold leading-[1.45] ${inkSecondary}`}>
                     {mm ? "သက်တမ်းကုန်ရက်" : "Expiry Date"}
                   </span>
                   <div className="flex items-center gap-1">
@@ -1012,11 +948,7 @@ export function UsersAccessPanel({
                         key={preset.days}
                         type="button"
                         onClick={() => setDraftExpiresAt(addDaysIso(preset.days))}
-                        className={`rounded px-2 py-0.5 font-mono text-[11px] font-semibold transition ${
-                          isLight
-                            ? "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                            : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                        }`}
+                        className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold transition ${tonalPill}`}
                       >
                         {preset.label}
                       </button>
@@ -1024,11 +956,7 @@ export function UsersAccessPanel({
                     <button
                       type="button"
                       onClick={() => setDraftExpiresAt("")}
-                      className={`rounded px-2 py-0.5 text-[11px] font-semibold transition ${
-                        isLight
-                          ? "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                          : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                      }`}
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition ${tonalPill}`}
                     >
                       {mm ? "မရှိ" : "None"}
                     </button>
@@ -1043,8 +971,8 @@ export function UsersAccessPanel({
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <label className="block space-y-1">
-                  <span className={`text-xs font-semibold ${mutedText}`}>
+                <label className="block space-y-1.5">
+                  <span className={`text-[12px] font-semibold leading-[1.45] ${inkSecondary}`}>
                     {mm ? "Device အရေအတွက်" : "Max Devices"}
                   </span>
                   <select
@@ -1060,8 +988,8 @@ export function UsersAccessPanel({
                   </select>
                 </label>
 
-                <label className="block sm:col-span-2 space-y-1">
-                  <span className={`text-xs font-semibold ${mutedText}`}>
+                <label className="block sm:col-span-2 space-y-1.5">
+                  <span className={`text-[12px] font-semibold leading-[1.45] ${inkSecondary}`}>
                     {mm ? "မှတ်ချက်" : "Note"}
                   </span>
                   <input
@@ -1074,14 +1002,14 @@ export function UsersAccessPanel({
                 </label>
               </div>
 
-              <div className={`flex items-center justify-between gap-2 pt-3 border-t ${subtleBorder}`}>
+              <div className={`flex items-center justify-between gap-2 pt-3.5 border-t ${hairline}`}>
                 {sheetMode === "edit" && !isCurrentAdmin ? (
                   confirmDelete ? (
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={handleDeleteMember}
-                        className="inline-flex h-10 items-center gap-1 rounded-lg bg-[#DC2626] px-3 text-xs font-semibold text-white hover:bg-red-700"
+                        className="inline-flex h-9 items-center gap-1 rounded-full bg-[#DC2626] px-3.5 text-[12px] font-semibold text-white transition hover:bg-red-700"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         <span>{mm ? "အတည်ပြု ဖျက်မည်" : "Confirm Delete"}</span>
@@ -1089,7 +1017,7 @@ export function UsersAccessPanel({
                       <button
                         type="button"
                         onClick={() => setConfirmDelete(false)}
-                        className={`h-10 rounded-lg px-2.5 text-xs font-semibold ${mutedText}`}
+                        className={`h-9 rounded-full px-3 text-[12px] font-semibold transition ${inkMuted}`}
                       >
                         {mm ? "မဖျက်တော့" : "Cancel"}
                       </button>
@@ -1098,10 +1026,10 @@ export function UsersAccessPanel({
                     <button
                       type="button"
                       onClick={() => setConfirmDelete(true)}
-                      className={`inline-flex h-10 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold transition ${
+                      className={`inline-flex h-9 items-center gap-1 rounded-full px-3 text-[12px] font-semibold transition ${
                         isLight
-                          ? "text-[#DC2626] hover:bg-red-50"
-                          : "text-[#EF4444] hover:bg-[#EF4444]/15"
+                          ? "text-[#DC2626] hover:bg-red-500/[0.08]"
+                          : "text-[#FF453A] hover:bg-[#FF453A]/[0.14]"
                       }`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -1116,21 +1044,13 @@ export function UsersAccessPanel({
                   <button
                     type="button"
                     onClick={closeSheet}
-                    className={`h-10 rounded-lg border px-4 text-xs font-semibold transition ${
-                      isLight
-                        ? "border-slate-200 text-slate-700 hover:bg-slate-100"
-                        : "border-slate-700 text-slate-300 hover:bg-slate-800"
-                    }`}
+                    className={`h-9 rounded-full px-4 text-[12.5px] font-semibold leading-[1.4] transition ${tonalPill}`}
                   >
                     {mm ? "ပိတ်မည်" : "Cancel"}
                   </button>
                   <button
                     type="submit"
-                    className={`h-10 rounded-lg px-5 text-xs font-semibold transition ${
-                      isLight
-                        ? "bg-fill text-on-fill hover:opacity-90"
-                        : "bg-fill text-on-fill hover:opacity-90"
-                    }`}
+                    className={`h-9 rounded-full px-5 text-[12.5px] font-semibold leading-[1.4] transition active:scale-[0.98] ${primaryPill}`}
                   >
                     {sheetMode === "add"
                       ? mm
@@ -1167,20 +1087,12 @@ function PermissionRow({
 }: PermissionRowProps) {
   const mm = language === "mm";
   return (
-    <tr
-      className={`transition ${
-        isLight ? "hover:bg-slate-50/80" : "hover:bg-slate-800/40"
-      }`}
-    >
-      <td className="py-3 pl-4 sm:pl-5 pr-3">
-        <div
-          className={`text-sm font-semibold ${
-            isLight ? "text-slate-900" : "text-slate-100"
-          }`}
-        >
+    <tr className={`transition-colors ${isLight ? "hover:bg-black/[0.025]" : "hover:bg-white/[0.035]"}`}>
+      <td className="py-3.5 pl-5 pr-3">
+        <div className={`text-[13.5px] font-semibold leading-[1.5] ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
           {mm ? def.labelMm : def.labelEn}
         </div>
-        <div className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+        <div className={`text-[12px] leading-[1.55] mt-0.5 ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
           {mm ? def.descMm : def.descEn}
         </div>
       </td>
@@ -1188,7 +1100,7 @@ function PermissionRow({
         const checked = permissions[role][def.key];
         const locked = role === "admin" && Boolean(def.lockForAdmin);
         return (
-          <td key={role} className="py-3 px-3 text-center">
+          <td key={role} className="py-3.5 px-3 text-center">
             <button
               type="button"
               role="switch"
@@ -1205,7 +1117,7 @@ function PermissionRow({
               }`}
             >
               <span className="liquid-switch-thumb">
-                {locked && <Lock className="h-2.5 w-2.5 text-slate-600" />}
+                {locked && <Lock className="h-2.5 w-2.5 text-[#6e6e73]" />}
               </span>
             </button>
           </td>

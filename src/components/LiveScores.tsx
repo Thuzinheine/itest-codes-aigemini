@@ -587,8 +587,8 @@ export const LiveScores = memo(function LiveScores({
   const clockTag = (match: LiveMatch) => {
     if (match.status === "live") {
       return (
-        <span className={`inline-flex items-center gap-1 text-[11px] font-bold tabular-nums ${liveText}`}>
-          <span className="relative flex h-1.5 w-1.5">
+        <span className={`inline-flex items-center gap-1 font-mono text-[11px] font-bold tabular-nums leading-[1.35] ${liveText}`}>
+          <span className="relative flex h-1.5 w-1.5 shrink-0">
             <span className={`absolute inline-flex h-full w-full rounded-full opacity-40 ${liveDot}`} />
             <span className={`relative inline-flex h-1.5 w-1.5 rounded-full ${liveDot}`} />
           </span>
@@ -597,7 +597,7 @@ export const LiveScores = memo(function LiveScores({
       );
     }
     if (match.status === "finished") {
-      return <span className={`text-[11px] font-bold ${muted}`}>{copy.finished}</span>;
+      return <span className={`text-[11px] font-semibold leading-[1.35] ${muted}`}>{copy.finished}</span>;
     }
     return null;
   };
@@ -615,11 +615,8 @@ export const LiveScores = memo(function LiveScores({
       match.away.score !== null;
 
     if (!hasScore) {
-      // "12:00 AM" is the widest kick-off and measures 54px at 11px, so the
-      // centre column below is sized to hold it (w-14 = 56px). Anything
-      // narrower and the longest time would push into the team names.
       return (
-        <span className={`whitespace-nowrap text-[11px] font-medium tabular-nums ${muted}`}>
+        <span className={`whitespace-nowrap font-mono text-[11.5px] font-medium tabular-nums ${muted}`}>
           {kickoffTime(match.kickoff)}
         </span>
       );
@@ -628,13 +625,13 @@ export const LiveScores = memo(function LiveScores({
     return (
       <>
         <span
-          className={`whitespace-nowrap text-sm font-semibold leading-none tabular-nums ${
+          className={`whitespace-nowrap font-mono text-[14.5px] font-bold leading-none tabular-nums ${
             match.status === "live" ? liveScore : strong
           }`}
         >
           {match.home.score} - {match.away.score}
         </span>
-        <span className="mt-0.5 leading-none">{clockTag(match)}</span>
+        <span className="mt-1 leading-none">{clockTag(match)}</span>
       </>
     );
   };
@@ -654,51 +651,45 @@ export const LiveScores = memo(function LiveScores({
       match.home.score !== null &&
       match.away.score !== null;
 
-    const statusDivider = isLight ? "border-slate-200/70" : "border-slate-800/70";
+    const statusDivider = isLight ? "border-black/[0.07]" : "border-white/[0.08]";
     const mobileScoreClass = match.status === "live" ? liveScore : strong;
 
     return (
       <li key={match.id}>
         {/* Mobile stacked layout (< sm) */}
-        {/* The score is the last thing before the card edge, and a plain `px-3`
-            left it looking like it was bleeding out of the card — reported
-            twice from a real phone. The right gutter is now clearly wider than
-            the left one: the time column already carries its own inner `pr`,
-            so matching the outer paddings made the number read tighter than
-            the clock even when the pixels measured equal. */}
-        <div className="flex items-center gap-3 py-2.5 pl-3 pr-6 sm:hidden">
+        <div className="flex items-center gap-3 py-3 pl-3.5 pr-6 sm:hidden">
           <div
-            className={`flex w-[3.75rem] shrink-0 flex-col items-center justify-center border-r pr-2.5 text-center leading-tight ${statusDivider}`}
+            className={`flex w-[3.9rem] shrink-0 flex-col items-center justify-center border-r pr-2.5 text-center leading-[1.4] ${statusDivider}`}
           >
             {hasScore ? (
               clockTag(match)
             ) : (
-              <span className={`whitespace-nowrap text-[11px] font-medium tabular-nums ${muted}`}>
+              <span className={`whitespace-nowrap font-mono text-[11px] font-medium tabular-nums ${muted}`}>
                 {kickoffTime(match.kickoff)}
               </span>
             )}
           </div>
 
           <div className="min-w-0 flex-1 space-y-1.5">
-            <div className={`flex min-w-0 items-center gap-2 ${awayWon ? "opacity-55" : ""}`}>
+            <div className={`flex min-w-0 items-center gap-2.5 ${awayWon ? "opacity-55" : ""}`}>
               {crest(match.home, awayWon, true)}
-              <span className={`min-w-0 flex-1 truncate text-[13px] font-medium leading-tight ${strong}`}>
+              <span className={`min-w-0 flex-1 truncate text-[13.5px] font-semibold leading-[1.45] ${strong}`}>
                 {match.home.name}
               </span>
               {hasScore && (
-                <span className={`w-6 shrink-0 text-right text-sm font-bold leading-none tabular-nums ${mobileScoreClass}`}>
+                <span className={`w-6 shrink-0 text-right font-mono text-[14.5px] font-bold leading-none tabular-nums ${mobileScoreClass}`}>
                   {match.home.score}
                 </span>
               )}
             </div>
 
-            <div className={`flex min-w-0 items-center gap-2 ${homeWon ? "opacity-55" : ""}`}>
+            <div className={`flex min-w-0 items-center gap-2.5 ${homeWon ? "opacity-55" : ""}`}>
               {crest(match.away, homeWon, true)}
-              <span className={`min-w-0 flex-1 truncate text-[13px] font-medium leading-tight ${strong}`}>
+              <span className={`min-w-0 flex-1 truncate text-[13.5px] font-semibold leading-[1.45] ${strong}`}>
                 {match.away.name}
               </span>
               {hasScore && (
-                <span className={`w-6 shrink-0 text-right text-sm font-bold leading-none tabular-nums ${mobileScoreClass}`}>
+                <span className={`w-6 shrink-0 text-right font-mono text-[14.5px] font-bold leading-none tabular-nums ${mobileScoreClass}`}>
                   {match.away.score}
                 </span>
               )}
@@ -706,25 +697,23 @@ export const LiveScores = memo(function LiveScores({
           </div>
         </div>
 
-        {/* Tablet & desktop horizontal 3-column layout (>= sm). Same extra
-            right gutter as the phone rows: the away crest is the last thing in
-            the row, so it is what the eye reads as "touching the edge". */}
+        {/* Tablet & desktop horizontal 3-column layout (>= sm). */}
         <div
-          className={`hidden grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 py-2.5 pl-3 pr-5 transition-colors duration-150 sm:grid md:gap-2 md:pl-4 md:pr-6 ${
-            isLight ? "hover:bg-slate-50/90" : "hover:bg-slate-800/35"
+          className={`hidden grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 py-3 pl-4 pr-6 transition-colors duration-150 sm:grid md:gap-3 ${
+            isLight ? "hover:bg-black/[0.025]" : "hover:bg-white/[0.035]"
           }`}
         >
-          <div className={`flex min-w-0 items-center gap-1.5 ${awayWon ? "opacity-55" : ""}`}>
+          <div className={`flex min-w-0 items-center gap-2 ${awayWon ? "opacity-55" : ""}`}>
             {crest(match.home, awayWon)}
-            <span className={`min-w-0 truncate text-[13px] font-medium leading-tight md:text-sm ${strong}`}>
+            <span className={`min-w-0 truncate text-[13.5px] font-semibold leading-[1.45] md:text-[14px] ${strong}`}>
               {match.home.name}
             </span>
           </div>
-          <div className="flex w-16 shrink-0 flex-col items-center justify-center gap-1 md:w-20">
+          <div className="flex w-16 shrink-0 flex-col items-center justify-center gap-0.5 md:w-20">
             {centreColumn(match)}
           </div>
-          <div className={`flex min-w-0 items-center justify-end gap-1.5 ${homeWon ? "opacity-55" : ""}`}>
-            <span className={`min-w-0 truncate text-right text-[13px] font-medium leading-tight md:text-sm ${strong}`}>
+          <div className={`flex min-w-0 items-center justify-end gap-2 ${homeWon ? "opacity-55" : ""}`}>
+            <span className={`min-w-0 truncate text-right text-[13.5px] font-semibold leading-[1.45] md:text-[14px] ${strong}`}>
               {match.away.name}
             </span>
             {crest(match.away, homeWon)}
@@ -786,48 +775,49 @@ export const LiveScores = memo(function LiveScores({
   return (
     <div className="w-full max-w-full min-w-0 overflow-x-clip space-y-3.5 sm:space-y-4 animate-fadeIn">
       {/* Compact heading + refresh */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0 flex items-center gap-2">
-          <Radio className={`h-5 w-5 shrink-0 ${liveText}`} />
-          <h2 className={`truncate font-bold text-lg md:text-base ${strong}`}>
-            {copy.title}
-          </h2>
-          {liveCount > 0 && (
-            <span className={`shrink-0 text-xs font-bold tabular-nums ${liveText}`}>
-              <span aria-hidden="true" className={`mr-1.5 ${muted}`}>·</span>
-              {liveCount} {copy.live}
-            </span>
-          )}
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0 space-y-0.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <Radio className={`h-5 w-5 shrink-0 ${liveCount > 0 ? liveText : muted}`} />
+            <h2 className={`truncate text-lg sm:text-xl font-bold tracking-[-0.015em] leading-[1.45] ${strong}`}>
+              {copy.title}
+            </h2>
+            {liveCount > 0 && (
+              <span className={`shrink-0 inline-flex items-center gap-1 font-mono text-[12px] font-semibold tabular-nums leading-[1.4] ${liveText}`}>
+                <span aria-hidden="true" className={muted}>·</span>
+                <span>{liveCount} {copy.live}</span>
+              </span>
+            )}
+          </div>
+          <p className={`text-[13px] leading-[1.6] ${muted}`}>
+            {copy.subtitle}
+          </p>
         </div>
         <button
           type="button"
           onClick={() => void load(date)}
           disabled={loading}
           aria-label={copy.refresh}
-          className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors duration-150 disabled:opacity-60 ${
-            isLight
-              ? "bg-black/[0.055] text-[#111113] hover:bg-black/[0.095]"
-              : "bg-white/[0.1] text-[#f5f5f7] hover:bg-white/[0.15]"
-          }`}
+          className={`inline-flex h-10 sm:h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium leading-[1.45] whitespace-nowrap transition-colors duration-150 disabled:opacity-60 ${chipIdle}`}
         >
           {loading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
           ) : (
-            <RefreshCw className="h-4 w-4" />
+            <RefreshCw className="h-3.5 w-3.5 shrink-0" />
           )}
           <span className="hidden sm:inline">{copy.refresh}</span>
         </button>
       </div>
 
-      {/* Single-row day stepper with icon calendar picker */}
-      <div className={`flex w-full min-w-0 items-center gap-1 sm:gap-1.5 rounded-2xl border p-1 sm:p-1.5 ${card}`}>
+      {/* Single-row Liquid Glass day stepper with icon calendar picker */}
+      <div className={`flex w-full min-w-0 items-center gap-1 sm:gap-1.5 rounded-full p-1.5 ${card}`}>
         <button
           type="button"
           onClick={() => setDate((d) => shiftDate(d, -1))}
           aria-label={language === "mm" ? "ယမန်နေ့" : "Previous day"}
-          className={`inline-flex h-9 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl transition-colors duration-150 ${chipIdle}`}
+          className={`inline-flex h-9 w-9 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ${chipIdle}`}
         >
-          <ChevronLeft className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
+          <ChevronLeft className="h-4 w-4" />
         </button>
 
         <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-1.5">
@@ -839,7 +829,7 @@ export const LiveScores = memo(function LiveScores({
                 key={target}
                 type="button"
                 onClick={() => setDate(target)}
-                className={`h-9 sm:h-10 min-w-0 flex-1 sm:flex-none truncate whitespace-nowrap rounded-xl px-1.5 sm:px-3.5 text-[11px] sm:text-sm font-bold transition-colors duration-150 ${
+                className={`h-9 min-w-0 flex-1 sm:flex-none truncate whitespace-nowrap rounded-full px-2 sm:px-4 text-[12px] sm:text-[13px] font-semibold leading-[1.45] transition-all duration-150 ${
                   active ? chipActive : chipIdle
                 }`}
               >
@@ -849,7 +839,7 @@ export const LiveScores = memo(function LiveScores({
           })}
           {!isPresetDate && (
             <span
-              className={`hidden sm:inline-flex h-10 items-center whitespace-nowrap rounded-xl px-3 text-sm font-bold ${chipActive}`}
+              className={`hidden sm:inline-flex h-9 items-center whitespace-nowrap rounded-full px-3.5 text-[12.5px] font-semibold leading-[1.45] ${chipActive}`}
             >
               {describeDate(date, language)}
             </span>
@@ -860,24 +850,18 @@ export const LiveScores = memo(function LiveScores({
           type="button"
           onClick={() => setDate((d) => shiftDate(d, 1))}
           aria-label={language === "mm" ? "နောက်နေ့" : "Next day"}
-          className={`inline-flex h-9 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl transition-colors duration-150 ${chipIdle}`}
+          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ${chipIdle}`}
         >
-          <ChevronRight className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
+          <ChevronRight className="h-4 w-4" />
         </button>
 
-        {/* The invisible date input sits directly over this control: iOS only
-            opens its native picker from a tap on the input itself (showPicker
-            is a no-op there). Unconstrained, WebKit gives a date input a 98px
-            min-width, which pushed the strip 57px wider than the card: tapping
-            a day button then scrolled the whole page sideways by that amount.
-            min-w-0 + overflow-hidden pin it to the 36px control. */}
         <label
           title={describeDate(date, language)}
-          className={`relative inline-flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-xl transition-colors duration-150 ${
+          className={`relative inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full transition-colors duration-150 ${
             !isPresetDate ? chipActive : chipIdle
           }`}
         >
-          <CalendarDays className="h-4 w-4 sm:h-4.5 sm:w-4.5" aria-hidden="true" />
+          <CalendarDays className="h-4 w-4" aria-hidden="true" />
           <input
             type="date"
             value={date}
@@ -888,13 +872,6 @@ export const LiveScores = memo(function LiveScores({
           />
         </label>
 
-        {/*
-         * Filter opens a drawer instead of leaving the team chips on the page.
-         * The chip row was permanent, so a reader who never scans a sheet still
-         * had a second row of pills under the competitions competing for the
-         * eye. Now the only cue is this button, which carries a dot and a count
-         * when something is actually filtered.
-         */}
         <div ref={filterWrapRef} className="relative shrink-0">
           <button
             type="button"
@@ -902,23 +879,17 @@ export const LiveScores = memo(function LiveScores({
             aria-expanded={filterOpen}
             aria-haspopup="dialog"
             aria-label={copy.filter}
-            className={`inline-flex h-9 sm:h-10 shrink-0 items-center gap-1.5 rounded-xl px-2.5 sm:px-3 text-xs sm:text-sm font-bold transition-colors duration-150 ${
+            className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 sm:px-3.5 text-[12px] sm:text-[12.5px] font-semibold leading-[1.45] transition-colors duration-150 ${
               hasActiveFilters ? chipActive : chipIdle
             }`}
           >
-            <SlidersHorizontal className="h-4 w-4 sm:h-4.5 sm:w-4.5 shrink-0" aria-hidden="true" />
-            {/* The strip already carries a calendar, two arrows and three days.
-                A label here would push the day buttons to ~48px and truncate
-                "Yesterday", so the phone gets the icon alone and the word from
-                `sm` up, where the card is wide enough to spend it. */}
+            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">{copy.filter}</span>
             {hasActiveFilters && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current opacity-80" />}
           </button>
 
           {filterOpen && (
             <>
-              {/* Scrim: catches the tap outside on every screen size, so the
-                  drawer cannot be left open behind a scroll. */}
               <div
                 role="presentation"
                 onClick={() => setFilterOpen(false)}
@@ -927,10 +898,10 @@ export const LiveScores = memo(function LiveScores({
               <div
                 role="dialog"
                 aria-label={copy.filterTitle}
-                className="liquid-glass-menu absolute right-0 top-[calc(100%+0.5rem)] z-50 max-h-[calc(100dvh-8rem-env(safe-area-inset-top))] w-[min(20rem,calc(100vw-2rem))] origin-top-right animate-fadeIn overflow-y-auto overscroll-contain rounded-2xl p-3.5"
+                className="liquid-glass-menu absolute right-0 top-[calc(100%+0.5rem)] z-50 max-h-[calc(100dvh-8rem-env(safe-area-inset-top))] w-[min(20rem,calc(100vw-2rem))] origin-top-right animate-fadeIn overflow-y-auto overscroll-contain rounded-3xl p-4"
               >
-                <div className="mb-2.5 flex items-center justify-between gap-2">
-                  <span className={`text-sm font-bold ${strong}`}>{copy.filterTitle}</span>
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <span className={`text-[14px] font-bold leading-[1.45] ${strong}`}>{copy.filterTitle}</span>
                   <button
                     type="button"
                     onClick={() => setFilterOpen(false)}
@@ -941,7 +912,7 @@ export const LiveScores = memo(function LiveScores({
                   </button>
                 </div>
 
-                <p className={`mb-1.5 text-[11px] font-semibold uppercase tracking-wide ${muted}`}>
+                <p className={`mb-2 text-[11.5px] font-medium leading-[1.45] ${muted}`}>
                   {copy.filterTeams}
                 </p>
                 {hasTeamFilters ? (
@@ -955,20 +926,14 @@ export const LiveScores = memo(function LiveScores({
                     layout="stack"
                   />
                 ) : (
-                  /* Nothing scanned yet: the chips would all be absent and the
-                     heading would sit over empty space. Say why instead. */
-                  <p className={`text-xs leading-relaxed ${muted}`}>{copy.filterNoScans}</p>
+                  <p className={`text-[12.5px] leading-[1.65] ${muted}`}>{copy.filterNoScans}</p>
                 )}
 
                 {hasActiveFilters && (
                   <button
                     type="button"
                     onClick={clearFilters}
-                    className={`mt-3 w-full rounded-xl border px-3 py-2 text-xs font-bold transition-colors ${
-                      isLight
-                        ? "border-slate-200 text-slate-700 hover:bg-slate-100"
-                        : "border-slate-700 text-slate-200 hover:bg-slate-800"
-                    }`}
+                    className={`mt-3 w-full h-9 rounded-full text-[12.5px] font-semibold transition-colors ${chipIdle}`}
                   >
                     {copy.filterReset}
                   </button>
@@ -982,7 +947,7 @@ export const LiveScores = memo(function LiveScores({
       {/* Search + live-only toggle side-by-side on both mobile and desktop */}
       <div className="flex items-center gap-2">
         <label
-          className={`liquid-glass-card flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-transparent px-4 transition-colors duration-150 focus-within:ring-2 ${
+          className={`liquid-glass-card flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full border border-transparent px-4 transition-colors duration-150 focus-within:ring-2 ${
             isLight ? "focus-within:ring-black/[0.1]" : "focus-within:ring-white/[0.18]"
           }`}
         >
@@ -992,7 +957,7 @@ export const LiveScores = memo(function LiveScores({
             onChange={(event) => setQuery(event.target.value)}
             placeholder={copy.searchPlaceholder}
             inputMode="search"
-            className={`h-full w-full min-w-0 bg-transparent text-[13px] outline-none placeholder:opacity-60 ${strong}`}
+            className={`h-full w-full min-w-0 bg-transparent text-[13.5px] leading-[1.5] outline-none placeholder:opacity-60 ${strong}`}
           />
           {query && (
             <button
@@ -1009,7 +974,7 @@ export const LiveScores = memo(function LiveScores({
           type="button"
           onClick={() => setLiveOnly((value) => !value)}
           aria-pressed={liveOnly}
-          className={`inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 sm:px-4 text-xs sm:text-sm font-bold transition-colors duration-150 ${
+          className={`inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[12.5px] sm:text-[13px] font-semibold leading-[1.45] transition-all duration-150 ${
             liveOnly ? chipActive : chipIdle
           }`}
         >
@@ -1037,23 +1002,23 @@ export const LiveScores = memo(function LiveScores({
             <button
               type="button"
               onClick={() => setLeagueId(null)}
-              className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold transition ${
+              className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold leading-[1.45] transition-all duration-150 ${
                 leagueId === null ? chipActive : chipIdle
               }`}
             >
-              {copy.all}
-              <span className="tabular-nums opacity-70">{matches.length}</span>
+              <span>{copy.all}</span>
+              <span className="font-mono text-[11.5px] tabular-nums opacity-65">{matches.length}</span>
             </button>
             {leagueChips.map((league) => (
               <button
                 key={league.id}
                 type="button"
                 onClick={() => setLeagueId((id) => (id === league.id ? null : league.id))}
-                className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold transition ${
+                className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold leading-[1.45] transition-all duration-150 ${
                   leagueId === league.id ? chipActive : chipIdle
                 }`}
               >
-                {league.hasLive && <span className="h-1.5 w-1.5 rounded-full bg-bad" />}
+                {league.hasLive && <span className="h-1.5 w-1.5 rounded-full bg-bad shrink-0" />}
                 <LeagueBadge
                   key={`${league.id}-${league.badgeUrl || ""}`}
                   league={league.country ? `${league.country} ${league.name}` : league.name}
@@ -1063,14 +1028,11 @@ export const LiveScores = memo(function LiveScores({
                   className="rounded-sm"
                 />
                 <span className="max-w-[11rem] truncate">{league.name}</span>
-                <span className="tabular-nums opacity-70">{league.count}</span>
-            </button>
-          ))}
+                <span className="font-mono text-[11.5px] tabular-nums opacity-65">{league.count}</span>
+              </button>
+            ))}
           </div>
 
-          {/* Edge controls: only rendered on the side that still has hidden
-              chips, so an all-visible row stays clean. Fades the chips out
-              under the button instead of cutting them with a hard edge. */}
           {canScrollLeft && (
             <button
               type="button"
@@ -1080,14 +1042,8 @@ export const LiveScores = memo(function LiveScores({
                 edgeFade(isLight, "left")
               }`}
             >
-              <span
-                className={`inline-flex h-8 w-8 items-center justify-center rounded-full border shadow-sm transition ${
-                  isLight
-                    ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                    : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
-                }`}
-              >
-                <ChevronLeft className="h-4 w-4" strokeWidth={2.4} />
+              <span className="liquid-glass-card inline-flex h-8 w-8 items-center justify-center rounded-full transition-transform hover:scale-105">
+                <ChevronLeft className={`h-4 w-4 ${strong}`} strokeWidth={2.2} />
               </span>
             </button>
           )}
@@ -1100,14 +1056,8 @@ export const LiveScores = memo(function LiveScores({
                 edgeFade(isLight, "right")
               }`}
             >
-              <span
-                className={`inline-flex h-8 w-8 items-center justify-center rounded-full border shadow-sm transition ${
-                  isLight
-                    ? "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                    : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
-                }`}
-              >
-                <ChevronRight className="h-4 w-4" strokeWidth={2.4} />
+              <span className="liquid-glass-card inline-flex h-8 w-8 items-center justify-center rounded-full transition-transform hover:scale-105">
+                <ChevronRight className={`h-4 w-4 ${strong}`} strokeWidth={2.2} />
               </span>
             </button>
           )}
@@ -1116,10 +1066,8 @@ export const LiveScores = memo(function LiveScores({
 
       {current?.stale && (
         <div
-          className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
-            isLight
-              ? "border-amber-300 bg-amber-50 text-amber-800"
-              : "border-amber-500/30 bg-amber-500/10 text-warn"
+          className={`flex items-start gap-2.5 rounded-2xl px-4 py-3 text-[12.5px] leading-[1.6] ${
+            isLight ? "bg-[#ff9f0a]/[0.1] text-[#9a5200]" : "bg-[#ff9f0a]/[0.14] text-[#ffd60a]"
           }`}
         >
           <WifiOff className="mt-0.5 h-4 w-4 shrink-0" />
@@ -1130,170 +1078,184 @@ export const LiveScores = memo(function LiveScores({
       {/* Body */}
       {loading && !current ? (
         <div className="space-y-4" aria-busy="true" aria-label={copy.updating}>
-          <p className={`flex items-center justify-center gap-2 text-xs ${muted}`}>
+          <p className={`flex items-center justify-center gap-2 text-[12.5px] ${muted}`}>
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             {copy.updating}
           </p>
-          {[0, 1].map((group) => (
-            <div key={group} className={`overflow-hidden rounded-2xl border ${card}`}>
-              <div
-                className={`flex items-center justify-between px-4 py-3 ${
-                  isLight ? "bg-slate-50" : "bg-slate-950/40"
-                }`}
-              >
-                <div className={`h-4 w-36 rounded-md animate-pulse ${isLight ? "bg-slate-200" : "bg-slate-800"}`} />
-                <div className={`h-3 w-8 rounded-md animate-pulse ${isLight ? "bg-slate-200" : "bg-slate-800"}`} />
-              </div>
-              <div className={`divide-y ${rowDivider}`}>
-                {[0, 1, 2].map((row) => {
-                  const bone = isLight ? "bg-slate-200/80" : "bg-slate-800/80";
-                  return (
+          {[0, 1].map((group) => {
+            const bone = isLight ? "bg-black/[0.06]" : "bg-white/[0.08]";
+            return (
+              <div key={group} className={`overflow-hidden rounded-2xl ${card}`}>
+                <div
+                  className={`flex items-center justify-between px-4 py-3 border-b ${
+                    isLight ? "border-black/[0.05] bg-black/[0.02]" : "border-white/[0.06] bg-white/[0.03]"
+                  }`}
+                >
+                  <div className={`h-4 w-36 rounded-full animate-pulse ${bone}`} />
+                  <div className={`h-3 w-8 rounded-full animate-pulse ${bone}`} />
+                </div>
+                <div className={`divide-y ${rowDivider}`}>
+                  {[0, 1, 2].map((row) => (
                     <div key={row}>
-                      <div className="flex items-center gap-3 px-3 py-2.5 sm:hidden">
-                        <div className={`flex w-[3.75rem] shrink-0 justify-center border-r pr-2.5 ${isLight ? "border-slate-200/70" : "border-slate-800/70"}`}>
-                          <div className={`h-3 w-10 rounded animate-pulse ${bone}`} />
+                      <div className="flex items-center gap-3 px-3.5 py-3 sm:hidden">
+                        <div className={`flex w-[3.9rem] shrink-0 justify-center border-r pr-2.5 ${isLight ? "border-black/[0.06]" : "border-white/[0.07]"}`}>
+                          <div className={`h-3 w-10 rounded-full animate-pulse ${bone}`} />
                         </div>
                         <div className="flex-1 space-y-2">
                           <div className="flex items-center gap-2">
                             <div className={`h-5 w-5 rounded-full animate-pulse ${bone}`} />
-                            <div className={`h-3.5 flex-1 max-w-[10rem] rounded animate-pulse ${bone}`} />
-                            <div className={`h-3.5 w-4 rounded animate-pulse ml-auto ${bone}`} />
+                            <div className={`h-3.5 flex-1 max-w-[10rem] rounded-full animate-pulse ${bone}`} />
+                            <div className={`h-3.5 w-4 rounded-full animate-pulse ml-auto ${bone}`} />
                           </div>
                           <div className="flex items-center gap-2">
                             <div className={`h-5 w-5 rounded-full animate-pulse ${bone}`} />
-                            <div className={`h-3.5 flex-1 max-w-[8.5rem] rounded animate-pulse ${bone}`} />
-                            <div className={`h-3.5 w-4 rounded animate-pulse ml-auto ${bone}`} />
+                            <div className={`h-3.5 flex-1 max-w-[8.5rem] rounded-full animate-pulse ${bone}`} />
+                            <div className={`h-3.5 w-4 rounded-full animate-pulse ml-auto ${bone}`} />
                           </div>
                         </div>
                       </div>
                       <div className="hidden grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-4 py-3 sm:grid">
                         <div className="flex items-center gap-2">
                           <div className={`h-6 w-6 rounded-full animate-pulse ${bone}`} />
-                          <div className={`h-3.5 w-32 rounded animate-pulse ${bone}`} />
+                          <div className={`h-3.5 w-32 rounded-full animate-pulse ${bone}`} />
                         </div>
-                        <div className={`h-4 w-14 rounded animate-pulse ${bone}`} />
+                        <div className={`h-4 w-14 rounded-full animate-pulse ${bone}`} />
                         <div className="flex items-center justify-end gap-2">
-                          <div className={`h-3.5 w-28 rounded animate-pulse ${bone}`} />
+                          <div className={`h-3.5 w-28 rounded-full animate-pulse ${bone}`} />
                           <div className={`h-6 w-6 rounded-full animate-pulse ${bone}`} />
                         </div>
                       </div>
                     </div>
-                  );
-                })}
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : error && !current ? (
-        <div className={`rounded-2xl border px-4 py-14 text-center ${card}`}>
-          <WifiOff className={`mx-auto mb-3 h-7 w-7 ${muted}`} />
-          <p className={`mx-auto mb-4 max-w-sm text-sm ${muted}`}>{error}</p>
+        <div className={`rounded-2xl px-6 py-16 text-center space-y-3 ${card}`}>
+          <div
+            className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full ${
+              isLight ? "bg-black/[0.045] text-[#6e6e73]" : "bg-white/[0.07] text-[#8e8e93]"
+            }`}
+          >
+            <WifiOff className="h-5 w-5" />
+          </div>
+          <p className={`mx-auto max-w-sm text-[13.5px] leading-[1.65] ${muted}`}>{error}</p>
           <button
             type="button"
             onClick={() => void load(date)}
-            className="inline-flex h-11 items-center gap-2 rounded-btn bg-fill px-btn-x text-sm font-bold text-on-fill shadow-sm transition hover:opacity-90"
+            className={`inline-flex h-10 items-center gap-2 rounded-full px-5 text-[13px] font-semibold transition-opacity ${
+              isLight ? "bg-[#111113] text-white hover:opacity-90" : "bg-[#f5f5f7] text-[#111113] hover:opacity-90"
+            }`}
           >
-            <RefreshCw className="h-4 w-4" />
+            <RefreshCw className="h-3.5 w-3.5" />
             {copy.retry}
           </button>
         </div>
       ) : sections.length === 0 ? (
-        <div className={`rounded-2xl border px-4 py-14 text-center space-y-4 ${card}`}>
-          <Trophy className={`mx-auto h-7 w-7 ${muted}`} />
-          <p className={`text-sm ${muted}`}>{matches.length === 0 ? copy.noMatches : copy.noFilterMatch}</p>
+        <div className={`rounded-2xl px-6 py-16 text-center space-y-3 ${card}`}>
+          <div
+            className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full ${
+              isLight ? "bg-black/[0.045] text-[#6e6e73]" : "bg-white/[0.07] text-[#8e8e93]"
+            }`}
+          >
+            <Trophy className="h-5 w-5" />
+          </div>
+          <p className={`text-[14px] font-medium leading-[1.6] ${strong}`}>
+            {matches.length === 0 ? copy.noMatches : copy.noFilterMatch}
+          </p>
           {matches.length > 0 && hasActiveFilters && (
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex h-10 items-center gap-2 rounded-btn bg-fill px-btn-x text-sm font-bold text-on-fill shadow-sm transition hover:opacity-90"
+              className={`inline-flex h-9 items-center gap-2 rounded-full px-5 text-[12.5px] font-semibold transition-colors ${chipIdle}`}
             >
               {copy.clearFilters}
             </button>
           )}
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           {sections.map(({ league, matches: leagueMatches, liveCount: liveInLeague }) => {
             const folded = collapsed.has(league.id);
             return (
-            <section
-              key={league.id}
-              className={`overflow-hidden rounded-2xl border [content-visibility:auto] [contain-intrinsic-size:auto_480px] ${card}`}
-            >
-              <button
-                type="button"
-                onClick={() =>
-                  setCollapsed((prev) => {
-                    const next = new Set(prev);
-                    if (next.has(league.id)) next.delete(league.id);
-                    else next.add(league.id);
-                    return next;
-                  })
-                }
-                aria-expanded={!folded}
-                aria-label={`${folded ? copy.expand : copy.collapse}: ${league.name}`}
-                className={`flex w-full items-center gap-2.5 px-3.5 sm:px-4 py-2.5 sm:py-3 text-left transition-colors duration-150 ${
-                  isLight ? "bg-slate-50 hover:bg-slate-100" : "bg-slate-950/40 hover:bg-slate-900/60"
-                }`}
+              <section
+                key={league.id}
+                className={`overflow-hidden rounded-2xl [content-visibility:auto] [contain-intrinsic-size:auto_480px] ${card}`}
               >
-                <LeagueBadge
-                  key={`${league.id}-${league.badgeUrl || ""}`}
-                  league={league.country ? `${league.country} ${league.name}` : league.name}
-                  file={league.badgeUrl}
-                  size={18}
-                  isLight={isLight}
-                  className="mr-0.5 rounded-sm"
-                />
-                <span className={`min-w-0 flex-1 truncate text-[15px] font-bold ${strong}`}>
-                  {league.name}
-                </span>
-                {liveInLeague > 0 && (
-                  <span className={`shrink-0 inline-flex items-center gap-1 text-xs font-bold tabular-nums ${liveText}`}>
-                    <span className="h-1.5 w-1.5 rounded-full bg-bad" aria-hidden="true" />
-                    {copy.liveShort} {liveInLeague}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCollapsed((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(league.id)) next.delete(league.id);
+                      else next.add(league.id);
+                      return next;
+                    })
+                  }
+                  aria-expanded={!folded}
+                  aria-label={`${folded ? copy.expand : copy.collapse}: ${league.name}`}
+                  className={`flex w-full items-center gap-2.5 px-4 py-3 text-left transition-colors duration-150 ${
+                    !folded ? (isLight ? "border-b border-black/[0.055]" : "border-b border-white/[0.065]") : ""
+                  } ${
+                    isLight ? "bg-black/[0.018] hover:bg-black/[0.04]" : "bg-white/[0.025] hover:bg-white/[0.05]"
+                  }`}
+                >
+                  <LeagueBadge
+                    key={`${league.id}-${league.badgeUrl || ""}`}
+                    league={league.country ? `${league.country} ${league.name}` : league.name}
+                    file={league.badgeUrl}
+                    size={20}
+                    isLight={isLight}
+                    className="rounded-sm"
+                  />
+                  <span className={`min-w-0 flex-1 truncate text-[14.5px] font-bold leading-[1.45] ${strong}`}>
+                    {league.name}
                   </span>
-                )}
-                {league.country && (
-                  <span
-                    className={`hidden shrink-0 text-xs font-normal sm:inline ${muted}`}
-                  >
-                    {league.country}
+                  {liveInLeague > 0 && (
+                    <span className={`shrink-0 inline-flex items-center gap-1 font-mono text-[12px] font-semibold tabular-nums ${liveText}`}>
+                      <span className="h-1.5 w-1.5 rounded-full bg-bad shrink-0" aria-hidden="true" />
+                      {copy.liveShort} {liveInLeague}
+                    </span>
+                  )}
+                  {league.country && (
+                    <span className={`hidden shrink-0 text-[12px] font-normal sm:inline ${muted}`}>
+                      {league.country}
+                    </span>
+                  )}
+                  <span className={`shrink-0 font-mono text-[12px] tabular-nums ${muted}`}>
+                    {league.count}
                   </span>
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 transition-transform ${muted} ${folded ? "-rotate-90" : ""}`}
+                    aria-hidden="true"
+                  />
+                </button>
+                {!folded && (
+                  <ul className={`divide-y ${rowDivider}`}>
+                    {leagueMatches.map((match) => {
+                      const homeWon =
+                        match.status === "finished" &&
+                        match.home.score !== null &&
+                        match.away.score !== null &&
+                        match.home.score > match.away.score;
+                      const awayWon =
+                        match.status === "finished" &&
+                        match.home.score !== null &&
+                        match.away.score !== null &&
+                        match.away.score > match.home.score;
+                      return matchRow(match, homeWon, awayWon);
+                    })}
+                  </ul>
                 )}
-                <span className={`shrink-0 text-xs font-normal tabular-nums ${muted}`}>
-                  {league.count}
-                </span>
-                <ChevronDown
-                  className={`h-4 w-4 shrink-0 transition-transform ${muted} ${folded ? "-rotate-90" : ""}`}
-                  aria-hidden="true"
-                />
-              </button>
-              {!folded && (
-                <ul className={`divide-y ${rowDivider}`}>
-                  {leagueMatches.map((match) => {
-                    const homeWon =
-                      match.status === "finished" &&
-                      match.home.score !== null &&
-                      match.away.score !== null &&
-                      match.home.score > match.away.score;
-                    const awayWon =
-                      match.status === "finished" &&
-                      match.home.score !== null &&
-                      match.away.score !== null &&
-                      match.away.score > match.home.score;
-                    return matchRow(match, homeWon, awayWon);
-                  })}
-                </ul>
-              )}
-            </section>
+              </section>
             );
           })}
-          <p className={`text-center text-xs ${muted}`}>
+          <p className={`pt-1 text-center font-mono text-[12px] tabular-nums ${muted}`}>
             {visible.length} {copy.count} · {describeDate(date, language)}
             {current &&
               (() => {
-                // The feed's own snapshot time, not when this browser fetched
-                // it: the age shown should match what LiveScore's site says.
                 const snapshotAt = Number(current.payload.updatedAt) || current.loadedAt;
                 const mins = Math.max(0, Math.round((Date.now() - snapshotAt) / 60000));
                 return ` · ${mins === 0 ? copy.updatedJustNow : `${mins} ${copy.updatedAgo}`}`;

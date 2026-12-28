@@ -71,12 +71,12 @@ export function LiveTeamFilterChips({
    */
   const chipIdle = stacked
     ? isLight
-      ? "bg-transparent text-slate-600 hover:bg-slate-100"
-      : "bg-transparent text-slate-300 hover:bg-slate-800"
+      ? "bg-transparent text-[#3a3a3c] hover:bg-black/[0.05] hover:text-[#111113]"
+      : "bg-transparent text-[#c7c7cc] hover:bg-white/[0.08] hover:text-[#f5f5f7]"
     : isLight
-      ? "bg-slate-100 text-slate-600 hover:bg-slate-200"
-      : "bg-slate-800/70 text-slate-300 hover:bg-slate-700";
-  const chipActive = "bg-fill text-on-fill shadow-sm hover:opacity-90";
+      ? "bg-black/[0.05] text-[#3a3a3c] hover:bg-black/[0.09]"
+      : "bg-white/[0.08] text-[#d1d1d6] hover:bg-white/[0.14]";
+  const chipActive = "liquid-active-item";
 
   return (
     <div
@@ -86,7 +86,7 @@ export function LiveTeamFilterChips({
       }
       className={
         stacked
-          ? "flex w-full min-w-0 flex-col gap-1.5"
+          ? "flex w-full min-w-0 flex-col gap-1"
           : "flex w-full max-w-full min-w-0 items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       }
     >
@@ -102,14 +102,14 @@ export function LiveTeamFilterChips({
               aria-pressed={active}
               className={
                 stacked
-                  ? `flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-bold transition ${active ? chipActive : chipIdle}`
-                  : `inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold transition ${active ? chipActive : chipIdle}`
+                  ? `flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-[13px] font-semibold leading-[1.5] transition-all duration-150 ${active ? chipActive : chipIdle}`
+                  : `inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold leading-[1.45] transition-all duration-150 ${active ? chipActive : chipIdle}`
               }
             >
               <span className="min-w-0 truncate">{option.label}</span>
-              <span className="flex shrink-0 items-center gap-1.5 tabular-nums opacity-70">
+              <span className="flex shrink-0 items-center gap-1.5 font-mono text-[12px] tabular-nums opacity-70">
                 {option.count}
-                {stacked && active && <Check className="h-3.5 w-3.5" strokeWidth={2.8} />}
+                {stacked && active && <Check className="h-3.5 w-3.5" strokeWidth={2.6} />}
               </span>
             </button>
           );

@@ -246,37 +246,37 @@ export function AlertTemplateEditor({
   const cardClass = "liquid-glass-card border-0";
   const dividerClass = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
   const titleText = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
-  const bodyText = isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]";
+  const bodyText = isLight ? "text-[#48484a]" : "text-[#c7c7cc]";
   const mutedText = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
   const inputClass = isLight
-    ? "bg-black/[0.045] border border-transparent text-[#111113] placeholder:text-[#6e6e73] focus:border-black/[0.16] focus:bg-white"
-    : "bg-white/[0.07] border border-transparent text-[#f5f5f7] placeholder:text-[#8e8e93] focus:border-white/[0.24] focus:bg-white/[0.1]";
-  const segmentTrack = isLight ? "bg-black/[0.05]" : "bg-white/[0.06]";
+    ? "bg-black/[0.045] border border-transparent text-[#111113] placeholder:text-[#6e6e73] focus:border-black/[0.14] focus:bg-white"
+    : "bg-white/[0.07] border border-transparent text-[#f5f5f7] placeholder:text-[#8e8e93] focus:border-white/[0.2] focus:bg-white/[0.1]";
+  const segmentTrack = isLight ? "bg-black/[0.05]" : "bg-white/[0.07]";
   const segmentActive = "liquid-active-item";
   const segmentIdle = isLight
-    ? "text-[#3a3a3c] hover:text-[#111113] hover:bg-black/[0.04]"
-    : "text-[#d1d1d6] hover:text-white hover:bg-white/[0.06]";
+    ? "text-[#48484a] hover:text-[#111113]"
+    : "text-[#c7c7cc] hover:text-white";
   const subtlePanel = isLight
-    ? "border-transparent bg-black/[0.035]"
-    : "border-transparent bg-white/[0.045]";
+    ? "border-transparent bg-black/[0.03]"
+    : "border-transparent bg-white/[0.04]";
   const neutralChip = isLight
-    ? "border-transparent bg-black/[0.05] text-[#3a3a3c]"
-    : "border-transparent bg-white/[0.09] text-[#d1d1d6]";
+    ? "border-transparent bg-black/[0.05] text-[#48484a]"
+    : "border-transparent bg-white/[0.08] text-[#c7c7cc]";
   const tokenChip = isLight
-    ? "border-transparent bg-white/90 text-[#111113] hover:bg-white shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
-    : "border-transparent bg-white/[0.09] text-[#f5f5f7] hover:bg-white/[0.16]";
+    ? "border-transparent bg-white/90 text-[#111113] hover:bg-white shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
+    : "border-transparent bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.14]";
   const ghostButton = isLight
-    ? "border-transparent bg-black/[0.05] text-[#3a3a3c] hover:bg-black/[0.09] hover:text-[#111113]"
-    : "border-transparent bg-white/[0.09] text-[#d1d1d6] hover:bg-white/[0.14] hover:text-white";
+    ? "border-transparent bg-black/[0.05] text-[#1c1c1e] hover:bg-black/[0.09]"
+    : "border-transparent bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.14]";
   const chipWarn = isLight
-    ? "border-amber-200 bg-amber-50 text-amber-800"
-    : "border-amber-500/30 bg-amber-500/10 text-warn";
+    ? "border-transparent bg-amber-500/[0.12] text-[#9a5200]"
+    : "border-transparent bg-amber-500/[0.16] text-warn";
   const chipOk = isLight
-    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-    : "border-emerald-500/30 bg-emerald-500/10 text-good";
+    ? "border-transparent bg-emerald-500/[0.12] text-emerald-800"
+    : "border-transparent bg-emerald-500/[0.16] text-good";
   const emojiTile = isLight
-    ? "border-transparent bg-white/90 hover:bg-white shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
-    : "border-transparent bg-white/[0.08] hover:bg-white/[0.14]";
+    ? "border-transparent bg-white/90 hover:bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+    : "border-transparent bg-white/[0.07] hover:bg-white/[0.14]";
 
   const hasChanges = JSON.stringify(draft) !== JSON.stringify(value);
 
@@ -473,11 +473,15 @@ export function AlertTemplateEditor({
 
       <div className="mb-3">
         <div className="mb-1.5 flex items-center justify-between gap-3">
-          <label htmlFor="notice-sender-name" className={`text-xs font-medium ${mutedText}`}>
+          <label htmlFor="notice-sender-name" className={`text-[12px] font-medium leading-[1.45] ${mutedText}`}>
             {mm ? "ပို့သူအမည် (From)" : "Sender name (From)"}
           </label>
-          <div className="flex items-center gap-2">
-            <span className={`text-xs tabular-nums ${mutedText}`}>{senderName.length}/60</span>
+          <div className="flex items-center gap-2.5">
+            {showSenderName ? (
+              <span className={`font-mono text-[11.5px] tabular-nums ${mutedText}`}>{senderName.length}/60</span>
+            ) : (
+              <span className={`text-[11.5px] font-medium ${mutedText}`}>{mm ? "ပိတ်ထား" : "Off"}</span>
+            )}
             <button
               type="button"
               role="switch"
@@ -491,18 +495,27 @@ export function AlertTemplateEditor({
           </div>
         </div>
         {showSenderName ? (
-          <input
-            id="notice-sender-name"
-            type="text"
-            maxLength={60}
-            value={senderName}
-            onChange={(e) => onSenderNameChange(e.target.value.slice(0, 60))}
-            placeholder="Football Odds Matcher"
-            className={`w-full rounded-xl px-3.5 py-2.5 text-[13px] outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
-          />
+          <>
+            <input
+              id="notice-sender-name"
+              type="text"
+              maxLength={60}
+              value={senderName}
+              onChange={(e) => onSenderNameChange(e.target.value.slice(0, 60))}
+              placeholder="Football Odds Matcher"
+              className={`w-full rounded-2xl px-4 py-2.5 text-[13.5px] leading-[1.5] outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
+            />
+            <p className={`mt-1.5 text-[11.5px] leading-[1.6] ${mutedText}`}>
+              {mm
+                ? "Notice ပို့ရန် preview နှင့် Push payload တွင် သုံးပါသည်။ Native Browser/OS notification တွင်တော့ App အမည်ကို Browser က အလိုအလျောက် ပြတတ်သည်။"
+                : "Used in broadcast preview and push payload. Native browser/OS headers always show the installed app/site name."}
+            </p>
+          </>
         ) : (
-          <p className={`text-xs leading-relaxed ${mutedText}`}>
-            {mm ? "From ပို့သူအမည်ကို မပြတော့ပါ (toggle ပိတ်ထားသည်)။" : "Sender name is hidden (toggle off)."}
+          <p className={`text-[11.5px] leading-[1.6] ${mutedText}`}>
+            {mm
+              ? "From ပို့သူအမည်ကို Preview နှင့် Push payload ထဲမှ ဖျောက်ထားပါသည် (toggle ပိတ်ထားသည်)။"
+              : "Custom sender name is omitted from preview and push payload (toggle off)."}
           </p>
         )}
       </div>
@@ -673,23 +686,21 @@ export function AlertTemplateEditor({
                 setSelectedId(item.id);
                 setSavedMsg(null);
               }}
-              className={`group flex items-center gap-2.5 rounded-2xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+              className={`liquid-glass-card group flex items-center gap-2.5 rounded-2xl p-3 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
                 selected
                   ? isLight
-                    ? "border-slate-300 bg-slate-100 shadow-sm ring-1 ring-slate-300/70"
-                    : "border-white/[0.18] bg-white/[0.1] shadow-sm ring-1 ring-white/[0.08]"
-                  : isLight
-                  ? "border-slate-200/80 bg-white/70 hover:border-slate-300 hover:bg-slate-50"
-                  : "border-white/[0.08] bg-white/[0.03] hover:border-white/[0.16] hover:bg-white/[0.06]"
+                    ? "ring-[1.5px] ring-black/20"
+                    : "ring-[1.5px] ring-white/25"
+                  : ""
               }`}
             >
               <span
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
                   selected
-                    ? item.chip + " border-transparent"
+                    ? item.chip
                     : isLight
-                    ? "border-slate-200 bg-slate-100 text-slate-500 group-hover:text-slate-700"
-                    : "border-white/[0.08] bg-white/[0.05] text-slate-400 group-hover:text-slate-200"
+                    ? "bg-black/[0.045] text-[#6e6e73] group-hover:text-[#111113]"
+                    : "bg-white/[0.06] text-[#8e8e93] group-hover:text-[#f5f5f7]"
                 }`}
               >
                 <ItemIcon className="h-4 w-4" />
@@ -781,10 +792,10 @@ export function AlertTemplateEditor({
             title={
               mm ? "ဒီအသိပေးချက်ကို မူလစာသားသို့ ပြန်ထားရန်" : "Reset this alert to default"
             }
-            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:cursor-not-allowed disabled:opacity-40 ${ghostButton}`}
+            className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[12px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:cursor-not-allowed disabled:opacity-40 ${ghostButton}`}
           >
             <RotateCcw className="h-3 w-3" />
-            {mm ? "မူလအတိုင်း" : "Reset"}
+            <span>{mm ? "မူလအတိုင်း" : "Reset"}</span>
           </button>
         </div>
 
@@ -1131,30 +1142,36 @@ export function AlertTemplateEditor({
             type="button"
             disabled={saving || atDefaults}
             onClick={resetAll}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:cursor-not-allowed disabled:opacity-40 ${ghostButton}`}
+            className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[12.5px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:cursor-not-allowed disabled:opacity-40 ${ghostButton}`}
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            {mm ? "မူလအားလုံး" : "Reset all"}
+            <span>{mm ? "မူလအားလုံး" : "Reset all"}</span>
           </button>
 
           <button
             type="button"
             disabled={saving || !hasChanges}
             onClick={() => void handleSave()}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-fill px-4 py-2 text-xs font-semibold text-on-fill shadow-sm transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:cursor-not-allowed disabled:opacity-40"
+            className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-5 text-[12.5px] font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:cursor-not-allowed disabled:opacity-40 ${
+              isLight
+                ? "bg-[#111113] text-white hover:bg-[#2c2c2e]"
+                : "bg-[#f5f5f7] text-[#111113] hover:bg-white"
+            }`}
           >
             {saving ? (
               <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <Save className="h-3.5 w-3.5" />
             )}
-            {saving
-              ? mm
-                ? "သိမ်းနေသည်…"
-                : "Saving…"
-              : mm
-              ? "စာသား သိမ်းမည်"
-              : "Save templates"}
+            <span>
+              {saving
+                ? mm
+                  ? "သိမ်းနေသည်…"
+                  : "Saving…"
+                : mm
+                ? "စာသား သိမ်းမည်"
+                : "Save templates"}
+            </span>
           </button>
         </div>
       </div>
