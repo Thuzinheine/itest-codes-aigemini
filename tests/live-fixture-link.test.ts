@@ -472,6 +472,89 @@ describe("linkScannedFixtures", () => {
     assert.equal(hits.get(0)?.fixture.id, "ls");
   });
 
+  it("dedupes two feeds printing the same match with one identical club at the same kick-off", () => {
+    const portugalRegistry: ScannedLeagueLike[] = [
+      {
+        league: "Portugal Liga Portugal 2",
+        teams: [
+          { name: "AFS", aliases: ["AVS", "AVS Futebol SAD", "AFS Vila das Aves"] },
+          { name: "ပေါ်တို B", aliases: ["FC Porto B", "Porto B"] },
+        ],
+      },
+    ];
+    const { hits, reasons } = linkScannedFixtures({
+      rows: [
+        {
+          league: "Liga Portugal 2",
+          homeTeam: "AVS ဖူတီဘော",
+          homeTeamEn: "AVS Futebol SAD",
+          awayTeam: "ပေါ်တိုB",
+          awayTeamEn: "Porto B",
+          startTime: "2026-12-27T14:00:00Z",
+        },
+      ],
+      registry: portugalRegistry,
+      fixtures: [
+        fixture({
+          id: "ls",
+          leagueId: "pt2",
+          kickoff: "2026-12-27T14:00:00.000Z",
+          home: { name: "AVS Futebol SAD", score: 2 },
+          away: { name: "FC Porto B", score: 3 },
+        }),
+        fixture({
+          id: "fs",
+          leagueId: "pt2",
+          kickoff: "2026-12-27T14:00:00.000Z",
+          home: { name: "AFS", score: 2 },
+          away: { name: "FC Porto B", score: 3 },
+        }),
+      ],
+      leagues: [{ id: "pt2", name: "Liga Portugal 2", country: "Portugal" }],
+    });
+    assert.equal(reasons.get(0), undefined);
+    assert.equal(hits.get(0)?.fixture.id, "ls");
+  });
+
+  it("links when one feed omits the directional half of a competition name", () => {
+    const afcRegistry: ScannedLeagueLike[] = [
+      {
+        league: "AFC Champions League Elite",
+        teams: [
+          { name: "Al-နက်ဆာ", aliases: ["Al-Nassr"] },
+          { name: "Al-ဝါဆယ်", aliases: ["Al-Wasl"] },
+        ],
+      },
+    ];
+    assert.equal(leaguesConflict("AFC Champions League Elite", "Asia AFC Champions League Elite: West"), false);
+    assert.equal(leaguesConflict("AFC Champions League Elite: West", "Asia AFC Champions League Elite: East"), true);
+    const { hits, reasons } = linkScannedFixtures({
+      rows: [
+        {
+          league: "AFC Champions League Elite",
+          homeTeam: "Al-နက်ဆာ",
+          homeTeamEn: "Al-Nassr",
+          awayTeam: "Al-ဝါဆယ်",
+          awayTeamEn: "Al-Wasl",
+          startTime: "2026-12-27T16:00:00Z",
+        },
+      ],
+      registry: afcRegistry,
+      fixtures: [
+        fixture({
+          id: "acl",
+          leagueId: "acl",
+          kickoff: "2026-12-27T16:00:00.000Z",
+          home: { name: "Al Nassr", score: 1 },
+          away: { name: "Al-Wasl", score: 2 },
+        }),
+      ],
+      leagues: [{ id: "acl", name: "AFC Champions League Elite: West", country: "Asia" }],
+    });
+    assert.equal(reasons.get(0), undefined);
+    assert.equal(hits.get(0)?.fixture.id, "acl");
+  });
+
   it("keeps both spellings when the Burmese cell and English companion point at different clubs", () => {
     const { hits } = linkScannedFixtures({
       rows: [

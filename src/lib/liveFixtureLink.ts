@@ -444,6 +444,17 @@ const COMPETITION_QUALIFIERS = new Set([
   "reserve", "reserves", "junior", "juniors",
 ]);
 
+/**
+ * Directional scopes ("AFC Champions League Elite: West") are sometimes
+ * omitted by one feed while still naming the same competition. Two *different*
+ * directions still conflict, and every other qualifier (women/youth/reserve)
+ * remains strictly binding.
+ */
+const DIRECTIONAL_QUALIFIERS = new Set([
+  "north", "south", "east", "west", "central", "northern", "southern",
+  "eastern", "western",
+]);
+
 function kindClasses(signature: string): Set<string> {
   const out = new Set<string>();
   for (const token of signature.split(" ")) {
@@ -496,7 +507,19 @@ export function leaguesConflict(a?: string, b?: string): boolean {
 
   // "North" / "Women's" / "Reserve" on only one side marks another competition.
   for (const token of COMPETITION_QUALIFIERS) {
+    if (DIRECTIONAL_QUALIFIERS.has(token)) continue;
     if (aTokens.has(token) !== bTokens.has(token)) return true;
+  }
+  // A direction present on both sides must be the same one; a lone side
+  // omitting "West"/"East" is wording, not a different competition.
+  const aDirs = Array.from(DIRECTIONAL_QUALIFIERS).filter((token) => aTokens.has(token));
+  const bDirs = Array.from(DIRECTIONAL_QUALIFIERS).filter((token) => bTokens.has(token));
+  if (
+    aDirs.length > 0 &&
+    bDirs.length > 0 &&
+    (aDirs.length !== bDirs.length || aDirs.some((token) => !bTokens.has(token)))
+  ) {
+    return true;
   }
 
   // A cup is never a league, and a championship is never a premier division.
@@ -1065,6 +1088,12 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
     const rowLeague = resolved.signature;
     const rowAge = rowCategory(row, home, away);
     const rowKickoffMs = parseKickoffMs(row.startTime);
+    const printedHomeKeys = [row.homeTeamEn, row.homeTeam]
+      .map((value) => liveNameKey(String(value ?? "")))
+      .filter(Boolean);
+    const printedAwayKeys = [row.awayTeamEn, row.awayTeam]
+      .map((value) => liveNameKey(String(value ?? "")))
+      .filter(Boolean);
 
     let best: { fixture: T; score: number } | null = null;
     let runnerUp = 0;
@@ -1114,7 +1143,14 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
         Math.abs(rowKickoffMs - (meta?.kickoffMs ?? 0)) <= TIME_ANCHOR_WINDOW_MS
           ? 2
           : 0;
-      const score = homeScore * 10 + awayScore * 10 + (leagueAgrees ? 5 : 0) + kickoffBonus;
+      // When two feeds list the same fixture under different club spellings and
+      // both map to registry aliases (e.g. "AVS Futebol SAD" / "AFS"), the
+      // spelling the row itself prints is the better match, not a tie.
+      const printedBonus =
+        (printedHomeKeys.includes(liveNameKey(fixture.home?.name)) ? 2 : 0) +
+        (printedAwayKeys.includes(liveNameKey(fixture.away?.name)) ? 2 : 0);
+      const score =
+        homeScore * 10 + awayScore * 10 + (leagueAgrees ? 5 : 0) + kickoffBonus + printedBonus;
       if (!best || score > best.score) {
         runnerUp = best ? best.score : 0;
         best = { fixture, score };
