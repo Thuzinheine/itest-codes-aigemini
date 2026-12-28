@@ -346,8 +346,8 @@ export default function PredictionPanel({
   const softSurface = isLight ? "bg-black/[0.026]" : "bg-white/[0.036]";
   const barTrack = isLight ? "bg-black/[0.06]" : "bg-white/[0.08]";
 
-  const labelCls = `block text-[11.5px] font-medium leading-[1.45] mb-1.5 ${inkMuted}`;
-  const fieldCls = `h-10 w-full rounded-2xl px-3.5 text-[13px] leading-[1.45] outline-none transition border focus-visible:ring-2 ${
+  const labelCls = `block text-[12.5px] font-medium leading-[1.45] mb-1.5 ${inkMuted}`;
+  const fieldCls = `prediction-field h-11 sm:h-10 w-full rounded-2xl px-3.5 text-[13px] leading-[1.45] outline-none transition border focus-visible:ring-2 ${
     isLight
       ? "bg-white/85 border-black/[0.06] text-[#111113] placeholder:text-[#6e6e73] focus:bg-white focus:border-black/[0.18] focus-visible:ring-black/[0.12]"
       : "bg-white/[0.07] border-white/[0.06] text-[#f5f5f7] placeholder:text-[#8e8e93] focus:bg-white/[0.11] focus:border-white/[0.24] focus-visible:ring-white/[0.18]"
@@ -370,7 +370,7 @@ export default function PredictionPanel({
     const chars = form.replace(/[^WDL]/gi, "").toUpperCase().slice(0, 5).split("");
     if (chars.length === 0) return null;
     return (
-      <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-bold">
+      <span className="inline-flex items-center gap-1 font-mono text-[12px] font-bold">
         {chars.map((ch, idx) => (
           <span
             key={idx}
@@ -400,14 +400,14 @@ export default function PredictionPanel({
               </span>
               <span>{mm ? "Phase 2 · Auto AI + Poisson" : "Phase 2 · Auto AI + Poisson"}</span>
             </div>
-            <p className={`mt-1 text-[12px] leading-[1.6] ${inkMuted}`}>
+            <p className={`mt-1 text-[12.5px] leading-[1.6] ${inkMuted}`}>
               {mm
                 ? "ပွဲရွေးပြီး တစ်ချက်နှိပ်ရုံဖြင့် လက်ရှိရာသီ stats + ဒဏ်ရာသတင်းများကို Auto ရှာကာ Poisson တွက်ပြီး Phase 3 သို့ သိမ်းပေးပါသည်"
                 : "Select a match to auto-fetch live season stats and injury context, compute Poisson odds, and save to Calibration"}
             </p>
           </div>
           {autoData && !manualActive && (
-            <span className={`text-[11.5px] font-mono font-medium shrink-0 ${autoData.confidence === "high" ? goodTone : autoData.confidence === "low" ? badTone : inkMuted}`}>
+            <span className={`text-[12px] font-mono font-medium shrink-0 ${autoData.confidence === "high" ? goodTone : autoData.confidence === "low" ? badTone : inkMuted}`}>
               {confidenceLabel(autoData.confidence)}
             </span>
           )}
@@ -486,7 +486,7 @@ export default function PredictionPanel({
                   type="button"
                   disabled={autoLoading || !homeName.trim() || !awayName.trim()}
                   onClick={() => void runAutoAnalyze(undefined, false)}
-                  className={`inline-flex h-10 w-full sm:w-auto items-center justify-center gap-2 rounded-full px-5 text-[12.5px] font-semibold leading-[1.4] transition active:scale-[0.98] disabled:opacity-45 whitespace-nowrap ${primaryBtn}`}
+                  className={`inline-flex h-12 sm:h-11 lg:h-10 w-full lg:w-auto items-center justify-center gap-2 rounded-full px-6 text-[14px] lg:text-[13.5px] font-bold leading-[1.4] transition active:scale-[0.98] disabled:opacity-45 whitespace-nowrap ${primaryBtn}`}
                 >
                   {autoLoading ? (
                     <>
@@ -507,7 +507,7 @@ export default function PredictionPanel({
                     onClick={() => void runAutoAnalyze(undefined, true)}
                     title={mm ? "Cache မသုံးဘဲ အသစ်ပြန်ရှာရန်" : "Force fresh lookup"}
                     aria-label={mm ? "အသစ်ပြန်ရှာရန်" : "Refresh lookup"}
-                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition ${tonalPill}`}
+                    className={`inline-flex h-12 w-12 sm:h-11 sm:w-11 lg:h-10 lg:w-10 shrink-0 items-center justify-center rounded-full transition ${tonalPill}`}
                   >
                     <RefreshCw className="h-4 w-4" />
                   </button>
@@ -517,7 +517,7 @@ export default function PredictionPanel({
 
             {autoError && (
               <div
-                className={`rounded-2xl px-3.5 py-2.5 flex items-start gap-2.5 text-[12.5px] leading-[1.55] ${
+                className={`rounded-2xl px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] leading-[1.55] ${
                   isLight ? "bg-[#d70015]/[0.06] text-[#b80012]" : "bg-[#ff453a]/[0.11] text-[#ff6961]"
                 }`}
               >
@@ -541,7 +541,7 @@ export default function PredictionPanel({
                 <div className={`h-14 rounded-xl ${barTrack}`} />
                 <div className={`h-14 rounded-xl ${barTrack}`} />
               </div>
-              <p className={`text-[12px] ${inkMuted}`}>
+              <p className={`text-[12.5px] ${inkMuted}`}>
                 {mm
                   ? "Web မှ လက်ရှိရာသီ ဂိုး stats နှင့် ဒဏ်ရာသတင်းများကို ရှာဖွေပြီး Poisson တွက်ချက်နေပါသည်…"
                   : "Searching live season stats and injury updates, then running Poisson…"}
@@ -555,10 +555,10 @@ export default function PredictionPanel({
               <div className={`mx-auto inline-flex h-11 w-11 items-center justify-center rounded-2xl ${iconBox}`}>
                 <Sparkles className="h-5 w-5" />
               </div>
-              <p className={`text-[13.5px] font-semibold leading-[1.5] ${inkPrimary}`}>
+              <p className={`text-[14px] font-semibold leading-[1.5] ${inkPrimary}`}>
                 {mm ? "Manual ဂဏန်းတွေ ရိုက်စရာ မလိုပါ" : "No manual stat entry required"}
               </p>
-              <p className={`text-[12px] leading-[1.65] max-w-md mx-auto ${inkMuted}`}>
+              <p className={`text-[12.5px] leading-[1.65] max-w-md mx-auto ${inkMuted}`}>
                 {mm
                   ? "အထက်မှ ပွဲစဉ်တစ်ခုရွေးပြီး “အလိုအလျောက် တွက်မည်” နှိပ်လိုက်ရုံဖြင့် လက်ရှိရာသီ stats၊ Home/Away splits၊ ဖောင်နှင့် ဒဏ်ရာသတင်းများကို Auto ဆွဲပြီး 1X2 / xG / O-U ထုတ်ပေးပါမည်။"
                   : "Pick any match above and tap Auto Analyze to fetch real standings, home/away splits, form, and injuries, then compute Poisson probabilities automatically."}
@@ -571,7 +571,7 @@ export default function PredictionPanel({
             <div className={`rounded-2xl p-4 sm:p-5 space-y-5 ${softSurface}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] font-medium ${inkMuted}`}>
+                  <div className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] font-medium ${inkMuted}`}>
                     <span>{mm ? "ခန့်မှန်း ဂိုးမျှော်မှန်းချက် (xG)" : "Expected Goals (xG)"}</span>
                     {!manualActive && autoData?.league && (
                       <>
@@ -592,12 +592,12 @@ export default function PredictionPanel({
                       </>
                     )}
                   </div>
-                  <div className="mt-1.5 flex items-baseline gap-2.5 font-mono text-2xl sm:text-[30px] font-bold tabular-nums leading-none">
+                  <div className="mt-1.5 flex items-baseline gap-2.5 font-mono text-[28px] font-bold tabular-nums leading-none">
                     <span className={goodTone}>{activeResult.homeExpectedGoals}</span>
                     <span className={`font-normal text-lg ${inkMuted}`}>–</span>
                     <span className={awayTone}>{activeResult.awayExpectedGoals}</span>
                   </div>
-                  <div className={`mt-1.5 text-[12px] ${inkMuted}`}>
+                  <div className={`mt-1.5 text-[13px] ${inkMuted}`}>
                     <span className={`font-semibold ${goodTone}`}>
                       {(!manualActive && autoData?.home.name) || homeName.trim() || (mm ? "အိမ်" : "Home")}
                     </span>
@@ -609,7 +609,7 @@ export default function PredictionPanel({
                 </div>
 
                 {autoSavedState !== "idle" && (
-                  <div className={`inline-flex items-center gap-1.5 text-[12px] font-semibold ${goodTone}`}>
+                  <div className={`inline-flex items-center gap-1.5 text-[12.5px] font-semibold ${goodTone}`}>
                     <BookmarkCheck className="h-4 w-4" />
                     <span>
                       {autoSavedState === "updated"
@@ -628,16 +628,16 @@ export default function PredictionPanel({
               <div className="space-y-2">
                 <div className="grid grid-cols-3 gap-2 font-mono tabular-nums leading-[1.4]">
                   <div className={`flex flex-col sm:flex-row sm:items-baseline sm:gap-1.5 ${goodTone}`}>
-                    <span className="text-[11px] sm:text-[12px] font-semibold font-sans">{mm ? "အိမ် (H)" : "Home"}</span>
-                    <span className="text-[13px] sm:text-[14px] font-bold">{activeResult.homeWinPct}%</span>
+                    <span className="text-[12px] sm:text-[12.5px] font-semibold font-sans">{mm ? "အိမ် (H)" : "Home"}</span>
+                    <span className="text-[14px] sm:text-[15px] font-bold">{activeResult.homeWinPct}%</span>
                   </div>
                   <div className={`flex flex-col items-center sm:flex-row sm:items-baseline sm:justify-center sm:gap-1.5 ${drawTone}`}>
-                    <span className="text-[11px] sm:text-[12px] font-semibold font-sans">{mm ? "သရေ (D)" : "Draw"}</span>
-                    <span className="text-[13px] sm:text-[14px] font-bold">{activeResult.drawPct}%</span>
+                    <span className="text-[12px] sm:text-[12.5px] font-semibold font-sans">{mm ? "သရေ (D)" : "Draw"}</span>
+                    <span className="text-[14px] sm:text-[15px] font-bold">{activeResult.drawPct}%</span>
                   </div>
                   <div className={`flex flex-col items-end sm:flex-row sm:items-baseline sm:justify-end sm:gap-1.5 ${awayTone}`}>
-                    <span className="text-[11px] sm:text-[12px] font-semibold font-sans">{mm ? "အဝေး (A)" : "Away"}</span>
-                    <span className="text-[13px] sm:text-[14px] font-bold">{activeResult.awayWinPct}%</span>
+                    <span className="text-[12px] sm:text-[12.5px] font-semibold font-sans">{mm ? "အဝေး (A)" : "Away"}</span>
+                    <span className="text-[14px] sm:text-[15px] font-bold">{activeResult.awayWinPct}%</span>
                   </div>
                 </div>
                 <div className={`flex h-3 w-full overflow-hidden rounded-full ${barTrack}`}>
@@ -661,12 +661,12 @@ export default function PredictionPanel({
                 <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4 border-t ${hairline}`}>
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className={`text-[12.5px] font-semibold truncate ${goodTone}`}>
+                      <span className={`text-[13.5px] font-semibold truncate ${goodTone}`}>
                         {autoData.home.name}
                       </span>
                       {renderFormLetters(autoData.home.recentForm)}
                     </div>
-                    <p className={`text-[11.5px] font-mono tabular-nums ${inkSecondary}`}>
+                    <p className={`text-[12px] font-mono tabular-nums ${inkSecondary}`}>
                       {mm ? "စုစုပေါင်း" : "All"}: {autoData.home.played}P · GF {autoData.home.goalsFor} · GA {autoData.home.goalsAgainst}
                       {autoData.home.splitPlayed
                         ? `  |  H: ${autoData.home.splitPlayed}P (${autoData.home.splitGoalsFor}/${autoData.home.splitGoalsAgainst})`
@@ -675,12 +675,12 @@ export default function PredictionPanel({
                   </div>
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className={`text-[12.5px] font-semibold truncate ${awayTone}`}>
+                      <span className={`text-[13.5px] font-semibold truncate ${awayTone}`}>
                         {autoData.away.name}
                       </span>
                       {renderFormLetters(autoData.away.recentForm)}
                     </div>
-                    <p className={`text-[11.5px] font-mono tabular-nums ${inkSecondary}`}>
+                    <p className={`text-[12px] font-mono tabular-nums ${inkSecondary}`}>
                       {mm ? "စုစုပေါင်း" : "All"}: {autoData.away.played}P · GF {autoData.away.goalsFor} · GA {autoData.away.goalsAgainst}
                       {autoData.away.splitPlayed
                         ? `  |  A: ${autoData.away.splitPlayed}P (${autoData.away.splitGoalsFor}/${autoData.away.splitGoalsAgainst})`
@@ -693,7 +693,7 @@ export default function PredictionPanel({
               {/* Top 6 Scorelines + Over/Under */}
               <div className={`grid grid-cols-1 md:grid-cols-2 gap-5 pt-4 border-t ${hairline}`}>
                 <div>
-                  <div className={`text-[12px] font-semibold mb-2.5 leading-[1.45] ${inkPrimary}`}>
+                  <div className={`text-[13px] font-semibold mb-2.5 leading-[1.45] ${inkPrimary}`}>
                     {mm ? "ဖြစ်နိုင်ခြေအများဆုံး ရလဒ်များ (Top 6)" : "Most likely scorelines"}
                   </div>
                   <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
@@ -701,11 +701,11 @@ export default function PredictionPanel({
                       const tone = scoreTone(s.home, s.away);
                       return (
                         <div key={i} className={`rounded-xl px-3 py-2.5 ${isLight ? "bg-white/85" : "bg-white/[0.06]"}`}>
-                          <div className="flex items-baseline justify-between gap-1 font-mono text-[12.5px] tabular-nums">
+                          <div className="flex items-baseline justify-between gap-1 font-mono text-[13.5px] tabular-nums">
                             <span className={`font-bold ${tone.text}`}>
                               {s.home}–{s.away}
                             </span>
-                            <span className={`text-[11px] font-medium ${inkMuted}`}>{s.pct}%</span>
+                            <span className={`text-[12px] font-medium ${inkMuted}`}>{s.pct}%</span>
                           </div>
                           <div className={`mt-2 h-1.5 w-full rounded-full overflow-hidden ${barTrack}`}>
                             <div
@@ -720,7 +720,7 @@ export default function PredictionPanel({
                 </div>
 
                 <div>
-                  <div className={`text-[12px] font-semibold mb-2.5 leading-[1.45] ${inkPrimary}`}>
+                  <div className={`text-[13px] font-semibold mb-2.5 leading-[1.45] ${inkPrimary}`}>
                     {mm ? "ဂိုးပေါင်း Over / Under ဖြစ်နိုင်ခြေ" : "Over / Under lines"}
                   </div>
                   <div className="space-y-3">
@@ -732,7 +732,7 @@ export default function PredictionPanel({
                       ] as const
                     ).map(([lbl, over, under]) => (
                       <div key={lbl} className="space-y-1">
-                        <div className="flex items-center justify-between gap-3 text-[12px] font-mono tabular-nums">
+                        <div className="flex items-center justify-between gap-3 text-[12.5px] font-mono tabular-nums">
                           <span className={`font-semibold ${inkPrimary}`}>{lbl}</span>
                           <div className="flex items-center gap-3">
                             <span className={`font-semibold ${goodTone}`}>O {over}%</span>
@@ -759,10 +759,10 @@ export default function PredictionPanel({
               {!manualActive && autoData && (autoData.summary || autoData.keyFactors.length > 0 || autoData.sources.length > 0) && (
                 <div className={`pt-4 border-t space-y-3 ${hairline}`}>
                   {autoData.summary && (
-                    <p className={`text-[12.5px] leading-[1.65] ${inkSecondary}`}>{autoData.summary}</p>
+                    <p className={`text-[13px] leading-[1.65] ${inkSecondary}`}>{autoData.summary}</p>
                   )}
                   {autoData.keyFactors.length > 0 && (
-                    <ul className={`space-y-1 text-[12px] leading-[1.6] ${inkMuted}`}>
+                    <ul className={`space-y-1 text-[12.5px] leading-[1.6] ${inkMuted}`}>
                       {autoData.keyFactors.map((factor, idx) => (
                         <li key={idx} className="flex items-start gap-2">
                           <span aria-hidden="true" className="select-none">·</span>
@@ -772,7 +772,7 @@ export default function PredictionPanel({
                     </ul>
                   )}
                   {autoData.sources.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-1 text-[11.5px]">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-1 text-[12px]">
                       <span className={inkMuted}>{mm ? "ရင်းမြစ်များ" : "Sources"}:</span>
                       {autoData.sources.map((src, idx) => {
                         let label = src.title || "";
@@ -808,7 +808,7 @@ export default function PredictionPanel({
             <button
               type="button"
               onClick={() => setShowManualOverride((v) => !v)}
-              className={`inline-flex items-center gap-1.5 text-[12px] font-medium transition hover:opacity-80 ${inkMuted}`}
+              className={`inline-flex items-center gap-1.5 text-[12.5px] font-medium transition hover:opacity-80 ${inkMuted}`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               <span>
@@ -946,7 +946,7 @@ export default function PredictionPanel({
                       <button
                         type="button"
                         onClick={() => setManualActive(false)}
-                        className={`h-9 rounded-full px-3.5 text-[12px] font-semibold ${tonalPill}`}
+                        className={`h-10 sm:h-9 rounded-full px-4 text-[12.5px] font-semibold ${tonalPill}`}
                       >
                         {mm ? "Auto သို့ ပြန်" : "Use Auto"}
                       </button>
@@ -954,7 +954,7 @@ export default function PredictionPanel({
                     <button
                       type="button"
                       onClick={handleSaveManualSnapshot}
-                      className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[12px] font-semibold ${tonalPill}`}
+                      className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold ${tonalPill}`}
                     >
                       <Check className="h-3.5 w-3.5" />
                       <span>{mm ? "Manual သိမ်း" : "Save override"}</span>

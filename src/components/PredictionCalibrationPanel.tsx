@@ -255,8 +255,8 @@ export default function PredictionCalibrationPanel({
   const badTone = isLight ? "text-[#b80012]" : "text-[#ff6961]";
   const barTrack = isLight ? "bg-black/[0.06]" : "bg-white/[0.08]";
 
-  const labelCls = `block text-[11.5px] font-medium leading-[1.45] mb-1.5 ${inkMuted}`;
-  const fieldCls = `h-10 w-full rounded-2xl px-3.5 text-[13px] leading-[1.45] outline-none transition border focus-visible:ring-2 ${
+  const labelCls = `block text-[12.5px] font-medium leading-[1.45] mb-1.5 ${inkMuted}`;
+  const fieldCls = `prediction-field h-11 sm:h-10 w-full rounded-2xl px-3.5 text-[13px] leading-[1.45] outline-none transition border focus-visible:ring-2 ${
     isLight
       ? "bg-white/85 border-black/[0.06] text-[#111113] placeholder:text-[#6e6e73] focus:bg-white focus:border-black/[0.18] focus-visible:ring-black/[0.12]"
       : "bg-white/[0.07] border-white/[0.06] text-[#f5f5f7] placeholder:text-[#8e8e93] focus:bg-white/[0.11] focus:border-white/[0.24] focus-visible:ring-white/[0.18]"
@@ -307,17 +307,17 @@ export default function PredictionCalibrationPanel({
                 <BarChart3 className="h-3.5 w-3.5" strokeWidth={2.2} />
               </span>
               <span>Phase 3 · Auto Calibration</span>
-              <span className={`text-[12px] font-medium ${inkMuted}`}>
+              <span className={`text-[12.5px] font-medium ${inkMuted}`}>
                 {mm ? "LiveScores FT ချိတ်" : "LiveScores FT sync"}
               </span>
             </div>
-            <p className={`mt-1 text-[12px] leading-[1.6] ${inkMuted}`}>
+            <p className={`mt-1 text-[13px] leading-[1.6] ${inkMuted}`}>
               {mm
                 ? "သိမ်းထားသော Snapshot များကို ပွဲပြီး (FT) ရလဒ်နှင့် အလိုအလျောက် တိုက်စစ်ပြီး Brier / LogLoss / Hit Rate တွက်ပြပါသည်"
                 : "Automatically matches saved pre-kickoff snapshots against finished LiveScores fixtures"}
             </p>
           </div>
-          <span className={`text-[12px] font-mono font-semibold tabular-nums shrink-0 ${goodTone}`}>
+          <span className={`text-[13px] font-mono font-semibold tabular-nums shrink-0 ${goodTone}`}>
             {summary.count}/{rows.length} {mm ? "စစ်ပြီး" : "scored"}
           </span>
         </div>
@@ -346,13 +346,13 @@ export default function PredictionCalibrationPanel({
         <div className={`mt-4 pt-4 border-t space-y-4 ${hairline}`}>
           {/* Calm KPI summary tiles */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className={`rounded-2xl p-3.5 ${softTile}`}>
-              <div className={`text-[11.5px] font-medium leading-[1.45] ${inkMuted}`}>{mm ? "စစ်ပြီး / စုစုပေါင်း" : "Scored / Total"}</div>
-              <div className={`mt-1.5 font-mono text-xl font-bold tabular-nums leading-none ${inkPrimary}`}>
+            <div className={`rounded-2xl p-3.5 sm:p-4 ${softTile}`}>
+              <div className={`text-[12.5px] font-medium leading-[1.45] ${inkMuted}`}>{mm ? "စစ်ပြီး / စုစုပေါင်း" : "Scored / Total"}</div>
+              <div className={`mt-1.5 font-mono text-2xl font-bold tabular-nums leading-none ${inkPrimary}`}>
                 {summary.count}
                 <span className={`font-normal text-sm ${inkMuted}`}>/{rows.length}</span>
               </div>
-              <div className={`mt-1.5 text-[11px] leading-[1.45] ${inkMuted}`}>
+              <div className={`mt-1.5 text-[12px] leading-[1.45] ${inkMuted}`}>
                 {pendingCount > 0
                   ? mm
                     ? `${pendingCount} ပွဲ FT စောင့်နေ`
@@ -363,28 +363,28 @@ export default function PredictionCalibrationPanel({
               </div>
             </div>
 
-            <div className={`rounded-2xl p-3.5 ${brierQ.bg}`}>
-              <div className={`text-[11.5px] font-medium leading-[1.45] ${inkMuted}`}>Brier Score</div>
-              <div className={`mt-1.5 font-mono text-xl font-bold tabular-nums leading-none ${brierQ.text}`}>
+            <div className={`rounded-2xl p-3.5 sm:p-4 ${brierQ.bg}`}>
+              <div className={`text-[12.5px] font-medium leading-[1.45] ${inkMuted}`}>Brier Score</div>
+              <div className={`mt-1.5 font-mono text-2xl font-bold tabular-nums leading-none ${brierQ.text}`}>
                 {summary.brierAvg ?? "—"}
               </div>
-              <div className={`mt-1.5 text-[11px] leading-[1.45] ${inkMuted}`}>{mm ? "နည်းလေ ပိုကောင်း (<0.222)" : "Lower better (<0.222)"}</div>
+              <div className={`mt-1.5 text-[12px] leading-[1.45] ${inkMuted}`}>{mm ? "နည်းလေ ပိုကောင်း (<0.222)" : "Lower better (<0.222)"}</div>
             </div>
 
-            <div className={`rounded-2xl p-3.5 ${logLossQ.bg}`}>
-              <div className={`text-[11.5px] font-medium leading-[1.45] ${inkMuted}`}>Log Loss</div>
-              <div className={`mt-1.5 font-mono text-xl font-bold tabular-nums leading-none ${logLossQ.text}`}>
+            <div className={`rounded-2xl p-3.5 sm:p-4 ${logLossQ.bg}`}>
+              <div className={`text-[12.5px] font-medium leading-[1.45] ${inkMuted}`}>Log Loss</div>
+              <div className={`mt-1.5 font-mono text-2xl font-bold tabular-nums leading-none ${logLossQ.text}`}>
                 {summary.logLossAvg ?? "—"}
               </div>
-              <div className={`mt-1.5 text-[11px] leading-[1.45] ${inkMuted}`}>{mm ? "နည်းလေ ပိုကောင်း (<1.099)" : "Lower better (<1.099)"}</div>
+              <div className={`mt-1.5 text-[12px] leading-[1.45] ${inkMuted}`}>{mm ? "နည်းလေ ပိုကောင်း (<1.099)" : "Lower better (<1.099)"}</div>
             </div>
 
-            <div className={`rounded-2xl p-3.5 ${hitQ.bg}`}>
-              <div className={`text-[11.5px] font-medium leading-[1.45] ${inkMuted}`}>{mm ? "Top-1 မှန်နှုန်း" : "Hit Rate"}</div>
-              <div className={`mt-1.5 font-mono text-xl font-bold tabular-nums leading-none ${hitQ.text}`}>
+            <div className={`rounded-2xl p-3.5 sm:p-4 ${hitQ.bg}`}>
+              <div className={`text-[12.5px] font-medium leading-[1.45] ${inkMuted}`}>{mm ? "Top-1 မှန်နှုန်း" : "Hit Rate"}</div>
+              <div className={`mt-1.5 font-mono text-2xl font-bold tabular-nums leading-none ${hitQ.text}`}>
                 {summary.hitRatePct != null ? `${summary.hitRatePct}%` : "—"}
               </div>
-              <div className={`mt-1.5 text-[11px] leading-[1.45] ${inkMuted}`}>{mm ? "များလေ ပိုကောင်း" : "Higher better"}</div>
+              <div className={`mt-1.5 text-[12px] leading-[1.45] ${inkMuted}`}>{mm ? "များလေ ပိုကောင်း" : "Higher better"}</div>
             </div>
           </div>
 
@@ -395,16 +395,16 @@ export default function PredictionCalibrationPanel({
                 type="button"
                 disabled={syncingFt || rows.length === 0}
                 onClick={() => void syncWithLiveScoresFT(false)}
-                className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-4 text-[12px] font-semibold leading-[1.45] transition active:scale-[0.98] disabled:opacity-45 ${primaryBtn}`}
+                className={`inline-flex h-11 sm:h-10 items-center gap-2 rounded-full px-5 text-[13px] font-semibold leading-[1.45] transition active:scale-[0.98] disabled:opacity-45 ${primaryBtn}`}
               >
                 {syncingFt ? (
                   <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <Loader2 className="h-4 w-4 animate-spin" />
                     <span>{mm ? "FT စစ်နေသည်…" : "Syncing FT…"}</span>
                   </>
                 ) : (
                   <>
-                    <RefreshCw className="h-3.5 w-3.5" />
+                    <RefreshCw className="h-4 w-4" />
                     <span>{mm ? "LiveScores FT စစ်မည်" : "Sync LiveScores FT"}</span>
                   </>
                 )}
@@ -413,9 +413,9 @@ export default function PredictionCalibrationPanel({
               <button
                 type="button"
                 onClick={() => setShowManualForm((v) => !v)}
-                className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold leading-[1.45] transition ${tonalPill}`}
+                className={`inline-flex h-11 sm:h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold leading-[1.45] transition ${tonalPill}`}
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-4 w-4" />
                 <span>{mm ? "Manual" : "Manual"}</span>
               </button>
             </div>
@@ -426,9 +426,9 @@ export default function PredictionCalibrationPanel({
                   <button
                     type="button"
                     onClick={handleExport}
-                    className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition ${tonalPill}`}
+                    className={`inline-flex h-11 sm:h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition ${tonalPill}`}
                   >
-                    <Download className="h-3.5 w-3.5" />
+                    <Download className="h-4 w-4" />
                     <span>JSON</span>
                   </button>
                   {confirmClear ? (
@@ -436,14 +436,14 @@ export default function PredictionCalibrationPanel({
                       <button
                         type="button"
                         onClick={handleClearAll}
-                        className="inline-flex h-10 sm:h-9 items-center rounded-full bg-[#b80012] px-3.5 text-[12px] font-semibold text-white transition hover:bg-[#96000f]"
+                        className="inline-flex h-11 sm:h-10 items-center rounded-full bg-[#b80012] px-4 text-[13px] font-semibold text-white transition hover:bg-[#96000f]"
                       >
                         {mm ? "အားလုံး ဖျက်မည်" : "Confirm clear"}
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmClear(false)}
-                        className={`h-10 sm:h-9 rounded-full px-3 text-[12px] font-semibold ${inkMuted}`}
+                        className={`h-11 sm:h-10 rounded-full px-3.5 text-[13px] font-semibold ${inkMuted}`}
                       >
                         {mm ? "မဖျက်တော့" : "Cancel"}
                       </button>
@@ -452,13 +452,13 @@ export default function PredictionCalibrationPanel({
                     <button
                       type="button"
                       onClick={() => setConfirmClear(true)}
-                      className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition ${
+                      className={`inline-flex h-11 sm:h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition ${
                         isLight
                           ? "bg-[#d70015]/[0.07] text-[#b80012] hover:bg-[#d70015]/[0.13]"
                           : "bg-[#ff453a]/[0.13] text-[#ff6961] hover:bg-[#ff453a]/[0.2]"
                       }`}
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-4 w-4" />
                       <span>{mm ? "ရှင်းရန်" : "Clear"}</span>
                     </button>
                   )}
@@ -468,13 +468,13 @@ export default function PredictionCalibrationPanel({
           </div>
 
           {syncMessage && (
-            <p className={`text-[12px] leading-[1.55] ${inkSecondary}`}>{syncMessage}</p>
+            <p className={`text-[13px] leading-[1.55] ${inkSecondary}`}>{syncMessage}</p>
           )}
 
           {/* Optional manual snapshot form */}
           {showManualForm && (
             <div className={`rounded-2xl p-4 space-y-3 ${softTile}`}>
-              <p className={`text-[12.5px] font-semibold ${inkPrimary}`}>
+              <p className={`text-[13.5px] font-semibold ${inkPrimary}`}>
                 {mm ? "Pre-kickoff Snapshot အသစ် ထည့်ရန်" : "New pre-kickoff snapshot"}
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -493,15 +493,15 @@ export default function PredictionCalibrationPanel({
               </div>
               <div className="grid grid-cols-3 lg:grid-cols-4 gap-2.5 items-end">
                 <div className="min-w-0">
-                  <label className={`block text-[11.5px] font-semibold leading-[1.45] mb-1.5 ${goodTone}`}>Home %</label>
+                  <label className={`block text-[12.5px] font-semibold leading-[1.45] mb-1.5 ${goodTone}`}>Home %</label>
                   <input inputMode="decimal" className={`${fieldCls} font-mono tabular-nums`} value={homePct} onChange={(e) => setHomePct(e.target.value)} />
                 </div>
                 <div className="min-w-0">
-                  <label className={`block text-[11.5px] font-semibold leading-[1.45] mb-1.5 ${drawTone}`}>Draw %</label>
+                  <label className={`block text-[12.5px] font-semibold leading-[1.45] mb-1.5 ${drawTone}`}>Draw %</label>
                   <input inputMode="decimal" className={`${fieldCls} font-mono tabular-nums`} value={drawPct} onChange={(e) => setDrawPct(e.target.value)} />
                 </div>
                 <div className="min-w-0">
-                  <label className={`block text-[11.5px] font-semibold leading-[1.45] mb-1.5 ${awayTone}`}>Away %</label>
+                  <label className={`block text-[12.5px] font-semibold leading-[1.45] mb-1.5 ${awayTone}`}>Away %</label>
                   <input inputMode="decimal" className={`${fieldCls} font-mono tabular-nums`} value={awayPct} onChange={(e) => setAwayPct(e.target.value)} />
                 </div>
                 <div className="col-span-3 lg:col-span-1 min-w-0">
@@ -510,14 +510,14 @@ export default function PredictionCalibrationPanel({
                 </div>
               </div>
               <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => setShowManualForm(false)} className={`h-10 sm:h-9 rounded-full px-4 text-[12px] font-semibold ${tonalPill}`}>
+                <button type="button" onClick={() => setShowManualForm(false)} className={`h-11 sm:h-10 rounded-full px-4 text-[13px] font-semibold ${tonalPill}`}>
                   {mm ? "ပိတ်မည်" : "Cancel"}
                 </button>
                 <button
                   type="button"
                   onClick={saveSnapshot}
                   disabled={!home.trim() || !away.trim()}
-                  className={`h-10 sm:h-9 rounded-full px-5 text-[12px] font-semibold disabled:opacity-40 ${primaryBtn}`}
+                  className={`h-11 sm:h-10 rounded-full px-5 text-[13px] font-semibold disabled:opacity-40 ${primaryBtn}`}
                 >
                   {mm ? "Snapshot သိမ်းမည်" : "Save snapshot"}
                 </button>
@@ -528,17 +528,17 @@ export default function PredictionCalibrationPanel({
           {/* Model breakdown + Calibration bars */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className={`rounded-2xl p-4 space-y-2.5 ${softTile}`}>
-              <div className={`text-[12px] font-semibold leading-[1.45] ${inkPrimary}`}>
+              <div className={`text-[13.5px] font-semibold leading-[1.45] ${inkPrimary}`}>
                 {mm ? "Model အလိုက် နှိုင်းယှဉ်ချက်" : "Model comparison"}
               </div>
               {Object.keys(summary.byModel).length === 0 ? (
-                <p className={`text-[12px] leading-[1.6] ${inkMuted}`}>
+                <p className={`text-[13px] leading-[1.6] ${inkMuted}`}>
                   {mm ? "ရလဒ်တိုက်စစ်ပြီးသား Snapshot မရှိသေးပါ။" : "No scored predictions yet."}
                 </p>
               ) : (
                 <div className={`divide-y ${divideLine}`}>
                   {Object.entries(summary.byModel).map(([model, m]) => (
-                    <div key={model} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[12px] font-mono tabular-nums">
+                    <div key={model} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[13px] font-mono tabular-nums">
                       <span className={`font-semibold ${modelTone(model)}`}>{model}</span>
                       <div className={`flex items-center gap-3 ${inkSecondary}`}>
                         <span>n={m.count}</span>
@@ -558,10 +558,10 @@ export default function PredictionCalibrationPanel({
 
             <div className={`rounded-2xl p-4 space-y-3 ${softTile}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className={`text-[12px] font-semibold leading-[1.45] ${inkPrimary}`}>
+                <span className={`text-[13.5px] font-semibold leading-[1.45] ${inkPrimary}`}>
                   {mm ? "Calibration Bins (Home Win %)" : "Calibration bins (Home Win %)"}
                 </span>
-                <div className="flex items-center gap-3 text-[11px] font-semibold">
+                <div className="flex items-center gap-3 text-[12px] font-semibold">
                   <span className={`inline-flex items-center gap-1.5 ${forecastTone}`}>
                     <span aria-hidden="true" className={`h-1.5 w-2.5 rounded-full ${forecastBar}`} />
                     {mm ? "ခန့်မှန်း" : "Predicted"}
@@ -574,7 +574,7 @@ export default function PredictionCalibrationPanel({
               </div>
               <div className="space-y-2.5">
                 {displayBins.map((b, i) => (
-                  <div key={i} className="grid grid-cols-[54px_1fr_auto] sm:grid-cols-[62px_1fr_auto] items-center gap-2 sm:gap-2.5 text-[11px] sm:text-[11.5px] font-mono tabular-nums">
+                  <div key={i} className="grid grid-cols-[62px_1fr_auto] sm:grid-cols-[68px_1fr_auto] items-center gap-2 sm:gap-2.5 text-[12px] font-mono tabular-nums">
                     <span className={inkMuted}>
                       {Math.round(b.binStart * 100)}–{Math.round(b.binEnd * 100)}%
                     </span>
@@ -607,14 +607,14 @@ export default function PredictionCalibrationPanel({
           {/* Saved snapshots list with Auto FT tag + inline manual fallback */}
           <div className={`rounded-2xl overflow-hidden ${softTile}`}>
             <div className={`px-4 py-3 border-b flex items-center justify-between gap-2 ${hairline}`}>
-              <span className={`text-[12px] font-semibold ${inkPrimary}`}>
+              <span className={`text-[13.5px] font-semibold ${inkPrimary}`}>
                 {mm ? "သိမ်းထားသော Snapshot စာရင်း" : "Saved snapshots"}
               </span>
-              <span className={`text-[11.5px] font-mono tabular-nums ${inkMuted}`}>{rows.length}</span>
+              <span className={`text-[12.5px] font-mono tabular-nums ${inkMuted}`}>{rows.length}</span>
             </div>
 
             {rows.length === 0 ? (
-              <p className={`px-4 py-8 text-center text-[12px] leading-[1.6] ${inkMuted}`}>
+              <p className={`px-4 py-8 text-center text-[13px] leading-[1.6] ${inkMuted}`}>
                 {mm
                   ? "Phase 2 တွင် “အလိုအလျောက် တွက်မည်” နှိပ်လိုက်တာနဲ့ Snapshot များ ဤနေရာတွင် အလိုအလျောက် ဝင်လာပါမည်။"
                   : "Run Auto Analyze in Phase 2 and snapshots will appear here automatically."}
@@ -628,25 +628,25 @@ export default function PredictionCalibrationPanel({
                   };
                   const p = normalizeTriplet(row.probs);
                   return (
-                    <li key={row.id} className="px-4 py-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                    <li key={row.id} className="px-4 py-3.5 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0 flex-1">
-                        <div className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-semibold leading-[1.45] ${inkPrimary}`}>
+                        <div className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[14px] font-semibold leading-[1.45] ${inkPrimary}`}>
                           <span className="truncate">
                             {row.homeTeam} vs {row.awayTeam}
                           </span>
                           {row.actual && (
-                            <span className={`inline-flex items-center gap-1 font-mono text-[12px] font-bold ${goodTone}`}>
+                            <span className={`inline-flex items-center gap-1 font-mono text-[13px] font-bold ${goodTone}`}>
                               <Check className="h-3.5 w-3.5" />
                               {row.actual.homeGoals}–{row.actual.awayGoals}
                               {row.actual.autoSource === "livescores" && (
-                                <span className={`font-sans text-[10.5px] font-medium ${inkMuted}`}>
+                                <span className={`font-sans text-[12px] font-medium ${inkMuted}`}>
                                   · FT Auto
                                 </span>
                               )}
                             </span>
                           )}
                         </div>
-                        <div className={`mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] font-mono tabular-nums ${inkMuted}`}>
+                        <div className={`mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] font-mono tabular-nums ${inkMuted}`}>
                           <span>{new Date(row.createdAt).toLocaleDateString()}</span>
                           <span aria-hidden="true">·</span>
                           <span className={modelTone(row.modelVersion)}>{row.modelVersion}</span>
@@ -673,7 +673,7 @@ export default function PredictionCalibrationPanel({
                               [row.id]: { h: e.target.value, a: score.a },
                             }))
                           }
-                          className={`h-10 sm:h-8 w-12 sm:w-11 rounded-full text-center font-mono text-[13px] sm:text-[12px] tabular-nums outline-none ${
+                          className={`prediction-field h-10 sm:h-9 w-12 rounded-full text-center font-mono text-[13px] tabular-nums outline-none ${
                             isLight
                               ? "bg-white/90 text-[#1c6e30] focus:ring-1 focus:ring-black/[0.2]"
                               : "bg-white/[0.08] text-[#30d158] focus:ring-1 focus:ring-white/[0.28]"
@@ -691,7 +691,7 @@ export default function PredictionCalibrationPanel({
                               [row.id]: { h: score.h, a: e.target.value },
                             }))
                           }
-                          className={`h-10 sm:h-8 w-12 sm:w-11 rounded-full text-center font-mono text-[13px] sm:text-[12px] tabular-nums outline-none ${
+                          className={`prediction-field h-10 sm:h-9 w-12 rounded-full text-center font-mono text-[13px] tabular-nums outline-none ${
                             isLight
                               ? "bg-white/90 text-[#1c1c1e] focus:ring-1 focus:ring-black/[0.2]"
                               : "bg-white/[0.08] text-[#f5f5f7] focus:ring-1 focus:ring-white/[0.28]"
@@ -700,7 +700,7 @@ export default function PredictionCalibrationPanel({
                         <button
                           type="button"
                           onClick={() => handleSaveScore(row)}
-                          className={`h-10 sm:h-8 rounded-full px-3.5 sm:px-3 text-[12px] sm:text-[11.5px] font-semibold transition active:scale-[0.98] whitespace-nowrap ${
+                          className={`h-10 sm:h-9 rounded-full px-4 text-[12.5px] font-semibold transition active:scale-[0.98] whitespace-nowrap ${
                             row.actual
                               ? tonalPill
                               : isLight
@@ -714,13 +714,13 @@ export default function PredictionCalibrationPanel({
                           type="button"
                           onClick={() => handleDeleteRow(row.id)}
                           aria-label={mm ? "Snapshot ဖျက်ရန်" : "Delete snapshot"}
-                          className={`inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-full transition ${
+                          className={`inline-flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-full transition ${
                             isLight
                               ? "text-[#6e6e73] hover:bg-[#d70015]/[0.09] hover:text-[#b80012]"
                               : "text-[#8e8e93] hover:bg-[#ff453a]/[0.15] hover:text-[#ff6961]"
                           }`}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
                     </li>

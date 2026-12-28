@@ -1645,11 +1645,18 @@ body {
     width: 2.75rem;
   }
 
-  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
-  select,
-  textarea {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not(.prediction-field),
+  select:not(.prediction-field),
+  textarea:not(.prediction-field) {
     font-size: 16px !important;
   }
+}
+
+.prediction-field {
+  font-size: calc(0.8125rem * var(--font-scale, 1));
+}
+.prediction-field::placeholder {
+  font-size: calc(0.78125rem * var(--font-scale, 1));
 }
 
 /* Smooth single-motion glowing green dot for live matches */

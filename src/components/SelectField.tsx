@@ -40,7 +40,7 @@ export default function SelectField({
     };
   }, [open]);
 
-  const field = `h-10 w-full rounded-full px-4 pr-9 text-[12.5px] font-medium leading-[1.45] outline-none transition flex items-center text-left focus-visible:ring-2 focus-visible:ring-focus/40 ${
+  const field = `h-11 sm:h-10 w-full rounded-full px-4 pr-9 text-[13px] font-medium leading-[1.45] outline-none transition flex items-center text-left focus-visible:ring-2 focus-visible:ring-focus/40 ${
     isLight
       ? "bg-black/[0.045] text-[#111113] hover:bg-black/[0.08]"
       : "bg-white/[0.07] text-[#f5f5f7] hover:bg-white/[0.11]"
@@ -82,7 +82,7 @@ export default function SelectField({
                   onChange(opt.value);
                   setOpen(false);
                 }}
-                className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-[12.5px] leading-[1.45] text-left transition ${
+                className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-[13px] leading-[1.45] text-left transition ${
                   active
                     ? isLight
                       ? "bg-black/[0.07] text-[#111113] font-semibold"
