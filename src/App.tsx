@@ -18,6 +18,7 @@ import {
   ScanText,
   Scale,
   Globe,
+  Languages,
   Moon,
   Sun,
   Key,
@@ -10714,13 +10715,21 @@ export default function App() {
           isLight ? "bg-slate-50 text-slate-900" : "bg-slate-950 text-slate-100"
         }`}
       >
-        {/* Subtle atmospheric emerald field + architectural pitch lines */}
+        {/* Atmospheric field + football pitch lines */}
         <div
           aria-hidden="true"
           className={`pointer-events-none absolute inset-0 ${
             isLight
-              ? "bg-[radial-gradient(ellipse_at_top_left,_rgba(30,41,59,0.05),_transparent_55%),radial-gradient(ellipse_at_bottom_right,_rgba(20,24,28,0.04),_transparent_50%)]"
-              : "bg-[radial-gradient(ellipse_at_top_left,_rgba(16,185,129,0.14),_transparent_55%),radial-gradient(ellipse_at_bottom_right,_rgba(20,184,166,0.10),_transparent_50%)]"
+              ? "bg-[radial-gradient(ellipse_70%_50%_at_20%_40%,_rgba(15,23,42,0.05),_transparent_70%),radial-gradient(ellipse_45%_35%_at_80%_20%,_rgba(15,23,42,0.03),_transparent_70%)]"
+              : "bg-[radial-gradient(ellipse_60%_55%_at_22%_45%,_rgba(16,185,129,0.10),_transparent_72%),radial-gradient(ellipse_45%_35%_at_78%_18%,_rgba(148,163,184,0.06),_transparent_70%)]"
+          }`}
+        />
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 ${
+            isLight
+              ? "opacity-[0.35] [background-image:radial-gradient(rgba(15,23,42,0.10)_0.7px,transparent_0.7px)] [background-size:24px_24px]"
+              : "opacity-[0.18] [background-image:radial-gradient(rgba(148,163,184,0.35)_0.7px,transparent_0.7px)] [background-size:24px_24px]"
           }`}
         />
         <svg
@@ -10772,7 +10781,7 @@ export default function App() {
               type="button"
               onClick={() => saveSettings({ theme: isLight ? "dark" : "light" })}
               aria-label={isLight ? "Switch to dark mode" : "Switch to light mode"}
-              className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border transition ${
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-full border transition ${
                 isLight
                   ? "border-slate-200 bg-white/80 text-slate-600 hover:bg-white"
                   : "border-slate-800 bg-slate-900/80 text-slate-300 hover:bg-slate-800"
@@ -10783,13 +10792,15 @@ export default function App() {
             <button
               type="button"
               onClick={() => saveSettings({ language: language === "mm" ? "en" : "mm" })}
-              className={`inline-flex h-10 items-center justify-center rounded-xl border px-3 text-xs font-bold transition ${
+              aria-label={language === "mm" ? "Switch to English" : "Switch to Myanmar"}
+              title={language === "mm" ? "English" : "မြန်မာ"}
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-full border transition ${
                 isLight
                   ? "border-slate-200 bg-white/80 text-slate-700 hover:bg-white"
                   : "border-slate-800 bg-slate-900/80 text-slate-200 hover:bg-slate-800"
               }`}
             >
-              {language === "mm" ? "EN" : "MM"}
+              <Languages className="w-4 h-4" />
             </button>
           </div>
         </header>
