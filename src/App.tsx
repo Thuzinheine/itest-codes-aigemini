@@ -4561,6 +4561,15 @@ export default function App() {
     setPushPrefs(next);
     savePushPrefs(next);
     pushSyncSigRef.current = "";
+    // Sync kind changes to the Worker immediately even when no fixtures are
+    // loaded in this tab; omitting `watches` preserves the Worker's watch list.
+    if (next.enabled && !next.desktopFallback) {
+      void ensurePushSubscription({
+        kinds: pushKinds(next),
+        uid: firebaseUidRef.current ?? undefined,
+        templates: alertTemplatesRef.current as unknown as Record<string, string>,
+      });
+    }
   };
 
   const handleSendTestPush = () => {

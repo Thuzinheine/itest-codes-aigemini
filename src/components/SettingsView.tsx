@@ -975,8 +975,8 @@ export function SettingsView({
                   </p>
                   <p className={`text-xs mt-0.5 leading-snug ${mutedText}`}>
                     {mm
-                      ? "Local Baseline နှင့် 555mix (၃၀ စက္ကန့်တစ်ခါ စစ်သည်)"
-                      : "Local Baseline & 555mix (checks every 30s)"}
+                      ? "App ဖွင့်ထားချိန် ခေါင်းလောင်းစာရင်း အတွက်သာ (iPhone Lock Screen notic ပိတ်ရန် အောက်က “ဖုန်းပိတ်ထားချိန် သတိပေး” ကို ပိတ်ပါ)"
+                      : "In-app bell list only (use Closed-App Push below to turn off iPhone lock-screen notifications)"}
                   </p>
                 </div>
                 <IosSwitch
