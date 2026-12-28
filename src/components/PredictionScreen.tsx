@@ -28,12 +28,14 @@ interface PredictionScreenProps {
   isLight: boolean;
   language: "mm" | "en";
   marketRows: PredictionMarketRow[];
+  geminiApiKey?: string;
 }
 
 export default function PredictionScreen({
   isLight,
   language,
   marketRows,
+  geminiApiKey = "",
 }: PredictionScreenProps) {
   const mm = language === "mm";
   const [subTab, setSubTab] = useState<PredictionSubTab>("market");
@@ -491,6 +493,7 @@ export default function PredictionScreen({
           defaultLeagueEn={pickedMatch?.leagueEn || matchOptions[0]?.leagueEn || ""}
           matches={matchOptions}
           autoRunToken={autoRunToken}
+          geminiApiKey={geminiApiKey}
           onSnapshotSaved={() => setRefreshKey((k) => k + 1)}
         />
       )}

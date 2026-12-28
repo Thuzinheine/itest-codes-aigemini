@@ -243,8 +243,8 @@ export default function PredictionCalibrationPanel({
     ? "bg-[#248a3d]/[0.1] text-[#1c6e30]"
     : "bg-[#30d158]/[0.14] text-[#30d158]";
   const primaryBtn = isLight
-    ? "bg-[#111113] text-white hover:bg-[#2c2c2e]"
-    : "bg-[#f5f5f7] text-[#111113] hover:bg-white";
+    ? "liquid-active-item hover:brightness-[0.97]"
+    : "liquid-active-item hover:brightness-[1.12]";
 
   const goodTone = isLight ? "text-[#1c6e30]" : "text-[#30d158]";
   const goodBar = isLight ? "bg-[#248a3d]" : "bg-[#30d158]";

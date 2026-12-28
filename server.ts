@@ -4485,13 +4485,13 @@ Return ONLY valid JSON: { "pairs": [ { "localIndex": number, "onlineIndex": numb
         return res.json({ ...cached.payload, cached: true });
       }
 
-      const geminiKeys = resolveGeminiKeys();
+      const geminiKeys = resolveGeminiKeys(body.customApiKey);
       if (geminiKeys.length === 0) {
         return res.status(503).json({
           error:
             language === "mm"
-              ? "Server တွင် GEMINI_API_KEY မရှိသေးပါ။ Settings > Secrets တွင် စစ်ဆေးပါ။"
-              : "Server GEMINI_API_KEY is not configured. Check Settings > Secrets.",
+              ? "Gemini API Key မရှိသေးပါ။ Settings တွင် API Key ထည့်သွင်းပါ (သို့မဟုတ် Server GEMINI_API_KEY စစ်ဆေးပါ)။"
+              : "Gemini API key is not configured. Add a key in Settings or configure GEMINI_API_KEY on the server.",
         });
       }
 

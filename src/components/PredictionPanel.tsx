@@ -38,6 +38,7 @@ type Props = {
   defaultLeagueEn?: string;
   matches?: PredictionMatchOption[];
   autoRunToken?: number;
+  geminiApiKey?: string;
   onSnapshotSaved?: () => void;
   embedded?: boolean;
 };
@@ -58,6 +59,7 @@ export default function PredictionPanel({
   defaultLeagueEn = "",
   matches = [],
   autoRunToken = 0,
+  geminiApiKey = "",
   onSnapshotSaved,
   embedded = false,
 }: Props) {
@@ -166,6 +168,7 @@ export default function PredictionPanel({
             leagueEn: (target?.lgEn ?? leagueEn).trim() || undefined,
             language,
             forceRefresh,
+            customApiKey: geminiApiKey.trim() || undefined,
           }),
         });
         const data = (await res.json().catch(() => ({}))) as AutoStatsResponse & { error?: string };
@@ -227,7 +230,7 @@ export default function PredictionPanel({
         setAutoLoading(false);
       }
     },
-    [homeName, awayName, homeNameEn, awayNameEn, league, leagueEn, language, mm, onSnapshotSaved]
+    [homeName, awayName, homeNameEn, awayNameEn, league, leagueEn, language, mm, geminiApiKey, onSnapshotSaved]
   );
 
   // Trigger automatically when coming from Phase 1 "Auto Analyze" button
@@ -330,8 +333,8 @@ export default function PredictionPanel({
     ? "bg-[#248a3d]/[0.1] text-[#1c6e30]"
     : "bg-[#30d158]/[0.14] text-[#30d158]";
   const primaryBtn = isLight
-    ? "bg-[#111113] text-white hover:bg-[#2c2c2e]"
-    : "bg-[#f5f5f7] text-[#111113] hover:bg-white";
+    ? "liquid-active-item hover:brightness-[0.97]"
+    : "liquid-active-item hover:brightness-[1.12]";
 
   const goodTone = isLight ? "text-[#1c6e30]" : "text-[#30d158]";
   const drawTone = isLight ? "text-[#6e6e73]" : "text-[#aeaeb2]";
@@ -486,7 +489,7 @@ export default function PredictionPanel({
                   type="button"
                   disabled={autoLoading || !homeName.trim() || !awayName.trim()}
                   onClick={() => void runAutoAnalyze(undefined, false)}
-                  className={`inline-flex h-12 sm:h-11 lg:h-10 w-full lg:w-auto items-center justify-center gap-2 rounded-full px-6 text-[14px] lg:text-[13.5px] font-bold leading-[1.4] transition active:scale-[0.98] disabled:opacity-45 whitespace-nowrap ${primaryBtn}`}
+                  className={`inline-flex h-10 w-full lg:w-auto items-center justify-center gap-2 rounded-full px-5 text-[13px] font-semibold leading-[1.4] transition active:scale-[0.98] disabled:opacity-45 whitespace-nowrap ${primaryBtn}`}
                 >
                   {autoLoading ? (
                     <>
@@ -495,7 +498,7 @@ export default function PredictionPanel({
                     </>
                   ) : (
                     <>
-                      <Sparkles className="h-4 w-4" />
+                      <Sparkles className="h-3.5 w-3.5" />
                       <span>{mm ? "အလိုအလျောက် တွက်မည်" : "Auto Analyze"}</span>
                     </>
                   )}
@@ -507,7 +510,7 @@ export default function PredictionPanel({
                     onClick={() => void runAutoAnalyze(undefined, true)}
                     title={mm ? "Cache မသုံးဘဲ အသစ်ပြန်ရှာရန်" : "Force fresh lookup"}
                     aria-label={mm ? "အသစ်ပြန်ရှာရန်" : "Refresh lookup"}
-                    className={`inline-flex h-12 w-12 sm:h-11 sm:w-11 lg:h-10 lg:w-10 shrink-0 items-center justify-center rounded-full transition ${tonalPill}`}
+                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition ${tonalPill}`}
                   >
                     <RefreshCw className="h-4 w-4" />
                   </button>

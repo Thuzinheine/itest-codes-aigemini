@@ -16531,6 +16531,7 @@ export default function App() {
                   isLight={isLight}
                   language={language}
                   marketRows={marketRows}
+                  geminiApiKey={geminiApiKey}
                 />
               </div>
             );
