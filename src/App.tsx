@@ -9417,6 +9417,21 @@ export default function App() {
     return count;
   }, [liveDay]);
 
+  const homeLocalMix555UniqueCount = useMemo(() => {
+    const seen = new Set<string>();
+    const addRows = (rows: ScannedMatch[]) => {
+      for (const row of rows) {
+        const home = liveNameKey(String(row?.homeTeam ?? ""));
+        const away = liveNameKey(String(row?.awayTeam ?? ""));
+        if (!home || !away) continue;
+        seen.add(`${home}__${away}`);
+      }
+    };
+    addRows(Array.isArray(localScanned) ? localScanned : []);
+    addRows(Array.isArray(mix555Scanned) ? mix555Scanned : []);
+    return seen.size;
+  }, [localScanned, mix555Scanned]);
+
   const currentLiveIndexes = useMemo(() => {
     const set = new Set<number>();
     for (const [idx, hit] of liveHits.hits.entries()) {
@@ -11385,31 +11400,31 @@ export default function App() {
                   type="button"
                   onClick={() => setActiveTab("liveScores")}
                   className={`group relative overflow-hidden liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[0.985] flex flex-col justify-between min-h-[104px] ${
-                    homeLiveNowCount > 0
+                    homeLocalMix555UniqueCount > 0
                       ? (isLight ? "ring-1 ring-emerald-500/20 hover:bg-emerald-50/50" : "ring-1 ring-emerald-400/20 hover:bg-emerald-400/[0.06]")
                       : (isLight ? "hover:bg-white/90" : "hover:bg-white/[0.08]")
                   }`}
                 >
                   <div className={`pointer-events-none absolute inset-0 ${
-                    homeLiveNowCount > 0
+                    homeLocalMix555UniqueCount > 0
                       ? (isLight ? "bg-gradient-to-br from-emerald-500/[0.08] via-transparent to-transparent" : "bg-gradient-to-br from-emerald-400/[0.12] via-transparent to-transparent")
                       : (isLight ? "bg-gradient-to-br from-emerald-500/[0.04] via-transparent to-transparent" : "bg-gradient-to-br from-emerald-400/[0.06] via-transparent to-transparent")
                   }`} />
                   <div className={`pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full blur-2xl ${
-                    homeLiveNowCount > 0
+                    homeLocalMix555UniqueCount > 0
                       ? (isLight ? "bg-emerald-400/25" : "bg-emerald-400/15")
                       : (isLight ? "bg-emerald-400/10" : "bg-emerald-400/5")
                   }`} />
                   <div className="relative flex items-center justify-between gap-2">
                     <span className={`min-w-0 inline-flex items-center gap-1.5 text-[12px] sm:text-[13px] font-semibold tracking-[-0.01em] ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
-                      {homeLiveNowCount > 0 && (
+                      {homeLocalMix555UniqueCount > 0 && (
                         <span className={`live-blink-dot shrink-0 ${isLight ? "" : "live-blink-dot-dark"}`} aria-hidden="true" />
                       )}
                       <span className="truncate">Live</span>
                     </span>
                     <span
                       className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ring-1 ${
-                        homeLiveNowCount > 0
+                        homeLocalMix555UniqueCount > 0
                           ? (isLight ? "bg-emerald-500/12 text-emerald-700 ring-emerald-500/20" : "bg-emerald-400/14 text-emerald-300 ring-emerald-300/20")
                           : (isLight ? "bg-black/[0.04] text-[#3a3a3c] ring-black/[0.06]" : "bg-white/[0.06] text-[#d1d1d6] ring-white/[0.08]")
                       }`}
@@ -11419,16 +11434,14 @@ export default function App() {
                   </div>
                   <div className="relative mt-3">
                     <div className={`font-mono text-[28px] sm:text-[30px] font-bold tabular-nums leading-none tracking-[-0.02em] ${
-                      homeLiveNowCount > 0
+                      homeLocalMix555UniqueCount > 0
                         ? (isLight ? "text-emerald-700" : "text-emerald-300")
                         : (isLight ? "text-[#111113]" : "text-[#ffffff]")
                     }`}>
-                      {homeLiveNowCount > 0 ? homeLiveNowCount : liveTotalCount || "—"}
+                      {homeLocalMix555UniqueCount > 0 ? homeLocalMix555UniqueCount : "—"}
                     </div>
                     <div className={`mt-1.5 text-[11px] sm:text-[11.5px] font-medium truncate ${isLight ? "text-[#6e6e73]" : "text-[#a1a1aa]"}`}>
-                      {homeLiveNowCount > 0
-                        ? (language === "mm" ? "ကစားနေဆဲ" : "Playing now")
-                        : (language === "mm" ? "ယနေ့ပွဲစဉ်" : "Today")}
+                      {language === "mm" ? "Local + 555Mix ပွဲစဉ်" : "Local + 555Mix"}
                     </div>
                   </div>
                 </button>
