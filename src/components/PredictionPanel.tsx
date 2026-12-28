@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { predictFromManual, formatPredictionLine } from "../../lib/prediction-stats";
 import { PREDICTION_SOURCES, type PredictionSourceId } from "../../lib/prediction-sources";
@@ -70,17 +70,17 @@ export default function PredictionPanel({ isLight, defaultHome = "", defaultAway
   const selectOptions = PREDICTION_SOURCES.map((s) => ({ value: s.id, label: s.label }));
 
   return (
-    <div className={`${isLight ? "border-b border-slate-200" : "border-b border-white/[0.08]"} py-3`}>
+    <div className="liquid-glass-card rounded-2xl px-4 py-3.5">
       <button type="button" onClick={() => setOpen((v) => !v)} className="w-full flex items-center justify-between gap-3 text-left">
         <div className="min-w-0">
-          <div className={`text-[13px] font-semibold ${text}`}>Phase 2 · Stats Prediction <span className={`font-normal ${muted}`}>(Poisson)</span></div>
-          <div className={`mt-0.5 text-[11px] ${muted}`}>အသင်း stats ထည့်ပြီး 1X2 / xG / Over-Under ခန့်မှန်းကြည့်ရန်</div>
+          <div className={`text-[13.5px] font-semibold leading-[1.45] ${text}`}>Phase 2 · Stats Prediction <span className={`font-normal ${muted}`}>(Poisson)</span></div>
+          <div className={`mt-0.5 text-[12px] leading-[1.6] ${muted}`}>အသင်း stats ထည့်ပြီး 1X2 / xG / Over-Under ခန့်မှန်းကြည့်ရန်</div>
         </div>
         <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${open ? "rotate-180" : ""} ${muted}`} />
       </button>
 
       {!open ? (
-        <div className={`mt-2 text-[12px] tabular-nums ${muted}`}>
+        <div className={`mt-2 text-[12px] font-mono tabular-nums leading-[1.5] ${muted}`}>
           xG {result.homeExpectedGoals}-{result.awayExpectedGoals} · 1X2 {result.homeWinPct}/{result.drawPct}/{result.awayWinPct}% · O/U2.5 {result.over25Pct}/{result.under25Pct}%
         </div>
       ) : (

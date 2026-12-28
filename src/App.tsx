@@ -11800,7 +11800,7 @@ export default function App() {
                             </span>
                           </span>
                         </div>
-                        <p className={`text-xs mt-0.5 tabular-nums ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                        <p className={`text-[12px] mt-1 leading-[1.6] tabular-nums ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
                           {homeMix555Highlights.sourceUpdatedAt
                             ? `${language === "mm" ? "နောက်ဆုံးရယူချိန်" : "Updated"} ${formatMix555ClockFromMs(homeMix555Highlights.sourceUpdatedAt)}${homeMix555Highlights.source === "mix555" && mix555SyncSource === "cloud" ? " · Cloud" : homeMix555Highlights.source === "mix555" && mix555SyncSource === "direct" ? " · Direct" : ""}`
                             : homeMix555Highlights.source === "local"
@@ -11861,12 +11861,12 @@ export default function App() {
                                 )}
                               </div>
 
-                              <div className="min-w-0 flex-1">
-                                <div className={`text-xs font-semibold leading-snug break-words ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                              <div className="min-w-0 flex-1 py-0.5">
+                                <div className={`text-[12.5px] font-semibold leading-[1.6] break-words ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
                                   {row.homeTeam} <span className={`font-normal ${isLight ? "text-[#8e8e93]" : "text-[#6e6e73]"}`}>vs</span> {row.awayTeam}
                                 </div>
                                 {row.league && (
-                                  <div className={`mt-0.5 text-[10.5px] leading-snug break-words ${isLight ? "text-[#8e8e93]" : "text-[#6e6e73]"}`}>
+                                  <div className={`mt-0.5 text-[11px] leading-[1.55] break-words ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                                     {row.league}
                                   </div>
                                 )}
@@ -14306,358 +14306,599 @@ export default function App() {
             </div>
           )}
 
-          {/* TAB 3: ODDS COMPARISON TABLE */}
-          {activeTab === "compare" && (
-            <div className="space-y-6 animate-fadeIn">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className={`font-bold text-lg md:text-base ${isLight ? "text-slate-900" : "text-white"}`}>
-                    {t("compare")}
-                  </h2>
-                  <p className={`text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                    {language === "mm"
-                      ? result?.comparedSource === "mix555"
-                        ? "Local Baseline နှင့် 555mix ကြေး နှိုင်းယှဉ်ချက်"
-                        : "Local Baseline နှင့် Online ကြေး နှိုင်းယှဉ်ချက်"
-                      : result?.comparedSource === "mix555"
-                      ? "Local vs 555mix comparison"
-                      : "Side-by-side comparison table"}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  {result && (
-                    <>
-                      <button
-                        onClick={handleExportCompareCsv}
-                        className={`min-h-11 md:min-h-0 px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2 transition ${
-                          isLight
-                            ? "bg-slate-200 text-slate-800 hover:bg-slate-300"
-                            : "bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700"
-                        }`}
-                      >
-                        <Download className="w-4 h-4" />
-                        {language === "mm" ? "CSV ထုတ်ရန်" : "Export CSV"}
-                      </button>
-                      <button
-                        onClick={handleCopyComparisonSummary}
-                        className={`min-h-11 md:min-h-0 px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2 transition ${
-                          isLight
-                            ? "bg-emerald-100 text-good hover:bg-emerald-200"
-                            : "bg-fill/15 text-good hover:bg-fill/25 border border-emerald-500/30"
-                        }`}
-                      >
-                        {copiedSummary ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                        {copiedSummary
-                          ? language === "mm"
-                            ? "Copy ကူးပြီးပါပြီ"
-                            : "Copied"
-                          : language === "mm"
-                          ? "Summary Copy ကူးရန်"
-                          : "Copy Summary"}
-                      </button>
-                    </>
-                  )}
-                  <button
-                    onClick={() => setActiveTab("scan")}
-                    className={`inline-flex min-h-11 md:min-h-0 items-center justify-center px-4 py-2 rounded-xl text-sm transition ${
-                      isLight
-                        ? "bg-slate-200 text-slate-700 hover:bg-slate-300"
-                        : "bg-slate-800 text-slate-200 hover:bg-slate-700"
+          {/* TAB 3: ODDS COMPARISON TABLE — Apple Liquid Glass Redesign */}
+          {activeTab === "compare" && (() => {
+            const allMatches = result?.matches || [];
+            const totalCount = allMatches.length;
+            const discrepantCount = allMatches.filter((m) => m.hasDiscrepancy).length;
+            const matchedCount = allMatches.filter((m) => !m.hasDiscrepancy && m.status !== "UNMATCHED_ONLINE").length;
+            const unmatchedCount = allMatches.filter((m) => m.status === "UNMATCHED_ONLINE").length;
+            const targetLabel = result?.comparedSource === "mix555" ? "555mix" : "Online Website";
+            const targetShort = result?.comparedSource === "mix555" ? "555mix" : "Online";
+
+            const filteredMatches = allMatches.filter((m) => {
+              if (comparisonFilter === "discrepancy") return m.hasDiscrepancy;
+              if (comparisonFilter === "matched") return !m.hasDiscrepancy;
+              return true;
+            });
+
+            const inkPrimary = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
+            const inkSecondary = isLight ? "text-[#48484a]" : "text-[#c7c7cc]";
+            const inkMuted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
+            const hairline = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
+            const divideLine = isLight ? "divide-black/[0.055]" : "divide-white/[0.065]";
+            const tonalPill = isLight
+              ? "bg-black/[0.05] text-[#1c1c1e] hover:bg-black/[0.09]"
+              : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.14]";
+
+            const formatBadgeLabel = (label: string) =>
+              result?.comparedSource === "mix555"
+                ? label.replace(/Online/g, "555mix")
+                : label;
+
+            const renderStatusBadge = (m: MatchComparison) => {
+              if (m.status === "UNMATCHED_ONLINE") {
+                return (
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium leading-[1.35] whitespace-nowrap ${
+                      isLight ? "bg-black/[0.045] text-[#57575c]" : "bg-white/[0.07] text-[#a1a1aa]"
                     }`}
                   >
-                    {t("backToScan")}
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                <PredictionPanel
-                  key={`pred-${String(result?.matches?.[0]?.homeTeam || "")}__${String(result?.matches?.[0]?.awayTeam || "")}`}
-                  isLight={isLight}
-                  defaultHome={String(result?.matches?.[0]?.homeTeam || "")}
-                  defaultAway={String(result?.matches?.[0]?.awayTeam || "")}
-                />
-                <PredictionCalibrationPanel
-                  isLight={isLight}
-                  defaultHome={String(result?.matches?.[0]?.homeTeam || "")}
-                  defaultAway={String(result?.matches?.[0]?.awayTeam || "")}
-                />
-              </div>
-
-              {!result ? (
-                <div
-                  className={`text-center py-12 sm:py-20 rounded-2xl border ${
-                    isLight ? "bg-white border-slate-200" : "bg-slate-900/40 border-slate-800"
+                    <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${isLight ? "bg-black/30" : "bg-white/30"}`} aria-hidden="true" />
+                    <span>{language === "mm" ? "မတွေ့ပါ" : "Unmatched"}</span>
+                  </span>
+                );
+              }
+              if (m.hasDiscrepancy) {
+                return (
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold leading-[1.35] whitespace-nowrap ${
+                      isLight ? "bg-[#ff9f0a]/[0.14] text-[#9a5200]" : "bg-[#ff9f0a]/[0.16] text-[#ffd60a]"
+                    }`}
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#ff9f0a] shrink-0" aria-hidden="true" />
+                    <span>{language === "mm" ? "ကြေးဟ" : "Discrepant"}</span>
+                  </span>
+                );
+              }
+              return (
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium leading-[1.35] whitespace-nowrap ${
+                    isLight ? "bg-black/[0.045] text-[#1c1c1e]" : "bg-white/[0.07] text-[#e5e5ea]"
                   }`}
                 >
-                  <Scale className="w-12 h-12 text-slate-500 mx-auto mb-3" />
-                  <p className={`text-base font-medium ${isLight ? "text-slate-700" : "text-slate-300"}`}>
-                    {language === "mm" ? "ရလဒ် မရှိသေးပါ။" : "No results yet."}
-                  </p>
+                  <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${isLight ? "bg-[#34c759]" : "bg-[#30d158]"}`} aria-hidden="true" />
+                  <span>{language === "mm" ? "ကြေးတူ" : "Matched"}</span>
+                </span>
+              );
+            };
+
+            const renderWaterBadgeRow = (m: MatchComparison) => {
+              const badges = resolveWaterBadges(m, language);
+              if (badges.length === 0) return null;
+              return (
+                <div className="flex flex-wrap items-center gap-1.5 mb-2">
+                  {badges.map((badge, bIdx) => {
+                    const cls =
+                      badge.tone === "flip"
+                        ? isLight
+                          ? "bg-[#ff453a]/[0.12] text-[#c41e16]"
+                          : "bg-[#ff453a]/[0.16] text-[#ff6961]"
+                        : badge.tone === "local"
+                        ? isLight
+                          ? "bg-[#34c759]/[0.12] text-[#166534]"
+                          : "bg-[#30d158]/[0.15] text-[#6ee7b7]"
+                        : isLight
+                        ? "bg-black/[0.05] text-[#1c1c1e]"
+                        : "bg-white/[0.09] text-[#e5e5ea]";
+                    return (
+                      <span
+                        key={bIdx}
+                        title={badge.sub ? formatBadgeLabel(badge.sub) : undefined}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] leading-[1.4] tabular-nums ${cls}`}
+                      >
+                        <span className="font-sans font-medium">{formatBadgeLabel(badge.label)}</span>
+                        <span className="font-mono font-bold">{badge.value}</span>
+                      </span>
+                    );
+                  })}
                 </div>
-              ) : (
-                <div className="space-y-6">
-                  <div
-                    className={`border rounded-2xl p-4 sm:p-6 shadow-md ${
-                      isLight ? "bg-white border-slate-200" : "bg-slate-900/80 border-slate-800"
-                    }`}
-                  >
-                    <h3 className={`text-base md:text-sm font-semibold flex items-center gap-2.5 mb-3 ${goodText}`}>
-                      <TrendingUp className="w-5 h-5" />
-                      {language === "mm" ? "AI ခြုံငုံသုံးသပ်ချက်" : "AI Summary"}
-                    </h3>
-                    <p
-                      className={`text-sm leading-relaxed p-4 rounded-xl border ${
-                        isLight
-                          ? "bg-slate-50 border-slate-200 text-slate-900"
-                          : "bg-slate-950/60 border-slate-800 text-slate-100"
-                      }`}
-                    >
-                      {result.summary}
+              );
+            };
+
+            const renderFairOddsBlock = (m: MatchComparison) => {
+              const localBody = impliedFromWaterPair(m.local?.handicap, m.local?.awayOdds);
+              const onlineBody = impliedFromWaterPair(m.online?.handicap, m.online?.awayOdds);
+              const localOU = impliedFromOverUnder(m.local?.overOdds, m.local?.underOdds);
+              const onlineOU = impliedFromOverUnder(m.online?.overOdds, m.online?.underOdds);
+              if (!localBody && !onlineBody && !localOU && !onlineOU) return null;
+              return (
+                <div className={`mt-2 space-y-0.5 font-mono text-[11px] tabular-nums leading-[1.6] ${inkMuted}`}>
+                  {(localBody || localOU) && (
+                    <div>
+                      <span className="font-sans font-medium opacity-80">Local:</span>{" "}
+                      {localBody ? `${formatPct(localBody.homeFairPct)}–${formatPct(localBody.awayFairPct)}%` : ""}
+                      {localBody && localOU ? " · " : ""}
+                      {localOU ? `O/U ${formatPct(localOU.homeFairPct)}–${formatPct(localOU.awayFairPct)}%` : ""}
+                    </div>
+                  )}
+                  {(onlineBody || onlineOU) && (
+                    <div>
+                      <span className="font-sans font-medium opacity-80">{targetShort}:</span>{" "}
+                      {onlineBody ? `${formatPct(onlineBody.homeFairPct)}–${formatPct(onlineBody.awayFairPct)}%` : ""}
+                      {onlineBody && onlineOU ? " · " : ""}
+                      {onlineOU ? `O/U ${formatPct(onlineOU.homeFairPct)}–${formatPct(onlineOU.awayFairPct)}%` : ""}
+                    </div>
+                  )}
+                </div>
+              );
+            };
+
+            const renderOddsSideCell = (odds: OddsDetail | undefined, isTarget: boolean) => {
+              const bodyMain = odds?.handicap || "-";
+              const homeWater = isTarget ? odds?.homeOdds || "-" : odds?.homeOdds || odds?.handicap || "-";
+              const awayWater = odds?.awayOdds || "-";
+              const hasGoal = Boolean(odds?.goalLine || odds?.goalDown || odds?.overOdds || odds?.underOdds);
+
+              return (
+                <div className="space-y-1.5 font-mono tabular-nums">
+                  <div className="flex items-baseline gap-2 leading-[1.4]">
+                    <span className={`font-sans text-[11px] font-medium uppercase tracking-wide ${inkMuted}`}>
+                      Body
+                    </span>
+                    <span className={`text-[13.5px] font-bold ${inkPrimary}`}>
+                      {bodyMain}
+                    </span>
+                  </div>
+                  <div className={`text-[12px] leading-[1.6] font-sans ${inkSecondary}`}>
+                    <span>{language === "mm" ? "အိမ်" : "H"} </span>
+                    <span className="font-mono font-semibold">{homeWater}</span>
+                    <span className={`mx-1.5 opacity-40`}>/</span>
+                    <span>{language === "mm" ? "ဧည့်" : "A"} </span>
+                    <span className="font-mono font-semibold">{awayWater}</span>
+                  </div>
+                  {hasGoal && (
+                    <div className={`text-[11.5px] leading-[1.55] font-mono ${inkMuted}`}>
+                      {!isTarget ? (
+                        <>
+                          <span>G ↑ </span>
+                          <span className={`font-semibold ${inkSecondary}`}>{odds?.goalLine || "-"}</span>
+                          <span className="mx-1.5 opacity-40">/</span>
+                          <span>↓ </span>
+                          <span className={`font-semibold ${inkSecondary}`}>{odds?.goalDown || "-"}</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>G </span>
+                          <span className={`font-semibold ${inkSecondary}`}>{odds?.goalLine || "-"}</span>
+                          {(odds?.overOdds || odds?.underOdds) && (
+                            <span className="ml-1 opacity-85">
+                              (↑{odds?.overOdds || "-"} / ↓{odds?.underOdds || "-"})
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            };
+
+            return (
+              <div className="space-y-4 sm:space-y-5 animate-fadeIn">
+                {/* Header & Calm Liquid Glass Actions */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className={`text-lg sm:text-xl font-bold tracking-[-0.015em] leading-[1.45] ${inkPrimary}`}>
+                      {t("compare")}
+                    </h2>
+                    <p className={`mt-0.5 text-[12.5px] sm:text-[13px] leading-[1.6] ${inkMuted}`}>
+                      {language === "mm"
+                        ? result?.comparedSource === "mix555"
+                          ? "Local Baseline နှင့် 555mix ကြေး နှိုင်းယှဉ်ဇယား"
+                          : "Local Baseline နှင့် Online Website ကြေး နှိုင်းယှဉ်ဇယား"
+                        : result?.comparedSource === "mix555"
+                        ? "Local Baseline vs 555mix odds comparison"
+                        : "Local Baseline vs Online Website odds comparison"}
                     </p>
                   </div>
 
-                  <div
-                    className={`p-3 sm:p-3.5 rounded-2xl border flex items-center justify-between gap-4 ${
-                      isLight ? "bg-white border-slate-200" : "bg-slate-900/40 border-slate-800"
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 text-sm">
-                      <span className={isLight ? "text-slate-600 font-medium" : "text-slate-400 font-medium"}>
-                        {language === "mm" ? "စစ်ထုတ်ရန်:" : "Filter:"}
-                      </span>
-                      <button
-                        onClick={() => setComparisonFilter("all")}
-                        className={`inline-flex min-h-11 md:min-h-0 items-center justify-center px-3.5 py-2 rounded-xl font-medium transition ${
-                          comparisonFilter === "all"
-                            ? "bg-fill text-on-fill font-bold"
-                            : isLight
-                            ? "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                            : "bg-slate-800 text-slate-200 hover:bg-slate-700"
-                        }`}
-                      >
-                        {language === "mm" ? "အားလုံး" : "All"} ({result.matches?.length || 0})
-                      </button>
-                      <button
-                        onClick={() => setComparisonFilter("discrepancy")}
-                        className={`inline-flex min-h-11 md:min-h-0 items-center justify-center px-3.5 py-2 rounded-xl font-medium transition ${
-                          comparisonFilter === "discrepancy"
-                            ? "bg-amber-500 text-slate-950 font-bold"
-                            : isLight
-                            ? "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                            : "bg-slate-800 text-slate-200 hover:bg-slate-700"
-                        }`}
-                      >
-                        {language === "mm" ? "ကြေးဟ" : "Discrepant"} (
-                        {result.matches?.filter((m) => m.hasDiscrepancy).length || 0})
-                      </button>
-                      <button
-                        onClick={() => setComparisonFilter("matched")}
-                        className={`inline-flex min-h-11 md:min-h-0 items-center justify-center px-3.5 py-2 rounded-xl font-medium transition ${
-                          comparisonFilter === "matched"
-                            ? "bg-fill text-on-fill font-bold"
-                            : isLight
-                            ? "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                            : "bg-slate-800 text-slate-200 hover:bg-slate-700"
-                        }`}
-                      >
-                        {language === "mm" ? "ကြေးတူ" : "Matched"} (
-                        {result.matches?.filter((m) => !m.hasDiscrepancy).length || 0})
-                      </button>
-                    </div>
-                  </div>
-
-{/* Desktop: Table layout (md and up) */}
-                  <div className="hidden md:block">
-                    <div
-                      className={`border rounded-2xl overflow-hidden shadow-md ${isLight ? "bg-white border-slate-200" : "bg-slate-900/80 border-slate-800"}`}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {result && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleExportCompareCsv}
+                          className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition active:scale-[0.98] ${tonalPill}`}
+                        >
+                          <Download className="h-3.5 w-3.5 opacity-80 shrink-0" />
+                          <span>{language === "mm" ? "CSV ထုတ်" : "CSV"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleCopyComparisonSummary}
+                          className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition active:scale-[0.98] ${tonalPill}`}
+                        >
+                          {copiedSummary ? (
+                            <Check className="h-3.5 w-3.5 text-[#30d158] shrink-0" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5 opacity-80 shrink-0" />
+                          )}
+                          <span>
+                            {copiedSummary
+                              ? language === "mm" ? "ကူးပြီးပါပြီ" : "Copied"
+                              : language === "mm" ? "Copy ကူးရန်" : "Copy"}
+                          </span>
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("scan")}
+                      className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition active:scale-[0.98] ${tonalPill}`}
                     >
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm">
-                          <thead>
-                            <tr
-                              className={`border-b ${isLight ? "bg-slate-100 text-slate-800 border-slate-200" : "bg-slate-950/80 text-slate-200 border-slate-800"}`}
+                      <ChevronLeft className="h-3.5 w-3.5 opacity-80 shrink-0" />
+                      <span>{t("backToScan")}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Empty State */}
+                {!result ? (
+                  <div className="liquid-glass-card rounded-2xl px-6 py-16 sm:py-20 text-center">
+                    <div
+                      className={`mx-auto mb-3.5 flex h-12 w-12 items-center justify-center rounded-full ${
+                        isLight ? "bg-black/[0.05] text-[#57575c]" : "bg-white/[0.08] text-[#a1a1aa]"
+                      }`}
+                    >
+                      <Scale className="h-5 w-5" strokeWidth={2} />
+                    </div>
+                    <p className={`text-[15px] font-semibold leading-[1.5] ${inkPrimary}`}>
+                      {language === "mm" ? "တိုက်စစ်ရလဒ် မရှိသေးပါ" : "No comparison results yet"}
+                    </p>
+                    <p className={`mt-1.5 mx-auto max-w-sm text-[12.5px] leading-[1.65] ${inkMuted}`}>
+                      {language === "mm"
+                        ? "Local နှင့် 555mix ဒေတာများကို တိုက်စစ်ပြီးပါက ဤနေရာတွင် အသေးစိတ် ဖော်ပြပေးပါမည်။"
+                        : "Run a comparison between Local and 555mix or Online to inspect odds differences here."}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("scan")}
+                      className={`mt-5 inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold transition active:scale-[0.98] ${
+                        isLight
+                          ? "bg-[#111113] text-white hover:bg-black"
+                          : "bg-white/[0.14] text-[#f5f5f7] ring-1 ring-white/[0.18] hover:bg-white/[0.2]"
+                      }`}
+                    >
+                      <span>{t("backToScan")}</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {/* 4-Tile Liquid Glass KPI Strip */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setComparisonFilter("all")}
+                        className={`liquid-glass-card rounded-2xl p-3.5 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[82px] ${
+                          comparisonFilter === "all"
+                            ? isLight
+                              ? "ring-[1.5px] ring-black/20"
+                              : "ring-[1.5px] ring-white/25"
+                            : ""
+                        }`}
+                      >
+                        <span className={`text-[12px] font-medium leading-[1.45] ${inkMuted}`}>
+                          {language === "mm" ? "စုစုပေါင်း" : "Total"}
+                        </span>
+                        <span className={`mt-2 font-mono text-2xl font-bold tabular-nums leading-none ${inkPrimary}`}>
+                          {totalCount}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setComparisonFilter("discrepancy")}
+                        className={`liquid-glass-card rounded-2xl p-3.5 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[82px] ${
+                          comparisonFilter === "discrepancy"
+                            ? isLight
+                              ? "ring-[1.5px] ring-[#ff9f0a]/50"
+                              : "ring-[1.5px] ring-[#ff9f0a]/50"
+                            : ""
+                        }`}
+                      >
+                        <span className={`inline-flex items-center gap-1.5 text-[12px] font-medium leading-[1.45] ${inkMuted}`}>
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#ff9f0a] shrink-0" aria-hidden="true" />
+                          <span>{language === "mm" ? "ကြေးဟ" : "Discrepant"}</span>
+                        </span>
+                        <span
+                          className={`mt-2 font-mono text-2xl font-bold tabular-nums leading-none ${
+                            discrepantCount > 0 ? "text-warn" : inkPrimary
+                          }`}
+                        >
+                          {discrepantCount}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setComparisonFilter("matched")}
+                        className={`liquid-glass-card rounded-2xl p-3.5 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[82px] ${
+                          comparisonFilter === "matched"
+                            ? isLight
+                              ? "ring-[1.5px] ring-black/20"
+                              : "ring-[1.5px] ring-white/25"
+                            : ""
+                        }`}
+                      >
+                        <span className={`inline-flex items-center gap-1.5 text-[12px] font-medium leading-[1.45] ${inkMuted}`}>
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full shrink-0 ${isLight ? "bg-[#34c759]" : "bg-[#30d158]"}`}
+                            aria-hidden="true"
+                          />
+                          <span>{language === "mm" ? "ကြေးတူ" : "Matched"}</span>
+                        </span>
+                        <span className={`mt-2 font-mono text-2xl font-bold tabular-nums leading-none ${inkPrimary}`}>
+                          {matchedCount}
+                        </span>
+                      </button>
+
+                      <div className="liquid-glass-card rounded-2xl p-3.5 text-left flex flex-col justify-between min-h-[82px]">
+                        <span className={`inline-flex items-center gap-1.5 text-[12px] font-medium leading-[1.45] ${inkMuted}`}>
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full shrink-0 ${isLight ? "bg-black/25" : "bg-white/25"}`}
+                            aria-hidden="true"
+                          />
+                          <span>{language === "mm" ? "မတွေ့ပါ" : "Unmatched"}</span>
+                        </span>
+                        <span className={`mt-2 font-mono text-2xl font-bold tabular-nums leading-none ${inkPrimary}`}>
+                          {unmatchedCount}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Clean Frosted Summary Card — no nested boxes */}
+                    {result.summary && (
+                      <div className="liquid-glass-card rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4">
+                        <div className={`flex items-center gap-2 text-[12px] font-semibold tracking-wide mb-1.5 ${inkMuted}`}>
+                          <TrendingUp className="h-3.5 w-3.5 opacity-80 shrink-0" />
+                          <span>{language === "mm" ? "ခြုံငုံသုံးသပ်ချက်" : "Summary"}</span>
+                        </div>
+                        <p className={`text-[13px] sm:text-[13.5px] leading-[1.75] whitespace-pre-line break-words ${inkPrimary}`}>
+                          {result.summary}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Segmented Liquid Glass Filter Bar + Source Caption */}
+                    <div className="flex flex-wrap items-center justify-between gap-2.5">
+                      <div
+                        className={`inline-flex items-center gap-1 rounded-full p-1 ${
+                          isLight ? "bg-black/[0.05]" : "bg-white/[0.07]"
+                        }`}
+                      >
+                        {([
+                          ["all", language === "mm" ? "အားလုံး" : "All", totalCount],
+                          ["discrepancy", language === "mm" ? "ကြေးဟ" : "Discrepant", discrepantCount],
+                          ["matched", language === "mm" ? "ကြေးတူ" : "Matched", matchedCount + unmatchedCount],
+                        ] as const).map(([key, label, count]) => {
+                          const active = comparisonFilter === key;
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              onClick={() => setComparisonFilter(key)}
+                              className={`inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold leading-[1.35] whitespace-nowrap transition ${
+                                active
+                                  ? isLight
+                                    ? "bg-white text-[#111113] shadow-[0_1px_3px_rgba(0,0,0,0.1)]"
+                                    : "bg-white/[0.16] text-white shadow-[0_1px_4px_rgba(0,0,0,0.3)]"
+                                  : isLight
+                                  ? "text-[#57575c] hover:text-[#111113]"
+                                  : "text-[#a1a1aa] hover:text-white"
+                              }`}
                             >
-                              <th className="py-4 px-4">{language === "mm" ? "အချိန်" : "Time"}</th>
-                              <th className="py-4 px-4">{language === "mm" ? "ပွဲစဉ် (Teams)" : "Match (Teams)"}</th>
-                              <th className={`py-4 px-4 bg-fill/10 ${goodText}`}>Local Baseline</th>
-                              <th className="py-4 px-4 bg-white/[0.04]">{result.comparedSource === "mix555" ? "555mix" : "Online Website"}</th>
-                              <th className="py-4 px-4">{language === "mm" ? "အခြေအနေ" : "Status"}</th>
-                              <th className="py-4 px-4">{language === "mm" ? "သုံးသပ်ချက်" : "Analysis"}</th>
+                              <span>{label}</span>
+                              <span className="font-mono text-[11px] tabular-nums opacity-65">
+                                {count}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <span className={`px-1 text-[11.5px] font-medium tabular-nums ${inkMuted}`}>
+                        Local vs {targetLabel}
+                      </span>
+                    </div>
+
+                    {/* Desktop & Tablet Landscape Table (md and up) */}
+                    <div className="hidden md:block liquid-glass-card rounded-2xl overflow-hidden">
+                      <div className="overflow-x-auto">
+                        <table className="w-full min-w-[820px] table-fixed text-left border-collapse">
+                          <colgroup>
+                            <col className="w-[9%]" />
+                            <col className="w-[22%]" />
+                            <col className="w-[18%]" />
+                            <col className="w-[18%]" />
+                            <col className="w-[12%]" />
+                            <col className="w-[21%]" />
+                          </colgroup>
+                          <thead>
+                            <tr className={`border-b ${hairline} ${isLight ? "bg-black/[0.025]" : "bg-white/[0.03]"}`}>
+                              <th className={`py-3 px-4 text-[11.5px] font-semibold uppercase tracking-[0.04em] leading-[1.4] ${inkMuted}`}>
+                                {language === "mm" ? "အချိန်" : "Time"}
+                              </th>
+                              <th className={`py-3 px-4 text-[11.5px] font-semibold uppercase tracking-[0.04em] leading-[1.4] ${inkMuted}`}>
+                                {language === "mm" ? "ပွဲစဉ်" : "Match"}
+                              </th>
+                              <th className={`py-3 px-4 text-[11.5px] font-semibold uppercase tracking-[0.04em] leading-[1.4] ${inkPrimary}`}>
+                                Local
+                              </th>
+                              <th className={`py-3 px-4 text-[11.5px] font-semibold uppercase tracking-[0.04em] leading-[1.4] ${inkPrimary}`}>
+                                {targetLabel}
+                              </th>
+                              <th className={`py-3 px-4 text-[11.5px] font-semibold uppercase tracking-[0.04em] leading-[1.4] ${inkMuted}`}>
+                                {language === "mm" ? "အခြေအနေ" : "Status"}
+                              </th>
+                              <th className={`py-3 px-4 text-[11.5px] font-semibold uppercase tracking-[0.04em] leading-[1.4] ${inkMuted}`}>
+                                {language === "mm" ? "သုံးသပ်ချက်" : "Analysis"}
+                              </th>
                             </tr>
                           </thead>
-                          <tbody className={`divide-y ${isLight ? "divide-slate-200" : "divide-slate-800/50"}`}>
-                            {result.matches
-                              ?.filter((m) => {
-                                if (comparisonFilter === "discrepancy") return m.hasDiscrepancy;
-                                if (comparisonFilter === "matched") return !m.hasDiscrepancy;
-                                return true;
-                              })
-                              .map((m, idx) => (
+                          <tbody className={`divide-y ${divideLine}`}>
+                            {filteredMatches.length === 0 ? (
+                              <tr>
+                                <td colSpan={6} className={`py-14 px-4 text-center text-[13px] leading-[1.6] ${inkMuted}`}>
+                                  {language === "mm"
+                                    ? "ဤ filter နှင့် ကိုက်ညီသော ပွဲစဉ် မရှိပါ"
+                                    : "No matches in this filter"}
+                                </td>
+                              </tr>
+                            ) : (
+                              filteredMatches.map((m, idx) => (
                                 <tr
                                   key={m.id || idx}
-                                  className={`${m.hasDiscrepancy ? (isLight ? "bg-amber-50/60" : "bg-amber-950/10") : ""} ${isLight ? "hover:bg-slate-50" : "hover:bg-slate-800/40"}`}
+                                  className={`align-top transition-colors ${
+                                    m.hasDiscrepancy
+                                      ? isLight
+                                        ? "bg-[#ff9f0a]/[0.04] hover:bg-[#ff9f0a]/[0.075]"
+                                        : "bg-[#ff9f0a]/[0.045] hover:bg-[#ff9f0a]/[0.08]"
+                                      : isLight
+                                      ? "hover:bg-black/[0.02]"
+                                      : "hover:bg-white/[0.03]"
+                                  }`}
                                 >
-                                  <td className={`py-4 px-4 font-mono ${isLight ? "text-slate-600" : "text-slate-400"}`}>
-                                    {m.time}
-                                  </td>
-                                  <td className={`py-4 px-4 font-bold ${isLight ? "text-slate-900" : "text-slate-100"}`}>
-                                    {m.homeTeam} vs {m.awayTeam}
-                                  </td>
-                                  <td className="py-4 px-4 bg-fill/5 font-mono">
-                                    <span className={`font-bold ${goodText}`}>Body: {m.local?.handicap || "-"}</span>
-                                    <span className={`block text-xs ${isLight ? "text-slate-600" : "text-slate-400"}`}>
-                                      အိမ် {m.local?.homeOdds || m.local?.handicap || "-"} / ဧည့် {m.local?.awayOdds || "-"}
-                                    </span>
-                                    {(m.local?.goalLine || m.local?.goalDown) && (
-                                      <span className={`block text-xs mt-1 ${warnText}`}>
-                                        G ↑: {m.local?.goalLine || "-"} / G ↓: {m.local?.goalDown || "-"}
-                                      </span>
-                                    )}
-                                  </td>
-                                  <td className="py-4 px-4 bg-sky-500/5 font-mono">
-                                    <span className="font-bold text-info">Body: {m.online?.handicap || "-"}</span>
-                                    <span className={`block text-xs ${isLight ? "text-slate-600" : "text-slate-400"}`}>
-                                      အိမ် {m.online?.homeOdds || "-"} / ဧည့် {m.online?.awayOdds || "-"}
-                                    </span>
-                                    {(m.online?.goalLine || m.online?.goalDown || m.online?.overOdds || m.online?.underOdds) && (
-                                      <span className={`block text-xs mt-1 ${warnText}`}>
-                                        G: {m.online?.goalLine || "-"}
-                                        {(m.online?.overOdds || m.online?.underOdds) && ` (↑${m.online?.overOdds || "-"} / ↓${m.online?.underOdds || "-"})`}
-                                      </span>
-                                    )}
+                                  <td className={`py-4 px-4 font-mono text-[12px] tabular-nums leading-[1.6] ${inkMuted}`}>
+                                    {m.time || "—"}
                                   </td>
                                   <td className="py-4 px-4">
-                                    {m.status === "UNMATCHED_ONLINE" ? (
-                                      <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${isLight ? "bg-slate-100 text-slate-600 border-slate-300" : "bg-slate-800 text-slate-300 border-slate-700"}`}>
-                                        {language === "mm" ? "မတွေ့ပါ" : "Unmatched"}
-                                      </span>
-                                    ) : m.hasDiscrepancy ? (
-                                      <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${warnChip}`}>
-                                        {language === "mm" ? "ကြေးဟ" : "Discrepant"}
-                                      </span>
-                                    ) : (
-                                      <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${goodChip}`}>
-                                        {language === "mm" ? "တူညီ" : "Matched"}
-                                      </span>
-                                    )}
+                                    <div className={`text-[13.5px] font-semibold leading-[1.55] break-words ${inkPrimary}`}>
+                                      {m.homeTeam}
+                                    </div>
+                                    <div className={`mt-0.5 text-[13.5px] font-semibold leading-[1.55] break-words ${inkPrimary}`}>
+                                      {m.awayTeam}
+                                    </div>
                                   </td>
-                                  <td className={`py-4 px-4 text-sm max-w-sm ${isLight ? "text-slate-700" : "text-slate-200"}`}>
-                                    {(() => {
-                                      const badges = resolveWaterBadges(m, language);
-                                      if (badges.length === 0) return null;
-                                      return (
-                                        <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
-                                          {badges.map((badge, bIdx) => (
-                                            <span key={bIdx} title={badge.sub || undefined} className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-mono font-bold border ${badge.tone === "online" ? (isLight ? "bg-sky-50 text-info-ink border-sky-200" : "bg-sky-500/15 text-info border-sky-500/30") : badge.tone === "local" ? (isLight ? "bg-emerald-50 text-good-ink border-emerald-200" : "bg-fill/15 text-good border-emerald-500/30") : badge.tone === "flip" ? (isLight ? "bg-red-50 text-bad border-red-200" : "bg-red-500/15 text-bad border-red-500/30") : (isLight ? "bg-slate-100 text-slate-600 border-slate-200" : "bg-slate-800 text-slate-300 border-slate-700")}`}>
-                                              <span className="font-sans font-semibold">{badge.label}</span>
-                                              <span>{badge.value}</span>
-                                              {badge.sub && <span className="opacity-70 font-normal text-[11px]">({badge.sub})</span>}
-                                            </span>
-                                          ))}
-                                        </div>
-                                      );
-                                    })()}
-                                    <div>{m.discrepancyNote || "-"}</div>
-                                    {(() => {
-                                      const localBody = impliedFromWaterPair(m.local?.handicap, m.local?.awayOdds);
-                                      const onlineBody = impliedFromWaterPair(m.online?.handicap, m.online?.awayOdds);
-                                      const localOU = impliedFromOverUnder(m.local?.overOdds, m.local?.underOdds);
-                                      const onlineOU = impliedFromOverUnder(m.online?.overOdds, m.online?.underOdds);
-                                      if (!localBody && !onlineBody && !localOU && !onlineOU) return null;
-                                      return (
-                                        <div className={`mt-1.5 text-[11px] leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                                          {localBody && <div>Local Mkt: {formatPct(localBody.homeFairPct)}% - {formatPct(localBody.awayFairPct)}%{localOU ? ` · O/U ${formatPct(localOU.homeFairPct)}%-${formatPct(localOU.awayFairPct)}%` : ""}</div>}
-                                          {onlineBody && <div>Online Mkt: {formatPct(onlineBody.homeFairPct)}% - {formatPct(onlineBody.awayFairPct)}%{onlineOU ? ` · O/U ${formatPct(onlineOU.homeFairPct)}%-${formatPct(onlineOU.awayFairPct)}%` : ""}</div>}
-                                          {!localBody && localOU && <div>Local O/U: {formatPct(localOU.homeFairPct)}% - {formatPct(localOU.awayFairPct)}%</div>}
-                                          {!onlineBody && onlineOU && <div>Online O/U: {formatPct(onlineOU.homeFairPct)}% - {formatPct(onlineOU.awayFairPct)}%</div>}
-                                        </div>
-                                      );
-                                    })()}
+                                  <td className="py-4 px-4">
+                                    {renderOddsSideCell(m.local, false)}
+                                  </td>
+                                  <td className="py-4 px-4">
+                                    {renderOddsSideCell(m.online, true)}
+                                  </td>
+                                  <td className="py-4 px-4">
+                                    {renderStatusBadge(m)}
+                                  </td>
+                                  <td className="py-4 px-4">
+                                    {renderWaterBadgeRow(m)}
+                                    <p className={`text-[12.5px] leading-[1.65] break-words ${inkSecondary}`}>
+                                      {m.discrepancyNote || "—"}
+                                    </p>
+                                    {renderFairOddsBlock(m)}
                                   </td>
                                 </tr>
-                              ))}
+                              ))
+                            )}
                           </tbody>
                         </table>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Mobile: Card-based layout (below md) */}
-                  <div className="md:hidden space-y-3">
-                    {result.matches
-                      ?.filter((m) => {
-                        if (comparisonFilter === "discrepancy") return m.hasDiscrepancy;
-                        if (comparisonFilter === "matched") return !m.hasDiscrepancy;
-                        return true;
-                      })
-                      .map((m, idx) => (
-                        <div key={m.id || idx} className={`rounded-xl border p-4 ${isLight ? "bg-white border-slate-200" : "bg-slate-900/60 border-slate-800"} ${m.hasDiscrepancy ? (isLight ? "border-amber-300 bg-amber-50/30" : "border-amber-500/30 bg-amber-950/20") : ""}`}>
-                          <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className={`text-sm font-mono ${isLight ? "text-slate-600" : "text-slate-400"}`}>{m.time}</span>
-                              <span className={`text-sm font-bold ${isLight ? "text-slate-900" : "text-slate-100"}`}>{m.homeTeam} vs {m.awayTeam}</span>
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              {m.status === "UNMATCHED_ONLINE" ? (
-                                <span className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${isLight ? "bg-slate-100 text-slate-600 border-slate-300" : "bg-slate-800 text-slate-300 border-slate-700"}`}>
-                                  {language === "mm" ? "မတွေ့ပါ" : "Unmatched"}
-                                </span>
-                              ) : m.hasDiscrepancy ? (
-                                <span className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${warnChip}`}>
-                                  {language === "mm" ? "ကြေးဟ" : "Discrepant"}
-                                </span>
-                              ) : (
-                                <span className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${goodChip}`}>
-                                  {language === "mm" ? "တူညီ" : "Matched"}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-                            <div className={`rounded-lg p-3 ${isLight ? "bg-emerald-50 border border-emerald-200" : "bg-fill/10 border border-emerald-500/30"}`}>
-                              <div className={`text-xs font-semibold uppercase tracking-wide mb-2 ${"text-good"}`}>Local Baseline</div>
-                              <div className="space-y-1 text-sm">
-                                <div className="flex items-center justify-between"><span className={`font-bold ${goodText}`}>Body:</span><span className={`font-mono ${isLight ? "text-slate-900" : "text-slate-100"}`}>{m.local?.handicap || "-"}</span></div>
-                                <div className={`text-xs ${isLight ? "text-slate-600" : "text-slate-400"}`}>အိမ် {m.local?.homeOdds || m.local?.handicap || "-"} / ဧည့် {m.local?.awayOdds || "-"}</div>
-                                {(m.local?.goalLine || m.local?.goalDown) && <div className={`text-xs mt-1 ${warnText}`}>G ↑: {m.local?.goalLine || "-"} / G ↓: {m.local?.goalDown || "-"}</div>}
-                              </div>
-                            </div>
-                            <div className={`rounded-lg p-3 ${isLight ? "bg-slate-100 border border-slate-200" : "bg-sky-500/10 border border-sky-500/30"}`}>
-                              <div className={`text-xs font-semibold uppercase tracking-wide mb-2 ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>{result.comparedSource === "mix555" ? "555mix" : "Online Website"}</div>
-                              <div className="space-y-1 text-sm">
-                                <div className="flex items-center justify-between"><span className="font-bold text-info">Body:</span><span className={`font-mono ${isLight ? "text-slate-900" : "text-slate-100"}`}>{m.online?.handicap || "-"}</span></div>
-                                <div className={`text-xs ${isLight ? "text-slate-600" : "text-slate-400"}`}>အိမ် {m.online?.homeOdds || "-"} / ဧည့် {m.online?.awayOdds || "-"}</div>
-                                {(m.online?.goalLine || m.online?.goalDown || m.online?.overOdds || m.online?.underOdds) && <div className={`text-xs mt-1 ${warnText}`}>G: {m.online?.goalLine || "-"}{(m.online?.overOdds || m.online?.underOdds) && ` (↑${m.online?.overOdds || "-"} / ↓${m.online?.underOdds || "-"})`}</div>}
-                              </div>
-                            </div>
-                          </div>
-                          <div>
-                            <div className={`text-xs font-semibold uppercase tracking-wide mb-2 ${isLight ? "text-slate-600" : "text-slate-400"}`}>{language === "mm" ? "သုံးသပ်ချက်" : "Analysis"}</div>
-                            {(() => {
-                              const badges = resolveWaterBadges(m, language);
-                              if (badges.length === 0) return null;
-                              return (
-                                <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
-                                  {badges.map((badge, bIdx) => (
-                                    <span key={bIdx} title={badge.sub || undefined} className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-mono font-bold border ${badge.tone === "online" ? (isLight ? "bg-sky-50 text-info-ink border-sky-200" : "bg-sky-500/15 text-info border-sky-500/30") : badge.tone === "local" ? (isLight ? "bg-emerald-50 text-good-ink border-emerald-200" : "bg-fill/15 text-good border-emerald-500/30") : badge.tone === "flip" ? (isLight ? "bg-red-50 text-bad border-red-200" : "bg-red-500/15 text-bad border-red-500/30") : (isLight ? "bg-slate-100 text-slate-600 border-slate-200" : "bg-slate-800 text-slate-300 border-slate-700")}`}>
-                                      <span className="font-sans font-semibold">{badge.label}</span>
-                                      <span>{badge.value}</span>
-                                      {badge.sub && <span className="opacity-70 font-normal text-[11px]">({badge.sub})</span>}
-                                    </span>
-                                  ))}
-                                </div>
-                              );
-                            })()}
-                            <div className={`text-sm ${isLight ? "text-slate-700" : "text-slate-200"}`}>{m.discrepancyNote || "-"}</div>
-                          </div>
+                    {/* Phone & Compact Tablet Cards (below md) */}
+                    <div className="md:hidden space-y-3">
+                      {filteredMatches.length === 0 ? (
+                        <div className={`liquid-glass-card rounded-2xl px-4 py-12 text-center text-[13px] leading-[1.6] ${inkMuted}`}>
+                          {language === "mm"
+                            ? "ဤ filter နှင့် ကိုက်ညီသော ပွဲစဉ် မရှိပါ"
+                            : "No matches in this filter"}
                         </div>
-                      ))}
+                      ) : (
+                        filteredMatches.map((m, idx) => (
+                          <div
+                            key={m.id || idx}
+                            className={`liquid-glass-card rounded-2xl p-4 space-y-3 ${
+                              m.hasDiscrepancy
+                                ? isLight
+                                  ? "bg-[#ff9f0a]/[0.035]"
+                                  : "bg-[#ff9f0a]/[0.04]"
+                                : ""
+                            }`}
+                          >
+                            {/* Top Row: Time + Status */}
+                            <div className="flex items-center justify-between gap-2">
+                              <span className={`font-mono text-[12px] tabular-nums ${inkMuted}`}>
+                                {m.time || "—"}
+                              </span>
+                              {renderStatusBadge(m)}
+                            </div>
+
+                            {/* Matchup — generous vertical rhythm for Myanmar text */}
+                            <div className="space-y-0.5">
+                              <div className={`text-[14.5px] font-bold leading-[1.55] break-words ${inkPrimary}`}>
+                                {m.homeTeam}
+                              </div>
+                              <div className={`text-[14.5px] font-bold leading-[1.55] break-words ${inkPrimary}`}>
+                                {m.awayTeam}
+                              </div>
+                            </div>
+
+                            {/* Side-by-side Odds Wells — clean tonal frosted surfaces */}
+                            <div className="grid grid-cols-2 gap-2.5">
+                              <div
+                                className={`rounded-xl p-3 ${
+                                  isLight ? "bg-black/[0.03]" : "bg-white/[0.045]"
+                                }`}
+                              >
+                                <div className={`mb-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] ${inkMuted}`}>
+                                  Local
+                                </div>
+                                {renderOddsSideCell(m.local, false)}
+                              </div>
+
+                              <div
+                                className={`rounded-xl p-3 ${
+                                  isLight ? "bg-black/[0.03]" : "bg-white/[0.045]"
+                                }`}
+                              >
+                                <div className={`mb-1.5 text-[11px] font-semibold uppercase tracking-[0.04em] ${inkMuted}`}>
+                                  {targetShort}
+                                </div>
+                                {renderOddsSideCell(m.online, true)}
+                              </div>
+                            </div>
+
+                            {/* Analysis Footer */}
+                            <div className={`pt-2.5 border-t ${hairline}`}>
+                              {renderWaterBadgeRow(m)}
+                              <p className={`text-[12.5px] leading-[1.65] break-words ${inkSecondary}`}>
+                                {m.discrepancyNote || "—"}
+                              </p>
+                              {renderFairOddsBlock(m)}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
                   </div>
+                )}
+
+                {/* Secondary Prediction / Calibration accordions positioned cleanly below the comparison sheet */}
+                <div className="space-y-3 pt-2">
+                  <PredictionPanel
+                    key={`pred-${String(result?.matches?.[0]?.homeTeam || "")}__${String(result?.matches?.[0]?.awayTeam || "")}`}
+                    isLight={isLight}
+                    defaultHome={String(result?.matches?.[0]?.homeTeam || "")}
+                    defaultAway={String(result?.matches?.[0]?.awayTeam || "")}
+                  />
+                  <PredictionCalibrationPanel
+                    isLight={isLight}
+                    defaultHome={String(result?.matches?.[0]?.homeTeam || "")}
+                    defaultAway={String(result?.matches?.[0]?.awayTeam || "")}
+                  />
                 </div>
-              )}
-            </div>
-          )}
+              </div>
+            );
+          })()}
 
           {/* TAB 4: SAVED HISTORY */}
           {activeTab === "history" && (

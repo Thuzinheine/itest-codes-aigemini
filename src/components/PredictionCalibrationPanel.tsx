@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { evaluatePredictions, makeMatchKey, makePredictionId, normalizeTriplet, type EvaluatedPrediction, type ModelVersion } from "../../lib/prediction-eval";
 import { listPredictionSnapshots, recordActualResult, savePredictionSnapshot } from "../../lib/prediction-store";
@@ -69,20 +69,20 @@ export default function PredictionCalibrationPanel({ isLight, defaultHome = "", 
   };
 
   return (
-    <div className={`${isLight ? "border-b border-slate-200" : "border-b border-white/[0.08]"} py-3`}>
+    <div className="liquid-glass-card rounded-2xl px-4 py-3.5">
       <button type="button" onClick={() => setOpen(v => !v)} className="w-full flex items-center justify-between gap-3 text-left">
         <div className="min-w-0">
-          <div className={`text-[13px] font-semibold ${text}`}>Phase 3 · Calibration <span className={`font-normal ${muted}`}>(အမှန်စစ်)</span></div>
-          <div className={`mt-0.5 text-[11px] ${muted}`}>Prediction snapshot သိမ်းပြီး actual result နဲ့ တိုင်းကြည့်ရန်</div>
+          <div className={`text-[13.5px] font-semibold leading-[1.45] ${text}`}>Phase 3 · Calibration <span className={`font-normal ${muted}`}>(အမှန်စစ်)</span></div>
+          <div className={`mt-0.5 text-[12px] leading-[1.6] ${muted}`}>Prediction snapshot သိမ်းပြီး actual result နဲ့ တိုင်းကြည့်ရန်</div>
         </div>
         <div className="flex items-center gap-3 shrink-0">
-          <span className={`text-[11px] tabular-nums ${muted}`}>{summary.count}/{rows.length} scored</span>
+          <span className={`text-[11.5px] font-mono tabular-nums ${muted}`}>{summary.count}/{rows.length} scored</span>
           <ChevronDown className={`w-4 h-4 transition-transform ${open ? "rotate-180" : ""} ${muted}`} />
         </div>
       </button>
 
       {!open ? (
-        <div className={`mt-2 text-[12px] tabular-nums ${muted}`}>Brier {summary.brierAvg ?? "—"} · LogLoss {summary.logLossAvg ?? "—"} {summary.count === 0 ? "(result မထည့်ရသေး)" : ""}</div>
+        <div className={`mt-2 text-[12px] font-mono tabular-nums leading-[1.5] ${muted}`}>Brier {summary.brierAvg ?? "—"} · LogLoss {summary.logLossAvg ?? "—"} {summary.count === 0 ? "(result မထည့်ရသေး)" : ""}</div>
       ) : (
         <div className="mt-3 space-y-3">
           <p className={`text-[12px] ${muted}`}>အသုံးပြုပုံ: (1) Kickoff မတိုင်ခင် 1X2 % ကို Save snapshot (2) ပွဲပြီးရင် actual score ထည့် Save result (3) Brier / LogLoss နည်းလေလေ ပိုကောင်းလေလေ။</p>
