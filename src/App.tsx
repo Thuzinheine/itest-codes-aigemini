@@ -2667,6 +2667,8 @@ export default function App() {
     ) => {
       setter(rows);
       safeSetLocalStorage(key, JSON.stringify(rows));
+      if (key === "odds_local_scanned") safeSetLocalStorage("odds_local_scanned_at", String(Date.now()));
+      if (key === "odds_mix555_scanned") safeSetLocalStorage("odds_mix555_scanned_at", String(Date.now()));
     };
     const writeSoon = (
       setter: (rows: ScannedMatch[]) => void,
@@ -2675,6 +2677,8 @@ export default function App() {
     ) => {
       setter(rows);
       scheduleLocalStorageWrite(key, JSON.stringify(rows));
+      if (key === "odds_local_scanned") safeSetLocalStorage("odds_local_scanned_at", String(Date.now()));
+      if (key === "odds_mix555_scanned") safeSetLocalStorage("odds_mix555_scanned_at", String(Date.now()));
     };
     const setBaselineOf = (
       setter: (rows: ScannedMatch[] | null) => void,
@@ -2909,6 +2913,7 @@ export default function App() {
 
       setMix555Scanned(merged);
       safeSetLocalStorage("odds_mix555_scanned", JSON.stringify(merged));
+      safeSetLocalStorage("odds_mix555_scanned_at", String(updatedAt));
       setMix555History(persistedHistory);
       scheduleLocalStorageWrite("odds_mix555_history", JSON.stringify(persistedHistory));
       setMix555UpdatedAt(updatedAt);
@@ -4128,6 +4133,8 @@ export default function App() {
             isMix555Order(savedMix555Order) ? savedMix555Order : MIX555_DEFAULT_ORDER
           )
         );
+        const savedMix555At = Number(localStorage.getItem("odds_mix555_scanned_at") || 0);
+        if (Number.isFinite(savedMix555At) && savedMix555At > 0) setMix555UpdatedAt(savedMix555At);
       } catch {}
     }
     const savedMix555History = localStorage.getItem("odds_mix555_history");
@@ -5587,6 +5594,7 @@ export default function App() {
       const comparedLocal = applyBaselineToScan(localScanned, enriched.rows);
       setLocalScanned(comparedLocal);
       safeSetLocalStorage("odds_local_scanned", JSON.stringify(comparedLocal));
+      safeSetLocalStorage("odds_local_scanned_at", String(Date.now()));
       setScanSubTab("local");
       setRefImageIdx(0);
       setActiveTab("scan");
@@ -5621,6 +5629,7 @@ export default function App() {
     const compared = applyBaselineToScan(localScanned, updated);
     setLocalScanned(compared);
     safeSetLocalStorage("odds_local_scanned", JSON.stringify(compared));
+    safeSetLocalStorage("odds_local_scanned_at", String(Date.now()));
 
     if (!firebaseUid) {
       setLocalScanReviewOpen(false);
@@ -5805,6 +5814,7 @@ export default function App() {
       setLocalScanned(comparedLocal);
       setOnlineScanned(comparedOnline);
       safeSetLocalStorage("odds_local_scanned", JSON.stringify(comparedLocal));
+      safeSetLocalStorage("odds_local_scanned_at", String(Date.now()));
       safeSetLocalStorage("odds_online_scanned", JSON.stringify(comparedOnline));
 
       setScanSubTab("local");
@@ -7275,6 +7285,7 @@ export default function App() {
     if (localDirty) {
       setLocalScanned(nextLocal);
       scheduleLocalStorageWrite("odds_local_scanned", JSON.stringify(nextLocal));
+      safeSetLocalStorage("odds_local_scanned_at", String(Date.now()));
     }
     if (onlineDirty) {
       setOnlineScanned(nextOnline);
@@ -7283,6 +7294,7 @@ export default function App() {
     if (mix555Dirty) {
       setMix555Scanned(nextMix555);
       scheduleLocalStorageWrite("odds_mix555_scanned", JSON.stringify(nextMix555));
+      safeSetLocalStorage("odds_mix555_scanned_at", String(Date.now()));
     }
 
     if (localBaseline) {
@@ -7351,6 +7363,11 @@ export default function App() {
       safeRemoveLocalStorage("odds_compare_result");
     }
     scheduleLocalStorageWrite("odds_local_scanned", JSON.stringify(snap.localScanned));
+    if (snap.localScanned.length > 0) {
+      safeSetLocalStorage("odds_local_scanned_at", String(Date.now()));
+    } else {
+      safeRemoveLocalStorage("odds_local_scanned_at");
+    }
     scheduleLocalStorageWrite("odds_online_scanned", JSON.stringify(snap.onlineScanned));
     if (snap.localBaseline) {
       safeSetLocalStorage("odds_local_baseline", JSON.stringify(snap.localBaseline));
@@ -8344,6 +8361,7 @@ export default function App() {
           setLocalScanned([]);
           setLocalImages([]);
           safeRemoveLocalStorage("odds_local_scanned");
+          safeRemoveLocalStorage("odds_local_scanned_at");
           safeRemoveLocalStorage("odds_local_text");
         } else if (isMix555) {
           setMix555Scanned([]);
@@ -8351,6 +8369,7 @@ export default function App() {
           // change badges on rows the user just deleted.
           setMix555History({});
           safeRemoveLocalStorage("odds_mix555_scanned");
+          safeRemoveLocalStorage("odds_mix555_scanned_at");
           safeRemoveLocalStorage("odds_mix555_baseline");
           safeRemoveLocalStorage("odds_mix555_history");
         } else {
@@ -9385,8 +9404,43 @@ export default function App() {
   const liveOnlyActive =
     scanLiveOnly && (scanSubTab === "local" || scanSubTab === "mix555");
 
+  const isScanDataFreshToday = (rows: ScannedMatch[], savedAtMs?: number | null) => {
+    if (!Array.isArray(rows) || rows.length === 0) return false;
+    const now = new Date();
+    const todayStartMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    let latestStartMs = 0;
+    let hasStart = false;
+    for (const row of rows) {
+      const raw = String((row as any)?.startTime ?? "").trim();
+      if (!raw) continue;
+      const ms = Date.parse(raw);
+      if (!Number.isFinite(ms)) continue;
+      hasStart = true;
+      if (ms > latestStartMs) latestStartMs = ms;
+    }
+    if (hasStart) return latestStartMs >= todayStartMs;
+    const saved = Number(savedAtMs ?? 0);
+    return Number.isFinite(saved) && saved >= todayStartMs;
+  };
+
   const homeMix555Highlights = useMemo(() => {
-    if (activeTab !== "dashboard" || mix555Scanned.length === 0) {
+    const localSavedAt = Number(window.localStorage.getItem("odds_local_scanned_at") || 0);
+    const localFresh = isScanDataFreshToday(localScanned, Number.isFinite(localSavedAt) ? localSavedAt : 0);
+    const mix555Fresh = isScanDataFreshToday(mix555Scanned, mix555UpdatedAt);
+    const source: "local" | "mix555" | null = localFresh
+      ? "local"
+      : mix555Fresh
+      ? "mix555"
+      : null;
+    const sourceRows = source === "local" ? localScanned : source === "mix555" ? mix555Scanned : [];
+    const sourceUpdatedAt =
+      source === "local"
+        ? (Number.isFinite(localSavedAt) && localSavedAt > 0 ? localSavedAt : null)
+        : source === "mix555"
+        ? mix555UpdatedAt
+        : null;
+
+    if (activeTab !== "dashboard" || !source || sourceRows.length === 0) {
       return {
         items: [] as Array<{
           index: number;
@@ -9396,8 +9450,12 @@ export default function App() {
           liveState: string;
           bigScore: number;
           leagueRank: number;
+          feedOrder: number;
         }>,
         liveCount: 0,
+        source,
+        sourceRowsCount: sourceRows.length,
+        sourceUpdatedAt,
       };
     }
 
@@ -9464,14 +9522,14 @@ export default function App() {
     const liveMap =
       liveDay && homeLiveNowCount > 0
         ? linkScannedFixtures({
-            rows: mix555Scanned,
+            rows: sourceRows,
             registry: activeLiveRegistry,
             fixtures: liveDay.matches,
             leagues: liveDay.leagues,
           }).hits
         : null;
 
-    const candidates = mix555Scanned.map((row, index) => {
+    const candidates = sourceRows.map((row, index) => {
       const fixture = liveMap?.get(index)?.fixture ?? null;
       const isLive = fixture?.status === "live";
       const info = isLive && fixture ? describeLiveFixture(fixture, language) : null;
@@ -9502,8 +9560,11 @@ export default function App() {
     return {
       items: picked.items,
       liveCount: picked.liveCount,
+      source,
+      sourceRowsCount: sourceRows.length,
+      sourceUpdatedAt,
     };
-  }, [activeTab, mix555Scanned, liveDay, homeLiveNowCount, activeLiveRegistry, language]);
+  }, [activeTab, localScanned, mix555Scanned, mix555UpdatedAt, liveDay, homeLiveNowCount, activeLiveRegistry, language]);
 
   /**
    * A dash in the Live column is honest but silent. When the reader asks it why,
@@ -11600,31 +11661,36 @@ export default function App() {
                           </h3>
                           <span className={`inline-flex items-center gap-1 text-[10.5px] font-medium uppercase tracking-wider whitespace-nowrap ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                             {mix555Loading && <RefreshCw className="h-3 w-3 animate-spin opacity-80" />}
-                            <span>{language === "mm" ? "Auto-sync · 60s" : "Auto-sync · 60s"}</span>
+                            <span>
+                              {homeMix555Highlights.source === "local"
+                                ? "Local Scan"
+                                : "Auto-sync · 60s"}
+                            </span>
                           </span>
                         </div>
                         <p className={`text-xs mt-0.5 tabular-nums ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
-                          {mix555UpdatedAt
-                            ? `${language === "mm" ? "နောက်ဆုံးရယူချိန်" : "Updated"} ${formatMix555ClockFromMs(mix555UpdatedAt)}${mix555SyncSource === "cloud" ? " · Cloud" : mix555SyncSource === "direct" ? " · Direct" : ""}`
-                            : language === "mm"
-                            ? "Screenshot မလိုဘဲ တိုက်ရိုက် ကြေးဆွဲယူနိုင်သည်"
-                            : "Live odds feed — no screenshot needed"}
+                          {homeMix555Highlights.sourceUpdatedAt
+                            ? `${language === "mm" ? "နောက်ဆုံးရယူချိန်" : "Updated"} ${formatMix555ClockFromMs(homeMix555Highlights.sourceUpdatedAt)}${homeMix555Highlights.source === "mix555" && mix555SyncSource === "cloud" ? " · Cloud" : homeMix555Highlights.source === "mix555" && mix555SyncSource === "direct" ? " · Direct" : ""}`
+                            : homeMix555Highlights.source === "local"
+                            ? (language === "mm" ? "Local Scan data" : "Local Scan data")
+                            : (language === "mm" ? "Screenshot မလိုဘဲ တိုက်ရိုက်ကြေးများ" : "Live odds feed — no screenshot needed")}
                         </p>
                       </div>
-                      {mix555Scanned.length > 0 && (
+                      {homeMix555Highlights.sourceRowsCount > 0 && (
                         <button
                           type="button"
                           onClick={() => {
-                            setScanSubTab("mix555");
+                            setScanSubTab(homeMix555Highlights.source === "local" ? "local" : "mix555");
                             setActiveTab("scan");
                           }}
-                          className={`shrink-0 inline-flex items-center gap-0.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${tonalPillBtn}`}
-                        >
-                          <span className="tabular-nums">{mix555Scanned.length}</span>
+                          className={`shrink-0 inline-flex items-center gap-0.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${tonalPillBtn}`}>
+                          <span className="tabular-nums">{homeMix555Highlights.sourceRowsCount}</span>
                           <ChevronRight className="h-3 w-3 opacity-70" />
                         </button>
                       )}
                     </div>
+
+                    {/* Live-first, famous leagues/clubs first, raw API order fallback */}
 
                     {/* Live-first, famous leagues/clubs first, raw API order fallback */}
                     {homeMix555Highlights.items.length > 0 && (
@@ -11639,7 +11705,7 @@ export default function App() {
                               key={row.mix555Id ?? `${row.homeTeam}-${row.awayTeam}-${index}`}
                               type="button"
                               onClick={() => {
-                                setScanSubTab("mix555");
+                                setScanSubTab(homeMix555Highlights.source === "local" ? "local" : "mix555");
                                 setScanLiveOnly(isLive);
                                 setActiveTab("scan");
                               }}
@@ -11676,9 +11742,15 @@ export default function App() {
 
                               <div className="shrink-0 text-right font-mono tabular-nums leading-snug">
                                 {isLive ? (
-                                  <div className={`whitespace-nowrap text-xs font-bold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
-                                    {liveScore}
-                                  </div>
+                                  <>
+                                    <div className={`whitespace-nowrap text-xs font-bold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                                      {liveScore || "LIVE"}
+                                    </div>
+                                    <div className={`whitespace-nowrap text-[10px] ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
+                                      {row.handicap || row.awayOdds || "—"}
+                                      {(row.goalLine || row.goalDown) ? ` · G ${row.goalLine || row.goalDown}` : ""}
+                                    </div>
+                                  </>
                                 ) : (
                                   <>
                                     <div className={`whitespace-nowrap text-[11px] font-medium ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
