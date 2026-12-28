@@ -692,7 +692,7 @@ describe("pickMix555Highlights", () => {
     assert.equal(out.items.length, MIX555_HIGHLIGHT_LIMIT);
     assert.deepEqual(
       out.items.map((item) => item.id),
-      ["epl-big", "epl-small", "laliga"]
+      ["epl-big", "epl-small", "laliga", "ucl"]
     );
   });
 
@@ -705,7 +705,7 @@ describe("pickMix555Highlights", () => {
     ];
     assert.deepEqual(
       pickMix555Highlights(rows).items.map((item) => item.id),
-      ["epl", "minor-early", "minor-mid"]
+      ["epl", "minor-early", "minor-mid", "minor-late"]
     );
   });
 
@@ -717,7 +717,7 @@ describe("pickMix555Highlights", () => {
       candidate("second", { feedOrder: 1 }),
     ];
     const out = pickMix555Highlights(rows);
-    assert.deepEqual(out.items.map((item) => item.id), ["first", "second", "third"]);
+    assert.deepEqual(out.items.map((item) => item.id), ["first", "second", "third", "fourth"]);
     assert.deepEqual(
       rows.map((item) => item.id),
       ["third", "first", "fourth", "second"]

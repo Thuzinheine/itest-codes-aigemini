@@ -968,7 +968,7 @@ export function orderMix555Rows<T extends Partial<ScannedMatchRow>>(
 }
 
 /** How many fixtures the Dashboard 555mix box lists when nothing is live. */
-export const MIX555_HIGHLIGHT_LIMIT = 3;
+export const MIX555_HIGHLIGHT_LIMIT = 4;
 /** The live list gets one extra slot so a score can lead the box. */
 export const MIX555_HIGHLIGHT_LIVE_LIMIT = 4;
 
