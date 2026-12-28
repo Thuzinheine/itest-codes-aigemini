@@ -291,7 +291,7 @@ export default function PredictionPanel({
             <button
               type="button"
               onClick={resetInputs}
-              className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition self-start sm:self-end ${tonalPill}`}
+              className={`inline-flex h-10 sm:h-9 shrink-0 items-center justify-center gap-1.5 rounded-full px-4 text-[12px] font-semibold leading-[1.4] transition self-start sm:self-end ${tonalPill}`}
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>{mm ? "မူလတန်ဖိုး" : "Reset"}</span>
@@ -313,9 +313,9 @@ export default function PredictionPanel({
                 onChange={(e) => setHomeName(e.target.value)}
                 placeholder={mm ? "ဥပမာ - Arsenal" : "e.g. Arsenal"}
               />
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className={labelCls}>{mm ? "ပွဲစဉ်" : "Played"}</label>
+              <div className="grid grid-cols-3 gap-2 items-end">
+                <div className="min-w-0">
+                  <label className={`${labelCls} truncate`}>{mm ? "ပွဲစဉ်" : "Played"}</label>
                   <input
                     inputMode="numeric"
                     className={`${fieldCls} font-mono tabular-nums`}
@@ -323,8 +323,8 @@ export default function PredictionPanel({
                     onChange={(e) => setHomePlayed(e.target.value)}
                   />
                 </div>
-                <div>
-                  <label className={labelCls}>{mm ? "သွင်းဂိုး (GF)" : "GF"}</label>
+                <div className="min-w-0">
+                  <label className={`${labelCls} truncate`}>{mm ? "သွင်း (GF)" : "GF"}</label>
                   <input
                     inputMode="decimal"
                     className={`${fieldCls} font-mono tabular-nums`}
@@ -332,8 +332,8 @@ export default function PredictionPanel({
                     onChange={(e) => setHomeGF(e.target.value)}
                   />
                 </div>
-                <div>
-                  <label className={labelCls}>{mm ? "ပေးဂိုး (GA)" : "GA"}</label>
+                <div className="min-w-0">
+                  <label className={`${labelCls} truncate`}>{mm ? "ပေး (GA)" : "GA"}</label>
                   <input
                     inputMode="decimal"
                     className={`${fieldCls} font-mono tabular-nums`}
@@ -357,9 +357,9 @@ export default function PredictionPanel({
                 onChange={(e) => setAwayName(e.target.value)}
                 placeholder={mm ? "ဥပမာ - Chelsea" : "e.g. Chelsea"}
               />
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className={labelCls}>{mm ? "ပွဲစဉ်" : "Played"}</label>
+              <div className="grid grid-cols-3 gap-2 items-end">
+                <div className="min-w-0">
+                  <label className={`${labelCls} truncate`}>{mm ? "ပွဲစဉ်" : "Played"}</label>
                   <input
                     inputMode="numeric"
                     className={`${fieldCls} font-mono tabular-nums`}
@@ -367,8 +367,8 @@ export default function PredictionPanel({
                     onChange={(e) => setAwayPlayed(e.target.value)}
                   />
                 </div>
-                <div>
-                  <label className={labelCls}>{mm ? "သွင်းဂိုး (GF)" : "GF"}</label>
+                <div className="min-w-0">
+                  <label className={`${labelCls} truncate`}>{mm ? "သွင်း (GF)" : "GF"}</label>
                   <input
                     inputMode="decimal"
                     className={`${fieldCls} font-mono tabular-nums`}
@@ -376,8 +376,8 @@ export default function PredictionPanel({
                     onChange={(e) => setAwayGF(e.target.value)}
                   />
                 </div>
-                <div>
-                  <label className={labelCls}>{mm ? "ပေးဂိုး (GA)" : "GA"}</label>
+                <div className="min-w-0">
+                  <label className={`${labelCls} truncate`}>{mm ? "ပေး (GA)" : "GA"}</label>
                   <input
                     inputMode="decimal"
                     className={`${fieldCls} font-mono tabular-nums`}
@@ -507,7 +507,7 @@ export default function PredictionPanel({
               <button
                 type="button"
                 onClick={handleSaveToCalibration}
-                className={`inline-flex h-9.5 items-center justify-center gap-1.5 rounded-full px-4 text-[12px] font-semibold leading-[1.4] transition active:scale-[0.98] ${
+                className={`inline-flex h-10 sm:h-9.5 w-full sm:w-auto items-center justify-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold leading-[1.45] transition active:scale-[0.98] whitespace-nowrap ${
                   savedFlash
                     ? isLight
                       ? "bg-[#248a3d] text-white"
@@ -531,15 +531,18 @@ export default function PredictionPanel({
 
             {/* 1X2 color-coded probability bar */}
             <div className="space-y-2">
-              <div className="grid grid-cols-3 gap-2 text-[12.5px] font-mono tabular-nums">
-                <div>
-                  <span className={`font-bold ${homeTone}`}>{mm ? "အိမ် (H)" : "Home"} {result.homeWinPct}%</span>
+              <div className="grid grid-cols-3 gap-2 font-mono tabular-nums leading-[1.4]">
+                <div className={`flex flex-col sm:flex-row sm:items-baseline sm:gap-1.5 ${homeTone}`}>
+                  <span className="text-[11px] sm:text-[12px] font-semibold font-sans">{mm ? "အိမ် (H)" : "Home"}</span>
+                  <span className="text-[13px] sm:text-[13.5px] font-bold">{result.homeWinPct}%</span>
                 </div>
-                <div className="text-center">
-                  <span className={`font-bold ${drawTone}`}>{mm ? "သရေ (D)" : "Draw"} {result.drawPct}%</span>
+                <div className={`flex flex-col items-center sm:flex-row sm:items-baseline sm:justify-center sm:gap-1.5 ${drawTone}`}>
+                  <span className="text-[11px] sm:text-[12px] font-semibold font-sans">{mm ? "သရေ (D)" : "Draw"}</span>
+                  <span className="text-[13px] sm:text-[13.5px] font-bold">{result.drawPct}%</span>
                 </div>
-                <div className="text-right">
-                  <span className={`font-bold ${awayTone}`}>{mm ? "အဝေး (A)" : "Away"} {result.awayWinPct}%</span>
+                <div className={`flex flex-col items-end sm:flex-row sm:items-baseline sm:justify-end sm:gap-1.5 ${awayTone}`}>
+                  <span className="text-[11px] sm:text-[12px] font-semibold font-sans">{mm ? "အဝေး (A)" : "Away"}</span>
+                  <span className="text-[13px] sm:text-[13.5px] font-bold">{result.awayWinPct}%</span>
                 </div>
               </div>
               <div className={`flex h-3 w-full overflow-hidden rounded-full ${barTrack}`}>
@@ -561,10 +564,10 @@ export default function PredictionPanel({
             {/* Top 6 Scorelines + Over/Under comparison bars */}
             <div className={`grid grid-cols-1 md:grid-cols-2 gap-5 pt-4 border-t ${hairline}`}>
               <div>
-                <div className={`text-[12px] font-semibold mb-2.5 ${inkPrimary}`}>
+                <div className={`text-[12px] font-semibold mb-2.5 leading-[1.45] ${inkPrimary}`}>
                   {mm ? "ဖြစ်နိုင်ခြေအများဆုံး ရလဒ်များ (Top 6)" : "Most likely scorelines"}
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
                   {result.topScores.map((s, i) => {
                     const tone = scoreTone(s.home, s.away);
                     return (

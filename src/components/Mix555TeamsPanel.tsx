@@ -831,7 +831,7 @@ export function Mix555TeamsPanel({
                 }}
                 placeholder={language === "mm" ? "Alias ထည့်ရန်…" : "Add alias…"}
                 maxLength={80}
-                className={`h-8 w-32 rounded-full border px-3 text-[12px] leading-[1.45] focus:outline-none focus:ring-2 ${
+                className={`h-9 sm:h-8 w-full max-w-[180px] sm:w-32 rounded-full border px-3 text-[12.5px] sm:text-[12px] leading-[1.45] focus:outline-none focus:ring-2 ${
                   isLight
                     ? "bg-black/[0.03] border-black/[0.1] text-[#111113] focus:ring-black/[0.12]"
                     : "bg-white/[0.06] border-white/[0.12] text-[#f5f5f7] focus:ring-white/[0.18]"
@@ -942,7 +942,7 @@ export function Mix555TeamsPanel({
       {/* Search + New Only + Liquid Glass View Toggle */}
       <div className="flex flex-wrap items-center gap-2.5">
         <label
-          className={`liquid-glass-card flex h-11 min-w-[200px] flex-1 items-center gap-2.5 rounded-full border border-transparent px-4 transition-colors duration-150 focus-within:ring-2 ${
+          className={`liquid-glass-card flex h-11 min-w-[160px] w-full sm:w-auto flex-1 items-center gap-2.5 rounded-full border border-transparent px-4 transition-colors duration-150 focus-within:ring-2 ${
             isLight ? "focus-within:ring-black/[0.1]" : "focus-within:ring-white/[0.18]"
           }`}
         >

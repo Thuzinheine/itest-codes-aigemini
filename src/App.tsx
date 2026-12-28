@@ -14660,9 +14660,9 @@ export default function App() {
                     )}
 
                     {/* Segmented Liquid Glass Filter Bar + Source Caption */}
-                    <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 sm:gap-2.5">
                       <div
-                        className={`inline-flex items-center gap-1 rounded-full p-1 ${
+                        className={`flex w-full max-w-full sm:w-auto items-center gap-1 overflow-x-auto rounded-full p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
                           isLight ? "bg-black/[0.05]" : "bg-white/[0.07]"
                         }`}
                       >
@@ -14678,7 +14678,7 @@ export default function App() {
                               key={key}
                               type="button"
                               onClick={() => setComparisonFilter(key)}
-                              className={`inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold leading-[1.35] whitespace-nowrap transition ${
+                              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold leading-[1.45] whitespace-nowrap transition ${
                                 active
                                   ? isLight
                                     ? "bg-white text-[#111113] shadow-[0_1px_3px_rgba(0,0,0,0.1)]"
@@ -15106,7 +15106,7 @@ export default function App() {
                 {/* Liquid Glass Segmented Source Switch */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div
-                    className={`inline-flex flex-wrap items-center gap-1 rounded-full p-1 ${
+                    className={`flex w-full sm:w-auto items-center gap-1 rounded-full p-1 ${
                       isLight ? "bg-black/[0.045]" : "bg-white/[0.06]"
                     }`}
                     role="tablist"
@@ -15117,13 +15117,14 @@ export default function App() {
                       role="tab"
                       aria-selected={teamNamesSubTab === "local"}
                       onClick={() => startTransition(() => setTeamNamesSubTab("local"))}
-                      className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[12.5px] font-semibold leading-[1.45] whitespace-nowrap transition-all duration-150 ${
+                      className={`min-w-0 flex-1 sm:flex-none inline-flex h-10 sm:h-9 items-center justify-center gap-1.5 sm:gap-2 rounded-full px-3 sm:px-4 text-[12px] sm:text-[12.5px] font-semibold leading-[1.45] whitespace-nowrap transition-all duration-150 ${
                         teamNamesSubTab === "local"
                           ? "liquid-active-item"
                           : `${inkSecondary} hover:opacity-100 opacity-80`
                       }`}
                     >
-                      <span>{language === "mm" ? "Local (Scan / OCR)" : "Local (Scan / OCR)"}</span>
+                      <span className="sm:hidden">Local</span>
+                      <span className="hidden sm:inline">{language === "mm" ? "Local (Scan / OCR)" : "Local (Scan / OCR)"}</span>
                       <span className="font-mono text-[11.5px] tabular-nums opacity-70">{leagueTeams.length}</span>
                     </button>
                     <button
@@ -15136,7 +15137,7 @@ export default function App() {
                           void fetchMix555Catalog(false);
                         }
                       }}
-                      className={`inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[12.5px] font-semibold leading-[1.45] whitespace-nowrap transition-all duration-150 ${
+                      className={`min-w-0 flex-1 sm:flex-none inline-flex h-10 sm:h-9 items-center justify-center gap-1.5 sm:gap-2 rounded-full px-3 sm:px-4 text-[12px] sm:text-[12.5px] font-semibold leading-[1.45] whitespace-nowrap transition-all duration-150 ${
                         teamNamesSubTab === "mix555"
                           ? "liquid-active-item"
                           : `${inkSecondary} hover:opacity-100 opacity-80`
@@ -15145,7 +15146,7 @@ export default function App() {
                       <span>555mix API</span>
                       <span className="font-mono text-[11.5px] tabular-nums opacity-70">{mix555CatalogLeagues.length}</span>
                       {mix555NewToday.newTeams > 0 && (
-                        <span className={`font-mono text-[11px] tabular-nums opacity-75`}>
+                        <span className="font-mono text-[11px] tabular-nums opacity-75">
                           +{mix555NewToday.newTeams}
                         </span>
                       )}

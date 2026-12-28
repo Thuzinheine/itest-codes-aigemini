@@ -448,7 +448,7 @@ export function UsersAccessPanel({
                   />
                 </div>
 
-                <div className={`inline-flex items-center gap-1 overflow-x-auto rounded-full p-1 self-start lg:self-auto ${segmentTrack}`}>
+                <div className={`flex w-full max-w-full lg:w-auto items-center gap-1 overflow-x-auto rounded-full p-1 self-start lg:self-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${segmentTrack}`}>
                   {(
                     [
                       { id: "all", label: mm ? "အားလုံး" : "All" },
@@ -464,7 +464,7 @@ export function UsersAccessPanel({
                         key={opt.id}
                         type="button"
                         onClick={() => setStatusFilter(opt.id)}
-                        className={`h-8 shrink-0 rounded-full px-3.5 text-[12px] font-semibold leading-[1.35] whitespace-nowrap transition-all ${
+                        className={`h-9 lg:h-8 shrink-0 rounded-full px-3.5 text-[12px] font-semibold leading-[1.45] whitespace-nowrap transition-all ${
                           active ? "liquid-active-item" : segmentIdle
                         }`}
                       >
@@ -530,8 +530,8 @@ export function UsersAccessPanel({
               </div>
             ) : (
               <>
-                {/* Desktop table */}
-                <div className="hidden md:block overflow-x-auto">
+                {/* Desktop table (lg+ so portrait tablets get spacious list cards) */}
+                <div className="hidden lg:block overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className={`border-b text-[11.5px] font-semibold leading-[1.45] ${hairline} ${inkMuted}`}>
@@ -648,8 +648,8 @@ export function UsersAccessPanel({
                   </table>
                 </div>
 
-                {/* Mobile hairline-divided list */}
-                <ul className={`md:hidden divide-y ${divideLine}`}>
+                {/* Phone & portrait tablet hairline-divided list */}
+                <ul className={`lg:hidden divide-y ${divideLine}`}>
                   {filtered.map((member) => {
                     const expired = isMemberExpired(member);
                     return (
@@ -703,7 +703,7 @@ export function UsersAccessPanel({
                                   handleQuickStatus(member.id, "active");
                                 }
                               }}
-                              className="shrink-0 inline-flex h-8 items-center gap-1 rounded-full bg-[#34c759] px-3 text-[12px] font-semibold text-white"
+                              className="shrink-0 inline-flex h-9 items-center gap-1 rounded-full bg-[#34c759] px-3.5 text-[12px] font-semibold text-white"
                             >
                               <Check className="h-3.5 w-3.5" />
                               <span>Approve</span>
@@ -890,7 +890,7 @@ export function UsersAccessPanel({
                 </label>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <span className={`text-[12px] font-semibold leading-[1.45] ${inkSecondary}`}>Role</span>
                   <div className={`grid grid-cols-3 gap-1 rounded-full p-1 ${segmentTrack}`}>
@@ -900,7 +900,7 @@ export function UsersAccessPanel({
                         type="button"
                         disabled={isCurrentAdmin && r !== "admin"}
                         onClick={() => setDraftRole(r)}
-                        className={`h-8 rounded-full text-[12px] font-semibold leading-[1.35] transition-all disabled:opacity-45 ${
+                        className={`h-9 rounded-full px-2 text-[12px] font-semibold leading-[1.45] truncate transition-all disabled:opacity-45 ${
                           draftRole === r ? "liquid-active-item" : segmentIdle
                         }`}
                       >
@@ -921,7 +921,7 @@ export function UsersAccessPanel({
                         type="button"
                         disabled={isCurrentAdmin && st !== "active"}
                         onClick={() => setDraftStatus(st)}
-                        className={`h-8 rounded-full text-[11px] font-semibold leading-[1.35] transition-all disabled:opacity-45 ${
+                        className={`h-9 rounded-full px-1.5 text-[11.5px] sm:text-[12px] font-semibold leading-[1.45] truncate transition-all disabled:opacity-45 ${
                           draftStatus === st ? "liquid-active-item" : segmentIdle
                         }`}
                       >
@@ -934,11 +934,11 @@ export function UsersAccessPanel({
 
               {/* Expiry + quick presets */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className={`text-[12px] font-semibold leading-[1.45] ${inkSecondary}`}>
                     {mm ? "သက်တမ်းကုန်ရက်" : "Expiry Date"}
                   </span>
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {[
                       { label: "+7d", days: 7 },
                       { label: "+30d", days: 30 },
@@ -948,7 +948,7 @@ export function UsersAccessPanel({
                         key={preset.days}
                         type="button"
                         onClick={() => setDraftExpiresAt(addDaysIso(preset.days))}
-                        className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold transition ${tonalPill}`}
+                        className={`inline-flex h-7 items-center rounded-full px-2.5 font-mono text-[11px] font-semibold transition ${tonalPill}`}
                       >
                         {preset.label}
                       </button>
@@ -956,7 +956,7 @@ export function UsersAccessPanel({
                     <button
                       type="button"
                       onClick={() => setDraftExpiresAt("")}
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition ${tonalPill}`}
+                      className={`inline-flex h-7 items-center rounded-full px-2.5 text-[11px] font-semibold transition ${tonalPill}`}
                     >
                       {mm ? "မရှိ" : "None"}
                     </button>
@@ -1002,7 +1002,7 @@ export function UsersAccessPanel({
                 </label>
               </div>
 
-              <div className={`flex items-center justify-between gap-2 pt-3.5 border-t ${hairline}`}>
+              <div className={`flex flex-wrap items-center justify-between gap-2.5 pt-3.5 border-t ${hairline}`}>
                 {sheetMode === "edit" && !isCurrentAdmin ? (
                   confirmDelete ? (
                     <div className="flex items-center gap-2">

@@ -189,7 +189,7 @@ export default function PredictionScreen({
         <button
           type="button"
           onClick={() => setSubTab("market")}
-          className={`liquid-glass-card rounded-2xl p-4 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[96px] ${
+          className={`liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[88px] sm:min-h-[96px] min-w-0 ${
             subTab === "market" ? phaseColor.market.ring : ""
           }`}
         >
@@ -214,7 +214,7 @@ export default function PredictionScreen({
         <button
           type="button"
           onClick={() => setSubTab("stats")}
-          className={`liquid-glass-card rounded-2xl p-4 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[96px] ${
+          className={`liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[88px] sm:min-h-[96px] min-w-0 ${
             subTab === "stats" ? phaseColor.stats.ring : ""
           }`}
         >
@@ -239,7 +239,7 @@ export default function PredictionScreen({
         <button
           type="button"
           onClick={() => setSubTab("calibration")}
-          className={`liquid-glass-card rounded-2xl p-4 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[96px] ${
+          className={`liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[88px] sm:min-h-[96px] min-w-0 ${
             subTab === "calibration" ? phaseColor.calibration.ring : ""
           }`}
         >
@@ -264,15 +264,16 @@ export default function PredictionScreen({
       </div>
 
       {/* Liquid Glass color-synced segmented sub-navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-3">
         <div
           role="tablist"
           aria-label={mm ? "ခန့်မှန်းချက် အပိုင်းများ" : "Prediction sections"}
-          className={`inline-flex w-full sm:w-auto items-center gap-1 rounded-full p-1 ${segmentTrack}`}
+          className={`flex w-full sm:w-auto items-center gap-1 rounded-full p-1 ${segmentTrack}`}
         >
           {tabs.map((tab) => {
             const active = subTab === tab.id;
             const Icon = tab.icon;
+            const shortLabel = tab.id === "stats" ? "Poisson" : tab.label;
             return (
               <button
                 key={tab.id}
@@ -280,12 +281,13 @@ export default function PredictionScreen({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSubTab(tab.id)}
-                className={`flex-1 sm:flex-none inline-flex h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[12.5px] font-semibold leading-[1.4] transition-all duration-150 ${
+                className={`min-w-0 flex-1 sm:flex-none inline-flex h-10 sm:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 sm:px-4 text-[12px] sm:text-[12.5px] font-semibold leading-[1.45] transition-all duration-150 ${
                   active ? phaseColor[tab.id].activeTab : segmentIdle
                 }`}
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
-                <span>{tab.label}</span>
+                <span className="truncate sm:hidden">{shortLabel}</span>
+                <span className="hidden sm:inline">{tab.label}</span>
               </button>
             );
           })}
@@ -448,7 +450,7 @@ export default function PredictionScreen({
                     <button
                       type="button"
                       onClick={() => sendToPoisson(row)}
-                      className={`inline-flex h-8.5 shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold leading-[1.35] transition active:scale-[0.98] self-start sm:self-center whitespace-nowrap ${
+                      className={`inline-flex h-10 sm:h-9 w-full sm:w-auto shrink-0 items-center justify-center gap-1.5 rounded-full px-4 text-[12px] font-semibold leading-[1.4] transition active:scale-[0.98] whitespace-nowrap ${
                         isLight
                           ? "bg-[#5856d6]/[0.1] text-[#4338ca] hover:bg-[#5856d6]/[0.16]"
                           : "bg-[#7d7aff]/[0.16] text-[#c0beff] hover:bg-[#7d7aff]/[0.24]"

@@ -955,7 +955,7 @@ export function AlertTemplateEditor({
                     type="button"
                     onClick={() => insertAtCaret(targetField, emoji)}
                     aria-label={mm ? `Emoji ${emoji} ထည့်ရန်` : `Insert ${emoji}`}
-                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border text-base leading-none transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${emojiTile}`}
+                    className={`inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-lg border text-base leading-none transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${emojiTile}`}
                   >
                     {emoji}
                   </button>
@@ -966,7 +966,7 @@ export function AlertTemplateEditor({
                       type="button"
                       onClick={() => insertAtCaret(targetField, emoji)}
                       aria-label={mm ? `Emoji ${emoji} ထည့်ရန်` : `Insert ${emoji}`}
-                      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border text-base leading-none transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${emojiTile}`}
+                      className={`inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-lg border text-base leading-none transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${emojiTile}`}
                     >
                       {emoji}
                     </button>
@@ -989,7 +989,7 @@ export function AlertTemplateEditor({
                   aria-expanded={addingEmoji}
                   aria-label={mm ? "ကိုယ်ပိုင် Emoji ထည့်ရန်" : "Add a custom emoji"}
                   title={mm ? "ကိုယ်ပိုင် Emoji ထည့်ရန်" : "Add a custom emoji"}
-                  className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border border-dashed transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+                  className={`inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-dashed transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
                     addingEmoji
                       ? "border-fill bg-fill/10 text-fill"
                       : isLight
@@ -1137,12 +1137,12 @@ export function AlertTemplateEditor({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 self-start sm:self-center">
+        <div className="flex flex-wrap shrink-0 items-center justify-end gap-2 w-full sm:w-auto sm:self-center">
           <button
             type="button"
             disabled={saving || atDefaults}
             onClick={resetAll}
-            className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[12.5px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:cursor-not-allowed disabled:opacity-40 ${ghostButton}`}
+            className={`flex-1 sm:flex-none inline-flex h-10 sm:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[12.5px] font-semibold leading-[1.45] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:cursor-not-allowed disabled:opacity-40 ${ghostButton}`}
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span>{mm ? "မူလအားလုံး" : "Reset all"}</span>
@@ -1152,7 +1152,7 @@ export function AlertTemplateEditor({
             type="button"
             disabled={saving || !hasChanges}
             onClick={() => void handleSave()}
-            className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-5 text-[12.5px] font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:cursor-not-allowed disabled:opacity-40 ${
+            className={`flex-1 sm:flex-none inline-flex h-10 sm:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-5 text-[12.5px] font-semibold leading-[1.45] transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:cursor-not-allowed disabled:opacity-40 ${
               isLight
                 ? "bg-[#111113] text-white hover:bg-[#2c2c2e]"
                 : "bg-[#f5f5f7] text-[#111113] hover:bg-white"

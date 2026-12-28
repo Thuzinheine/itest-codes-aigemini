@@ -797,11 +797,11 @@ export function BroadcastNoticePanel({
   return (
     <div className="space-y-5 animate-fadeIn">
       {/* Segmented Liquid Glass tab switcher + quiet access label */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-3">
         <div
           role="tablist"
           aria-label={mm ? "Notice လုပ်ဆောင်ချက် ရွေးရန်" : "Notice workspace"}
-          className={`inline-flex items-center gap-1 rounded-full p-1 ${segmentTrack}`}
+          className={`flex w-full sm:w-auto items-center gap-1 rounded-full p-1 ${segmentTrack}`}
         >
           {pageTabs.map((tab) => {
             const active = pageTab === tab.id;
@@ -813,12 +813,12 @@ export function BroadcastNoticePanel({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setPageTab(tab.id)}
-                className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[12.5px] font-semibold leading-[1.4] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+                className={`min-w-0 flex-1 sm:flex-none inline-flex h-10 sm:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 sm:px-4 text-[12px] sm:text-[12.5px] font-semibold leading-[1.45] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
                   active ? "liquid-active-item" : segmentIdle
                 }`}
               >
                 <TabIcon className="h-3.5 w-3.5 shrink-0" />
-                <span>{tab.label}</span>
+                <span className="truncate">{tab.label}</span>
               </button>
             );
           })}
@@ -1036,7 +1036,7 @@ export function BroadcastNoticePanel({
                           type="button"
                           onClick={() => insertEmoji(emoji)}
                           aria-label={mm ? `Emoji ${emoji} ထည့်ရန်` : `Insert ${emoji}`}
-                          className={`inline-flex h-8 w-8 items-center justify-center rounded-xl text-base leading-none transition active:scale-95 ${
+                          className={`inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-xl text-base leading-none transition active:scale-95 ${
                             isLight
                               ? "bg-black/[0.04] hover:bg-black/[0.09]"
                               : "bg-white/[0.06] hover:bg-white/[0.13]"
@@ -1051,7 +1051,7 @@ export function BroadcastNoticePanel({
                           type="button"
                           onClick={() => insertEmoji(emoji)}
                           aria-label={mm ? `Emoji ${emoji} ထည့်ရန်` : `Insert ${emoji}`}
-                          className={`inline-flex h-8 w-8 items-center justify-center rounded-xl text-base leading-none transition active:scale-95 ${
+                          className={`inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-xl text-base leading-none transition active:scale-95 ${
                             isLight
                               ? "bg-black/[0.06] hover:bg-black/[0.11]"
                               : "bg-white/[0.09] hover:bg-white/[0.16]"
@@ -1414,7 +1414,7 @@ export function BroadcastNoticePanel({
                     )}
                   </div>
 
-                  <div className={`inline-flex shrink-0 items-center gap-0.5 overflow-x-auto rounded-full p-1 ${segmentTrack}`}>
+                  <div className={`flex w-full sm:w-auto max-w-full shrink-0 items-center gap-0.5 overflow-x-auto rounded-full p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${segmentTrack}`}>
                     {filterTabs.map((tab) => {
                       const active = filter === tab.id;
                       return (
@@ -1423,7 +1423,7 @@ export function BroadcastNoticePanel({
                           type="button"
                           aria-pressed={active}
                           onClick={() => setFilter(tab.id)}
-                          className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12px] font-semibold leading-[1.35] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+                          className={`inline-flex h-9 sm:h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12px] font-semibold leading-[1.45] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
                             active ? "liquid-active-item" : segmentIdle
                           }`}
                         >
@@ -1505,7 +1505,7 @@ export function BroadcastNoticePanel({
                                 className={`mt-2 inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium transition ${tonalPill}`}
                               >
                                 <ExternalLink className="h-3 w-3 shrink-0" />
-                                <span className="max-w-[260px] truncate">{item.linkUrl}</span>
+                                <span className="max-w-full sm:max-w-[260px] truncate">{item.linkUrl}</span>
                               </a>
                             )}
 
@@ -1536,14 +1536,14 @@ export function BroadcastNoticePanel({
                               </div>
 
                               {isAdmin && (
-                                <div className="flex shrink-0 items-center gap-1">
+                                <div className="flex shrink-0 items-center gap-1.5">
                                   <button
                                     type="button"
                                     disabled={rowBusy}
                                     onClick={() => handleReuse(item)}
                                     title={mm ? "ဒီအကြောင်းအရာနဲ့ Notice အသစ်ရေးရန်" : "Reuse as a new notice"}
                                     aria-label={mm ? "ဒီအကြောင်းအရာနဲ့ Notice အသစ်ရေးရန်" : "Reuse as a new notice"}
-                                    className={`inline-flex h-8 items-center justify-center gap-1 rounded-full px-3 text-[12px] font-medium transition disabled:opacity-40 ${tonalPill}`}
+                                    className={`inline-flex h-9 sm:h-8 items-center justify-center gap-1 rounded-full px-3 text-[12px] font-medium transition disabled:opacity-40 ${tonalPill}`}
                                   >
                                     <CopyPlus className="h-3.5 w-3.5" />
                                     <span className="hidden sm:inline">{mm ? "ပြန်ရေး" : "Reuse"}</span>
@@ -1554,7 +1554,7 @@ export function BroadcastNoticePanel({
                                     onClick={() => void runAction(item.id, () => onTogglePin(item))}
                                     title={item.pinned ? (mm ? "Pin ဖြုတ်" : "Unpin") : (mm ? "Pin ထိုး" : "Pin")}
                                     aria-label={item.pinned ? (mm ? "Pin ဖြုတ်" : "Unpin") : (mm ? "Pin ထိုး" : "Pin")}
-                                    className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition disabled:opacity-40 ${tonalPill}`}
+                                    className={`inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full transition disabled:opacity-40 ${tonalPill}`}
                                   >
                                     {item.pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
                                   </button>
@@ -1564,7 +1564,7 @@ export function BroadcastNoticePanel({
                                     onClick={() => void runAction(item.id, () => onToggleActive(item))}
                                     title={item.active ? (mm ? "ဖျောက်" : "Hide") : (mm ? "ပြန်ပြ" : "Show")}
                                     aria-label={item.active ? (mm ? "ဖျောက်" : "Hide") : (mm ? "ပြန်ပြ" : "Show")}
-                                    className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition disabled:opacity-40 ${tonalPill}`}
+                                    className={`inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full transition disabled:opacity-40 ${tonalPill}`}
                                   >
                                     {item.active ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                                   </button>
@@ -1574,7 +1574,7 @@ export function BroadcastNoticePanel({
                                     onClick={() => setPendingDelete(item)}
                                     title={mm ? "ဖျက်" : "Delete"}
                                     aria-label={mm ? "ဖျက်" : "Delete"}
-                                    className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition disabled:opacity-40 ${
+                                    className={`inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full transition disabled:opacity-40 ${
                                       isLight
                                         ? "bg-black/[0.04] text-[#DC2626] hover:bg-red-500/[0.12]"
                                         : "bg-white/[0.06] text-[#FF453A] hover:bg-[#FF453A]/[0.18]"

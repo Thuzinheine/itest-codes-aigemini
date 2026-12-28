@@ -277,36 +277,36 @@ export default function PredictionCalibrationPanel({
           {/* Color-coded KPI summary tiles */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div className={`rounded-2xl p-3.5 ${isLight ? "bg-[#0071e3]/[0.06]" : "bg-[#0a84ff]/[0.1]"}`}>
-              <div className={`text-[11.5px] font-medium ${inkMuted}`}>{mm ? "စစ်ပြီး / စုစုပေါင်း" : "Scored / Total"}</div>
+              <div className={`text-[11.5px] font-medium leading-[1.45] ${inkMuted}`}>{mm ? "စစ်ပြီး / စုစုပေါင်း" : "Scored / Total"}</div>
               <div className={`mt-1.5 font-mono text-xl font-bold tabular-nums leading-none ${isLight ? "text-[#005bb5]" : "text-[#64a8ff]"}`}>
                 {summary.count}
                 <span className={`font-normal text-sm ${inkMuted}`}>/{rows.length}</span>
               </div>
-              <div className={`mt-1 text-[11px] ${inkMuted}`}>{mm ? "သိမ်းပြီးသား ပွဲစဉ်" : "Saved snapshots"}</div>
+              <div className={`mt-1.5 text-[11px] leading-[1.45] ${inkMuted}`}>{mm ? "သိမ်းပြီးသား ပွဲစဉ်" : "Saved snapshots"}</div>
             </div>
 
             <div className={`rounded-2xl p-3.5 ${brierQ.bg}`}>
-              <div className={`text-[11.5px] font-medium ${inkMuted}`}>Brier Score</div>
+              <div className={`text-[11.5px] font-medium leading-[1.45] ${inkMuted}`}>Brier Score</div>
               <div className={`mt-1.5 font-mono text-xl font-bold tabular-nums leading-none ${brierQ.text}`}>
                 {summary.brierAvg ?? "—"}
               </div>
-              <div className={`mt-1 text-[11px] ${inkMuted}`}>{mm ? "နည်းလေ ပိုကောင်း (<0.222)" : "Lower better (<0.222)"}</div>
+              <div className={`mt-1.5 text-[11px] leading-[1.45] ${inkMuted}`}>{mm ? "နည်းလေ ပိုကောင်း (<0.222)" : "Lower better (<0.222)"}</div>
             </div>
 
             <div className={`rounded-2xl p-3.5 ${logLossQ.bg}`}>
-              <div className={`text-[11.5px] font-medium ${inkMuted}`}>Log Loss</div>
+              <div className={`text-[11.5px] font-medium leading-[1.45] ${inkMuted}`}>Log Loss</div>
               <div className={`mt-1.5 font-mono text-xl font-bold tabular-nums leading-none ${logLossQ.text}`}>
                 {summary.logLossAvg ?? "—"}
               </div>
-              <div className={`mt-1 text-[11px] ${inkMuted}`}>{mm ? "နည်းလေ ပိုကောင်း (<1.099)" : "Lower better (<1.099)"}</div>
+              <div className={`mt-1.5 text-[11px] leading-[1.45] ${inkMuted}`}>{mm ? "နည်းလေ ပိုကောင်း (<1.099)" : "Lower better (<1.099)"}</div>
             </div>
 
             <div className={`rounded-2xl p-3.5 ${hitQ.bg}`}>
-              <div className={`text-[11.5px] font-medium ${inkMuted}`}>{mm ? "Top-1 မှန်နှုန်း" : "Hit Rate"}</div>
+              <div className={`text-[11.5px] font-medium leading-[1.45] ${inkMuted}`}>{mm ? "Top-1 မှန်နှုန်း" : "Hit Rate"}</div>
               <div className={`mt-1.5 font-mono text-xl font-bold tabular-nums leading-none ${hitQ.text}`}>
                 {summary.hitRatePct != null ? `${summary.hitRatePct}%` : "—"}
               </div>
-              <div className={`mt-1 text-[11px] ${inkMuted}`}>{mm ? "များလေ ပိုကောင်း" : "Higher better"}</div>
+              <div className={`mt-1.5 text-[11px] leading-[1.45] ${inkMuted}`}>{mm ? "များလေ ပိုကောင်း" : "Higher better"}</div>
             </div>
           </div>
 
@@ -394,20 +394,20 @@ export default function PredictionCalibrationPanel({
                   <input className={fieldCls} value={away} onChange={(e) => setAway(e.target.value)} placeholder="Chelsea" />
                 </div>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 items-end">
-                <div>
+              <div className="grid grid-cols-3 lg:grid-cols-4 gap-2.5 items-end">
+                <div className="min-w-0">
                   <label className={`block text-[11.5px] font-semibold leading-[1.45] mb-1.5 ${homeTone}`}>Home %</label>
                   <input inputMode="decimal" className={`${fieldCls} font-mono tabular-nums`} value={homePct} onChange={(e) => setHomePct(e.target.value)} />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className={`block text-[11.5px] font-semibold leading-[1.45] mb-1.5 ${drawTone}`}>Draw %</label>
                   <input inputMode="decimal" className={`${fieldCls} font-mono tabular-nums`} value={drawPct} onChange={(e) => setDrawPct(e.target.value)} />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className={`block text-[11.5px] font-semibold leading-[1.45] mb-1.5 ${awayTone}`}>Away %</label>
                   <input inputMode="decimal" className={`${fieldCls} font-mono tabular-nums`} value={awayPct} onChange={(e) => setAwayPct(e.target.value)} />
                 </div>
-                <div>
+                <div className="col-span-3 lg:col-span-1 min-w-0">
                   <span className={labelCls}>Model</span>
                   <SelectField value={modelVersion} options={modelOptions} onChange={(v) => setModelVersion(v as ModelVersion)} isLight={isLight} />
                 </div>
@@ -471,11 +471,11 @@ export default function PredictionCalibrationPanel({
               </div>
               <div className="space-y-2.5">
                 {displayBins.map((b, i) => (
-                  <div key={i} className="grid grid-cols-[62px_1fr_auto] items-center gap-2.5 text-[11.5px] font-mono tabular-nums">
+                  <div key={i} className="grid grid-cols-[54px_1fr_auto] sm:grid-cols-[62px_1fr_auto] items-center gap-2 sm:gap-2.5 text-[11px] sm:text-[11.5px] font-mono tabular-nums">
                     <span className={inkMuted}>
                       {Math.round(b.binStart * 100)}–{Math.round(b.binEnd * 100)}%
                     </span>
-                    <div className="space-y-1">
+                    <div className="min-w-0 space-y-1">
                       <div className={`h-1.5 w-full rounded-full overflow-hidden ${barTrack}`}>
                         <div
                           className={`h-full rounded-full transition-all duration-300 ${isLight ? "bg-[#5856d6]" : "bg-[#818cf8]"}`}
@@ -553,7 +553,7 @@ export default function PredictionCalibrationPanel({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                         <input
                           inputMode="numeric"
                           aria-label="Home goals"
@@ -565,7 +565,7 @@ export default function PredictionCalibrationPanel({
                               [row.id]: { h: e.target.value, a: score.a },
                             }))
                           }
-                          className={`h-8 w-11 rounded-full text-center font-mono text-[12px] tabular-nums outline-none ${
+                          className={`h-10 sm:h-8 w-12 sm:w-11 rounded-full text-center font-mono text-[13px] sm:text-[12px] tabular-nums outline-none ${
                             isLight
                               ? "bg-white/90 text-[#005bb5] focus:ring-1 focus:ring-[#0071e3]/35"
                               : "bg-white/[0.08] text-[#64a8ff] focus:ring-1 focus:ring-[#0a84ff]/45"
@@ -583,7 +583,7 @@ export default function PredictionCalibrationPanel({
                               [row.id]: { h: score.h, a: e.target.value },
                             }))
                           }
-                          className={`h-8 w-11 rounded-full text-center font-mono text-[12px] tabular-nums outline-none ${
+                          className={`h-10 sm:h-8 w-12 sm:w-11 rounded-full text-center font-mono text-[13px] sm:text-[12px] tabular-nums outline-none ${
                             isLight
                               ? "bg-white/90 text-[#be123c] focus:ring-1 focus:ring-[#e11d48]/35"
                               : "bg-white/[0.08] text-[#fb7185] focus:ring-1 focus:ring-[#fb7185]/45"
@@ -592,7 +592,7 @@ export default function PredictionCalibrationPanel({
                         <button
                           type="button"
                           onClick={() => handleSaveScore(row)}
-                          className={`h-8 rounded-full px-3 text-[11.5px] font-semibold transition active:scale-[0.98] ${
+                          className={`h-10 sm:h-8 rounded-full px-3.5 sm:px-3 text-[12px] sm:text-[11.5px] font-semibold transition active:scale-[0.98] whitespace-nowrap ${
                             row.actual
                               ? tonalPill
                               : isLight
@@ -606,7 +606,7 @@ export default function PredictionCalibrationPanel({
                           type="button"
                           onClick={() => handleDeleteRow(row.id)}
                           aria-label={mm ? "Snapshot ဖျက်ရန်" : "Delete snapshot"}
-                          className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition ${
+                          className={`inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-full transition ${
                             isLight
                               ? "text-[#6e6e73] hover:bg-[#e11d48]/[0.1] hover:text-[#be123c]"
                               : "text-[#8e8e93] hover:bg-[#fb7185]/[0.16] hover:text-[#fb7185]"
