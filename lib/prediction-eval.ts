@@ -3,7 +3,11 @@
  * Stores pre-kickoff snapshots and actual results, computes Brier/log loss/calibration.
  */
 
-export type ModelVersion = "v1-market-implied" | "v2-poisson-manual" | string;
+export type ModelVersion =
+  | "v1-market-implied"
+  | "v2-poisson-auto"
+  | "v2-poisson-manual"
+  | string;
 
 export type ProbTriplet = { home: number; draw: number; away: number }; // 0-100
 
@@ -15,6 +19,8 @@ export type PredictionSnapshot = {
   league?: string;
   homeTeam: string;
   awayTeam: string;
+  homeTeamEn?: string;
+  awayTeamEn?: string;
   modelVersion: ModelVersion;
   source: "market" | "poisson" | "manual" | string;
   probs: ProbTriplet; // normalized %
@@ -26,6 +32,7 @@ export type ActualResult = {
   homeGoals: number;
   awayGoals: number;
   recordedAt: number;
+  autoSource?: "livescores" | "manual";
 };
 
 export type EvaluatedPrediction = PredictionSnapshot & {

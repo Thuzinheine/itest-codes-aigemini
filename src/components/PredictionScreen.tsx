@@ -9,8 +9,11 @@ import PredictionCalibrationPanel from "./PredictionCalibrationPanel";
 export type PredictionMarketRow = {
   id: string;
   league?: string;
+  leagueEn?: string;
   homeTeam: string;
   awayTeam: string;
+  homeTeamEn?: string;
+  awayTeamEn?: string;
   time?: string;
   handicap?: string;
   awayOdds?: string;
@@ -36,6 +39,7 @@ export default function PredictionScreen({
   const [subTab, setSubTab] = useState<PredictionSubTab>("market");
   const [query, setQuery] = useState("");
   const [pickedMatch, setPickedMatch] = useState<PredictionMatchOption | null>(null);
+  const [autoRunToken, setAutoRunToken] = useState(0);
   const [refreshKey, setRefreshKey] = useState(0);
 
   const snapshotRows = useMemo(() => listPredictionSnapshots(), [refreshKey]);
@@ -73,8 +77,11 @@ export default function PredictionScreen({
     () =>
       marketRows.map((r) => ({
         league: r.league,
+        leagueEn: r.leagueEn,
         homeTeam: r.homeTeam,
         awayTeam: r.awayTeam,
+        homeTeamEn: r.homeTeamEn,
+        awayTeamEn: r.awayTeamEn,
       })),
     [marketRows]
   );
@@ -82,9 +89,13 @@ export default function PredictionScreen({
   const sendToPoisson = (row: PredictionMarketRow) => {
     setPickedMatch({
       league: row.league,
+      leagueEn: row.leagueEn,
       homeTeam: row.homeTeam,
       awayTeam: row.awayTeam,
+      homeTeamEn: row.homeTeamEn,
+      awayTeamEn: row.awayTeamEn,
     });
+    setAutoRunToken((t) => t + 1);
     setSubTab("stats");
   };
 
@@ -145,8 +156,8 @@ export default function PredictionScreen({
 
   const tabs: Array<{ id: PredictionSubTab; label: string; icon: typeof Percent }> = [
     { id: "market", label: "Market %", icon: Percent },
-    { id: "stats", label: mm ? "Stats (Poisson)" : "Stats Model", icon: Target },
-    { id: "calibration", label: mm ? "အမှန်စစ်" : "Calibration", icon: CheckCircle2 },
+    { id: "stats", label: mm ? "Auto AI · Poisson" : "Auto AI Model", icon: Target },
+    { id: "calibration", label: mm ? "အမှန်စစ် (FT)" : "Calibration", icon: CheckCircle2 },
   ];
 
   const brierQuickTone =
@@ -211,15 +222,15 @@ export default function PredictionScreen({
               <Target className="h-3.5 w-3.5" strokeWidth={2.2} />
             </span>
             <span className={`text-[12px] font-semibold leading-[1.45] ${subTab === "stats" ? inkPrimary : inkMuted}`}>
-              Phase 2 · Poisson
+              Phase 2 · Auto AI
             </span>
           </div>
           <div className="mt-3 flex items-baseline justify-between gap-2">
             <span className={`text-[15px] font-bold leading-[1.4] ${inkPrimary}`}>
               1X2 · xG · O/U
             </span>
-            <span className={`text-[11.5px] font-medium ${inkMuted}`}>
-              Manual
+            <span className={`text-[11.5px] font-medium ${goodTone}`}>
+              Auto
             </span>
           </div>
         </button>
@@ -454,7 +465,7 @@ export default function PredictionScreen({
                           : "bg-white/[0.09] text-[#f5f5f7] hover:bg-white/[0.15]"
                       }`}
                     >
-                      <span>{mm ? "Poisson တွက်မည်" : "Open Poisson"}</span>
+                      <span>{mm ? "Auto တွက်မည်" : "Auto Analyze"}</span>
                       <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   </li>
@@ -465,17 +476,21 @@ export default function PredictionScreen({
         </section>
       )}
 
-      {/* PHASE 2: Stats Prediction (Poisson) */}
+      {/* PHASE 2: Auto AI + Poisson */}
       {subTab === "stats" && (
         <PredictionPanel
-          key={pickedMatch ? `${pickedMatch.homeTeam}__${pickedMatch.awayTeam}` : "manual"}
+          key={pickedMatch ? `${pickedMatch.homeTeam}__${pickedMatch.awayTeam}` : "auto"}
           isLight={isLight}
           language={language}
           embedded
           defaultHome={pickedMatch?.homeTeam || matchOptions[0]?.homeTeam || ""}
           defaultAway={pickedMatch?.awayTeam || matchOptions[0]?.awayTeam || ""}
           defaultLeague={pickedMatch?.league || matchOptions[0]?.league || ""}
+          defaultHomeEn={pickedMatch?.homeTeamEn || matchOptions[0]?.homeTeamEn || ""}
+          defaultAwayEn={pickedMatch?.awayTeamEn || matchOptions[0]?.awayTeamEn || ""}
+          defaultLeagueEn={pickedMatch?.leagueEn || matchOptions[0]?.leagueEn || ""}
           matches={matchOptions}
+          autoRunToken={autoRunToken}
           onSnapshotSaved={() => setRefreshKey((k) => k + 1)}
         />
       )}

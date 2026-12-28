@@ -33,6 +33,8 @@ export type MatchPredictionInput = {
   /** optional lineup/injury/form adjustment % applied directly to expected goals (e.g. -10 or +10) */
   homeAdjPct?: number;
   awayAdjPct?: number;
+  /** set true when home/away stats are already home-only / away-only splits (avoids double-counting home adv) */
+  statsAreSplit?: boolean;
 };
 
 export type ScoreMatrix = number[][]; // [homeGoals][awayGoals] probability
@@ -100,11 +102,13 @@ export function expectedGoals(input: MatchPredictionInput): { home: number; away
   const homeDef = teamDefenceStrength(input.home, leagueAvg, "home");
   const awayAtt = teamAttackStrength(input.away, leagueAvg, "away");
   const awayDef = teamDefenceStrength(input.away, leagueAvg, "away");
-  // Apply mild home advantage plus optional direct lineup/injury % adjustment.
+  // Apply mild home advantage only when overall (non-split) stats are used, plus optional lineup/injury %.
   const hScale = clamp(1 + (Number(input.homeAdjPct) || 0) / 100, 0.4, 1.8);
   const aScale = clamp(1 + (Number(input.awayAdjPct) || 0) / 100, 0.4, 1.8);
-  const home = clamp(leagueAvg * homeAtt * awayDef * 1.1 * hScale, 0.05, 5);
-  const away = clamp(leagueAvg * awayAtt * homeDef * 0.9 * aScale, 0.05, 5);
+  const homeAdv = input.statsAreSplit ? 1.0 : 1.1;
+  const awayAdv = input.statsAreSplit ? 1.0 : 0.9;
+  const home = clamp(leagueAvg * homeAtt * awayDef * homeAdv * hScale, 0.05, 5);
+  const away = clamp(leagueAvg * awayAtt * homeDef * awayAdv * aScale, 0.05, 5);
   return { home, away };
 }
 

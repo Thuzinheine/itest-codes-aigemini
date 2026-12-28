@@ -86,6 +86,15 @@ import {
   mergeLiveScorePayloads,
   normalizeFlashscoreFeed,
 } from "./lib/flashscore.ts";
+import {
+  autoStatsCacheKey,
+  buildAutoStatsResponse,
+  extractGroundedSources,
+  extractJsonObjectFromText,
+  sanitizeText,
+  type AutoStatsRequest,
+  type AutoStatsResponse,
+} from "./lib/prediction-auto-server.ts";
 
 const Type = {
   STRING: "STRING",
@@ -1711,6 +1720,10 @@ export async function createApp(
   const teamGenerationLimiter = createRateLimiter("team-list generation", 60_000, 8);
   const teamSheetWriteLimiter = createRateLimiter("team-list sheet writes", 60_000, 5);
   const liveScoresLimiter = createRateLimiter("live scores", 60_000, 60);
+  const predictionStatsLimiter = createRateLimiter("prediction auto-stats", 60_000, 20);
+  const predictionStatsCache = new Map<string, { fetchedAt: number; payload: AutoStatsResponse }>();
+  const PREDICTION_STATS_TTL_MS = 30 * 60_000;
+  const PREDICTION_STATS_CACHE_MAX = 200;
   // Club crests get their own bucket, and a far larger one. One screen of
   // fixtures asks for ~230 crests at once, so sharing the live-score budget
   // meant most of them came back 429 and the page rendered without logos —
@@ -4429,6 +4442,192 @@ Return ONLY valid JSON: { "pairs": [ { "localIndex": number, "onlineIndex": numb
       return res.status(apiError.status).json({ error: apiError.message });
     }
   });
+
+  // Server-side AI Auto Stats lookup (Gemini Interactions API + Google Search grounding)
+  // fed into the deterministic Poisson model. Always uses server-side GEMINI_API_KEY
+  // and caches recent lookups in memory for 30 minutes.
+  app.post(
+    "/api/prediction/auto-stats",
+    predictionStatsLimiter,
+    asyncRoute(async (req, res) => {
+      const body = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
+      const homeTeam = sanitizeText(body.homeTeam, 100);
+      const awayTeam = sanitizeText(body.awayTeam, 100);
+      const homeTeamEn = sanitizeText(body.homeTeamEn, 100) || undefined;
+      const awayTeamEn = sanitizeText(body.awayTeamEn, 100) || undefined;
+      const league = sanitizeText(body.league, 100) || undefined;
+      const leagueEn = sanitizeText(body.leagueEn, 100) || undefined;
+      const language: "mm" | "en" = body.language === "en" ? "en" : "mm";
+
+      if (!homeTeam || !awayTeam) {
+        return res.status(400).json({
+          error:
+            language === "mm"
+              ? "အိမ်ကွင်းနှင့် အဝေးကွင်း အသင်းနာမည် ၂ ခုလုံး လိုအပ်ပါသည်။"
+              : "Both home and away team names are required.",
+        });
+      }
+
+      const forceRefresh = Boolean(body.forceRefresh);
+      const normalizedReq: AutoStatsRequest = {
+        homeTeam,
+        awayTeam,
+        homeTeamEn,
+        awayTeamEn,
+        league,
+        leagueEn,
+        language,
+      };
+      const cacheKey = autoStatsCacheKey(normalizedReq);
+      const now = Date.now();
+      const cached = predictionStatsCache.get(cacheKey);
+      if (!forceRefresh && cached && now - cached.fetchedAt < PREDICTION_STATS_TTL_MS) {
+        return res.json({ ...cached.payload, cached: true });
+      }
+
+      const geminiKeys = resolveGeminiKeys();
+      if (geminiKeys.length === 0) {
+        return res.status(503).json({
+          error:
+            language === "mm"
+              ? "Server တွင် GEMINI_API_KEY မရှိသေးပါ။ Settings > Secrets တွင် စစ်ဆေးပါ။"
+              : "Server GEMINI_API_KEY is not configured. Check Settings > Secrets.",
+        });
+      }
+
+      const homeLabel = homeTeamEn ? `${homeTeamEn} (local name: ${homeTeam})` : homeTeam;
+      const awayLabel = awayTeamEn ? `${awayTeamEn} (local name: ${awayTeam})` : awayTeam;
+      const leagueLabel = leagueEn || league || "detect competition automatically";
+      const todayIso = new Date(now).toISOString().slice(0, 10);
+
+      const prompt = [
+        `Today is ${todayIso}. Look up REAL, UP-TO-DATE football league standings and recent match statistics using Google Search for:`,
+        `- Home team: ${homeLabel}`,
+        `- Away team: ${awayLabel}`,
+        `- Competition: ${leagueLabel}`,
+        "",
+        "Return strict JSON matching the schema with:",
+        "1. Overall current-season league played, goalsFor, goalsAgainst (if current season has <5 matches, include last 10 competitive league matches).",
+        "2. splitPlayed / splitGoalsFor / splitGoalsAgainst for HOME matches ONLY of the home team, and AWAY matches ONLY of the away team (set to 0 if unavailable).",
+        "3. recentForm as last 5 results string using W/D/L (e.g. WWDLW).",
+        "4. xgForPerMatch only if a credible recent xG figure is found (otherwise omit or 0).",
+        "5. leagueAvgGoals: average goals scored per team per match in this league (typical 1.15 to 1.65).",
+        "6. homeAdjPct and awayAdjPct (-25 to +25): small adjustment for verified key injuries, suspensions, rest congestion, or strong/poor form.",
+        `7. summary: 2 concise factual sentences in ${language === "mm" ? "Burmese (Myanmar Unicode)" : "English"} explaining the stats, form, and any verified injury/lineup impact. Do NOT guarantee a winner.`,
+        "8. keyFactors: up to 4 short factual bullet points in the same language (form, H2H, injuries, home/away trend).",
+        "9. confidence: 'high' if current verified league table/stats found for both clubs, 'medium' if partial/mixed, 'low' if limited data (e.g. obscure lower division).",
+      ].join("\n");
+
+      const schema = {
+        type: "object",
+        properties: {
+          league: { type: "string" },
+          leagueAvgGoals: { type: "number" },
+          homeAdjPct: { type: "number" },
+          awayAdjPct: { type: "number" },
+          confidence: { type: "string", enum: ["high", "medium", "low"] },
+          summary: { type: "string" },
+          keyFactors: { type: "array", items: { type: "string" } },
+          home: {
+            type: "object",
+            properties: {
+              name: { type: "string" },
+              played: { type: "integer" },
+              goalsFor: { type: "integer" },
+              goalsAgainst: { type: "integer" },
+              splitPlayed: { type: "integer" },
+              splitGoalsFor: { type: "integer" },
+              splitGoalsAgainst: { type: "integer" },
+              recentForm: { type: "string" },
+              xgForPerMatch: { type: "number" },
+            },
+            required: ["name", "played", "goalsFor", "goalsAgainst"],
+          },
+          away: {
+            type: "object",
+            properties: {
+              name: { type: "string" },
+              played: { type: "integer" },
+              goalsFor: { type: "integer" },
+              goalsAgainst: { type: "integer" },
+              splitPlayed: { type: "integer" },
+              splitGoalsFor: { type: "integer" },
+              splitGoalsAgainst: { type: "integer" },
+              recentForm: { type: "string" },
+              xgForPerMatch: { type: "number" },
+            },
+            required: ["name", "played", "goalsFor", "goalsAgainst"],
+          },
+        },
+        required: ["home", "away", "leagueAvgGoals", "confidence", "summary"],
+      };
+
+      const orderedKeys = geminiKeyPool.order(geminiKeys);
+      let lastErr: any = null;
+      let interaction: any = null;
+
+      for (let i = 0; i < orderedKeys.length; i++) {
+        const apiKey = orderedKeys[i];
+        try {
+          const ai = await createGeminiClient(apiKey);
+          interaction = await ai.interactions.create({
+            model: "gemini-helium",
+            input: prompt,
+            system_instruction:
+              "You are a factual football statistics researcher. Always ground numbers in live search results, never fabricate confirmed injuries, and return valid JSON matching the requested schema.",
+            tools: [{ type: "google_search" }],
+            response_format: {
+              type: "text",
+              mime_type: "application/json",
+              schema,
+            },
+            generation_config: { thinking_level: "low" },
+            store: false,
+          });
+          break;
+        } catch (err: any) {
+          lastErr = err;
+          const status = Number(err?.status ?? err?.code);
+          if (status === 401 || status === 403 || status === 429) {
+            geminiKeyPool.noteFailure(apiKey, status);
+            if (i < orderedKeys.length - 1) continue;
+          }
+          break;
+        }
+      }
+
+      if (!interaction) {
+        const apiError = toApiError(lastErr || new Error("Auto stats lookup failed."));
+        return res.status(apiError.status).json({ error: apiError.message });
+      }
+
+      const rawText = String(interaction?.output_text ?? "").trim();
+      let parsed: Record<string, unknown>;
+      try {
+        parsed = extractJsonObjectFromText(rawText);
+      } catch (parseErr: any) {
+        console.warn("[prediction/auto-stats] JSON parse error:", String(parseErr?.message || parseErr));
+        return res.status(502).json({
+          error:
+            language === "mm"
+              ? "AI ထံမှ ဂိုး stats JSON ပြန်လာပုံ မမှန်ပါ။ ထပ်မံစမ်းကြည့်ပါ။"
+              : "Could not parse grounded stats JSON. Please try again.",
+        });
+      }
+
+      const sources = extractGroundedSources(interaction);
+      const payload = buildAutoStatsResponse(parsed, normalizedReq, sources, now);
+
+      // Bounded cache eviction
+      if (predictionStatsCache.size >= PREDICTION_STATS_CACHE_MAX) {
+        const oldestKey = predictionStatsCache.keys().next().value;
+        if (oldestKey) predictionStatsCache.delete(oldestKey);
+      }
+      predictionStatsCache.set(cacheKey, { fetchedAt: now, payload });
+
+      return res.json(payload);
+    })
+  );
 
   // Any unmatched `/api/*` path must answer JSON, never the SPA's index.html.
   // Without this the catch-all below turned GET /api/typo into 200 text/html,

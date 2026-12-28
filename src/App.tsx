@@ -16437,6 +16437,28 @@ export default function App() {
           {activeTab === "prediction" && (() => {
             const seen = new Set<string>();
             const marketRows: PredictionMarketRow[] = [];
+            const aliasByKey = new Map<
+              string,
+              { league?: string; leagueEn?: string; homeTeamEn?: string; awayTeamEn?: string }
+            >();
+            [...mix555Scanned, ...localScanned].forEach((sm) => {
+              const keys = [
+                `${String(sm.homeTeam || "").trim().toLowerCase()}__${String(sm.awayTeam || "").trim().toLowerCase()}`,
+                `${String(sm.homeTeamEn || "").trim().toLowerCase()}__${String(sm.awayTeamEn || "").trim().toLowerCase()}`,
+              ];
+              const info = {
+                league: sm.league || sm.leagueEn,
+                leagueEn: sm.leagueEn,
+                homeTeamEn: sm.homeTeamEn,
+                awayTeamEn: sm.awayTeamEn,
+              };
+              keys.forEach((k) => {
+                if (k !== "__" && !aliasByKey.has(k)) {
+                  aliasByKey.set(k, info);
+                }
+              });
+            });
+
             const pushRow = (row: PredictionMarketRow) => {
               const home = row.homeTeam.trim();
               const away = row.awayTeam.trim();
@@ -16448,10 +16470,16 @@ export default function App() {
             };
 
             (result?.matches || []).forEach((m, idx) => {
+              const k = `${String(m.homeTeam || "").trim().toLowerCase()}__${String(m.awayTeam || "").trim().toLowerCase()}`;
+              const alias = aliasByKey.get(k);
               pushRow({
                 id: `cmp-${m.id || idx}`,
+                league: alias?.league,
+                leagueEn: alias?.leagueEn,
                 homeTeam: String(m.homeTeam || ""),
                 awayTeam: String(m.awayTeam || ""),
+                homeTeamEn: alias?.homeTeamEn,
+                awayTeamEn: alias?.awayTeamEn,
                 time: m.time,
                 handicap: m.local?.handicap || m.online?.handicap,
                 awayOdds: m.local?.awayOdds || m.online?.awayOdds,
@@ -16465,8 +16493,11 @@ export default function App() {
               pushRow({
                 id: `mix-${m.mix555Id ?? idx}`,
                 league: m.league || m.leagueEn,
+                leagueEn: m.leagueEn,
                 homeTeam: String(m.homeTeam || m.homeTeamEn || ""),
                 awayTeam: String(m.awayTeam || m.awayTeamEn || ""),
+                homeTeamEn: m.homeTeamEn,
+                awayTeamEn: m.awayTeamEn,
                 time: m.time,
                 handicap: m.handicap,
                 awayOdds: m.awayOdds,
@@ -16480,8 +16511,11 @@ export default function App() {
               pushRow({
                 id: `loc-${idx}`,
                 league: m.league,
+                leagueEn: m.leagueEn,
                 homeTeam: String(m.homeTeam || ""),
                 awayTeam: String(m.awayTeam || ""),
+                homeTeamEn: m.homeTeamEn,
+                awayTeamEn: m.awayTeamEn,
                 time: m.time,
                 handicap: m.handicap,
                 awayOdds: m.awayOdds,

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { BarChart3, Check, ChevronDown, Download, Plus, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BarChart3, Check, ChevronDown, Download, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import {
   evaluatePredictions,
   makeMatchKey,
@@ -14,8 +14,15 @@ import {
   exportPredictionSnapshots,
   listPredictionSnapshots,
   recordActualResult,
+  recordActualResultsBatch,
   savePredictionSnapshot,
 } from "../../lib/prediction-store";
+import {
+  datesNeededForSnapshots,
+  matchSnapshotsToFinishedFixtures,
+} from "../../lib/prediction-calibration-sync";
+import type { LiveScoresPayload } from "../../lib/livescores";
+import { apiFetch } from "../lib/apiFetch";
 import SelectField from "./SelectField";
 
 type Props = {
@@ -49,13 +56,18 @@ export default function PredictionCalibrationPanel({
   const [home, setHome] = useState(defaultHome);
   const [away, setAway] = useState(defaultAway);
   const [league, setLeague] = useState(defaultLeague);
-  const [modelVersion, setModelVersion] = useState<ModelVersion>("v2-poisson-manual");
+  const [modelVersion, setModelVersion] = useState<ModelVersion>("v2-poisson-auto");
   const [homePct, setHomePct] = useState("40");
   const [drawPct, setDrawPct] = useState("30");
   const [awayPct, setAwayPct] = useState("30");
   const [draftScores, setDraftScores] = useState<Record<string, { h: string; a: string }>>({});
   const [confirmClear, setConfirmClear] = useState(false);
   const [showManualForm, setShowManualForm] = useState(false);
+
+  // LiveScores FT Auto-Sync state
+  const [syncingFt, setSyncingFt] = useState(false);
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const autoSyncedOnceRef = useRef(false);
 
   const refresh = () => setRows(listPredictionSnapshots());
 
@@ -64,10 +76,94 @@ export default function PredictionCalibrationPanel({
     setRows(listPredictionSnapshots());
   }, [refreshKey]);
 
+  const syncWithLiveScoresFT = useCallback(
+    async (silent = false) => {
+      const current = listPredictionSnapshots();
+      const pendingCount = current.filter((r) => !r.actual).length;
+      if (pendingCount === 0) {
+        if (!silent) {
+          setSyncMessage(
+            mm ? "မစစ်ရသေးသော Snapshot မရှိပါ။" : "All snapshots are already scored."
+          );
+        }
+        return;
+      }
+
+      const dates = datesNeededForSnapshots(current, 5);
+      if (dates.length === 0) return;
+
+      setSyncingFt(true);
+      if (!silent) setSyncMessage(null);
+
+      try {
+        const payloads: LiveScoresPayload[] = [];
+        await Promise.all(
+          dates.map(async (date) => {
+            try {
+              const res = await apiFetch(`/api/live-scores?date=${encodeURIComponent(date)}&fallback=1`, {
+                cache: "no-store",
+              });
+              if (!res.ok) return;
+              const data = (await res.json()) as LiveScoresPayload;
+              if (data && Array.isArray(data.matches)) {
+                payloads.push(data);
+              }
+            } catch {
+              // Skip failed single date and keep matching whatever loaded
+            }
+          })
+        );
+
+        const matched = matchSnapshotsToFinishedFixtures(current, payloads);
+        const applied = recordActualResultsBatch(
+          matched.map((m) => ({ snapshotId: m.snapshotId, actual: m.actual }))
+        );
+        setRows(listPredictionSnapshots());
+
+        if (applied > 0) {
+          setSyncMessage(
+            mm
+              ? `LiveScores FT မှ ${applied} ပွဲ အလိုအလျောက် တိုက်စစ်ပြီးပါပြီ။`
+              : `Auto-synced ${applied} finished match${applied === 1 ? "" : "es"} from LiveScores.`
+          );
+        } else if (!silent) {
+          setSyncMessage(
+            mm
+              ? "LiveScores FT ထဲတွင် ကိုက်ညီသော ပွဲပြီးရလဒ် မတွေ့သေးပါ။"
+              : "No matching finished fixtures found yet."
+          );
+        }
+      } catch {
+        if (!silent) {
+          setSyncMessage(
+            mm
+              ? "LiveScores FT ရယူ၍ မရပါ။ နောက်မှ ထပ်စမ်းပါ။"
+              : "Could not reach LiveScores right now."
+          );
+        }
+      } finally {
+        setSyncingFt(false);
+      }
+    },
+    [mm]
+  );
+
+  // Run one quiet FT auto-sync when Calibration opens with unscored snapshots
+  useEffect(() => {
+    if (!embedded && !open) return;
+    if (autoSyncedOnceRef.current) return;
+    const hasPending = rows.some((r) => !r.actual);
+    if (!hasPending) return;
+    autoSyncedOnceRef.current = true;
+    void syncWithLiveScoresFT(true);
+  }, [embedded, open, rows, syncWithLiveScoresFT]);
+
   const summary = useMemo(() => evaluatePredictions(rows), [rows]);
+  const pendingCount = useMemo(() => rows.filter((r) => !r.actual).length, [rows]);
 
   const modelOptions = [
     { value: "v1-market-implied", label: "v1-market-implied" },
+    { value: "v2-poisson-auto", label: "v2-poisson-auto" },
     { value: "v2-poisson-manual", label: "v2-poisson-manual" },
   ];
 
@@ -106,6 +202,7 @@ export default function PredictionCalibrationPanel({
       homeGoals: clampGoal(draft.h),
       awayGoals: clampGoal(draft.a),
       recordedAt: Date.now(),
+      autoSource: "manual",
     });
     refresh();
   };
@@ -128,12 +225,11 @@ export default function PredictionCalibrationPanel({
   const handleClearAll = () => {
     clearPredictionSnapshots();
     setConfirmClear(false);
+    setSyncMessage(null);
     refresh();
   };
 
   // Monochrome Apple Liquid Glass + Pitch Emerald analytics palette (matches index.css)
-  // Two-tone semantic signaling: Good = Emerald, Borderline = Neutral Graphite, Bad = Crimson
-  // Calibration bins: Predicted = Obsidian/Silver (forecast baseline), Actual = Emerald (outcome)
   const inkPrimary = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
   const inkSecondary = isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]";
   const inkMuted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
@@ -196,7 +292,7 @@ export default function PredictionCalibrationPanel({
   const logLossQ = qualityStyle(logLossLevel);
   const hitQ = qualityStyle(hitLevel);
 
-  const modelTone = (model: string) => (model.includes("market") ? inkPrimary : goodTone);
+  const modelTone = (model: string) => (model.includes("auto") ? goodTone : inkPrimary);
 
   const activeBins = summary.homeWinBins.filter((b) => b.count > 0);
   const displayBins = activeBins.length > 0 ? activeBins : summary.homeWinBins.slice(0, 5);
@@ -204,21 +300,21 @@ export default function PredictionCalibrationPanel({
   return (
     <section className="liquid-glass-card rounded-2xl px-4 py-4 sm:px-5">
       {embedded ? (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <div className={`flex flex-wrap items-center gap-2 text-[15px] font-bold tracking-[-0.01em] leading-[1.45] ${inkPrimary}`}>
               <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${goodIconBox}`}>
                 <BarChart3 className="h-3.5 w-3.5" strokeWidth={2.2} />
               </span>
-              <span>Phase 3 · Calibration</span>
+              <span>Phase 3 · Auto Calibration</span>
               <span className={`text-[12px] font-medium ${inkMuted}`}>
-                {mm ? "အမှန်စစ်" : "Accuracy tracker"}
+                {mm ? "LiveScores FT ချိတ်" : "LiveScores FT sync"}
               </span>
             </div>
             <p className={`mt-1 text-[12px] leading-[1.6] ${inkMuted}`}>
               {mm
-                ? "Kickoff မတိုင်ခင် Snapshot သိမ်းပြီး ပွဲပြီးရလဒ်နဲ့ Brier / LogLoss တိုင်းတာပါ"
-                : "Save pre-kickoff snapshots and score them against full-time results"}
+                ? "သိမ်းထားသော Snapshot များကို ပွဲပြီး (FT) ရလဒ်နှင့် အလိုအလျောက် တိုက်စစ်ပြီး Brier / LogLoss / Hit Rate တွက်ပြပါသည်"
+                : "Automatically matches saved pre-kickoff snapshots against finished LiveScores fixtures"}
             </p>
           </div>
           <span className={`text-[12px] font-mono font-semibold tabular-nums shrink-0 ${goodTone}`}>
@@ -237,42 +333,16 @@ export default function PredictionCalibrationPanel({
               <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${goodIconBox}`}>
                 <BarChart3 className="h-3.5 w-3.5" strokeWidth={2.2} />
               </span>
-              <span>Phase 3 · Calibration</span>
-              <span className={`text-[12px] font-medium ${inkMuted}`}>
-                {mm ? "အမှန်စစ်" : "Accuracy tracker"}
-              </span>
+              <span>Phase 3 · Auto Calibration</span>
             </div>
-            <p className={`mt-1 text-[12px] leading-[1.6] ${inkMuted}`}>
-              {mm
-                ? "Kickoff မတိုင်ခင် Snapshot သိမ်းပြီး ပွဲပြီးရလဒ်နဲ့ Brier / LogLoss တိုင်းတာပါ"
-                : "Save pre-kickoff snapshots and score them against full-time results"}
-            </p>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
-            <span className={`text-[11.5px] font-mono font-semibold tabular-nums ${goodTone}`}>
-              {summary.count}/{rows.length} {mm ? "စစ်ပြီး" : "scored"}
-            </span>
-            <ChevronDown
-              className={`w-4 h-4 transition-transform duration-200 ${open ? "rotate-180" : ""} ${inkMuted}`}
-            />
-          </div>
+          <ChevronDown
+            className={`w-4 h-4 transition-transform duration-200 ${open ? "rotate-180" : ""} ${inkMuted}`}
+          />
         </button>
       )}
 
-      {!embedded && !open ? (
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] font-mono tabular-nums leading-[1.5]">
-          <span className={brierQ.text}>Brier {summary.brierAvg ?? "—"}</span>
-          <span aria-hidden="true" className={inkMuted}>·</span>
-          <span className={logLossQ.text}>LogLoss {summary.logLossAvg ?? "—"}</span>
-          <span aria-hidden="true" className={inkMuted}>·</span>
-          <span className={hitQ.text}>Hit {summary.hitRatePct != null ? `${summary.hitRatePct}%` : "—"}</span>
-          {summary.count === 0 && (
-            <span className={`font-sans text-[11.5px] ${inkMuted}`}>
-              {mm ? "(ရလဒ် မထည့်ရသေး)" : "(no results yet)"}
-            </span>
-          )}
-        </div>
-      ) : (
+      {(embedded || open) && (
         <div className={`mt-4 pt-4 border-t space-y-4 ${hairline}`}>
           {/* Calm KPI summary tiles */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -282,7 +352,15 @@ export default function PredictionCalibrationPanel({
                 {summary.count}
                 <span className={`font-normal text-sm ${inkMuted}`}>/{rows.length}</span>
               </div>
-              <div className={`mt-1.5 text-[11px] leading-[1.45] ${inkMuted}`}>{mm ? "သိမ်းပြီးသား ပွဲစဉ်" : "Saved snapshots"}</div>
+              <div className={`mt-1.5 text-[11px] leading-[1.45] ${inkMuted}`}>
+                {pendingCount > 0
+                  ? mm
+                    ? `${pendingCount} ပွဲ FT စောင့်နေ`
+                    : `${pendingCount} pending FT`
+                  : mm
+                    ? "အားလုံး စစ်ပြီး"
+                    : "All scored"}
+              </div>
             </div>
 
             <div className={`rounded-2xl p-3.5 ${brierQ.bg}`}>
@@ -310,18 +388,37 @@ export default function PredictionCalibrationPanel({
             </div>
           </div>
 
-          {/* Action toolbar */}
+          {/* Primary Auto-Sync FT action bar */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <button
-              type="button"
-              onClick={() => setShowManualForm((v) => !v)}
-              className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-4 text-[12px] font-semibold leading-[1.45] transition active:scale-[0.98] ${
-                showManualForm ? tonalPill : primaryBtn
-              }`}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>{mm ? "Manual Snapshot ထည့်ရန်" : "Add manual snapshot"}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={syncingFt || rows.length === 0}
+                onClick={() => void syncWithLiveScoresFT(false)}
+                className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-4 text-[12px] font-semibold leading-[1.45] transition active:scale-[0.98] disabled:opacity-45 ${primaryBtn}`}
+              >
+                {syncingFt ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>{mm ? "FT စစ်နေသည်…" : "Syncing FT…"}</span>
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>{mm ? "LiveScores FT စစ်မည်" : "Sync LiveScores FT"}</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowManualForm((v) => !v)}
+                className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold leading-[1.45] transition ${tonalPill}`}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>{mm ? "Manual" : "Manual"}</span>
+              </button>
+            </div>
 
             <div className="flex items-center gap-2">
               {rows.length > 0 && (
@@ -369,6 +466,10 @@ export default function PredictionCalibrationPanel({
               )}
             </div>
           </div>
+
+          {syncMessage && (
+            <p className={`text-[12px] leading-[1.55] ${inkSecondary}`}>{syncMessage}</p>
+          )}
 
           {/* Optional manual snapshot form */}
           {showManualForm && (
@@ -424,7 +525,7 @@ export default function PredictionCalibrationPanel({
             </div>
           )}
 
-          {/* Model breakdown + Calibration bars (Graphite predicted vs Emerald actual) */}
+          {/* Model breakdown + Calibration bars */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className={`rounded-2xl p-4 space-y-2.5 ${softTile}`}>
               <div className={`text-[12px] font-semibold leading-[1.45] ${inkPrimary}`}>
@@ -432,7 +533,7 @@ export default function PredictionCalibrationPanel({
               </div>
               {Object.keys(summary.byModel).length === 0 ? (
                 <p className={`text-[12px] leading-[1.6] ${inkMuted}`}>
-                  {mm ? "ရလဒ်ထည့်ပြီးသား Snapshot မရှိသေးပါ။" : "No scored predictions yet."}
+                  {mm ? "ရလဒ်တိုက်စစ်ပြီးသား Snapshot မရှိသေးပါ။" : "No scored predictions yet."}
                 </p>
               ) : (
                 <div className={`divide-y ${divideLine}`}>
@@ -503,7 +604,7 @@ export default function PredictionCalibrationPanel({
             </div>
           </div>
 
-          {/* Saved snapshots list with inline actual result entry */}
+          {/* Saved snapshots list with Auto FT tag + inline manual fallback */}
           <div className={`rounded-2xl overflow-hidden ${softTile}`}>
             <div className={`px-4 py-3 border-b flex items-center justify-between gap-2 ${hairline}`}>
               <span className={`text-[12px] font-semibold ${inkPrimary}`}>
@@ -515,8 +616,8 @@ export default function PredictionCalibrationPanel({
             {rows.length === 0 ? (
               <p className={`px-4 py-8 text-center text-[12px] leading-[1.6] ${inkMuted}`}>
                 {mm
-                  ? "Phase 2 မှ “Phase 3 သို့ Snapshot သိမ်း” နှိပ်၍ သို့မဟုတ် အပေါ်က Manual Snapshot ထည့်၍ စတင်နိုင်ပါသည်။"
-                  : "Save a snapshot from Phase 2 or click Add manual snapshot above."}
+                  ? "Phase 2 တွင် “အလိုအလျောက် တွက်မည်” နှိပ်လိုက်တာနဲ့ Snapshot များ ဤနေရာတွင် အလိုအလျောက် ဝင်လာပါမည်။"
+                  : "Run Auto Analyze in Phase 2 and snapshots will appear here automatically."}
               </p>
             ) : (
               <ul className={`divide-y ${divideLine} max-h-[380px] overflow-y-auto`}>
@@ -537,6 +638,11 @@ export default function PredictionCalibrationPanel({
                             <span className={`inline-flex items-center gap-1 font-mono text-[12px] font-bold ${goodTone}`}>
                               <Check className="h-3.5 w-3.5" />
                               {row.actual.homeGoals}–{row.actual.awayGoals}
+                              {row.actual.autoSource === "livescores" && (
+                                <span className={`font-sans text-[10.5px] font-medium ${inkMuted}`}>
+                                  · FT Auto
+                                </span>
+                              )}
                             </span>
                           )}
                         </div>
