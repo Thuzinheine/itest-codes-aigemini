@@ -443,7 +443,7 @@ export function UsersAccessPanel({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={mm ? "နာမည် သို့မဟုတ် Email ရှာရန်…" : "Search name or email…"}
-                  className={`${inputClass} pl-9`}
+                  className={`${inputClass} pl-9 !text-base`}
                 />
               </div>
 

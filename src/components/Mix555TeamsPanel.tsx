@@ -1000,7 +1000,7 @@ export function Mix555TeamsPanel({
                 ? "555mix လိဂ် (သို့) အသင်း (မြန်မာ/English) ရှာရန်…"
                 : "Search 555mix league or team (MM/EN)…"
             }
-            className={`w-full rounded-xl border py-2.5 pl-9 pr-9 text-sm focus:outline-none focus:ring-1 focus:ring-focus ${
+            className={`w-full rounded-xl border py-2.5 pl-9 pr-9 text-base focus:outline-none focus:ring-1 focus:ring-focus ${
               isLight
                 ? "border-slate-300 bg-white text-slate-900 placeholder:text-slate-400"
                 : "border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-500"
