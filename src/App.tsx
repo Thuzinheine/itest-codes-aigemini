@@ -68,6 +68,8 @@ import {
 } from "./lib/noticeSound";
 import { UsersAccessPanel } from "./components/UsersAccessPanel";
 import { BroadcastNoticePanel } from "./components/BroadcastNoticePanel";
+import PredictionPanel from "./components/PredictionPanel";
+import PredictionCalibrationPanel from "./components/PredictionCalibrationPanel";
 import { UserAppPreview } from "./components/UserAppPreview";
 import {
   cloneDefaultRolePermissions,
@@ -13883,6 +13885,18 @@ export default function App() {
                                                           </button>
                                                         );
                                                       })()}
+                                                    {(() => {
+                                                      const bodyP = impliedFromWaterPair(m.handicap, m.awayOdds);
+                                                      const ouP = impliedFromOverUnder(m.overOdds, m.underOdds);
+                                                      if (!bodyP && !ouP) return null;
+                                                      return (
+                                                        <div className={`mt-1 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] leading-tight tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                                                          <span className={`font-semibold ${isLight ? "text-slate-400" : "text-slate-500"}`}>Mkt%</span>
+                                                          {bodyP && <span>Body {formatPct(bodyP.homeFairPct)}-{formatPct(bodyP.awayFairPct)}</span>}
+                                                          {ouP && <span>O/U {formatPct(ouP.homeFairPct)}-{formatPct(ouP.awayFairPct)}</span>}
+                                                        </div>
+                                                      );
+                                                    })()}
                                                   </div>
 
                                                   {/* Live / Result score column aligned straight across Home & Away */}
@@ -14354,6 +14368,20 @@ export default function App() {
                     {t("backToScan")}
                   </button>
                 </div>
+              </div>
+
+              <div className="space-y-4">
+                <PredictionPanel
+                  key={`pred-${String(result?.matches?.[0]?.homeTeam || "")}__${String(result?.matches?.[0]?.awayTeam || "")}`}
+                  isLight={isLight}
+                  defaultHome={String(result?.matches?.[0]?.homeTeam || "")}
+                  defaultAway={String(result?.matches?.[0]?.awayTeam || "")}
+                />
+                <PredictionCalibrationPanel
+                  isLight={isLight}
+                  defaultHome={String(result?.matches?.[0]?.homeTeam || "")}
+                  defaultAway={String(result?.matches?.[0]?.awayTeam || "")}
+                />
               </div>
 
               {!result ? (

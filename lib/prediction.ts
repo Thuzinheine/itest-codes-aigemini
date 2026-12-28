@@ -26,14 +26,29 @@ function round1(n: number): number {
 }
 
 export function parseWater(raw: unknown): number | null {
-  const s = String(raw ?? "").trim();
-  if (!s || s === "-" || s === "=") return 0;
-  // handle "+50", "-35", "50"
+  const s = String(raw ?? "").replace(/−/g, "-").trim();
+  if (!s) return null;
+  if (s === "-" || s === "=" || s === "= =" || s === "= -") return 0;
+
+  // Full Myanmar line: "1 -50", "= +30", "2 =", "3 -"
+  const mm = s.match(/^(\d+|=)\s*([+\-=])\s*(\d+(?:\.\d+)?)?$/);
+  if (mm) {
+    const op = mm[2];
+    const pts = mm[3] != null ? Number(mm[3]) : 0;
+    if (!Number.isFinite(pts)) return null;
+    if (op === "+") return pts;
+    if (op === "-") return -pts;
+    return 0;
+  }
+
+  // Simple water: "+50", "-35", "50"
   const m = s.match(/^([+-])?\s*(\d+(?:\.\d+)?)$/);
   if (!m) return null;
   const sign = m[1] === "-" ? -1 : 1;
   const num = Number(m[2]);
   if (!Number.isFinite(num)) return null;
+  // plain "2" could be a goal line, not water; guard obvious non-water numbers
+  if (!m[1] && num > 0 && num <= 10 && Number.isInteger(num) && String(num) === s) return null;
   return sign * num;
 }
 
@@ -62,7 +77,6 @@ export function impliedFromWaterPair(
   const h = parseWater(homeWaterRaw);
   const a = parseWater(awayWaterRaw);
   if (h === null || a === null) return null;
-  // If both are exactly 0 and raw was empty, caller should skip; but parseWater returns 0 for "=".
   const hDec = waterToDecimalOdds(h);
   const aDec = waterToDecimalOdds(a);
   const hP = decimalToImpliedProb(hDec);
