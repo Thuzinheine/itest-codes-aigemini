@@ -1045,6 +1045,7 @@ export default {
           body?: unknown;
           tone?: unknown;
           linkUrl?: unknown;
+          senderName?: unknown;
         } | null;
 
         const title = String(payload?.title ?? "").trim().slice(0, 100);
@@ -1068,6 +1069,8 @@ export default {
           );
         }
 
+        const senderName = String(payload?.senderName ?? "").trim().slice(0, 60);
+
         const rawTone = String(payload?.tone ?? "info");
         const prefix =
           rawTone === "alert"
@@ -1086,6 +1089,7 @@ export default {
           tag: rawId ? `bc-${rawId}` : `bc-${Date.now()}`,
           url: linkCheck.url || "./",
           lang: "my",
+          ...(senderName ? { appName: senderName } : {}),
         });
 
         console.log(

@@ -53,6 +53,10 @@ self.addEventListener("push", (event) => {
           console.warn("[push-sw] payload had no title", data);
           return;
         }
+        const appName =
+          typeof data.appName === "string" && data.appName.trim()
+            ? data.appName.trim().slice(0, 60)
+            : "Football Odds Matcher";
         const targetUrl = resolveAssetUrl(data.url || "./");
         return self.registration
           .showNotification(data.title, {
@@ -62,7 +66,7 @@ self.addEventListener("push", (event) => {
             tag: data.tag || "odds-alert",
             renotify: Boolean(data.tag),
             lang: data.lang || "my",
-            data: { url: targetUrl, at: Date.now() },
+            data: { url: targetUrl, at: Date.now(), appName },
             vibrate: [90, 60, 90],
           })
           .then(() => console.log("[push-sw] shown", data.tag || ""));

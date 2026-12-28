@@ -44,6 +44,7 @@ export interface CreateBroadcastInput {
   audience: BroadcastAudience;
   linkUrl?: string;
   pinned?: boolean;
+  senderName?: string;
 }
 
 export function isBroadcastAdminEmail(email?: string | null): boolean {

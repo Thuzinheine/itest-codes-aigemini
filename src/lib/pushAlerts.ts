@@ -573,6 +573,7 @@ export interface BroadcastPushPayload {
   body: string;
   tone: "info" | "important" | "promo" | "alert";
   linkUrl?: string;
+  senderName?: string;
 }
 
 export interface BroadcastPushResponse {
@@ -621,6 +622,7 @@ export async function sendBroadcastPush(
             body: payload.body,
             tone: payload.tone,
             linkUrl: payload.linkUrl || "",
+            senderName: payload.senderName || "",
           }),
         }),
         20_000,

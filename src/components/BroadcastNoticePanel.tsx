@@ -176,6 +176,8 @@ const LINK_MAX = 300;
 const EMOJIS = ["⚽", "🔥", "🏆", "📣", "⏰", "💰", "🎯", "✅", "⚠️", "📌", "🎉", "💎"];
 
 const DRAFT_KEY = "odds_broadcast_composer_draft_v1";
+const SENDER_NAME_KEY = "odds_notice_sender_name_v1";
+const DEFAULT_SENDER_NAME = "Football Odds Matcher";
 
 interface ComposerDraft {
   title: string;
@@ -185,6 +187,7 @@ interface ComposerDraft {
   linkUrl: string;
   pinned: boolean;
   sendWebPush: boolean;
+  senderName: string;
 }
 
 type NoticePreset = {
@@ -337,9 +340,20 @@ function readComposerDraft(): Partial<ComposerDraft> {
     if (typeof parsed.linkUrl === "string") out.linkUrl = parsed.linkUrl.slice(0, LINK_MAX);
     if (typeof parsed.pinned === "boolean") out.pinned = parsed.pinned;
     if (typeof parsed.sendWebPush === "boolean") out.sendWebPush = parsed.sendWebPush;
+    if (typeof parsed.senderName === "string") out.senderName = parsed.senderName.slice(0, 60);
     return out;
   } catch {
     return {};
+  }
+}
+
+function readSenderName(): string {
+  try {
+    const raw = window.localStorage.getItem(SENDER_NAME_KEY);
+    const v = typeof raw === "string" ? raw.trim().slice(0, 60) : "";
+    return v || DEFAULT_SENDER_NAME;
+  } catch {
+    return DEFAULT_SENDER_NAME;
   }
 }
 
@@ -381,6 +395,7 @@ export function BroadcastNoticePanel({
   const [linkUrl, setLinkUrl] = useState(() => initialDraft.linkUrl ?? "");
   const [pinned, setPinned] = useState(() => initialDraft.pinned ?? false);
   const [sendWebPush, setSendWebPush] = useState(() => initialDraft.sendWebPush ?? true);
+  const [senderName, setSenderName] = useState(() => initialDraft.senderName ?? readSenderName());
   const [lastField, setLastField] = useState<"title" | "body">(() =>
     (initialDraft.title ?? "").trim() && !(initialDraft.body ?? "").trim() ? "title" : "body"
   );
@@ -429,16 +444,18 @@ export function BroadcastNoticePanel({
 
   useEffect(() => {
     try {
+      const cleanSender = senderName.trim().slice(0, 60) || DEFAULT_SENDER_NAME;
+      window.localStorage.setItem(SENDER_NAME_KEY, cleanSender);
       if (!hasContent) {
         window.localStorage.removeItem(DRAFT_KEY);
         return;
       }
-      const draft: ComposerDraft = { title, body, tone, audience, linkUrl, pinned, sendWebPush };
+      const draft: ComposerDraft = { title, body, tone, audience, linkUrl, pinned, sendWebPush, senderName: cleanSender };
       window.localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
     } catch {
       /* Private mode may refuse writes. */
     }
-  }, [hasContent, title, body, tone, audience, linkUrl, pinned, sendWebPush]);
+  }, [hasContent, title, body, tone, audience, linkUrl, pinned, sendWebPush, senderName]);
 
   const counts = useMemo(() => {
     let active = 0;
@@ -639,6 +656,7 @@ export function BroadcastNoticePanel({
           audience,
           linkUrl: urlCheck.url,
           pinned,
+          senderName: senderName.trim().slice(0, 60) || DEFAULT_SENDER_NAME,
         },
         { sendPush: sendWebPush }
       );
@@ -796,6 +814,8 @@ export function BroadcastNoticePanel({
           language={language}
           value={alertTemplates}
           onSave={onSaveAlertTemplates}
+          senderName={senderName}
+          onSenderNameChange={(next) => setSenderName(next.slice(0, 60))}
         />
       ) : (
         <>
@@ -1090,6 +1110,29 @@ export function BroadcastNoticePanel({
 
                   <div>
                     <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <label htmlFor="broadcast-sender" className={`text-xs font-medium ${mutedText}`}>
+                        {mm ? "ပို့သူအမည် (From)" : "Sender name (From)"}
+                      </label>
+                      <span className={`text-xs tabular-nums ${mutedText}`}>{senderName.length}/60</span>
+                    </div>
+                    <input
+                      id="broadcast-sender"
+                      type="text"
+                      maxLength={60}
+                      value={senderName}
+                      onChange={(e) => setSenderName(e.target.value.slice(0, 60))}
+                      placeholder={DEFAULT_SENDER_NAME}
+                      className={`w-full rounded-xl px-3.5 py-2.5 text-[13px] outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
+                    />
+                    <p className={`mt-1.5 text-xs leading-relaxed ${mutedText}`}>
+                      {mm
+                        ? "Notice/Push တွင် ပြမည့် ပို့သူအမည် (ဥပမာ Football Odds Matcher)။"
+                        : "Name shown as the sender/app label on notice previews and push."}
+                    </p>
+                  </div>
+
+                  <div>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
                       <label htmlFor="broadcast-link" className={`text-xs font-medium ${mutedText}`}>
                         {mm ? "Link (မလိုအပ်ပါ)" : "Link (optional)"}
                       </label>
@@ -1211,6 +1254,10 @@ export function BroadcastNoticePanel({
                               </span>
                             )}
                           </div>
+                          <p className={`mt-1 text-[11px] ${mutedText}`}>
+                            {mm ? "From: " : "From: "}
+                            <span className="font-medium">{senderName.trim() || DEFAULT_SENDER_NAME}</span>
+                          </p>
                           <p className={`mt-1.5 text-[13px] font-semibold leading-snug break-words ${title.trim() ? titleText : mutedText}`}>
                             {title.trim() || (mm ? "ခေါင်းစဉ် နမူနာ" : "Sample notice title")}
                           </p>

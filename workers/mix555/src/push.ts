@@ -630,6 +630,7 @@ export interface PushMessageBody {
   tag?: string;
   url?: string;
   lang?: string;
+  appName?: string;
 }
 
 /* ------------------------------------------------------------------ */

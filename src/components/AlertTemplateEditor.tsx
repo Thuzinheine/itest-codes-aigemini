@@ -40,6 +40,8 @@ interface AlertTemplateEditorProps {
   language: "mm" | "en";
   value: AlertTemplates;
   onSave: (next: AlertTemplates) => Promise<boolean | void> | void;
+  senderName: string;
+  onSenderNameChange: (next: string) => void;
 }
 
 type EventKey = "kickoff" | "score" | "finished" | "odds";
@@ -211,6 +213,8 @@ export function AlertTemplateEditor({
   language,
   value,
   onSave,
+  senderName,
+  onSenderNameChange,
 }: AlertTemplateEditorProps) {
   const mm = language === "mm";
   const defaults = useMemo(() => getDefaultAlertTemplates(language), [language]);
@@ -463,6 +467,24 @@ export function AlertTemplateEditor({
         </div>
       </div>
 
+      <div className="mb-3">
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <label htmlFor="notice-sender-name" className={`text-xs font-medium ${mutedText}`}>
+            {mm ? "ပို့သူအမည် (From)" : "Sender name (From)"}
+          </label>
+          <span className={`text-xs tabular-nums ${mutedText}`}>{senderName.length}/60</span>
+        </div>
+        <input
+          id="notice-sender-name"
+          type="text"
+          maxLength={60}
+          value={senderName}
+          onChange={(e) => onSenderNameChange(e.target.value.slice(0, 60))}
+          placeholder="Football Odds Matcher"
+          className={`w-full rounded-xl px-3.5 py-2.5 text-[13px] outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
+        />
+      </div>
+
       {previewSurface === "toast" && (
         <div
           className={`relative overflow-hidden rounded-2xl border p-3.5 shadow-xs ${
@@ -517,8 +539,8 @@ export function AlertTemplateEditor({
               </span>
               <span className={`truncate text-xs font-semibold ${mutedText}`}>
                 {mm
-                  ? "Odds Matcher · Desktop အသိပေးချက်"
-                  : "Odds Matcher · Desktop notification"}
+                  ? `${senderName || "Football Odds Matcher"} · Desktop အသိပေးချက်`
+                  : `${senderName || "Football Odds Matcher"} · Desktop notification`}
               </span>
             </div>
             <span className={`shrink-0 text-xs ${mutedText}`}>{mm ? "ယခု" : "now"}</span>
@@ -559,7 +581,7 @@ export function AlertTemplateEditor({
                   <EventIcon className="h-2.5 w-2.5" />
                 </span>
                 <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Odds Matcher
+                  {senderName || "Football Odds Matcher"}
                 </span>
                 <span className="ml-auto text-xs text-slate-400">
                   {mm ? "ယခု" : "now"}

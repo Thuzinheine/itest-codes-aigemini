@@ -7152,6 +7152,7 @@ export default function App() {
       body: created.body,
       tone: created.tone,
       linkUrl: created.linkUrl,
+      senderName: input.senderName,
     });
 
     if (pushRes.ok) {
