@@ -88,9 +88,10 @@ export default function PredictionScreen({
     setSubTab("stats");
   };
 
-  // Unified Apple Liquid Glass inks & surfaces
+  // Monochrome Apple Liquid Glass + Pitch Emerald analytics system (matches index.css)
+  // 90% neutral obsidian/alabaster/graphite · 1 signal hue (Emerald #248a3d / #30d158) · Crimson only for high risk/error
   const inkPrimary = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
-  const inkSecondary = isLight ? "text-[#48484a]" : "text-[#c7c7cc]";
+  const inkSecondary = isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]";
   const inkMuted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
   const hairline = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
   const divideLine = isLight ? "divide-black/[0.055]" : "divide-white/[0.065]";
@@ -98,65 +99,52 @@ export default function PredictionScreen({
   const segmentIdle = isLight
     ? "text-[#48484a] hover:text-[#111113]"
     : "text-[#c7c7cc] hover:text-white";
-  const rowHover = isLight ? "hover:bg-[#0071e3]/[0.035]" : "hover:bg-[#0a84ff]/[0.06]";
-  const inputCls = `w-full h-10 rounded-full pl-10 pr-4 text-[13px] leading-[1.45] outline-none transition border focus-visible:ring-2 focus-visible:ring-[#0a84ff]/40 ${
+  const rowHover = isLight ? "hover:bg-black/[0.025]" : "hover:bg-white/[0.035]";
+  const iconNeutral = isLight
+    ? "bg-black/[0.055] text-[#1c1c1e]"
+    : "bg-white/[0.09] text-[#f5f5f7]";
+  const iconActive = isLight
+    ? "bg-[#248a3d]/[0.1] text-[#1c6e30]"
+    : "bg-[#30d158]/[0.14] text-[#30d158]";
+  const activeRing = isLight
+    ? "ring-[1.5px] ring-black/[0.16]"
+    : "ring-[1.5px] ring-white/[0.26]";
+  const inputCls = `w-full h-10 rounded-full pl-10 pr-4 text-[13px] leading-[1.45] outline-none transition border focus-visible:ring-2 ${
     isLight
-      ? "bg-black/[0.045] border-transparent text-[#111113] placeholder:text-[#6e6e73] focus:bg-white focus:border-[#0071e3]/35"
-      : "bg-white/[0.07] border-transparent text-[#f5f5f7] placeholder:text-[#8e8e93] focus:bg-white/[0.1] focus:border-[#0a84ff]/45"
+      ? "bg-black/[0.045] border-transparent text-[#111113] placeholder:text-[#6e6e73] focus:bg-white focus:border-black/[0.18] focus-visible:ring-black/[0.12]"
+      : "bg-white/[0.07] border-transparent text-[#f5f5f7] placeholder:text-[#8e8e93] focus:bg-white/[0.1] focus:border-white/[0.24] focus-visible:ring-white/[0.18]"
   }`;
 
-  // Semantic phase colors: Blue (Market), Indigo (Poisson), Green (Calibration)
-  const phaseColor = {
-    market: {
-      iconBox: isLight ? "bg-[#0071e3]/[0.11] text-[#0071e3]" : "bg-[#0a84ff]/[0.16] text-[#64a8ff]",
-      ring: isLight ? "ring-[1.5px] ring-[#0071e3]/45 bg-[#0071e3]/[0.04]" : "ring-[1.5px] ring-[#0a84ff]/55 bg-[#0a84ff]/[0.07]",
-      label: isLight ? "text-[#005bb5]" : "text-[#64a8ff]",
-      activeTab: isLight
-        ? "bg-[#0071e3] text-white shadow-[0_2px_10px_rgba(0,113,227,0.28)]"
-        : "bg-[#0a84ff] text-white shadow-[0_2px_12px_rgba(10,132,255,0.34)]",
-    },
-    stats: {
-      iconBox: isLight ? "bg-[#5856d6]/[0.11] text-[#4f46e5]" : "bg-[#7d7aff]/[0.18] text-[#a5a3ff]",
-      ring: isLight ? "ring-[1.5px] ring-[#5856d6]/45 bg-[#5856d6]/[0.04]" : "ring-[1.5px] ring-[#7d7aff]/55 bg-[#7d7aff]/[0.08]",
-      label: isLight ? "text-[#4338ca]" : "text-[#a5a3ff]",
-      activeTab: isLight
-        ? "bg-[#5856d6] text-white shadow-[0_2px_10px_rgba(88,86,214,0.28)]"
-        : "bg-[#6366f1] text-white shadow-[0_2px_12px_rgba(99,102,241,0.36)]",
-    },
-    calibration: {
-      iconBox: isLight ? "bg-[#248a3d]/[0.11] text-[#1f7a35]" : "bg-[#30d158]/[0.16] text-[#5ce07f]",
-      ring: isLight ? "ring-[1.5px] ring-[#248a3d]/45 bg-[#248a3d]/[0.04]" : "ring-[1.5px] ring-[#30d158]/50 bg-[#30d158]/[0.07]",
-      label: isLight ? "text-[#1d6f31]" : "text-[#5ce07f]",
-      activeTab: isLight
-        ? "bg-[#248a3d] text-white shadow-[0_2px_10px_rgba(36,138,61,0.28)]"
-        : "bg-[#28bd4e] text-[#05230d] shadow-[0_2px_12px_rgba(48,209,88,0.32)]",
-    },
-  };
-
-  // Market data tones
-  const homeTone = isLight ? "text-[#0066cc]" : "text-[#64a8ff]";
-  const awayTone = isLight ? "text-[#be123c]" : "text-[#fb7185]";
-  const overTone = isLight ? "text-[#15803d]" : "text-[#4ade80]";
-  const underTone = isLight ? "text-[#4338ca]" : "text-[#a5a3ff]";
-  const barTrack = isLight ? "bg-black/[0.07]" : "bg-white/[0.09]";
+  // Luminance-paired data visualization (zero blue, zero yellow, zero pink):
+  // Home / Over / Positive = Pitch Emerald (--tone-good)
+  // Away                   = High-contrast Obsidian (light) / Pearl Silver (dark)
+  // Under                  = Mid Graphite / Slate
+  const goodTone = isLight ? "text-[#1c6e30]" : "text-[#30d158]";
+  const goodBar = isLight ? "bg-[#248a3d]" : "bg-[#30d158]";
+  const awayTone = isLight ? "text-[#1c1c1e]" : "text-[#e5e5ea]";
+  const awayBar = isLight ? "bg-[#2c2c2e]" : "bg-[#e5e5ea]";
+  const underTone = isLight ? "text-[#6e6e73]" : "text-[#aeaeb2]";
+  const underBar = isLight ? "bg-[#a1a1aa]" : "bg-[#636366]";
+  const badTone = isLight ? "text-[#b80012]" : "text-[#ff6961]";
+  const barTrack = isLight ? "bg-black/[0.06]" : "bg-white/[0.08]";
 
   const vigTone = (vig: number) => {
-    if (vig <= 5) return isLight ? "text-[#15803d]" : "text-[#4ade80]";
-    if (vig <= 8) return isLight ? "text-[#b45309]" : "text-[#fbbf24]";
-    return isLight ? "text-[#be123c]" : "text-[#fb7185]";
+    if (vig <= 5) return goodTone;
+    if (vig <= 8) return inkSecondary;
+    return badTone;
   };
 
   const sourceTone = (s: PredictionMarketRow["source"]) => {
-    if (s === "mix555") return isLight ? "text-[#0066cc]" : "text-[#64a8ff]";
-    if (s === "compare") return isLight ? "text-[#b45309]" : "text-[#fbbf24]";
-    return isLight ? "text-[#15803d]" : "text-[#4ade80]";
+    if (s === "local") return goodTone;
+    if (s === "mix555") return inkPrimary;
+    return inkSecondary;
   };
 
   const sourceLabel = (s: PredictionMarketRow["source"]) =>
     s === "mix555" ? "555mix" : s === "compare" ? (mm ? "တိုက်စစ်" : "Compare") : "Local";
 
   const tabs: Array<{ id: PredictionSubTab; label: string; icon: typeof Percent }> = [
-    { id: "market", label: mm ? "Market %" : "Market %", icon: Percent },
+    { id: "market", label: "Market %", icon: Percent },
     { id: "stats", label: mm ? "Stats (Poisson)" : "Stats Model", icon: Target },
     { id: "calibration", label: mm ? "အမှန်စစ်" : "Calibration", icon: CheckCircle2 },
   ];
@@ -165,10 +153,10 @@ export default function PredictionScreen({
     summary.brierAvg == null
       ? inkMuted
       : summary.brierAvg < 0.222
-        ? isLight ? "text-[#15803d]" : "text-[#4ade80]"
+        ? goodTone
         : summary.brierAvg <= 0.26
-          ? isLight ? "text-[#b45309]" : "text-[#fbbf24]"
-          : isLight ? "text-[#be123c]" : "text-[#fb7185]";
+          ? inkSecondary
+          : badTone;
 
   return (
     <div className="mx-auto max-w-5xl space-y-5 animate-fadeIn">
@@ -184,25 +172,25 @@ export default function PredictionScreen({
         </p>
       </div>
 
-      {/* 3 interactive color-coded Apple Liquid Glass phase overview tiles */}
+      {/* 3 interactive Apple Liquid Glass phase overview tiles */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
         <button
           type="button"
           onClick={() => setSubTab("market")}
           className={`liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[88px] sm:min-h-[96px] min-w-0 ${
-            subTab === "market" ? phaseColor.market.ring : ""
+            subTab === "market" ? activeRing : ""
           }`}
         >
           <div className="flex items-center gap-2">
-            <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${phaseColor.market.iconBox}`}>
-              <Percent className="h-3.5 w-3.5" strokeWidth={2.3} />
+            <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${subTab === "market" ? iconActive : iconNeutral}`}>
+              <Percent className="h-3.5 w-3.5" strokeWidth={2.2} />
             </span>
-            <span className={`text-[12px] font-semibold leading-[1.45] ${subTab === "market" ? phaseColor.market.label : inkMuted}`}>
-              {mm ? "Phase 1 · Market %" : "Phase 1 · Market %"}
+            <span className={`text-[12px] font-semibold leading-[1.45] ${subTab === "market" ? inkPrimary : inkMuted}`}>
+              Phase 1 · Market %
             </span>
           </div>
           <div className="mt-3 flex items-baseline justify-between gap-2">
-            <span className={`font-mono text-2xl font-bold tabular-nums leading-none ${isLight ? "text-[#005bb5]" : "text-[#64a8ff]"}`}>
+            <span className={`font-mono text-2xl font-bold tabular-nums leading-none ${inkPrimary}`}>
               {withImpliedCount}
             </span>
             <span className={`text-[11.5px] font-medium ${inkMuted}`}>
@@ -215,23 +203,23 @@ export default function PredictionScreen({
           type="button"
           onClick={() => setSubTab("stats")}
           className={`liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[88px] sm:min-h-[96px] min-w-0 ${
-            subTab === "stats" ? phaseColor.stats.ring : ""
+            subTab === "stats" ? activeRing : ""
           }`}
         >
           <div className="flex items-center gap-2">
-            <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${phaseColor.stats.iconBox}`}>
-              <Target className="h-3.5 w-3.5" strokeWidth={2.3} />
+            <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${subTab === "stats" ? iconActive : iconNeutral}`}>
+              <Target className="h-3.5 w-3.5" strokeWidth={2.2} />
             </span>
-            <span className={`text-[12px] font-semibold leading-[1.45] ${subTab === "stats" ? phaseColor.stats.label : inkMuted}`}>
-              {mm ? "Phase 2 · Poisson" : "Phase 2 · Poisson"}
+            <span className={`text-[12px] font-semibold leading-[1.45] ${subTab === "stats" ? inkPrimary : inkMuted}`}>
+              Phase 2 · Poisson
             </span>
           </div>
           <div className="mt-3 flex items-baseline justify-between gap-2">
-            <span className={`text-[15px] font-bold leading-[1.4] ${isLight ? "text-[#4338ca]" : "text-[#a5a3ff]"}`}>
+            <span className={`text-[15px] font-bold leading-[1.4] ${inkPrimary}`}>
               1X2 · xG · O/U
             </span>
             <span className={`text-[11.5px] font-medium ${inkMuted}`}>
-              {mm ? "Manual" : "Manual"}
+              Manual
             </span>
           </div>
         </button>
@@ -240,19 +228,19 @@ export default function PredictionScreen({
           type="button"
           onClick={() => setSubTab("calibration")}
           className={`liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-150 hover:scale-[1.01] active:scale-[0.98] flex flex-col justify-between min-h-[88px] sm:min-h-[96px] min-w-0 ${
-            subTab === "calibration" ? phaseColor.calibration.ring : ""
+            subTab === "calibration" ? activeRing : ""
           }`}
         >
           <div className="flex items-center gap-2">
-            <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${phaseColor.calibration.iconBox}`}>
-              <BarChart3 className="h-3.5 w-3.5" strokeWidth={2.3} />
+            <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${subTab === "calibration" ? iconActive : iconNeutral}`}>
+              <BarChart3 className="h-3.5 w-3.5" strokeWidth={2.2} />
             </span>
-            <span className={`text-[12px] font-semibold leading-[1.45] ${subTab === "calibration" ? phaseColor.calibration.label : inkMuted}`}>
+            <span className={`text-[12px] font-semibold leading-[1.45] ${subTab === "calibration" ? inkPrimary : inkMuted}`}>
               {mm ? "Phase 3 · အမှန်စစ်" : "Phase 3 · Calibration"}
             </span>
           </div>
           <div className="mt-3 flex items-baseline justify-between gap-2">
-            <span className={`font-mono text-2xl font-bold tabular-nums leading-none ${isLight ? "text-[#1d6f31]" : "text-[#5ce07f]"}`}>
+            <span className={`font-mono text-2xl font-bold tabular-nums leading-none ${inkPrimary}`}>
               {summary.count}
               <span className={`text-sm font-normal ${inkMuted}`}>/{snapshotRows.length}</span>
             </span>
@@ -263,7 +251,7 @@ export default function PredictionScreen({
         </button>
       </div>
 
-      {/* Liquid Glass color-synced segmented sub-navigation */}
+      {/* Liquid Glass neutral crystal lens segmented sub-navigation */}
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-3">
         <div
           role="tablist"
@@ -282,10 +270,10 @@ export default function PredictionScreen({
                 aria-selected={active}
                 onClick={() => setSubTab(tab.id)}
                 className={`min-w-0 flex-1 sm:flex-none inline-flex h-10 sm:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 sm:px-4 text-[12px] sm:text-[12.5px] font-semibold leading-[1.45] transition-all duration-150 ${
-                  active ? phaseColor[tab.id].activeTab : segmentIdle
+                  active ? "liquid-active-item" : segmentIdle
                 }`}
               >
-                <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
+                <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={active ? 2.25 : 2} />
                 <span className="truncate sm:hidden">{shortLabel}</span>
                 <span className="hidden sm:inline">{tab.label}</span>
               </button>
@@ -306,11 +294,11 @@ export default function PredictionScreen({
           <div className={`border-b px-4 py-3.5 sm:px-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${hairline}`}>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${phaseColor.market.iconBox}`}>
-                  <Percent className="h-3.5 w-3.5" strokeWidth={2.3} />
+                <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${iconActive}`}>
+                  <Percent className="h-3.5 w-3.5" strokeWidth={2.2} />
                 </span>
                 <h3 className={`text-[15px] font-bold tracking-[-0.01em] leading-[1.45] ${inkPrimary}`}>
-                  {mm ? "Phase 1 · Market-implied %" : "Phase 1 · Market-implied %"}
+                  Phase 1 · Market-implied %
                 </h3>
               </div>
               <p className={`mt-1 text-[12px] leading-[1.6] ${inkMuted}`}>
@@ -333,7 +321,7 @@ export default function PredictionScreen({
 
           {enrichedMarket.length === 0 ? (
             <div className="px-6 py-16 text-center space-y-2">
-              <div className={`mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl ${phaseColor.market.iconBox}`}>
+              <div className={`mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl ${iconNeutral}`}>
                 <Percent className="h-5 w-5" />
               </div>
               <p className={`text-[14px] font-semibold leading-[1.5] ${inkPrimary}`}>
@@ -347,13 +335,23 @@ export default function PredictionScreen({
             </div>
           ) : (
             <>
-              {/* Color key legend — quiet inline typography, no pill clutter */}
-              <div className={`border-b px-4 py-2 sm:px-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] leading-[1.45] ${hairline} ${isLight ? "bg-[#0071e3]/[0.025]" : "bg-[#0a84ff]/[0.04]"}`}>
-                <span className={`font-semibold ${homeTone}`}>{mm ? "အိမ် Body %" : "Home Body %"}</span>
-                <span className={`font-semibold ${awayTone}`}>{mm ? "အဝေး Body %" : "Away Body %"}</span>
-                <span className={`font-semibold ${overTone}`}>Over %</span>
-                <span className={`font-semibold ${underTone}`}>Under %</span>
-                <span className={inkMuted}>{mm ? "Vig ≤5% အစိမ်း · 5–8% အဝါ · >8% အနီ" : "Vig ≤5% green · 5–8% amber · >8% rose"}</span>
+              {/* Quiet bar-swatch legend */}
+              <div className={`border-b px-4 py-2 sm:px-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] leading-[1.45] ${hairline} ${isLight ? "bg-black/[0.018]" : "bg-white/[0.02]"}`}>
+                <span className={`inline-flex items-center gap-1.5 font-semibold ${goodTone}`}>
+                  <span aria-hidden="true" className={`h-1.5 w-3 rounded-full ${goodBar}`} />
+                  {mm ? "အိမ် / Over" : "Home / Over"}
+                </span>
+                <span className={`inline-flex items-center gap-1.5 font-semibold ${awayTone}`}>
+                  <span aria-hidden="true" className={`h-1.5 w-3 rounded-full ${awayBar}`} />
+                  {mm ? "အဝေး" : "Away"}
+                </span>
+                <span className={`inline-flex items-center gap-1.5 font-semibold ${underTone}`}>
+                  <span aria-hidden="true" className={`h-1.5 w-3 rounded-full ${underBar}`} />
+                  Under
+                </span>
+                <span className={inkMuted}>
+                  {mm ? "Vig ≤5% ကောင်း · >8% မြင့်" : "Vig ≤5% low · >8% high"}
+                </span>
               </div>
 
               <ul className={`divide-y ${divideLine}`}>
@@ -383,14 +381,14 @@ export default function PredictionScreen({
                         {row.homeTeam} <span className={`font-normal ${inkMuted}`}>vs</span> {row.awayTeam}
                       </p>
 
-                      {/* Visual Body & O/U probability bars */}
+                      {/* Monochrome + Emerald probability bars */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2 pt-0.5 max-w-2xl">
                         <div className="space-y-1">
                           <div className={`flex items-center justify-between gap-2 text-[11.5px] font-mono tabular-nums ${inkSecondary}`}>
                             {row.bodyProb ? (
                               <>
                                 <span>
-                                  <span className={`font-semibold ${homeTone}`}>H {formatPct(row.bodyProb.homeFairPct)}%</span>
+                                  <span className={`font-semibold ${goodTone}`}>H {formatPct(row.bodyProb.homeFairPct)}%</span>
                                   <span className={`mx-1 ${inkMuted}`}>/</span>
                                   <span className={`font-semibold ${awayTone}`}>A {formatPct(row.bodyProb.awayFairPct)}%</span>
                                 </span>
@@ -405,11 +403,11 @@ export default function PredictionScreen({
                           {row.bodyProb && (
                             <div className={`flex h-1.5 w-full overflow-hidden rounded-full ${barTrack}`}>
                               <div
-                                className={isLight ? "bg-[#0071e3]" : "bg-[#0a84ff]"}
+                                className={goodBar}
                                 style={{ width: `${Math.max(0, Math.min(100, row.bodyProb.homeFairPct))}%` }}
                               />
                               <div
-                                className={isLight ? "bg-[#e11d48]" : "bg-[#fb7185]"}
+                                className={awayBar}
                                 style={{ width: `${Math.max(0, Math.min(100, row.bodyProb.awayFairPct))}%` }}
                               />
                             </div>
@@ -421,7 +419,7 @@ export default function PredictionScreen({
                             {row.ouProb ? (
                               <>
                                 <span>
-                                  <span className={`font-semibold ${overTone}`}>O {formatPct(row.ouProb.homeFairPct)}%</span>
+                                  <span className={`font-semibold ${goodTone}`}>O {formatPct(row.ouProb.homeFairPct)}%</span>
                                   <span className={`mx-1 ${inkMuted}`}>/</span>
                                   <span className={`font-semibold ${underTone}`}>U {formatPct(row.ouProb.awayFairPct)}%</span>
                                 </span>
@@ -434,11 +432,11 @@ export default function PredictionScreen({
                           {row.ouProb && (
                             <div className={`flex h-1.5 w-full overflow-hidden rounded-full ${barTrack}`}>
                               <div
-                                className={isLight ? "bg-[#16a34a]" : "bg-[#30d158]"}
+                                className={goodBar}
                                 style={{ width: `${Math.max(0, Math.min(100, row.ouProb.homeFairPct))}%` }}
                               />
                               <div
-                                className={isLight ? "bg-[#5856d6]" : "bg-[#818cf8]"}
+                                className={underBar}
                                 style={{ width: `${Math.max(0, Math.min(100, row.ouProb.awayFairPct))}%` }}
                               />
                             </div>
@@ -452,8 +450,8 @@ export default function PredictionScreen({
                       onClick={() => sendToPoisson(row)}
                       className={`inline-flex h-10 sm:h-9 w-full sm:w-auto shrink-0 items-center justify-center gap-1.5 rounded-full px-4 text-[12px] font-semibold leading-[1.4] transition active:scale-[0.98] whitespace-nowrap ${
                         isLight
-                          ? "bg-[#5856d6]/[0.1] text-[#4338ca] hover:bg-[#5856d6]/[0.16]"
-                          : "bg-[#7d7aff]/[0.16] text-[#c0beff] hover:bg-[#7d7aff]/[0.24]"
+                          ? "bg-black/[0.055] text-[#111113] hover:bg-black/[0.1]"
+                          : "bg-white/[0.09] text-[#f5f5f7] hover:bg-white/[0.15]"
                       }`}
                     >
                       <span>{mm ? "Poisson တွက်မည်" : "Open Poisson"}</span>

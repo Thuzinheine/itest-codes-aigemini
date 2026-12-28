@@ -14662,7 +14662,7 @@ export default function App() {
                     {/* Segmented Liquid Glass Filter Bar + Source Caption */}
                     <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 sm:gap-2.5">
                       <div
-                        className={`flex w-full max-w-full sm:w-auto items-center gap-1 overflow-x-auto rounded-full p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+                        className={`grid grid-cols-4 w-full sm:inline-flex sm:w-auto items-center gap-1 rounded-2xl sm:rounded-full p-1 ${
                           isLight ? "bg-black/[0.05]" : "bg-white/[0.07]"
                         }`}
                       >
@@ -14678,7 +14678,7 @@ export default function App() {
                               key={key}
                               type="button"
                               onClick={() => setComparisonFilter(key)}
-                              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold leading-[1.45] whitespace-nowrap transition ${
+                              className={`min-w-0 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 rounded-xl sm:rounded-full py-1.5 px-1 sm:py-0 sm:px-3.5 min-h-[44px] sm:min-h-0 sm:h-9 text-[11.5px] sm:text-[12px] font-semibold leading-[1.3] sm:leading-[1.45] transition ${
                                 active
                                   ? isLight
                                     ? "bg-white text-[#111113] shadow-[0_1px_3px_rgba(0,0,0,0.1)]"
@@ -14688,8 +14688,8 @@ export default function App() {
                                   : "text-[#a1a1aa] hover:text-white"
                               }`}
                             >
-                              <span>{label}</span>
-                              <span className="font-mono text-[11px] tabular-nums opacity-65">
+                              <span className="truncate max-w-full">{label}</span>
+                              <span className="font-mono text-[10.5px] sm:text-[11px] leading-none tabular-nums opacity-65">
                                 {count}
                               </span>
                             </button>

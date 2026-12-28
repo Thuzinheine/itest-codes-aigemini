@@ -131,72 +131,72 @@ export default function PredictionCalibrationPanel({
     refresh();
   };
 
-  // Unified Apple Liquid Glass + semantic calibration colors
+  // Monochrome Apple Liquid Glass + Pitch Emerald analytics palette (matches index.css)
+  // Two-tone semantic signaling: Good = Emerald, Borderline = Neutral Graphite, Bad = Crimson
+  // Calibration bins: Predicted = Obsidian/Silver (forecast baseline), Actual = Emerald (outcome)
   const inkPrimary = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
-  const inkSecondary = isLight ? "text-[#48484a]" : "text-[#c7c7cc]";
+  const inkSecondary = isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]";
   const inkMuted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
   const hairline = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
   const divideLine = isLight ? "divide-black/[0.055]" : "divide-white/[0.065]";
-  const softTile = isLight ? "bg-black/[0.03]" : "bg-white/[0.04]";
+  const softTile = isLight ? "bg-black/[0.025]" : "bg-white/[0.034]";
   const tonalPill = isLight
     ? "bg-black/[0.05] text-[#1c1c1e] hover:bg-black/[0.09]"
     : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.14]";
-  const greenIconBox = isLight
-    ? "bg-[#248a3d]/[0.11] text-[#1f7a35]"
-    : "bg-[#30d158]/[0.16] text-[#5ce07f]";
-  const greenBtn = isLight
-    ? "bg-[#248a3d] text-white hover:bg-[#1e7433] shadow-[0_2px_10px_rgba(36,138,61,0.28)]"
-    : "bg-[#28bd4e] text-[#05230d] hover:bg-[#38cf5f] shadow-[0_2px_12px_rgba(48,209,88,0.32)]";
+  const goodIconBox = isLight
+    ? "bg-[#248a3d]/[0.1] text-[#1c6e30]"
+    : "bg-[#30d158]/[0.14] text-[#30d158]";
+  const primaryBtn = isLight
+    ? "bg-[#111113] text-white hover:bg-[#2c2c2e]"
+    : "bg-[#f5f5f7] text-[#111113] hover:bg-white";
+
+  const goodTone = isLight ? "text-[#1c6e30]" : "text-[#30d158]";
+  const goodBar = isLight ? "bg-[#248a3d]" : "bg-[#30d158]";
+  const forecastTone = isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]";
+  const forecastBar = isLight ? "bg-[#3a3a3c]" : "bg-[#d1d1d6]";
+  const drawTone = isLight ? "text-[#6e6e73]" : "text-[#aeaeb2]";
+  const awayTone = isLight ? "text-[#1c1c1e]" : "text-[#e5e5ea]";
+  const badTone = isLight ? "text-[#b80012]" : "text-[#ff6961]";
+  const barTrack = isLight ? "bg-black/[0.06]" : "bg-white/[0.08]";
 
   const labelCls = `block text-[11.5px] font-medium leading-[1.45] mb-1.5 ${inkMuted}`;
-  const fieldCls = `h-10 w-full rounded-2xl px-3.5 text-[13px] leading-[1.45] outline-none transition border focus-visible:ring-2 focus-visible:ring-[#30d158]/40 ${
+  const fieldCls = `h-10 w-full rounded-2xl px-3.5 text-[13px] leading-[1.45] outline-none transition border focus-visible:ring-2 ${
     isLight
-      ? "bg-white/80 border-black/[0.06] text-[#111113] placeholder:text-[#6e6e73] focus:bg-white focus:border-[#248a3d]/40"
-      : "bg-white/[0.07] border-white/[0.06] text-[#f5f5f7] placeholder:text-[#8e8e93] focus:bg-white/[0.1] focus:border-[#30d158]/50"
+      ? "bg-white/85 border-black/[0.06] text-[#111113] placeholder:text-[#6e6e73] focus:bg-white focus:border-black/[0.18] focus-visible:ring-black/[0.12]"
+      : "bg-white/[0.07] border-white/[0.06] text-[#f5f5f7] placeholder:text-[#8e8e93] focus:bg-white/[0.11] focus:border-white/[0.24] focus-visible:ring-white/[0.18]"
   }`;
 
-  const qualityStyle = (level: "good" | "warn" | "bad" | "neutral") => {
+  const qualityStyle = (level: "good" | "mid" | "bad" | "neutral") => {
     if (level === "good") {
       return {
-        bg: isLight ? "bg-[#248a3d]/[0.07]" : "bg-[#30d158]/[0.1]",
-        text: isLight ? "text-[#15803d]" : "text-[#4ade80]",
-      };
-    }
-    if (level === "warn") {
-      return {
-        bg: isLight ? "bg-[#d97706]/[0.07]" : "bg-[#fbbf24]/[0.1]",
-        text: isLight ? "text-[#b45309]" : "text-[#fbbf24]",
+        bg: isLight ? "bg-[#248a3d]/[0.065]" : "bg-[#30d158]/[0.095]",
+        text: goodTone,
       };
     }
     if (level === "bad") {
       return {
-        bg: isLight ? "bg-[#e11d48]/[0.07]" : "bg-[#fb7185]/[0.1]",
-        text: isLight ? "text-[#be123c]" : "text-[#fb7185]",
+        bg: isLight ? "bg-[#d70015]/[0.06]" : "bg-[#ff453a]/[0.095]",
+        text: badTone,
       };
+    }
+    if (level === "mid") {
+      return { bg: softTile, text: inkSecondary };
     }
     return { bg: softTile, text: inkPrimary };
   };
 
-  const brierLevel: "good" | "warn" | "bad" | "neutral" =
-    summary.brierAvg == null ? "neutral" : summary.brierAvg < 0.222 ? "good" : summary.brierAvg <= 0.26 ? "warn" : "bad";
-  const logLossLevel: "good" | "warn" | "bad" | "neutral" =
-    summary.logLossAvg == null ? "neutral" : summary.logLossAvg < 1.099 ? "good" : summary.logLossAvg <= 1.2 ? "warn" : "bad";
-  const hitLevel: "good" | "warn" | "bad" | "neutral" =
-    summary.hitRatePct == null ? "neutral" : summary.hitRatePct >= 50 ? "good" : summary.hitRatePct >= 35 ? "warn" : "bad";
+  const brierLevel: "good" | "mid" | "bad" | "neutral" =
+    summary.brierAvg == null ? "neutral" : summary.brierAvg < 0.222 ? "good" : summary.brierAvg <= 0.26 ? "mid" : "bad";
+  const logLossLevel: "good" | "mid" | "bad" | "neutral" =
+    summary.logLossAvg == null ? "neutral" : summary.logLossAvg < 1.099 ? "good" : summary.logLossAvg <= 1.2 ? "mid" : "bad";
+  const hitLevel: "good" | "mid" | "bad" | "neutral" =
+    summary.hitRatePct == null ? "neutral" : summary.hitRatePct >= 50 ? "good" : summary.hitRatePct >= 35 ? "mid" : "bad";
 
   const brierQ = qualityStyle(brierLevel);
   const logLossQ = qualityStyle(logLossLevel);
   const hitQ = qualityStyle(hitLevel);
 
-  const modelTone = (model: string) =>
-    model.includes("market")
-      ? isLight ? "text-[#0066cc]" : "text-[#64a8ff]"
-      : isLight ? "text-[#4338ca]" : "text-[#a5a3ff]";
-
-  const homeTone = isLight ? "text-[#0066cc]" : "text-[#64a8ff]";
-  const drawTone = isLight ? "text-[#b45309]" : "text-[#fbbf24]";
-  const awayTone = isLight ? "text-[#be123c]" : "text-[#fb7185]";
-  const barTrack = isLight ? "bg-black/[0.07]" : "bg-white/[0.09]";
+  const modelTone = (model: string) => (model.includes("market") ? inkPrimary : goodTone);
 
   const activeBins = summary.homeWinBins.filter((b) => b.count > 0);
   const displayBins = activeBins.length > 0 ? activeBins : summary.homeWinBins.slice(0, 5);
@@ -207,11 +207,11 @@ export default function PredictionCalibrationPanel({
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className={`flex flex-wrap items-center gap-2 text-[15px] font-bold tracking-[-0.01em] leading-[1.45] ${inkPrimary}`}>
-              <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${greenIconBox}`}>
-                <BarChart3 className="h-3.5 w-3.5" strokeWidth={2.3} />
+              <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${goodIconBox}`}>
+                <BarChart3 className="h-3.5 w-3.5" strokeWidth={2.2} />
               </span>
-              <span>{mm ? "Phase 3 · Calibration" : "Phase 3 · Calibration"}</span>
-              <span className={`text-[12px] font-semibold ${isLight ? "text-[#1d6f31]" : "text-[#5ce07f]"}`}>
+              <span>Phase 3 · Calibration</span>
+              <span className={`text-[12px] font-medium ${inkMuted}`}>
                 {mm ? "အမှန်စစ်" : "Accuracy tracker"}
               </span>
             </div>
@@ -221,7 +221,7 @@ export default function PredictionCalibrationPanel({
                 : "Save pre-kickoff snapshots and score them against full-time results"}
             </p>
           </div>
-          <span className={`text-[12px] font-mono font-semibold tabular-nums shrink-0 ${isLight ? "text-[#1d6f31]" : "text-[#5ce07f]"}`}>
+          <span className={`text-[12px] font-mono font-semibold tabular-nums shrink-0 ${goodTone}`}>
             {summary.count}/{rows.length} {mm ? "စစ်ပြီး" : "scored"}
           </span>
         </div>
@@ -234,11 +234,11 @@ export default function PredictionCalibrationPanel({
         >
           <div className="min-w-0">
             <div className={`flex flex-wrap items-center gap-2 text-[14.5px] font-bold tracking-[-0.01em] leading-[1.45] ${inkPrimary}`}>
-              <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${greenIconBox}`}>
-                <BarChart3 className="h-3.5 w-3.5" strokeWidth={2.3} />
+              <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${goodIconBox}`}>
+                <BarChart3 className="h-3.5 w-3.5" strokeWidth={2.2} />
               </span>
-              <span>{mm ? "Phase 3 · Calibration" : "Phase 3 · Calibration"}</span>
-              <span className={`text-[12px] font-semibold ${isLight ? "text-[#1d6f31]" : "text-[#5ce07f]"}`}>
+              <span>Phase 3 · Calibration</span>
+              <span className={`text-[12px] font-medium ${inkMuted}`}>
                 {mm ? "အမှန်စစ်" : "Accuracy tracker"}
               </span>
             </div>
@@ -249,7 +249,7 @@ export default function PredictionCalibrationPanel({
             </p>
           </div>
           <div className="flex items-center gap-3 shrink-0">
-            <span className={`text-[11.5px] font-mono font-semibold tabular-nums ${isLight ? "text-[#1d6f31]" : "text-[#5ce07f]"}`}>
+            <span className={`text-[11.5px] font-mono font-semibold tabular-nums ${goodTone}`}>
               {summary.count}/{rows.length} {mm ? "စစ်ပြီး" : "scored"}
             </span>
             <ChevronDown
@@ -274,11 +274,11 @@ export default function PredictionCalibrationPanel({
         </div>
       ) : (
         <div className={`mt-4 pt-4 border-t space-y-4 ${hairline}`}>
-          {/* Color-coded KPI summary tiles */}
+          {/* Calm KPI summary tiles */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className={`rounded-2xl p-3.5 ${isLight ? "bg-[#0071e3]/[0.06]" : "bg-[#0a84ff]/[0.1]"}`}>
+            <div className={`rounded-2xl p-3.5 ${softTile}`}>
               <div className={`text-[11.5px] font-medium leading-[1.45] ${inkMuted}`}>{mm ? "စစ်ပြီး / စုစုပေါင်း" : "Scored / Total"}</div>
-              <div className={`mt-1.5 font-mono text-xl font-bold tabular-nums leading-none ${isLight ? "text-[#005bb5]" : "text-[#64a8ff]"}`}>
+              <div className={`mt-1.5 font-mono text-xl font-bold tabular-nums leading-none ${inkPrimary}`}>
                 {summary.count}
                 <span className={`font-normal text-sm ${inkMuted}`}>/{rows.length}</span>
               </div>
@@ -315,8 +315,8 @@ export default function PredictionCalibrationPanel({
             <button
               type="button"
               onClick={() => setShowManualForm((v) => !v)}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[12px] font-semibold transition active:scale-[0.98] ${
-                showManualForm ? tonalPill : greenBtn
+              className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-4 text-[12px] font-semibold leading-[1.45] transition active:scale-[0.98] ${
+                showManualForm ? tonalPill : primaryBtn
               }`}
             >
               <Plus className="h-3.5 w-3.5" />
@@ -329,11 +329,7 @@ export default function PredictionCalibrationPanel({
                   <button
                     type="button"
                     onClick={handleExport}
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition ${
-                      isLight
-                        ? "bg-[#0071e3]/[0.09] text-[#005bb5] hover:bg-[#0071e3]/[0.15]"
-                        : "bg-[#0a84ff]/[0.15] text-[#64a8ff] hover:bg-[#0a84ff]/[0.23]"
-                    }`}
+                    className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition ${tonalPill}`}
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>JSON</span>
@@ -343,14 +339,14 @@ export default function PredictionCalibrationPanel({
                       <button
                         type="button"
                         onClick={handleClearAll}
-                        className="inline-flex h-9 items-center rounded-full bg-[#DC2626] px-3.5 text-[12px] font-semibold text-white transition hover:bg-red-700"
+                        className="inline-flex h-10 sm:h-9 items-center rounded-full bg-[#b80012] px-3.5 text-[12px] font-semibold text-white transition hover:bg-[#96000f]"
                       >
                         {mm ? "အားလုံး ဖျက်မည်" : "Confirm clear"}
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmClear(false)}
-                        className={`h-9 rounded-full px-3 text-[12px] font-semibold ${inkMuted}`}
+                        className={`h-10 sm:h-9 rounded-full px-3 text-[12px] font-semibold ${inkMuted}`}
                       >
                         {mm ? "မဖျက်တော့" : "Cancel"}
                       </button>
@@ -359,10 +355,10 @@ export default function PredictionCalibrationPanel({
                     <button
                       type="button"
                       onClick={() => setConfirmClear(true)}
-                      className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition ${
+                      className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition ${
                         isLight
-                          ? "bg-[#e11d48]/[0.08] text-[#be123c] hover:bg-[#e11d48]/[0.14]"
-                          : "bg-[#fb7185]/[0.14] text-[#fb7185] hover:bg-[#fb7185]/[0.22]"
+                          ? "bg-[#d70015]/[0.07] text-[#b80012] hover:bg-[#d70015]/[0.13]"
+                          : "bg-[#ff453a]/[0.13] text-[#ff6961] hover:bg-[#ff453a]/[0.2]"
                       }`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -376,8 +372,8 @@ export default function PredictionCalibrationPanel({
 
           {/* Optional manual snapshot form */}
           {showManualForm && (
-            <div className={`rounded-2xl p-4 space-y-3 ${isLight ? "bg-[#248a3d]/[0.05]" : "bg-[#30d158]/[0.08]"}`}>
-              <p className={`text-[12.5px] font-semibold ${isLight ? "text-[#1d6f31]" : "text-[#5ce07f]"}`}>
+            <div className={`rounded-2xl p-4 space-y-3 ${softTile}`}>
+              <p className={`text-[12.5px] font-semibold ${inkPrimary}`}>
                 {mm ? "Pre-kickoff Snapshot အသစ် ထည့်ရန်" : "New pre-kickoff snapshot"}
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -396,7 +392,7 @@ export default function PredictionCalibrationPanel({
               </div>
               <div className="grid grid-cols-3 lg:grid-cols-4 gap-2.5 items-end">
                 <div className="min-w-0">
-                  <label className={`block text-[11.5px] font-semibold leading-[1.45] mb-1.5 ${homeTone}`}>Home %</label>
+                  <label className={`block text-[11.5px] font-semibold leading-[1.45] mb-1.5 ${goodTone}`}>Home %</label>
                   <input inputMode="decimal" className={`${fieldCls} font-mono tabular-nums`} value={homePct} onChange={(e) => setHomePct(e.target.value)} />
                 </div>
                 <div className="min-w-0">
@@ -413,14 +409,14 @@ export default function PredictionCalibrationPanel({
                 </div>
               </div>
               <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => setShowManualForm(false)} className={`h-9 rounded-full px-4 text-[12px] font-semibold ${tonalPill}`}>
+                <button type="button" onClick={() => setShowManualForm(false)} className={`h-10 sm:h-9 rounded-full px-4 text-[12px] font-semibold ${tonalPill}`}>
                   {mm ? "ပိတ်မည်" : "Cancel"}
                 </button>
                 <button
                   type="button"
                   onClick={saveSnapshot}
                   disabled={!home.trim() || !away.trim()}
-                  className={`h-9 rounded-full px-5 text-[12px] font-semibold disabled:opacity-40 ${greenBtn}`}
+                  className={`h-10 sm:h-9 rounded-full px-5 text-[12px] font-semibold disabled:opacity-40 ${primaryBtn}`}
                 >
                   {mm ? "Snapshot သိမ်းမည်" : "Save snapshot"}
                 </button>
@@ -428,7 +424,7 @@ export default function PredictionCalibrationPanel({
             </div>
           )}
 
-          {/* Model breakdown + Calibration bars (Indigo predicted vs Green actual) */}
+          {/* Model breakdown + Calibration bars (Graphite predicted vs Emerald actual) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className={`rounded-2xl p-4 space-y-2.5 ${softTile}`}>
               <div className={`text-[12px] font-semibold leading-[1.45] ${inkPrimary}`}>
@@ -445,11 +441,11 @@ export default function PredictionCalibrationPanel({
                       <span className={`font-semibold ${modelTone(model)}`}>{model}</span>
                       <div className={`flex items-center gap-3 ${inkSecondary}`}>
                         <span>n={m.count}</span>
-                        <span className={m.brierAvg < 0.222 ? (isLight ? "text-[#15803d]" : "text-[#4ade80]") : m.brierAvg <= 0.26 ? (isLight ? "text-[#b45309]" : "text-[#fbbf24]") : (isLight ? "text-[#be123c]" : "text-[#fb7185]")}>
+                        <span className={m.brierAvg < 0.222 ? goodTone : m.brierAvg <= 0.26 ? inkSecondary : badTone}>
                           B {m.brierAvg}
                         </span>
                         <span>L {m.logLossAvg}</span>
-                        <span className={`font-bold ${m.hitRatePct >= 50 ? (isLight ? "text-[#15803d]" : "text-[#4ade80]") : inkPrimary}`}>
+                        <span className={`font-bold ${m.hitRatePct >= 50 ? goodTone : inkPrimary}`}>
                           {m.hitRatePct}%
                         </span>
                       </div>
@@ -465,8 +461,14 @@ export default function PredictionCalibrationPanel({
                   {mm ? "Calibration Bins (Home Win %)" : "Calibration bins (Home Win %)"}
                 </span>
                 <div className="flex items-center gap-3 text-[11px] font-semibold">
-                  <span className={isLight ? "text-[#4338ca]" : "text-[#a5a3ff]"}>{mm ? "ခန့်မှန်း" : "Predicted"}</span>
-                  <span className={isLight ? "text-[#15803d]" : "text-[#4ade80]"}>{mm ? "အမှန်" : "Actual"}</span>
+                  <span className={`inline-flex items-center gap-1.5 ${forecastTone}`}>
+                    <span aria-hidden="true" className={`h-1.5 w-2.5 rounded-full ${forecastBar}`} />
+                    {mm ? "ခန့်မှန်း" : "Predicted"}
+                  </span>
+                  <span className={`inline-flex items-center gap-1.5 ${goodTone}`}>
+                    <span aria-hidden="true" className={`h-1.5 w-2.5 rounded-full ${goodBar}`} />
+                    {mm ? "အမှန်" : "Actual"}
+                  </span>
                 </div>
               </div>
               <div className="space-y-2.5">
@@ -478,22 +480,22 @@ export default function PredictionCalibrationPanel({
                     <div className="min-w-0 space-y-1">
                       <div className={`h-1.5 w-full rounded-full overflow-hidden ${barTrack}`}>
                         <div
-                          className={`h-full rounded-full transition-all duration-300 ${isLight ? "bg-[#5856d6]" : "bg-[#818cf8]"}`}
+                          className={`h-full rounded-full transition-all duration-300 ${forecastBar}`}
                           style={{ width: `${Math.round(b.avgPredicted * 100)}%` }}
                         />
                       </div>
                       <div className={`h-1.5 w-full rounded-full overflow-hidden ${barTrack}`}>
                         <div
-                          className={`h-full rounded-full transition-all duration-300 ${isLight ? "bg-[#16a34a]" : "bg-[#30d158]"}`}
+                          className={`h-full rounded-full transition-all duration-300 ${goodBar}`}
                           style={{ width: `${Math.round(b.avgActual * 100)}%` }}
                         />
                       </div>
                     </div>
                     <span className={`whitespace-nowrap text-right ${inkSecondary}`}>
                       n={b.count} ·{" "}
-                      <span className={isLight ? "text-[#4338ca]" : "text-[#a5a3ff]"}>{Math.round(b.avgPredicted * 100)}</span>
+                      <span className={forecastTone}>{Math.round(b.avgPredicted * 100)}</span>
                       <span className={inkMuted}>/</span>
-                      <span className={isLight ? "text-[#15803d]" : "text-[#4ade80]"}>{Math.round(b.avgActual * 100)}%</span>
+                      <span className={goodTone}>{Math.round(b.avgActual * 100)}%</span>
                     </span>
                   </div>
                 ))}
@@ -532,7 +534,7 @@ export default function PredictionCalibrationPanel({
                             {row.homeTeam} vs {row.awayTeam}
                           </span>
                           {row.actual && (
-                            <span className={`inline-flex items-center gap-1 font-mono text-[12px] font-bold ${isLight ? "text-[#15803d]" : "text-[#4ade80]"}`}>
+                            <span className={`inline-flex items-center gap-1 font-mono text-[12px] font-bold ${goodTone}`}>
                               <Check className="h-3.5 w-3.5" />
                               {row.actual.homeGoals}–{row.actual.awayGoals}
                             </span>
@@ -544,7 +546,7 @@ export default function PredictionCalibrationPanel({
                           <span className={modelTone(row.modelVersion)}>{row.modelVersion}</span>
                           <span aria-hidden="true">·</span>
                           <span>
-                            <span className={homeTone}>H {Math.round(p.home)}%</span>
+                            <span className={goodTone}>H {Math.round(p.home)}%</span>
                             <span className="mx-1">/</span>
                             <span className={drawTone}>D {Math.round(p.draw)}%</span>
                             <span className="mx-1">/</span>
@@ -567,8 +569,8 @@ export default function PredictionCalibrationPanel({
                           }
                           className={`h-10 sm:h-8 w-12 sm:w-11 rounded-full text-center font-mono text-[13px] sm:text-[12px] tabular-nums outline-none ${
                             isLight
-                              ? "bg-white/90 text-[#005bb5] focus:ring-1 focus:ring-[#0071e3]/35"
-                              : "bg-white/[0.08] text-[#64a8ff] focus:ring-1 focus:ring-[#0a84ff]/45"
+                              ? "bg-white/90 text-[#1c6e30] focus:ring-1 focus:ring-black/[0.2]"
+                              : "bg-white/[0.08] text-[#30d158] focus:ring-1 focus:ring-white/[0.28]"
                           }`}
                         />
                         <span className={inkMuted}>–</span>
@@ -585,8 +587,8 @@ export default function PredictionCalibrationPanel({
                           }
                           className={`h-10 sm:h-8 w-12 sm:w-11 rounded-full text-center font-mono text-[13px] sm:text-[12px] tabular-nums outline-none ${
                             isLight
-                              ? "bg-white/90 text-[#be123c] focus:ring-1 focus:ring-[#e11d48]/35"
-                              : "bg-white/[0.08] text-[#fb7185] focus:ring-1 focus:ring-[#fb7185]/45"
+                              ? "bg-white/90 text-[#1c1c1e] focus:ring-1 focus:ring-black/[0.2]"
+                              : "bg-white/[0.08] text-[#f5f5f7] focus:ring-1 focus:ring-white/[0.28]"
                           }`}
                         />
                         <button
@@ -596,8 +598,8 @@ export default function PredictionCalibrationPanel({
                             row.actual
                               ? tonalPill
                               : isLight
-                                ? "bg-[#248a3d]/[0.11] text-[#15803d] hover:bg-[#248a3d]/[0.18]"
-                                : "bg-[#30d158]/[0.16] text-[#4ade80] hover:bg-[#30d158]/[0.24]"
+                                ? "bg-[#248a3d]/[0.11] text-[#1c6e30] hover:bg-[#248a3d]/[0.18]"
+                                : "bg-[#30d158]/[0.15] text-[#30d158] hover:bg-[#30d158]/[0.24]"
                           }`}
                         >
                           {row.actual ? (mm ? "ပြင်" : "Update") : mm ? "ရလဒ်" : "Score"}
@@ -608,8 +610,8 @@ export default function PredictionCalibrationPanel({
                           aria-label={mm ? "Snapshot ဖျက်ရန်" : "Delete snapshot"}
                           className={`inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-full transition ${
                             isLight
-                              ? "text-[#6e6e73] hover:bg-[#e11d48]/[0.1] hover:text-[#be123c]"
-                              : "text-[#8e8e93] hover:bg-[#fb7185]/[0.16] hover:text-[#fb7185]"
+                              ? "text-[#6e6e73] hover:bg-[#d70015]/[0.09] hover:text-[#b80012]"
+                              : "text-[#8e8e93] hover:bg-[#ff453a]/[0.15] hover:text-[#ff6961]"
                           }`}
                         >
                           <Trash2 className="h-3.5 w-3.5" />

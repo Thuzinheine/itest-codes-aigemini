@@ -166,46 +166,50 @@ export default function PredictionPanel({
     window.setTimeout(() => setSavedFlash(false), 2200);
   };
 
-  // Unified Apple Liquid Glass + semantic football probability palette
+  // Monochrome Apple Liquid Glass + Pitch Emerald analytics palette (matches index.css)
+  // Home / Over: Pitch Emerald | Draw / Under: Neutral Silver/Slate | Away: Obsidian (light) / Pearl (dark)
   const inkPrimary = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
   const inkMuted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
   const hairline = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
   const tonalPill = isLight
     ? "bg-black/[0.05] text-[#1c1c1e] hover:bg-black/[0.09]"
     : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.14]";
-  const indigoIconBox = isLight
-    ? "bg-[#5856d6]/[0.11] text-[#4f46e5]"
-    : "bg-[#7d7aff]/[0.18] text-[#a5a3ff]";
-  const indigoBtn = isLight
-    ? "bg-[#5856d6] text-white hover:bg-[#4947c4] shadow-[0_2px_10px_rgba(88,86,214,0.28)]"
-    : "bg-[#6366f1] text-white hover:bg-[#7578f4] shadow-[0_2px_12px_rgba(99,102,241,0.36)]";
+  const iconBox = isLight
+    ? "bg-[#248a3d]/[0.1] text-[#1c6e30]"
+    : "bg-[#30d158]/[0.14] text-[#30d158]";
+  const primaryBtn = isLight
+    ? "bg-[#111113] text-white hover:bg-[#2c2c2e]"
+    : "bg-[#f5f5f7] text-[#111113] hover:bg-white";
 
-  // Home = Blue, Draw = Amber, Away = Rose, Over = Green, Under = Indigo
-  const homeTone = isLight ? "text-[#0066cc]" : "text-[#64a8ff]";
-  const drawTone = isLight ? "text-[#b45309]" : "text-[#fbbf24]";
-  const awayTone = isLight ? "text-[#be123c]" : "text-[#fb7185]";
-  const overTone = isLight ? "text-[#15803d]" : "text-[#4ade80]";
-  const underTone = isLight ? "text-[#4338ca]" : "text-[#a5a3ff]";
-  const homeSurface = isLight ? "bg-[#0071e3]/[0.055]" : "bg-[#0a84ff]/[0.09]";
-  const awaySurface = isLight ? "bg-[#e11d48]/[0.05]" : "bg-[#fb7185]/[0.08]";
-  const outputSurface = isLight
-    ? "bg-gradient-to-br from-[#0071e3]/[0.05] via-[#5856d6]/[0.04] to-[#e11d48]/[0.04]"
-    : "bg-gradient-to-br from-[#0a84ff]/[0.08] via-[#7d7aff]/[0.07] to-[#fb7185]/[0.06]";
-  const barTrack = isLight ? "bg-black/[0.07]" : "bg-white/[0.09]";
+  const homeTone = isLight ? "text-[#1c6e30]" : "text-[#30d158]";
+  const drawTone = isLight ? "text-[#6e6e73]" : "text-[#aeaeb2]";
+  const awayTone = isLight ? "text-[#1c1c1e]" : "text-[#e5e5ea]";
+  const overTone = isLight ? "text-[#1c6e30]" : "text-[#30d158]";
+  const underTone = isLight ? "text-[#6e6e73]" : "text-[#aeaeb2]";
+
+  const homeBar = isLight ? "bg-[#248a3d]" : "bg-[#30d158]";
+  const drawBar = isLight ? "bg-[#c7c7cc]" : "bg-[#636366]";
+  const awayBar = isLight ? "bg-[#2c2c2e]" : "bg-[#e5e5ea]";
+  const underBar = isLight ? "bg-[#a1a1aa]" : "bg-[#636366]";
+
+  const homeSurface = isLight ? "bg-[#248a3d]/[0.045]" : "bg-[#30d158]/[0.06]";
+  const awaySurface = isLight ? "bg-black/[0.032]" : "bg-white/[0.045]";
+  const outputSurface = isLight ? "bg-black/[0.025]" : "bg-white/[0.032]";
+  const barTrack = isLight ? "bg-black/[0.06]" : "bg-white/[0.08]";
 
   const labelCls = `block text-[11.5px] font-medium leading-[1.45] mb-1.5 ${inkMuted}`;
-  const fieldCls = `h-10 w-full rounded-2xl px-3.5 text-[13px] leading-[1.45] outline-none transition border focus-visible:ring-2 focus-visible:ring-[#6366f1]/40 ${
+  const fieldCls = `h-10 w-full rounded-2xl px-3.5 text-[13px] leading-[1.45] outline-none transition border focus-visible:ring-2 ${
     isLight
-      ? "bg-white/80 border-black/[0.06] text-[#111113] placeholder:text-[#6e6e73] focus:bg-white focus:border-[#5856d6]/40"
-      : "bg-white/[0.07] border-white/[0.06] text-[#f5f5f7] placeholder:text-[#8e8e93] focus:bg-white/[0.11] focus:border-[#818cf8]/50"
+      ? "bg-white/85 border-black/[0.06] text-[#111113] placeholder:text-[#6e6e73] focus:bg-white focus:border-black/[0.18] focus-visible:ring-black/[0.12]"
+      : "bg-white/[0.07] border-white/[0.06] text-[#f5f5f7] placeholder:text-[#8e8e93] focus:bg-white/[0.11] focus:border-white/[0.24] focus-visible:ring-white/[0.18]"
   }`;
 
   const topScoreMax = Math.max(1, ...result.topScores.map((s) => s.pct));
 
   const scoreTone = (h: number, a: number) => {
-    if (h > a) return { text: homeTone, bar: isLight ? "bg-[#0071e3]" : "bg-[#0a84ff]" };
-    if (a > h) return { text: awayTone, bar: isLight ? "bg-[#e11d48]" : "bg-[#fb7185]" };
-    return { text: drawTone, bar: isLight ? "bg-[#d97706]" : "bg-[#fbbf24]" };
+    if (h > a) return { text: homeTone, bar: homeBar };
+    if (a > h) return { text: awayTone, bar: awayBar };
+    return { text: drawTone, bar: drawBar };
   };
 
   return (
@@ -214,11 +218,11 @@ export default function PredictionPanel({
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className={`flex flex-wrap items-center gap-2 text-[15px] font-bold tracking-[-0.01em] leading-[1.45] ${inkPrimary}`}>
-              <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${indigoIconBox}`}>
-                <Target className="h-3.5 w-3.5" strokeWidth={2.3} />
+              <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${iconBox}`}>
+                <Target className="h-3.5 w-3.5" strokeWidth={2.2} />
               </span>
               <span>{mm ? "Phase 2 · Stats ခန့်မှန်းချက်" : "Phase 2 · Stats Prediction"}</span>
-              <span className={`text-[12px] font-semibold ${isLight ? "text-[#4338ca]" : "text-[#a5a3ff]"}`}>Poisson</span>
+              <span className={`text-[12px] font-medium ${inkMuted}`}>Poisson</span>
             </div>
             <p className={`mt-1 text-[12px] leading-[1.6] ${inkMuted}`}>
               {mm
@@ -236,11 +240,11 @@ export default function PredictionPanel({
         >
           <div className="min-w-0">
             <div className={`flex flex-wrap items-center gap-2 text-[14.5px] font-bold tracking-[-0.01em] leading-[1.45] ${inkPrimary}`}>
-              <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${indigoIconBox}`}>
-                <Target className="h-3.5 w-3.5" strokeWidth={2.3} />
+              <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${iconBox}`}>
+                <Target className="h-3.5 w-3.5" strokeWidth={2.2} />
               </span>
               <span>{mm ? "Phase 2 · Stats ခန့်မှန်းချက်" : "Phase 2 · Stats Prediction"}</span>
-              <span className={`text-[12px] font-semibold ${isLight ? "text-[#4338ca]" : "text-[#a5a3ff]"}`}>Poisson</span>
+              <span className={`text-[12px] font-medium ${inkMuted}`}>Poisson</span>
             </div>
             <p className={`mt-1 text-[12px] leading-[1.6] ${inkMuted}`}>
               {mm
@@ -298,7 +302,7 @@ export default function PredictionPanel({
             </button>
           </div>
 
-          {/* Color-coded Home (Blue) and Away (Rose) input groups */}
+          {/* Home (subtle emerald tint) and Away (neutral graphite tint) input groups */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div className={`rounded-2xl p-3.5 space-y-2.5 ${homeSurface}`}>
               <div className="flex items-center justify-between gap-2">
@@ -349,7 +353,7 @@ export default function PredictionPanel({
                 <span className={`text-[12.5px] font-bold leading-[1.45] ${awayTone}`}>
                   {mm ? "အဝေးကွင်းအသင်း (Away)" : "Away Team"}
                 </span>
-                <span className={`text-[11px] font-mono font-semibold ${awayTone}`}>×0.90 adv</span>
+                <span className={`text-[11px] font-mono font-semibold ${inkMuted}`}>×0.90 adv</span>
               </div>
               <input
                 className={fieldCls}
@@ -435,9 +439,7 @@ export default function PredictionPanel({
             <button
               type="button"
               onClick={() => setShowAdvanced((v) => !v)}
-              className={`inline-flex items-center gap-1.5 text-[12px] font-semibold transition ${
-                isLight ? "text-[#4338ca] hover:opacity-80" : "text-[#a5a3ff] hover:opacity-80"
-              }`}
+              className={`inline-flex items-center gap-1.5 text-[12px] font-semibold transition hover:opacity-80 ${inkPrimary}`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               <span>
@@ -485,7 +487,7 @@ export default function PredictionPanel({
             )}
           </div>
 
-          {/* Prediction output panel with color-matched xG, 1X2 bar, Scorelines, and O/U bars */}
+          {/* Neutral frosted output panel */}
           <div className={`rounded-2xl p-4 sm:p-5 space-y-5 ${outputSurface}`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -511,8 +513,8 @@ export default function PredictionPanel({
                   savedFlash
                     ? isLight
                       ? "bg-[#248a3d] text-white"
-                      : "bg-[#28bd4e] text-[#05230d]"
-                    : indigoBtn
+                      : "bg-[#30d158] text-[#04210c]"
+                    : primaryBtn
                 }`}
               >
                 {savedFlash ? (
@@ -529,7 +531,7 @@ export default function PredictionPanel({
               </button>
             </div>
 
-            {/* 1X2 color-coded probability bar */}
+            {/* 1X2 stacked bar: Pitch Emerald (Home) · Silver Slate (Draw) · Obsidian / Pearl (Away) */}
             <div className="space-y-2">
               <div className="grid grid-cols-3 gap-2 font-mono tabular-nums leading-[1.4]">
                 <div className={`flex flex-col sm:flex-row sm:items-baseline sm:gap-1.5 ${homeTone}`}>
@@ -547,15 +549,15 @@ export default function PredictionPanel({
               </div>
               <div className={`flex h-3 w-full overflow-hidden rounded-full ${barTrack}`}>
                 <div
-                  className={`transition-all duration-300 ${isLight ? "bg-[#0071e3]" : "bg-[#0a84ff]"}`}
+                  className={`transition-all duration-300 ${homeBar}`}
                   style={{ width: `${Math.max(0, result.homeWinPct)}%` }}
                 />
                 <div
-                  className={`transition-all duration-300 ${isLight ? "bg-[#d97706]" : "bg-[#fbbf24]"}`}
+                  className={`transition-all duration-300 ${drawBar}`}
                   style={{ width: `${Math.max(0, result.drawPct)}%` }}
                 />
                 <div
-                  className={`transition-all duration-300 ${isLight ? "bg-[#e11d48]" : "bg-[#fb7185]"}`}
+                  className={`transition-all duration-300 ${awayBar}`}
                   style={{ width: `${Math.max(0, result.awayWinPct)}%` }}
                 />
               </div>
@@ -571,7 +573,7 @@ export default function PredictionPanel({
                   {result.topScores.map((s, i) => {
                     const tone = scoreTone(s.home, s.away);
                     return (
-                      <div key={i} className={`rounded-xl px-3 py-2.5 ${isLight ? "bg-white/80" : "bg-white/[0.06]"}`}>
+                      <div key={i} className={`rounded-xl px-3 py-2.5 ${isLight ? "bg-white/85" : "bg-white/[0.06]"}`}>
                         <div className="flex items-baseline justify-between gap-1 font-mono text-[12.5px] tabular-nums">
                           <span className={`font-bold ${tone.text}`}>
                             {s.home}–{s.away}
@@ -591,7 +593,7 @@ export default function PredictionPanel({
               </div>
 
               <div>
-                <div className={`text-[12px] font-semibold mb-2.5 ${inkPrimary}`}>
+                <div className={`text-[12px] font-semibold mb-2.5 leading-[1.45] ${inkPrimary}`}>
                   {mm ? "ဂိုးပေါင်း Over / Under ဖြစ်နိုင်ခြေ" : "Over / Under lines"}
                 </div>
                 <div className="space-y-3">
@@ -612,11 +614,11 @@ export default function PredictionPanel({
                       </div>
                       <div className={`flex h-2 w-full overflow-hidden rounded-full ${barTrack}`}>
                         <div
-                          className={`transition-all duration-300 ${isLight ? "bg-[#16a34a]" : "bg-[#30d158]"}`}
+                          className={`transition-all duration-300 ${homeBar}`}
                           style={{ width: `${Math.max(0, Math.min(100, over))}%` }}
                         />
                         <div
-                          className={`transition-all duration-300 ${isLight ? "bg-[#5856d6]" : "bg-[#818cf8]"}`}
+                          className={`transition-all duration-300 ${underBar}`}
                           style={{ width: `${Math.max(0, Math.min(100, under))}%` }}
                         />
                       </div>
