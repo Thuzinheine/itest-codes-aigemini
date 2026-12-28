@@ -77,6 +77,19 @@ function fmtScore(home: number | null, away: number | null): string {
   return `${h} - ${a}`;
 }
 
+function fmtGoalScore(
+  home: number | null,
+  away: number | null,
+  scorerSide: "home" | "away" | "both" | null
+): string {
+  const h = typeof home === "number" ? home : 0;
+  const a = typeof away === "number" ? away : 0;
+  if (scorerSide === "home") return `[${h}] - ${a}`;
+  if (scorerSide === "away") return `${h} - [${a}]`;
+  if (scorerSide === "both") return `[${h}] - [${a}]`;
+  return `${h} - ${a}`;
+}
+
 /**
  * Links both Local Baseline and 555mix scanned rows against the current live
  * fixture feed and deduplicates by fixture ID so a match present in both lists
@@ -219,7 +232,7 @@ export function detectMatchEventAlerts(params: {
           ? "away"
           : null;
       const fromText = fmtScore(baseHome, baseAway);
-      const toText = fmtScore(homeScore, awayScore);
+      const toText = fmtGoalScore(homeScore, awayScore, scorerSide);
       const id = `match:${fixtureId}:score:${fromText}->${toText}`;
       if (!seenIds.has(id)) {
         alerts.push({

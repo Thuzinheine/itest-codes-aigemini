@@ -939,6 +939,17 @@ function scoreText(match: LiveMatch): string {
   return `${h} - ${a}`;
 }
 
+function goalScoreText(
+  home: number,
+  away: number,
+  scorerSide: "home" | "away" | "both" | null
+): string {
+  if (scorerSide === "home") return `[${home}] - ${away}`;
+  if (scorerSide === "away") return `${home} - [${away}]`;
+  if (scorerSide === "both") return `[${home}] - [${away}]`;
+  return `${home} - ${away}`;
+}
+
 /**
  * Compares the day's fixtures against each device's stored snapshot.
  *
@@ -1060,20 +1071,33 @@ export async function evaluateAndSend(
         ((prevHome !== null && prevAway !== null && (home !== prevHome || away !== prevAway)) ||
           (prevHome === null && prevAway === null && prevStatus === "live" && (home > 0 || away > 0)))
       ) {
-        const fromText = `${prevHome ?? 0} - ${prevAway ?? 0}`;
+        const baseHome = prevHome ?? 0;
+        const baseAway = prevAway ?? 0;
+        const homeDiff = home - baseHome;
+        const awayDiff = away - baseAway;
+        const scorerSide: "home" | "away" | "both" | null =
+          homeDiff > 0 && awayDiff > 0
+            ? "both"
+            : homeDiff > 0
+            ? "home"
+            : awayDiff > 0
+            ? "away"
+            : null;
+        const fromText = `${baseHome} - ${baseAway}`;
+        const toText = goalScoreText(home, away, scorerSide);
         const scVars = {
           home: homeTeam,
           away: awayTeam,
           league,
-          score: liveScore,
+          score: toText,
           from: fromText,
-          to: liveScore,
+          to: toText,
           minute: minLabel,
           kind: "Goal",
         };
         pushes.push({
           sub,
-          sentKey: `${sub.id}:sc:${watch.watch_key}:${fromText}>${liveScore}`,
+          sentKey: `${sub.id}:sc:${watch.watch_key}:${fromText}>${toText}`,
           message: {
             title:
               renderAlertTemplate(templates.scoreTitle, scVars) ||

@@ -858,6 +858,12 @@ function scoreText(match) {
   const a = match.away.score ?? 0;
   return `${h} - ${a}`;
 }
+function goalScoreText(home, away, scorerSide) {
+  if (scorerSide === "home") return `[${home}] - ${away}`;
+  if (scorerSide === "away") return `${home} - [${away}]`;
+  if (scorerSide === "both") return `[${home}] - [${away}]`;
+  return `${home} - ${away}`;
+}
 async function evaluateAndSend(env, nowMs = Date.now(), opts = {}) {
   await ensurePushSchema(env);
   const subsRes = await env.DB.prepare(
@@ -938,20 +944,26 @@ async function evaluateAndSend(env, nowMs = Date.now(), opts = {}) {
         });
       }
       if (sub.score && status !== "scheduled" && home !== null && away !== null && (prevHome !== null && prevAway !== null && (home !== prevHome || away !== prevAway) || prevHome === null && prevAway === null && prevStatus === "live" && (home > 0 || away > 0))) {
-        const fromText = `${prevHome ?? 0} - ${prevAway ?? 0}`;
+        const baseHome = prevHome ?? 0;
+        const baseAway = prevAway ?? 0;
+        const homeDiff = home - baseHome;
+        const awayDiff = away - baseAway;
+        const scorerSide = homeDiff > 0 && awayDiff > 0 ? "both" : homeDiff > 0 ? "home" : awayDiff > 0 ? "away" : null;
+        const fromText = `${baseHome} - ${baseAway}`;
+        const toText = goalScoreText(home, away, scorerSide);
         const scVars = {
           home: homeTeam,
           away: awayTeam,
           league,
-          score: liveScore,
+          score: toText,
           from: fromText,
-          to: liveScore,
+          to: toText,
           minute: minLabel,
           kind: "Goal"
         };
         pushes.push({
           sub,
-          sentKey: `${sub.id}:sc:${watch.watch_key}:${fromText}>${liveScore}`,
+          sentKey: `${sub.id}:sc:${watch.watch_key}:${fromText}>${toText}`,
           message: {
             title: renderAlertTemplate(templates.scoreTitle, scVars) || `\u{1F945} \u1002\u102D\u102F\u1038 \u2014 ${homeTeam} vs ${awayTeam}`,
             body: renderAlertTemplate(templates.scoreBody, scVars),
