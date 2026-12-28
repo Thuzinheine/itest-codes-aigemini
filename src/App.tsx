@@ -11657,7 +11657,7 @@ export default function App() {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <h3 className={`font-bold text-[15px] leading-snug ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
-                            555mix
+                            Local & 555mix
                           </h3>
                           <span className={`inline-flex items-center gap-1 text-[10.5px] font-medium uppercase tracking-wider whitespace-nowrap ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                             {mix555Loading && <RefreshCw className="h-3 w-3 animate-spin opacity-80" />}
@@ -11767,24 +11767,6 @@ export default function App() {
                             </button>
                           ))}
                         </div>
-                      </div>
-                    )}
-
-                    {localScanned.length > 0 && mix555Scanned.length > 0 && (
-                      <div className="mt-3.5">
-                        <button
-                          type="button"
-                          onClick={() => void handleCompareScanned("mix555")}
-                          disabled={compareLoading}
-                          className={`w-full inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50 ${primaryPillBtn}`}
-                        >
-                          <CheckCheck className={`w-4 h-4 shrink-0 ${compareLoading ? "animate-pulse" : ""}`} />
-                          <span>
-                            {compareLoading
-                              ? language === "mm" ? "တိုက်စစ်နေ…" : "Comparing…"
-                              : language === "mm" ? "တိုက်စစ်မည်" : "Compare"}
-                          </span>
-                        </button>
                       </div>
                     )}
 
