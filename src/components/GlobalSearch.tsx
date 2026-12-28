@@ -176,8 +176,8 @@ export function GlobalSearch({
         onFocus={() => setOpen(true)}
         onKeyDown={handleKeyDown}
         placeholder={language === "mm" ? "တစ်ခုခု ရှာရန်…" : "Search…"}
-        className={`h-11 md:h-9 w-full rounded-full border pl-10 ${
-          showShortcutHint && !query ? "pr-16" : "pr-11 md:pr-9"
+        className={`h-11 w-full rounded-full border pl-10 ${
+          showShortcutHint && !query ? "pr-16" : "pr-11"
         } text-sm outline-none transition ${fieldLook}`}
       />
       {showShortcutHint && !query && (
@@ -201,8 +201,10 @@ export function GlobalSearch({
             inputRef.current?.focus();
           }}
           aria-label={language === "mm" ? "ရှာစကား ရှင်းမည်" : "Clear search"}
-          className={`absolute right-1 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg transition md:right-1.5 md:h-auto md:w-auto md:p-1.5 ${
-            isLight ? "text-slate-400 hover:bg-slate-100 hover:text-slate-700" : "text-slate-500 hover:bg-slate-800 hover:text-slate-200"
+          className={`absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full transition ${
+            isLight
+              ? "text-[#6e6e73] hover:bg-black/[0.07] hover:text-[#111113]"
+              : "text-[#8e8e93] hover:bg-white/[0.1] hover:text-[#f5f5f7]"
           }`}
         >
           <X className="h-4 w-4" />

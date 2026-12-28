@@ -10,7 +10,15 @@ import {
   watchSystemFont,
   type SystemFontEnv,
 } from "../src/lib/systemFontScale";
-import { TEXT_SCALE_MAX, TEXT_SCALE_MIN } from "../src/lib/textScale";
+import {
+  TEXT_SCALE_BASELINE_DESKTOP,
+  TEXT_SCALE_BASELINE_MOBILE,
+  TEXT_SCALE_MAX,
+  TEXT_SCALE_MIN,
+  fontScaleToPercent,
+  getTextScaleBaseline,
+  isDesktopLikeDevice,
+} from "../src/lib/textScale";
 
 function fakeEnv(options: {
   rootPx: number;
@@ -69,11 +77,13 @@ test("resolveEffectiveFontScale uses the manual scale when Follow System is off"
 });
 
 test("resolveEffectiveFontScale follows the platform ratio when Follow System is on", () => {
-  // No extra platform scaling: true 1.0x native size (rem still follows the root).
-  assert.equal(resolveEffectiveFontScale(1.15, true, 1), 1);
-  // A larger device font scale raises the multiplier directly, capped at 1.5x.
+  // No extra platform scaling: desktop baseline (0.95) at system 100%.
+  // (Node test env has no window.matchMedia, so baseline resolves to desktop.)
+  assert.equal(getTextScaleBaseline(), TEXT_SCALE_BASELINE_DESKTOP);
+  assert.equal(resolveEffectiveFontScale(1.15, true, 1), TEXT_SCALE_BASELINE_DESKTOP);
+  // A larger device font scale raises the multiplier proportionally, capped at 1.5x.
   const large = resolveEffectiveFontScale(0.9, true, 1.25);
-  assert.equal(large, 1.25);
+  assert.equal(large, 1.1875);
   assert.equal(resolveEffectiveFontScale(0.9, true, 10), 1.5);
   assert.equal(resolveEffectiveFontScale(0.9, true, 0.1), TEXT_SCALE_MIN);
   // The manual value is ignored while following the system.
@@ -85,12 +95,12 @@ test("resolveEffectiveFontScale follows the platform ratio when Follow System is
 
 test("a larger browser root font is reported but not multiplied twice", () => {
   // Desktop browser default font size set to 20px ("Large"): 1rem is already 20px,
-  // so the extra multiplier stays at 1 and the app text scales through rem only.
+  // so the extra multiplier stays at the desktop baseline (not 1.0 raw).
   const detection = detectSystemFont(fakeEnv({ rootPx: 20, probeHeight: 20 }));
   assert.equal(detection.rootRatio, 1.25);
   assert.equal(detection.extraRatio, 1);
   assert.equal(detection.overallRatio, 1.25);
-  assert.equal(resolveEffectiveFontScale(0.9, true, detection.extraRatio), 1);
+  assert.equal(resolveEffectiveFontScale(0.9, true, detection.extraRatio), TEXT_SCALE_BASELINE_DESKTOP);
   assert.equal(systemFontRatioToPercent(detection.overallRatio), 125);
 });
 
@@ -119,8 +129,11 @@ test("iOS Dynamic Type ratio is picked up on Apple touch devices only", () => {
   const detection = detectSystemFont(ios);
   assert.ok(Math.abs(detection.extraRatio - 1.25) < 0.0001);
   assert.equal(systemFontRatioToPercent(detection.overallRatio), 125);
-  // The applied scale matches the native iOS Dynamic Type ratio directly (125% → 1.25).
-  assert.ok(Math.abs(systemFontRatioToScale(detection.extraRatio) - 1.25) < 0.0001);
+  // In Node (no window), platform baseline resolves to desktop (0.95).
+  // Applied scale = desktop baseline * ratio.
+  assert.ok(
+    Math.abs(systemFontRatioToScale(detection.extraRatio) - TEXT_SCALE_BASELINE_DESKTOP * 1.25) < 0.0001
+  );
 
   // Same probe sizes on a desktop UA ignore the Apple keyword.
   const desktop = detectSystemFont(
@@ -154,4 +167,31 @@ test("detection returns defaults without a DOM and watchSystemFont is a safe no-
   });
   assert.doesNotThrow(() => stop());
   assert.doesNotThrow(() => stop());
+});
+
+test("platform baseline: desktop uses 105% as 100%, phone/tablet uses 110% as 100%", () => {
+  const g = globalThis as any;
+  const prev = g.window;
+  try {
+    // Desktop / fine pointer
+    g.window = { matchMedia: (q: string) => ({ matches: q.includes("pointer: fine") }) };
+    assert.equal(isDesktopLikeDevice(), true);
+    assert.equal(getTextScaleBaseline(), TEXT_SCALE_BASELINE_DESKTOP);
+    assert.equal(getTextScaleBaseline(), 0.95);
+    assert.equal(fontScaleToPercent(0.95), 100);
+    assert.equal(fontScaleToPercent(1.0), 105);
+    assert.equal(systemFontRatioToScale(1), 0.95);
+
+    // Phone/tablet / coarse pointer
+    g.window = { matchMedia: (_q: string) => ({ matches: false }) };
+    assert.equal(isDesktopLikeDevice(), false);
+    assert.equal(getTextScaleBaseline(), TEXT_SCALE_BASELINE_MOBILE);
+    assert.equal(getTextScaleBaseline(), 1.0);
+    assert.equal(fontScaleToPercent(1.0), 100);
+    assert.equal(fontScaleToPercent(1.1), 110);
+    assert.equal(systemFontRatioToScale(1), 1.0);
+  } finally {
+    if (prev === undefined) delete g.window;
+    else g.window = prev;
+  }
 });

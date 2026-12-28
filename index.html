@@ -16,14 +16,19 @@
     <script>
       (function () {
         var themePref = "dark";
-        var fontScale = 0.9; /* TEXT_SCALE_BASELINE - shown as 100% */
+        var isDesktop =
+          !!(window.matchMedia && (window.matchMedia("(hover: hover) and (pointer: fine)").matches || window.matchMedia("(pointer: fine)").matches));
+        /* Platform baseline shown as 100%: PC 0.95 (old 105%), phone/tablet 1.0 (old 110%). */
+        var baseline = isDesktop ? 0.95 : 1.0;
+        var fontScale = baseline;
         try {
           var saved = JSON.parse(localStorage.getItem("odds_app_settings") || "null");
           if (saved && (saved.theme === "light" || saved.theme === "dark" || saved.theme === "system")) {
             themePref = saved.theme;
           }
           if (saved && typeof saved.fontScale === "number" && saved.fontScale >= 0.85 && saved.fontScale <= 1.25) {
-            fontScale = saved.fontScale;
+            // Migrate legacy default (0.9) to the new platform baseline.
+            fontScale = Math.abs(saved.fontScale - 0.9) < 0.001 ? baseline : saved.fontScale;
           }
           if (saved && saved.followSystemFontSize === true) {
             /* Mirror resolveEffectiveFontScale(): rem already follows the browser
@@ -43,7 +48,7 @@
             } catch (probeErr) {}
             if (!(ratio >= 0.75)) ratio = 0.75;
             if (ratio > 2.5) ratio = 2.5;
-            var followed = ratio;
+            var followed = ratio * baseline;
             if (followed < 0.85) followed = 0.85;
             if (followed > 1.5) followed = 1.5;
             fontScale = followed;

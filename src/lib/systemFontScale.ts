@@ -17,7 +17,7 @@
  * `extraRatio` which `resolveEffectiveFontScale()` folds into the app's single
  * `--font-scale` multiplier so PC, phone, and tablet all follow the device.
  */
-import { clampFontScale } from "./textScale";
+import { clampFontScale, getTextScaleBaseline } from "./textScale";
 
 type FontWindow = Window & typeof globalThis;
 
@@ -144,10 +144,9 @@ export function detectSystemFont(env?: SystemFontEnv): SystemFontDetection {
   const appleRatio = measureAppleDynamicTypeRatio(doc, win);
   const extraRatio = normalizeSystemFontRatio(Math.max(probeBoost, appleRatio));
 
-  // Follow System uses true 1.0x device scale: rem already carries rootRatio,
-  // and extraRatio adds any platform boost beyond rem (Android font scale / iOS Dynamic Type).
-  const effectiveScale = systemFontRatioToScale(extraRatio);
-  const overallRatio = normalizeSystemFontRatio(rootRatio * effectiveScale);
+  // Follow System scales the platform baseline by the device ratio:
+  // rem already carries rootRatio, extraRatio adds platform boost beyond rem.
+  const overallRatio = normalizeSystemFontRatio(rootRatio * extraRatio);
 
   return { rootRatio, extraRatio, overallRatio };
 }
@@ -159,12 +158,14 @@ export function detectSystemFontRatio(env?: SystemFontEnv): number {
 
 /**
  * Effective `--font-scale` when Follow System is enabled.
- * Uses true 1.0x baseline so PC, phone, and tablet render at their native
- * system text sizes (16px body, 14px sm, 12px xs at 100%) instead of shrinking
- * to the compact 0.9x manual default.
+ *
+ * Uses the platform's comfortable baseline as "system 100%":
+ *  - PC/desktop: 0.95 at system 100% (comfortable dense-data default)
+ *  - Phone/tablet: 1.0 at system 100% (comfortable touch default)
+ * then scales proportionally with the device's text-size ratio.
  */
 export function systemFontRatioToScale(ratio: number): number {
-  const scaled = normalizeSystemFontRatio(ratio);
+  const scaled = normalizeSystemFontRatio(ratio) * getTextScaleBaseline();
   return Math.min(SYSTEM_FOLLOW_MAX, Math.max(SYSTEM_FOLLOW_MIN, scaled));
 }
 

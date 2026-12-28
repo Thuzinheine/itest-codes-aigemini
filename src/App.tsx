@@ -259,6 +259,7 @@ import {
   normalizeMix555SyncBase,
   mix555LeagueRank,
   orderMix555Rows,
+  pickMix555Highlights,
   pruneMix555History,
   mix555MoveDirection,
   summarizeMix555Change,
@@ -295,7 +296,7 @@ import {
   type LiveTeamFilterSets,
   type ScannedTeamRow,
 } from "./lib/liveTeamFilter";
-import { TEXT_SCALE_BASELINE, clampFontScale } from "./lib/textScale";
+import { LEGACY_TEXT_SCALE_BASELINE, clampFontScale, getTextScaleBaseline } from "./lib/textScale";
 
 interface OddsDetail {
   handicap: string;
@@ -368,6 +369,11 @@ interface ScannedMatch {
   highTax?: boolean;
   /** Raw ISO kick-off from the feed; `time` holds the formatted clock. */
   startTime?: string;
+  /**
+   * Position in the 555mix API response when pulled. Kept on the row so sort
+   * switches (time / big leagues) never lose the feed's own order.
+   */
+  mix555FeedIndex?: number;
 }
 
 interface MatchComparison {
@@ -580,6 +586,9 @@ function normalizeRows(rows: any): ScannedMatch[] {
     ...(r?.leagueEn ? { leagueEn: String(r.leagueEn) } : {}),
     ...(typeof r?.highTax === "boolean" ? { highTax: r.highTax } : {}),
     ...(r?.startTime ? { startTime: String(r.startTime) } : {}),
+    ...(Number.isFinite(r?.mix555FeedIndex)
+      ? { mix555FeedIndex: Number(r.mix555FeedIndex) }
+      : {}),
   }));
 }
 
@@ -1083,8 +1092,6 @@ const SETTINGS_KEY = "odds_app_settings";
 type ThemePreference = "dark" | "light" | "system";
 
 /** Text scale lives in one module so the slider and the bootstrap agree. */
-const DEFAULT_FONT_SCALE = TEXT_SCALE_BASELINE;
-
 function readInitialTheme(): ThemePreference {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -1099,12 +1106,16 @@ function readInitialTheme(): ThemePreference {
 }
 
 function readInitialFontScale(): number {
+  const fallback = getTextScaleBaseline();
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
-    return clampFontScale(parsed?.fontScale);
+    const next = clampFontScale(parsed?.fontScale);
+    // Migrate legacy default (0.9) to the new platform baseline.
+    if (Math.abs(next - LEGACY_TEXT_SCALE_BASELINE) < 0.001) return fallback;
+    return next;
   } catch {
-    return DEFAULT_FONT_SCALE;
+    return fallback;
   }
 }
 
@@ -2808,8 +2819,16 @@ export default function App() {
       }
 
       // Ordered before anything else reads it, so the merge, the baseline pass,
-      // the saved list and the on-screen list all share one order.
-      const fresh = orderMix555Rows(adaptMix555Matches(rawMatches), mix555OrderRef.current);
+      // the saved list and the on-screen list all share one order. The feed's
+      // own position is stamped first so the Dashboard box and the `default`
+      // sort can always fall back to the raw API order.
+      const fresh = orderMix555Rows(
+        adaptMix555Matches(rawMatches).map((row, feedIndex) => ({
+          ...row,
+          mix555FeedIndex: feedIndex,
+        })),
+        mix555OrderRef.current
+      );
       if (fresh.length === 0) {
         // An empty feed means nothing is open right now. Keep the last list
         // rather than blanking a column the reader may be reading.
@@ -3994,7 +4013,8 @@ export default function App() {
       setDraftTheme(parsedSettings.theme);
     }
     if (parsedSettings.fontScale !== undefined) {
-      const nextScale = clampFontScale(parsedSettings.fontScale);
+      const clamped = clampFontScale(parsedSettings.fontScale);
+      const nextScale = Math.abs(clamped - LEGACY_TEXT_SCALE_BASELINE) < 0.001 ? getTextScaleBaseline() : clamped;
       setFontScale(nextScale);
       setDraftFontScale(nextScale);
     }
@@ -6711,7 +6731,8 @@ export default function App() {
           setDraftTheme(parsed.theme);
         }
         if (typeof parsed.fontScale === "number" && Number.isFinite(parsed.fontScale)) {
-          const nextScale = clampFontScale(parsed.fontScale);
+          const clamped = clampFontScale(parsed.fontScale);
+          const nextScale = Math.abs(clamped - LEGACY_TEXT_SCALE_BASELINE) < 0.001 ? getTextScaleBaseline() : clamped;
           setFontScale(nextScale);
           setDraftFontScale(nextScale);
         }
@@ -9450,17 +9471,18 @@ export default function App() {
           }).hits
         : null;
 
-    let liveCount = 0;
-    const ranked = mix555Scanned.map((row, index) => {
+    const candidates = mix555Scanned.map((row, index) => {
       const fixture = liveMap?.get(index)?.fixture ?? null;
       const isLive = fixture?.status === "live";
-      if (isLive) liveCount += 1;
       const info = isLive && fixture ? describeLiveFixture(fixture, language) : null;
       const bigScore =
         (isBigClub(row.homeTeamEn, row.homeTeam) ? 1 : 0) +
         (isBigClub(row.awayTeamEn, row.awayTeam) ? 1 : 0);
       const leagueRank = mix555LeagueRank(row.league || "", row.leagueEn);
-      const kickoff = row.startTime ? Date.parse(row.startTime) : NaN;
+      const feedOrder =
+        typeof row.mix555FeedIndex === "number" && Number.isFinite(row.mix555FeedIndex)
+          ? row.mix555FeedIndex
+          : index;
       return {
         index,
         row,
@@ -9469,44 +9491,17 @@ export default function App() {
         liveState: info?.state ?? "LIVE",
         bigScore,
         leagueRank,
-        highTax: row.highTax === true ? 1 : 0,
-        kickoff: Number.isFinite(kickoff) ? kickoff : Number.MAX_SAFE_INTEGER,
+        feedOrder,
       };
     });
 
-    // Exact 4-tier priority:
-    // - When live matches exist: live big-league/big-club matches first; if none, live matches in 555mix API order.
-    // - When no live matches exist: big-league/big-club matches first; if none, 555mix API order.
-    const liveItems = ranked.filter((item) => item.isLive);
-    let selected: typeof ranked;
-    if (liveItems.length > 0) {
-      const liveBig = liveItems.filter((item) => item.bigScore > 0 || item.leagueRank < 100);
-      if (liveBig.length > 0) {
-        selected = [...liveBig].sort((a, b) => {
-          if (a.bigScore !== b.bigScore) return b.bigScore - a.bigScore;
-          if (a.leagueRank !== b.leagueRank) return a.leagueRank - b.leagueRank;
-          return a.index - b.index;
-        });
-      } else {
-        selected = liveItems;
-      }
-    } else {
-      const bigItems = ranked.filter((item) => item.bigScore > 0 || item.leagueRank < 100);
-      if (bigItems.length > 0) {
-        selected = [...bigItems].sort((a, b) => {
-          if (a.bigScore !== b.bigScore) return b.bigScore - a.bigScore;
-          if (a.leagueRank !== b.leagueRank) return a.leagueRank - b.leagueRank;
-          return a.index - b.index;
-        });
-      } else {
-        selected = ranked;
-      }
-    }
-
-    const limit = liveItems.length > 0 ? 4 : 3;
+    // Live-first: when any fixture is live the box lists live fixtures only.
+    // Famous leagues/clubs lead in marquee order, the rest follows the raw
+    // 555mix API order; if no eligible fixture is famous, the API order stays.
+    const picked = pickMix555Highlights(candidates);
     return {
-      items: selected.slice(0, limit),
-      liveCount,
+      items: picked.items,
+      liveCount: picked.liveCount,
     };
   }, [activeTab, mix555Scanned, liveDay, homeLiveNowCount, activeLiveRegistry, language]);
 
@@ -10546,13 +10541,14 @@ export default function App() {
         : `${history.length} saved sheets`
       : "";
 
-  /** Shared look for the square 40px icon buttons in the top bar. The display
-   *  utility is set per button: mixing `hidden` with a base `inline-flex` here
-   *  would let the base class win and leak the desktop toggle onto mobile. */
-  const headerIconButton = `items-center justify-center h-11 w-11 md:h-btn md:w-btn rounded-btn border transition shrink-0 ${
+  /** Shared look for the round 44px glass controls in the tablet/desktop top
+   *  bar, matching the phone greeting buttons. The display utility is set per
+   *  button: mixing `hidden` with a base `inline-flex` here would let the base
+   *  class win and leak the desktop toggle onto mobile. */
+  const headerIconButton = `h-11 w-11 items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus shrink-0 ${
     isLight
-      ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
-      : "border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
+      ? "bg-black/[0.05] text-[#3a3a3c] hover:bg-black/[0.09]"
+      : "bg-white/[0.08] text-[#d1d1d6] hover:bg-white/[0.14]"
   }`;
 
   /** The phone drawer is a full-height overlay, so close it on Escape and stop
@@ -10863,7 +10859,7 @@ export default function App() {
             <div className="flex flex-col justify-center min-w-0 leading-tight">
               <span
                 className={`text-base font-bold tracking-tight truncate ${
-                  isLight ? "text-slate-900" : "text-slate-100"
+                  isLight ? "text-[#111113]" : "text-[#f5f5f7]"
                 }`}
               >
                 {pageTitle}
@@ -10871,7 +10867,7 @@ export default function App() {
               {pageSubtitle && (
                 <span
                   className={`text-xs truncate mt-0.5 ${
-                    isLight ? "text-slate-500" : "text-slate-400"
+                    isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
                   }`}
                 >
                   {pageSubtitle}
@@ -10898,7 +10894,7 @@ export default function App() {
               title={language === "mm" ? "ရှာရန်" : "Search"}
               className={`inline-flex xl:hidden ${headerIconButton}`}
             >
-              <Search className="h-4 w-4" strokeWidth={2.2} />
+              <Search className="h-[18px] w-[18px]" strokeWidth={2} />
             </button>
             <button
               type="button"
@@ -10907,9 +10903,9 @@ export default function App() {
               title={language === "mm" ? "ကြေးပြောင်း အသိပေးချက်များ" : "Odds change notices"}
               className={`relative inline-flex ${headerIconButton}`}
             >
-              <Bell className="h-4 w-4" strokeWidth={2} />
+              <Bell className="h-[18px] w-[18px]" strokeWidth={2} />
               {mix555UnreadCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-[16px] h-[16px] items-center justify-center rounded-full bg-[#DC2626] px-1 font-mono text-[9px] font-bold leading-none text-white shadow-sm">
+                <span className="absolute top-0 right-0 inline-flex min-w-[16px] h-[16px] items-center justify-center rounded-full bg-[#ff453a] px-1 font-mono text-[9px] font-bold leading-none text-white shadow-sm">
                   {mix555UnreadCount > 99 ? "99+" : mix555UnreadCount}
                 </span>
               )}
@@ -10925,14 +10921,14 @@ export default function App() {
               title={isLight ? "Dark mode" : "Light mode"}
               className={`inline-flex ${headerIconButton}`}
             >
-              {isLight ? <Moon className="h-4 w-4" strokeWidth={2} /> : <Sun className="h-4 w-4" strokeWidth={2} />}
+              {isLight ? <Moon className="h-[18px] w-[18px]" strokeWidth={2} /> : <Sun className="h-[18px] w-[18px]" strokeWidth={2} />}
             </button>
             <button
               type="button"
               onClick={() => saveSettings({ language: language === "mm" ? "en" : "mm" })}
               aria-label={language === "mm" ? "Switch to English" : "မြန်မာဘာသာသို့ ပြောင်းရန်"}
               title={language === "mm" ? "English" : "မြန်မာ"}
-              className={`inline-flex text-xs font-bold ${headerIconButton}`}
+              className={`inline-flex text-xs font-bold tracking-wide ${headerIconButton}`}
             >
               {language === "mm" ? "EN" : "MM"}
             </button>
@@ -11630,7 +11626,7 @@ export default function App() {
                       )}
                     </div>
 
-                    {/* Live-first, strict Big-5 big-club preview from 555mix */}
+                    {/* Live-first, famous leagues/clubs first, raw API order fallback */}
                     {homeMix555Highlights.items.length > 0 && (
                       <div
                         className={`mt-3.5 rounded-xl overflow-hidden ${
@@ -11651,45 +11647,45 @@ export default function App() {
                                 isLight ? "hover:bg-black/[0.035]" : "hover:bg-white/[0.05]"
                               }`}
                             >
-                              <div className="w-[56px] shrink-0 text-[10.5px] font-mono tabular-nums pl-0.5">
+                              <div className="min-w-[58px] max-w-[92px] shrink-0 text-[10.5px] font-mono tabular-nums leading-snug">
                                 {isLive ? (
-                                  <span className={`inline-flex items-center gap-2 font-semibold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                                  <span className={`inline-flex items-start gap-1.5 font-semibold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
                                     <span
-                                      className={`live-blink-dot ${isLight ? "" : "live-blink-dot-dark"}`}
+                                      className={`live-blink-dot mt-[5px] ${isLight ? "" : "live-blink-dot-dark"}`}
                                       aria-hidden="true"
                                     />
-                                    <span className="truncate">{liveState}</span>
+                                    <span className="min-w-0 break-words">{liveState}</span>
                                   </span>
                                 ) : (
-                                  <span className={isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}>
+                                  <span className={`whitespace-nowrap ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
                                     {row.time || "—"}
                                   </span>
                                 )}
                               </div>
 
                               <div className="min-w-0 flex-1">
-                                <div className={`text-xs font-semibold truncate ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                                <div className={`text-xs font-semibold leading-snug break-words ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
                                   {row.homeTeam} <span className={`font-normal ${isLight ? "text-[#8e8e93]" : "text-[#6e6e73]"}`}>vs</span> {row.awayTeam}
                                 </div>
                                 {row.league && (
-                                  <div className={`text-[10.5px] truncate ${isLight ? "text-[#8e8e93]" : "text-[#6e6e73]"}`}>
+                                  <div className={`mt-0.5 text-[10.5px] leading-snug break-words ${isLight ? "text-[#8e8e93]" : "text-[#6e6e73]"}`}>
                                     {row.league}
                                   </div>
                                 )}
                               </div>
 
-                              <div className="shrink-0 text-right font-mono tabular-nums">
+                              <div className="shrink-0 text-right font-mono tabular-nums leading-snug">
                                 {isLive ? (
-                                  <div className={`text-xs font-bold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                                  <div className={`whitespace-nowrap text-xs font-bold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
                                     {liveScore}
                                   </div>
                                 ) : (
                                   <>
-                                    <div className={`text-[11px] font-medium ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
+                                    <div className={`whitespace-nowrap text-[11px] font-medium ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
                                       {row.handicap || row.awayOdds || "—"}
                                     </div>
                                     {(row.goalLine || row.goalDown) && (
-                                      <div className={`text-[10px] ${isLight ? "text-[#8e8e93]" : "text-[#6e6e73]"}`}>
+                                      <div className={`whitespace-nowrap text-[10px] ${isLight ? "text-[#8e8e93]" : "text-[#6e6e73]"}`}>
                                         G {row.goalLine || row.goalDown}
                                       </div>
                                     )}

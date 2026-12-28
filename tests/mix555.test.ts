@@ -2,6 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   MIX555_ENDPOINT,
+  MIX555_HIGHLIGHT_LIMIT,
+  MIX555_HIGHLIGHT_LIVE_LIMIT,
   MIX555_MAX_CHANGES_PER_MATCH,
   MIX555_DEFAULT_ORDER,
   adaptMix555Match,
@@ -11,6 +13,7 @@ import {
   countMix555NewToday,
   formatMix555Clock,
   formatMix555Line,
+  isFamousMix555Highlight,
   isMix555Order,
   mergeMix555Catalogs,
   migrateMix555CustomAliases,
@@ -23,6 +26,7 @@ import {
   normalizeMix555League,
   normalizeMix555SyncBase,
   orderMix555Rows,
+  pickMix555Highlights,
   pruneMix555History,
   resolveMix555SlateId,
   mix555MoveDirection,
@@ -33,6 +37,7 @@ import {
   normalizeMix555Slates,
   parseMix555RawMatches,
   type Mix555History,
+  type Mix555HighlightCandidate,
   type Mix555Match,
   type Mix555Row,
 } from "../lib/mix555.ts";
@@ -611,6 +616,177 @@ describe("orderMix555Rows", () => {
     assert.deepEqual(
       ordered.map((entry) => entry.mix555Id).sort((a, b) => (a ?? 0) - (b ?? 0)),
       [1, 2, 3, 4]
+    );
+  });
+
+  it("restores raw API order in `default` mode after a sort when rows carry the feed stamp", () => {
+    const stamped = [
+      {
+        ...row({ mix555Id: 1, league: "England Premier League", startTime: "2026-12-22T20:00:00Z" }),
+        mix555FeedIndex: 1,
+      },
+      {
+        ...row({ mix555Id: 2, league: "Italian Serie A", startTime: "2026-12-22T12:00:00Z" }),
+        mix555FeedIndex: 0,
+      },
+      {
+        ...row({ mix555Id: 3, league: "Turkey Super Lig", startTime: "2026-12-22T09:00:00Z" }),
+        mix555FeedIndex: 2,
+      },
+    ];
+    const sortedByTime = orderMix555Rows(stamped, "time");
+    assert.deepEqual(sortedByTime.map((entry) => entry.mix555Id), [3, 2, 1]);
+    assert.deepEqual(
+      orderMix555Rows(sortedByTime, "default").map((entry) => entry.mix555Id),
+      [2, 1, 3]
+    );
+  });
+
+  it("breaks same-league ties by feed stamp rather than by the sorted array position", () => {
+    const stamped = [
+      {
+        ...row({ mix555Id: 1, league: "England Premier League", startTime: "2026-12-22T18:00:00Z" }),
+        mix555FeedIndex: 2,
+      },
+      {
+        ...row({ mix555Id: 2, league: "England Premier League", startTime: "2026-12-22T18:00:00Z" }),
+        mix555FeedIndex: 0,
+      },
+      {
+        ...row({ mix555Id: 3, league: "England Premier League", startTime: "2026-12-22T18:00:00Z" }),
+        mix555FeedIndex: 1,
+      },
+    ];
+    assert.deepEqual(
+      orderMix555Rows(stamped, "headline").map((entry) => entry.mix555Id),
+      [2, 3, 1]
+    );
+  });
+});
+
+describe("pickMix555Highlights", () => {
+  type Candidate = Mix555HighlightCandidate & { id: string };
+  const candidate = (
+    id: string,
+    over: Partial<Mix555HighlightCandidate> = {}
+  ): Candidate => ({
+    id,
+    isLive: false,
+    bigScore: 0,
+    leagueRank: 200,
+    feedOrder: 0,
+    ...over,
+  });
+
+  it("puts famous leagues first in marquee order, then the rest from API order", () => {
+    const rows: Candidate[] = [
+      candidate("myanmar", { leagueRank: 200, feedOrder: 0 }),
+      candidate("laliga", { leagueRank: 2, bigScore: 2, feedOrder: 1 }),
+      candidate("epl-small", { leagueRank: 1, feedOrder: 2 }),
+      candidate("epl-big", { leagueRank: 1, bigScore: 2, feedOrder: 3 }),
+      candidate("ucl", { leagueRank: 6, feedOrder: 4 }),
+      candidate("championship-big", { leagueRank: 100, bigScore: 1, feedOrder: 5 }),
+    ];
+    const out = pickMix555Highlights(rows);
+    assert.equal(out.liveCount, 0);
+    assert.equal(out.items.length, MIX555_HIGHLIGHT_LIMIT);
+    assert.deepEqual(
+      out.items.map((item) => item.id),
+      ["epl-big", "epl-small", "laliga"]
+    );
+  });
+
+  it("fills remaining slots with non-famous fixtures in raw API order", () => {
+    const rows = [
+      candidate("minor-late", { feedOrder: 4 }),
+      candidate("epl", { leagueRank: 1, feedOrder: 2 }),
+      candidate("minor-early", { feedOrder: 1 }),
+      candidate("minor-mid", { feedOrder: 3 }),
+    ];
+    assert.deepEqual(
+      pickMix555Highlights(rows).items.map((item) => item.id),
+      ["epl", "minor-early", "minor-mid"]
+    );
+  });
+
+  it("keeps raw API order when no fixture is famous, without mutating the array", () => {
+    const rows = [
+      candidate("third", { feedOrder: 2 }),
+      candidate("first", { feedOrder: 0 }),
+      candidate("fourth", { feedOrder: 3 }),
+      candidate("second", { feedOrder: 1 }),
+    ];
+    const out = pickMix555Highlights(rows);
+    assert.deepEqual(out.items.map((item) => item.id), ["first", "second", "third"]);
+    assert.deepEqual(
+      rows.map((item) => item.id),
+      ["third", "first", "fourth", "second"]
+    );
+  });
+
+  it("treats a famous club outside a headline league as famous", () => {
+    assert.equal(isFamousMix555Highlight({ leagueRank: 200, bigScore: 1 }), true);
+    assert.equal(isFamousMix555Highlight({ leagueRank: 1, bigScore: 0 }), true);
+    assert.equal(isFamousMix555Highlight({ leagueRank: 100, bigScore: 0 }), false);
+    const rows = [
+      candidate("minor-1", { feedOrder: 0 }),
+      candidate("club-in-minor", { leagueRank: 200, bigScore: 1, feedOrder: 1 }),
+      candidate("minor-2", { feedOrder: 2 }),
+    ];
+    assert.deepEqual(
+      pickMix555Highlights(rows).items.map((item) => item.id),
+      ["club-in-minor", "minor-1", "minor-2"]
+    );
+  });
+
+  it("in live mode lists live fixtures only, famous live first, then API order", () => {
+    const rows = [
+      candidate("live-minor", { isLive: true, feedOrder: 0 }),
+      candidate("live-laliga", { isLive: true, leagueRank: 2, feedOrder: 1 }),
+      candidate("not-live-epl", { leagueRank: 1, feedOrder: 2 }),
+      candidate("live-epl", { isLive: true, leagueRank: 1, feedOrder: 3 }),
+      candidate("live-minor-2", { isLive: true, feedOrder: 4 }),
+      candidate("live-ucl", { isLive: true, leagueRank: 6, feedOrder: 5 }),
+      candidate("live-minor-3", { isLive: true, feedOrder: 6 }),
+    ];
+    const out = pickMix555Highlights(rows);
+    assert.equal(out.liveCount, 6);
+    assert.equal(out.items.length, MIX555_HIGHLIGHT_LIVE_LIMIT);
+    assert.equal(out.items.every((item) => item.isLive), true);
+    assert.deepEqual(
+      out.items.map((item) => item.id),
+      ["live-epl", "live-laliga", "live-ucl", "live-minor"]
+    );
+  });
+
+  it("in live mode keeps raw API order when no live fixture is famous", () => {
+    const rows = [
+      candidate("not-live-epl", { leagueRank: 1, feedOrder: 0 }),
+      candidate("live-c", { isLive: true, feedOrder: 3 }),
+      candidate("live-a", { isLive: true, feedOrder: 1 }),
+      candidate("live-d", { isLive: true, feedOrder: 4 }),
+      candidate("live-b", { isLive: true, feedOrder: 2 }),
+    ];
+    const out = pickMix555Highlights(rows);
+    assert.equal(out.liveCount, 4);
+    assert.deepEqual(
+      out.items.map((item) => item.id),
+      ["live-a", "live-b", "live-c", "live-d"]
+    );
+  });
+
+  it("in live mode treats a famous live club as famous and caps at four rows", () => {
+    const rows = [
+      candidate("live-minor-a", { isLive: true, feedOrder: 0 }),
+      candidate("live-club", { isLive: true, leagueRank: 200, bigScore: 1, feedOrder: 1 }),
+      candidate("live-minor-b", { isLive: true, feedOrder: 2 }),
+      candidate("live-minor-c", { isLive: true, feedOrder: 3 }),
+      candidate("live-minor-d", { isLive: true, feedOrder: 4 }),
+    ];
+    const out = pickMix555Highlights(rows);
+    assert.deepEqual(
+      out.items.map((item) => item.id),
+      ["live-club", "live-minor-a", "live-minor-b", "live-minor-c"]
     );
   });
 });

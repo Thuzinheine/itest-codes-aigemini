@@ -34,13 +34,13 @@ import {
   type NoticeSoundTone,
 } from "../lib/noticeSound";
 import {
-  TEXT_SCALE_BASELINE,
   TEXT_SCALE_MAX,
   TEXT_SCALE_MIN,
   TEXT_SCALE_STOPS,
   fontScaleLabel,
   fontScaleToPercent,
   fontScaleToTrackPercent,
+  getTextScaleBaseline,
   isDefaultFontScale,
   stepFontScale,
 } from "../lib/textScale";
@@ -578,10 +578,9 @@ export function SettingsView({
 
           {/* Text Size group — Follow System switch + iOS Settings stepped slider */}
           {(() => {
-            /* 0.9 is the baseline and reads as 100%, so the number on screen
-             matches the reader's expectation: default is 100%, and anything
-             above it is a deliberate request for more. Follow System ignores
-             the manual value and tracks the device on PC, phone & tablet. */
+            /* Platform baseline reads as 100% (PC 105%/0.95, phone+tablet 110%/1.0).
+             Follow System ignores the manual value and tracks the device. */
+            const baseline = getTextScaleBaseline();
             const stops = TEXT_SCALE_STOPS;
             const followSystem = draftFollowSystemFontSize;
             const previewScale = draftEffectiveFontScale;
@@ -600,7 +599,7 @@ export function SettingsView({
                     {!manualIsDefault && !followSystem && (
                       <button
                         type="button"
-                        onClick={() => onChangeDraftFontScale(TEXT_SCALE_BASELINE)}
+                        onClick={() => onChangeDraftFontScale(baseline)}
                         className="text-[11px] font-semibold text-emerald-500 hover:underline"
                       >
                         {mm ? "ပုံမှန်ပြန်ထား" : "Reset"}
@@ -658,7 +657,7 @@ export function SettingsView({
                     <p
                       className={`font-bold leading-relaxed tracking-tight transition-[font-size] duration-150 ${titleText}`}
                       style={{
-                        fontSize: `${(15 * previewScale) / (followSystem ? 1 : TEXT_SCALE_BASELINE) / 16}rem`,
+                        fontSize: `${(15 * previewScale) / (followSystem ? baseline : baseline) / 16}rem`,
                       }}
                     >
                       Arsenal <span className="font-mono tabular-nums px-1">2 – 1</span> Chelsea
@@ -666,7 +665,7 @@ export function SettingsView({
                     <p
                       className={`leading-relaxed transition-[font-size] duration-150 ${mutedText}`}
                       style={{
-                        fontSize: `${(12.5 * previewScale) / (followSystem ? 1 : TEXT_SCALE_BASELINE) / 16}rem`,
+                        fontSize: `${(12.5 * previewScale) / baseline / 16}rem`,
                       }}
                     >
                       {mm ? "ပွဲပြီး · စာလုံးအရွယ်အစား နမူနာ" : "FT · Live text size preview"}
@@ -711,7 +710,7 @@ export function SettingsView({
                       {/* Tick marks */}
                       <div className="pointer-events-none absolute inset-x-0 flex items-center justify-between">
                         {stops.map((stop) => {
-                          const isCenter = Math.abs(stop - TEXT_SCALE_BASELINE) < 0.001;
+                          const isCenter = Math.abs(stop - baseline) < 0.001;
                           const passed = stop <= previewScale + 0.001;
                           return (
                             <span

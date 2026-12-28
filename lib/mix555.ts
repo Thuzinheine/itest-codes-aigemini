@@ -905,9 +905,22 @@ function kickoffMs(row: Partial<ScannedMatchRow>): number {
 }
 
 /**
+ * The row's position in the 555mix feed's own response.
+ *
+ * `pullMix555` stamps `mix555FeedIndex` before sorting so raw API order
+ * survives the column's sort switch. Rows saved before the stamp existed fall
+ * back to their current position.
+ */
+function mix555FeedOrder(row: Partial<ScannedMatchRow>, position: number): number {
+  const raw = (row as { mix555FeedIndex?: unknown }).mix555FeedIndex;
+  return typeof raw === "number" && Number.isFinite(raw) && raw >= 0 ? Math.trunc(raw) : position;
+}
+
+/**
  * Reorders the 555mix column without adding, dropping or copying a row.
  *
- * `default` is the feed's own order, untouched.
+ * `default` is the feed's own API order (restored from the feed stamp when the
+ * list had been sorted by `time`/`headline`).
  * `time` keeps earliest kick-off first.
  * `headline` lifts the famous competitions to the top in marquee order
  * (England Premier League → Spain La Liga → Italy Serie A → Germany Bundesliga
@@ -919,11 +932,18 @@ export function orderMix555Rows<T extends Partial<ScannedMatchRow>>(
   rows: T[],
   order: Mix555Order
 ): T[] {
-  // The feed order is returned as-is (a copy, so callers still own their array).
-  if (order === "default") return [...rows];
+  if (order === "default") {
+    // Untouched when no row carries a feed stamp; otherwise the API order comes
+    // back, so switching from `time`/`headline` never leaves the old sort behind.
+    return rows
+      .map((row, index) => ({ row, index, feed: mix555FeedOrder(row, index) }))
+      .sort((a, b) => a.feed - b.feed || a.index - b.index)
+      .map((entry) => entry.row);
+  }
   const decorated = rows.map((row, index) => ({
     row,
     index,
+    feed: mix555FeedOrder(row, index),
     rank:
       order === "headline"
         ? mix555LeagueRank(
@@ -942,9 +962,72 @@ export function orderMix555Rows<T extends Partial<ScannedMatchRow>>(
     if (aOk !== bOk) return aOk ? -1 : 1;
     // Fixtures at the same minute keep the feed's own order, so a poll never
     // shuffles two rows that are still equal.
-    return a.index - b.index;
+    return a.feed - b.feed || a.index - b.index;
   });
   return decorated.map((entry) => entry.row);
+}
+
+/** How many fixtures the Dashboard 555mix box lists when nothing is live. */
+export const MIX555_HIGHLIGHT_LIMIT = 3;
+/** The live list gets one extra slot so a score can lead the box. */
+export const MIX555_HIGHLIGHT_LIVE_LIMIT = 4;
+
+/** The fields the Dashboard 555mix box ranks a candidate fixture by. */
+export interface Mix555HighlightCandidate {
+  isLive: boolean;
+  /** Famous clubs in the tie: 0, 1 or 2. */
+  bigScore: number;
+  /** `mix555LeagueRank` of the fixture's competition (`< 100` = famous league). */
+  leagueRank: number;
+  /** Position in the 555mix API response; lower came first in the feed. */
+  feedOrder: number;
+}
+
+/** A headline league or a famous club makes a fixture famous for the box. */
+export function isFamousMix555Highlight(
+  candidate: Pick<Mix555HighlightCandidate, "bigScore" | "leagueRank">
+): boolean {
+  return candidate.leagueRank < 100 || candidate.bigScore > 0;
+}
+
+/**
+ * Picks and orders the Dashboard 555mix box rows.
+ *
+ * - When any fixture is live, only live fixtures are eligible and the box has
+ *   room for `MIX555_HIGHLIGHT_LIVE_LIMIT`; otherwise all fixtures are eligible
+ *   with `MIX555_HIGHLIGHT_LIMIT` slots.
+ * - Famous fixtures (headline league or famous club) are placed first in
+ *   marquee order: league rank, then famous clubs, then feed order. Remaining
+ *   slots are filled with the rest in raw 555mix API order.
+ * - When the eligible pool has no famous fixture at all, the whole list keeps
+ *   the raw 555mix API order — never kick-off time or a previous column sort.
+ */
+export function pickMix555Highlights<T extends Mix555HighlightCandidate>(
+  candidates: T[]
+): { items: T[]; liveCount: number } {
+  const liveCount = candidates.filter((candidate) => candidate.isLive).length;
+  const liveOnly = liveCount > 0;
+  const pool = liveOnly ? candidates.filter((candidate) => candidate.isLive) : candidates;
+  const famous = pool.filter((candidate) => isFamousMix555Highlight(candidate));
+  const byFeedOrder = (a: T, b: T) => a.feedOrder - b.feedOrder;
+  let selected: T[];
+  if (famous.length > 0) {
+    const rest = pool
+      .filter((candidate) => !isFamousMix555Highlight(candidate))
+      .sort(byFeedOrder);
+    const head = [...famous].sort((a, b) => {
+      if (a.leagueRank !== b.leagueRank) return a.leagueRank - b.leagueRank;
+      if (a.bigScore !== b.bigScore) return b.bigScore - a.bigScore;
+      return byFeedOrder(a, b);
+    });
+    selected = [...head, ...rest];
+  } else {
+    selected = [...pool].sort(byFeedOrder);
+  }
+  return {
+    items: selected.slice(0, liveOnly ? MIX555_HIGHLIGHT_LIVE_LIMIT : MIX555_HIGHLIGHT_LIMIT),
+    liveCount,
+  };
 }
 
 /* -------------------------------------------------------------------------- *
