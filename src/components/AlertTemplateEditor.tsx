@@ -42,6 +42,8 @@ interface AlertTemplateEditorProps {
   onSave: (next: AlertTemplates) => Promise<boolean | void> | void;
   senderName: string;
   onSenderNameChange: (next: string) => void;
+  showSenderName: boolean;
+  onShowSenderNameChange: (next: boolean) => void;
 }
 
 type EventKey = "kickoff" | "score" | "finished" | "odds";
@@ -215,6 +217,8 @@ export function AlertTemplateEditor({
   onSave,
   senderName,
   onSenderNameChange,
+  showSenderName,
+  onShowSenderNameChange,
 }: AlertTemplateEditorProps) {
   const mm = language === "mm";
   const defaults = useMemo(() => getDefaultAlertTemplates(language), [language]);
@@ -468,21 +472,39 @@ export function AlertTemplateEditor({
       </div>
 
       <div className="mb-3">
-        <div className="mb-1.5 flex items-center justify-between gap-2">
+        <div className="mb-1.5 flex items-center justify-between gap-3">
           <label htmlFor="notice-sender-name" className={`text-xs font-medium ${mutedText}`}>
             {mm ? "ပို့သူအမည် (From)" : "Sender name (From)"}
           </label>
-          <span className={`text-xs tabular-nums ${mutedText}`}>{senderName.length}/60</span>
+          <div className="flex items-center gap-2">
+            <span className={`text-xs tabular-nums ${mutedText}`}>{senderName.length}/60</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showSenderName}
+              aria-label={mm ? "From ပြမည်" : "Show sender name"}
+              onClick={() => onShowSenderNameChange(!showSenderName)}
+              className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${showSenderName ? (isLight ? "bg-[#34c759]" : "bg-[#30d158]") : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"}`}
+            >
+              <span className="liquid-switch-thumb" />
+            </button>
+          </div>
         </div>
-        <input
-          id="notice-sender-name"
-          type="text"
-          maxLength={60}
-          value={senderName}
-          onChange={(e) => onSenderNameChange(e.target.value.slice(0, 60))}
-          placeholder="Football Odds Matcher"
-          className={`w-full rounded-xl px-3.5 py-2.5 text-[13px] outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
-        />
+        {showSenderName ? (
+          <input
+            id="notice-sender-name"
+            type="text"
+            maxLength={60}
+            value={senderName}
+            onChange={(e) => onSenderNameChange(e.target.value.slice(0, 60))}
+            placeholder="Football Odds Matcher"
+            className={`w-full rounded-xl px-3.5 py-2.5 text-[13px] outline-none transition focus-visible:ring-2 focus-visible:ring-focus/40 ${inputClass}`}
+          />
+        ) : (
+          <p className={`text-xs leading-relaxed ${mutedText}`}>
+            {mm ? "From ပို့သူအမည်ကို မပြတော့ပါ (toggle ပိတ်ထားသည်)။" : "Sender name is hidden (toggle off)."}
+          </p>
+        )}
       </div>
 
       {previewSurface === "toast" && (
@@ -538,9 +560,11 @@ export function AlertTemplateEditor({
                 <EventIcon className="h-3 w-3" />
               </span>
               <span className={`truncate text-xs font-semibold ${mutedText}`}>
-                {mm
-                  ? `${senderName || "Football Odds Matcher"} · Desktop အသိပေးချက်`
-                  : `${senderName || "Football Odds Matcher"} · Desktop notification`}
+                {showSenderName
+                  ? (mm
+                    ? `${senderName || "Football Odds Matcher"} · Desktop အသိပေးချက်`
+                    : `${senderName || "Football Odds Matcher"} · Desktop notification`)
+                  : (mm ? "Desktop အသိပေးချက်" : "Desktop notification")}
               </span>
             </div>
             <span className={`shrink-0 text-xs ${mutedText}`}>{mm ? "ယခု" : "now"}</span>
@@ -580,9 +604,11 @@ export function AlertTemplateEditor({
                 <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-md bg-slate-900 text-white">
                   <EventIcon className="h-2.5 w-2.5" />
                 </span>
-                <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  {senderName || "Football Odds Matcher"}
-                </span>
+                {showSenderName && (
+                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    {senderName || "Football Odds Matcher"}
+                  </span>
+                )}
                 <span className="ml-auto text-xs text-slate-400">
                   {mm ? "ယခု" : "now"}
                 </span>
