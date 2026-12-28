@@ -435,14 +435,28 @@ async function collectOnce(env: WorkerEnv, nowMs: number = Date.now()): Promise<
 
   // When all matches finish and 555mix empties the feed, keep existing slates intact.
   if (adapted.length === 0) {
-    await env.DB.batch([
-      env.DB.prepare(
-        "INSERT INTO mix555_meta (key, value) VALUES ('last_poll_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-      ).bind(String(nowMs)),
-      env.DB.prepare(
-        "INSERT INTO mix555_meta (key, value) VALUES ('last_error', '') ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-      ),
+    const [lastError, lastPollRaw] = await Promise.all([
+      getMeta(env, "last_error"),
+      getMeta(env, "last_poll_at"),
     ]);
+    const lastPollAt = Number(lastPollRaw ?? 0);
+    const shouldWritePollAt = !Number.isFinite(lastPollAt) || lastPollAt <= 0 || nowMs - lastPollAt >= 10 * 60 * 1000;
+    const metaStmts: D1PreparedStatement[] = [];
+    if (shouldWritePollAt) {
+      metaStmts.push(
+        env.DB.prepare(
+          "INSERT INTO mix555_meta (key, value) VALUES ('last_poll_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+        ).bind(String(nowMs))
+      );
+    }
+    if (lastError) {
+      metaStmts.push(
+        env.DB.prepare(
+          "INSERT INTO mix555_meta (key, value) VALUES ('last_error', '') ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+        )
+      );
+    }
+    if (metaStmts.length > 0) await env.DB.batch(metaStmts);
     return {
       ok: true,
       collectionId: null,
@@ -634,16 +648,31 @@ async function collectOnce(env: WorkerEnv, nowMs: number = Date.now()): Promise<
     );
   }
 
-  stmts.push(
-    env.DB.prepare(
-      "INSERT INTO mix555_meta (key, value) VALUES ('last_poll_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-    ).bind(String(nowMs))
-  );
-  stmts.push(
-    env.DB.prepare(
-      "INSERT INTO mix555_meta (key, value) VALUES ('last_error', '') ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-    )
-  );
+  const [lastError, lastPollRaw] = await Promise.all([
+    getMeta(env, "last_error"),
+    getMeta(env, "last_poll_at"),
+  ]);
+  const lastPollAt = Number(lastPollRaw ?? 0);
+  const hasRealChanges = slateChanged || insertedOpening > 0 || movedMatches > 0;
+  const shouldWritePollAt =
+    hasRealChanges ||
+    !Number.isFinite(lastPollAt) ||
+    lastPollAt <= 0 ||
+    nowMs - lastPollAt >= 10 * 60 * 1000;
+  if (shouldWritePollAt) {
+    stmts.push(
+      env.DB.prepare(
+        "INSERT INTO mix555_meta (key, value) VALUES ('last_poll_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+      ).bind(String(nowMs))
+    );
+  }
+  if (lastError) {
+    stmts.push(
+      env.DB.prepare(
+        "INSERT INTO mix555_meta (key, value) VALUES ('last_error', '') ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+      )
+    );
+  }
 
   // D1 accepts batches cleanly; chunk by 80 statements so large opening slates never hit limits.
   const CHUNK_SIZE = 80;

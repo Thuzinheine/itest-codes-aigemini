@@ -539,37 +539,85 @@ export async function savePushSubscription(
     return { subscriptionId: id, watches: Number(existing?.n ?? 0) };
   }
 
+  const normalized: Array<{ key: string; home: string; away: string; league: string; start: string }> = [];
   const seen = new Set<string>();
-  const statements: unknown[] = [
-    env.DB.prepare("DELETE FROM push_watches WHERE subscription_id = ?").bind(id),
-  ];
   for (const watch of input.watches) {
     const key = String(watch?.key ?? "").trim();
     if (!key || seen.has(key)) continue;
     seen.add(key);
-    statements.push(
-      env.DB.prepare(
-        `INSERT INTO push_watches
-           (subscription_id, watch_key, home, away, league, start_time,
-            last_status, last_home, last_away, last_min, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, '', NULL, NULL, NULL, ?)
-         ON CONFLICT(subscription_id, watch_key) DO NOTHING`
-      ).bind(
-        id,
-        key,
-        String(watch.home ?? ""),
-        String(watch.away ?? ""),
-        String(watch.league ?? ""),
-        String(watch.start ?? ""),
-        now
-      )
-    );
+    normalized.push({
+      key,
+      home: String(watch.home ?? ""),
+      away: String(watch.away ?? ""),
+      league: String(watch.league ?? ""),
+      start: String(watch.start ?? ""),
+    });
   }
+
+  // Diff against existing watches to avoid delete+reinsert churn (saves D1 row writes).
+  const existingWatches = await env.DB.prepare(
+    "SELECT watch_key, home, away, league, start_time FROM push_watches WHERE subscription_id = ?"
+  )
+    .bind(id)
+    .all<{ watch_key: string; home: string; away: string; league: string; start_time: string }>();
+  const existingByKey = new Map<string, { home: string; away: string; league: string; start: string }>();
+  for (const row of existingWatches.results ?? []) {
+    const key = String(row.watch_key ?? "");
+    if (!key) continue;
+    existingByKey.set(key, {
+      home: String(row.home ?? ""),
+      away: String(row.away ?? ""),
+      league: String(row.league ?? ""),
+      start: String(row.start_time ?? ""),
+    });
+  }
+
+  const incomingKeys = new Set(normalized.map((w) => w.key));
+  const statements: unknown[] = [];
+
+  for (const [key] of existingByKey) {
+    if (!incomingKeys.has(key)) {
+      statements.push(
+        env.DB.prepare("DELETE FROM push_watches WHERE subscription_id = ? AND watch_key = ?").bind(id, key)
+      );
+    }
+  }
+
+  for (const watch of normalized) {
+    const prev = existingByKey.get(watch.key);
+    if (!prev) {
+      statements.push(
+        env.DB.prepare(
+          `INSERT INTO push_watches
+             (subscription_id, watch_key, home, away, league, start_time,
+              last_status, last_home, last_away, last_min, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, '', NULL, NULL, NULL, ?)
+           ON CONFLICT(subscription_id, watch_key) DO NOTHING`
+        ).bind(id, watch.key, watch.home, watch.away, watch.league, watch.start, now)
+      );
+      continue;
+    }
+    const changed =
+      prev.home !== watch.home ||
+      prev.away !== watch.away ||
+      prev.league !== watch.league ||
+      prev.start !== watch.start;
+    if (changed) {
+      statements.push(
+        env.DB.prepare(
+          `UPDATE push_watches
+           SET home = ?, away = ?, league = ?, start_time = ?, updated_at = ?
+           WHERE subscription_id = ? AND watch_key = ?`
+        ).bind(watch.home, watch.away, watch.league, watch.start, now, id, watch.key)
+      );
+    }
+  }
+
   for (let i = 0; i < statements.length; i += 80) {
     await env.DB.batch(statements.slice(i, i + 80));
   }
 
-  return { subscriptionId: id, watches: seen.size };
+  return { subscriptionId: id, watches: normalized.length };
 }
 
 /* ------------------------------------------------------------------ */

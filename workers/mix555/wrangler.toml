@@ -3,8 +3,8 @@ main = "src/index.ts"
 compatibility_date = "2026-01-01"
 
 [triggers]
-# Poll every minute, 24/7, so newly opened slates are locked within <= 60 seconds.
-crons = ["* * * * *"]
+# Poll every 5 minutes to stay within D1 free-tier daily row-write limits.
+crons = ["*/5 * * * *"]
 
 [vars]
 MIX555_ENDPOINT = "https://api.555mix.com/api/collections/last/all"
