@@ -14518,6 +14518,18 @@ export default function App() {
                               : language === "mm" ? "Copy ကူးရန်" : "Copy"}
                           </span>
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setResult(null)}
+                          className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition active:scale-[0.98] ${
+                            isLight
+                              ? "bg-[#FF3B30]/[0.08] text-[#c9342b] hover:bg-[#FF3B30]/[0.14]"
+                              : "bg-[#FF453A]/[0.12] text-[#ff8a80] hover:bg-[#FF453A]/[0.18]"
+                          }`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 shrink-0" />
+                          <span>{language === "mm" ? "ဖျက်မည်" : "Clear"}</span>
+                        </button>
                       </>
                     )}
                     <button
