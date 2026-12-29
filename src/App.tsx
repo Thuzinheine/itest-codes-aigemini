@@ -11473,7 +11473,7 @@ export default function App() {
                         ? (isLight ? "text-emerald-700" : "text-emerald-300")
                         : (isLight ? "text-[#111113]" : "text-[#ffffff]")
                     }`}>
-                      {homeLocalMix555LiveCount > 0 ? homeLocalMix555LiveCount : "—"}
+                      {homeLocalMix555LiveCount > 0 ? homeLocalMix555LiveCount : "-"}
                     </div>
                     <div className={`mt-1.5 text-[11px] sm:text-[11.5px] font-medium truncate ${isLight ? "text-[#6e6e73]" : "text-[#a1a1aa]"}`}>
                       {homeLocalMix555LiveCount > 0
@@ -11524,7 +11524,7 @@ export default function App() {
                           : "text-[#ffffff]"
                       }`}
                     >
-                      {hasResult ? compareDiffCount : "—"}
+                      {hasResult ? compareDiffCount : "-"}
                     </div>
                     <div className={`mt-1.5 text-[11px] sm:text-[11.5px] font-medium truncate ${isLight ? "text-[#6e6e73]" : "text-[#a1a1aa]"}`}>
                       {hasResult
