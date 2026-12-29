@@ -52,7 +52,9 @@ import {
   Bell,
   Calendar,
   Megaphone,
-  User
+  User,
+  Eye,
+  EyeOff
 } from "lucide-react";
 import { Sidebar, type AppTab } from "./components/Sidebar";
 import { Mix555NoticePanel, type NoticeFilter } from "./components/Mix555NoticePanel";
@@ -2565,6 +2567,20 @@ export default function App() {
 
   // Unified Settings draft state (all Settings edits require explicit Save)
   const [settingsSection, setSettingsSection] = useState<SettingsSectionId | null>(null);
+  const pendingSettingsSectionRef = useRef<SettingsSectionId | null>(null);
+  const openSettingsSection = useCallback(
+    (section: SettingsSectionId | null) => {
+      if (activeTab === "settings") {
+        pendingSettingsSectionRef.current = null;
+        setSettingsSection(section);
+        return;
+      }
+      pendingSettingsSectionRef.current = section;
+      setSettingsSection(section);
+      startTransition(() => setActiveTab("settings"));
+    },
+    [activeTab]
+  );
   const [draftLanguage, setDraftLanguage] = useState<"mm" | "en">(language);
   const [draftTheme, setDraftTheme] = useState<ThemePreference>(theme);
   const [draftFontScale, setDraftFontScale] = useState<number>(fontScale);
@@ -4870,7 +4886,9 @@ export default function App() {
   const prevTabForSettingsRef = useRef<AppTab>(activeTab);
   useEffect(() => {
     if (activeTab === "settings" && prevTabForSettingsRef.current !== "settings") {
-      setSettingsSection(null);
+      const targetSection = pendingSettingsSectionRef.current;
+      pendingSettingsSectionRef.current = null;
+      setSettingsSection(targetSection);
       setDraftLanguage(language);
       setDraftTheme(theme);
       setDraftFontScale(fontScale);
@@ -11063,8 +11081,7 @@ export default function App() {
         maskedKey={maskedKey}
         onOpenApiSettings={() => {
           setMobileMenuOpen(false);
-          setSettingsSection("api");
-          startTransition(() => setActiveTab("settings"));
+          openSettingsSection("api");
         }}
       />
 
@@ -11154,10 +11171,7 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setSettingsSection("account");
-                startTransition(() => setActiveTab("settings"));
-              }}
+              onClick={() => openSettingsSection("account")}
               aria-label={
                 googleAuthUser
                   ? `${googleAuthUser.displayName || googleAuthUser.email || "Account"} — ${
@@ -11378,10 +11392,7 @@ export default function App() {
                   language={language}
                   isLight={isLight}
                   profile={googleAuthUser}
-                  onOpenAccount={() => {
-                    setSettingsSection("account");
-                    startTransition(() => setActiveTab("settings"));
-                  }}
+                  onOpenAccount={() => openSettingsSection("account")}
                   identity={
                     googleAuthUser?.displayName?.trim() ||
                     googleAuthUser?.email?.trim() ||
@@ -16759,7 +16770,7 @@ export default function App() {
               onTogglePin={handleToggleBroadcastPin}
               onToggleActive={handleToggleBroadcastActive}
               onDelete={handleDeleteBroadcast}
-              onOpenSignIn={() => setActiveTab("settings")}
+              onOpenSignIn={() => openSettingsSection("account")}
               alertTemplates={alertTemplates}
               onSaveAlertTemplates={async (next) => {
                 const cleaned = next;
@@ -17042,7 +17053,7 @@ export default function App() {
                           placeholder="AIza... (blank = server .env)"
                           spellCheck={false}
                           autoComplete="off"
-                          className={`prediction-field w-full h-12 rounded-2xl pl-4 pr-24 text-[13.5px] border font-mono outline-none transition ${
+                          className={`prediction-field w-full h-12 rounded-2xl pl-4 pr-14 text-[13.5px] border font-mono outline-none transition ${
                             isLight
                               ? "bg-black/[0.03] border-black/[0.08] text-[#111113] placeholder:text-[#8e8e93] focus:border-[#10B981] focus:ring-2 focus:ring-[#10B981]/20 focus:bg-white"
                               : "bg-white/[0.05] border-white/[0.1] text-[#f5f5f7] placeholder:text-[#6e6e73] focus:border-[#10B981]/80 focus:ring-2 focus:ring-[#10B981]/20 focus:bg-white/[0.07]"
@@ -17051,13 +17062,27 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setShowApiKey(!showApiKey)}
-                          className={`absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-8 min-w-[3.75rem] items-center justify-center rounded-full px-3 text-[12px] font-semibold transition active:scale-95 ${
+                          aria-label={
+                            showApiKey
+                              ? language === "mm" ? "API Key ဖျောက်ရန်" : "Hide API key"
+                              : language === "mm" ? "API Key ပြရန်" : "Show API key"
+                          }
+                          title={
+                            showApiKey
+                              ? language === "mm" ? "ဖျောက်ရန်" : "Hide"
+                              : language === "mm" ? "ပြရန်" : "Show"
+                          }
+                          className={`absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-full transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/50 ${
                             isLight
-                              ? "bg-black/[0.07] text-[#111113] hover:bg-black/[0.12]"
-                              : "bg-white/[0.11] text-[#f5f5f7] hover:bg-white/[0.18]"
+                              ? "bg-black/[0.06] text-[#111113] hover:bg-black/[0.11]"
+                              : "bg-white/[0.1] text-[#f5f5f7] hover:bg-white/[0.17]"
                           }`}
                         >
-                          {showApiKey ? (language === "mm" ? "ဖျောက်" : "Hide") : language === "mm" ? "ပြ" : "Show"}
+                          {showApiKey ? (
+                            <EyeOff className="h-[18px] w-[18px]" strokeWidth={1.9} />
+                          ) : (
+                            <Eye className="h-[18px] w-[18px]" strokeWidth={1.9} />
+                          )}
                         </button>
                       </div>
                       <p
@@ -17273,7 +17298,7 @@ export default function App() {
                                 placeholder="sk-or-v1-..."
                                 spellCheck={false}
                                 autoComplete="off"
-                                className={`prediction-field w-full h-12 rounded-2xl pl-4 pr-24 text-[13.5px] border font-mono outline-none transition ${
+                                className={`prediction-field w-full h-12 rounded-2xl pl-4 pr-14 text-[13.5px] border font-mono outline-none transition ${
                                   isLight
                                     ? "bg-white border-black/[0.09] text-[#111113] focus:border-[#10B981] focus:ring-2 focus:ring-[#10B981]/20"
                                     : "bg-white/[0.06] border-white/[0.1] text-[#f5f5f7] focus:border-[#10B981]/80 focus:ring-2 focus:ring-[#10B981]/20"
@@ -17282,13 +17307,27 @@ export default function App() {
                               <button
                                 type="button"
                                 onClick={() => setShowApiKey(!showApiKey)}
-                                className={`absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-8 min-w-[3.75rem] items-center justify-center rounded-full px-3 text-[12px] font-semibold transition active:scale-95 ${
+                                aria-label={
+                                  showApiKey
+                                    ? language === "mm" ? "API Key ဖျောက်ရန်" : "Hide API key"
+                                    : language === "mm" ? "API Key ပြရန်" : "Show API key"
+                                }
+                                title={
+                                  showApiKey
+                                    ? language === "mm" ? "ဖျောက်ရန်" : "Hide"
+                                    : language === "mm" ? "ပြရန်" : "Show"
+                                }
+                                className={`absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-full transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]/50 ${
                                   isLight
-                                    ? "bg-black/[0.06] text-[#111113] hover:bg-black/[0.1]"
-                                    : "bg-white/[0.1] text-[#f5f5f7] hover:bg-white/[0.16]"
+                                    ? "bg-black/[0.06] text-[#111113] hover:bg-black/[0.11]"
+                                    : "bg-white/[0.1] text-[#f5f5f7] hover:bg-white/[0.17]"
                                 }`}
                               >
-                                {showApiKey ? (language === "mm" ? "ဖျောက်" : "Hide") : language === "mm" ? "ပြ" : "Show"}
+                                {showApiKey ? (
+                                  <EyeOff className="h-[18px] w-[18px]" strokeWidth={1.9} />
+                                ) : (
+                                  <Eye className="h-[18px] w-[18px]" strokeWidth={1.9} />
+                                )}
                               </button>
                             </div>
                           </div>
