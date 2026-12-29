@@ -399,7 +399,7 @@ export function Sidebar({
                   className={`h-[16px] w-[16px] ${
                     keyActive
                       ? isLight
-                        ? "text-[#047857]"
+                        ? "text-[#10B981]"
                         : "text-[#6ee7b7]"
                       : isLight
                       ? "text-[#6e6e73]"

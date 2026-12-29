@@ -117,7 +117,7 @@ export default function PredictionScreen({
     ? "bg-black/[0.055] text-[#1c1c1e]"
     : "bg-white/[0.09] text-[#f5f5f7]";
   const iconActive = isLight
-    ? "bg-[#10B981]/[0.1] text-[#047857]"
+    ? "bg-[#10B981]/[0.1] text-[#10B981]"
     : "bg-[#10B981]/[0.14] text-[#10B981]";
   const activeRing = isLight
     ? "ring-[1.5px] ring-black/[0.16]"
@@ -132,7 +132,7 @@ export default function PredictionScreen({
   // Home / Over / Positive = Pitch Emerald (--tone-good)
   // Away                   = High-contrast Obsidian (light) / Pearl Silver (dark)
   // Under                  = Mid Graphite / Slate
-  const goodTone = isLight ? "text-[#047857]" : "text-[#10B981]";
+  const goodTone = isLight ? "text-[#10B981]" : "text-[#10B981]";
   const goodBar = isLight ? "bg-[#10B981]" : "bg-[#10B981]";
   const awayTone = isLight ? "text-[#1c1c1e]" : "text-[#e5e5ea]";
   const awayBar = isLight ? "bg-[#2c2c2e]" : "bg-[#e5e5ea]";

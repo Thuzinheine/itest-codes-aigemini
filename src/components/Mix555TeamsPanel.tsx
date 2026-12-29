@@ -717,7 +717,7 @@ export function Mix555TeamsPanel({
                     : `Matched LiveScores name: ${linkStatus.matchedName}`
                 }
                 className={`inline-flex items-center gap-1 text-[11.5px] font-medium leading-[1.4] ${
-                  isLight ? "text-[#047857]" : "text-[#6ee7b7]"
+                  isLight ? "text-[#10B981]" : "text-[#6ee7b7]"
                 }`}
               >
                 <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${isLight ? "bg-[#10B981]" : "bg-[#10B981]"}`} aria-hidden="true" />

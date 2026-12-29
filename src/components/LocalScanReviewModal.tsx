@@ -50,7 +50,7 @@ export function LocalScanReviewModal({
   const inkSecondary = isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]";
   const inkMuted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
   const hairline = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
-  const greenText = isLight ? "text-[#047857]" : "text-[#6ee7b7]";
+  const greenText = isLight ? "text-[#10B981]" : "text-[#6ee7b7]";
   const warnText = isLight ? "text-[#9a5200]" : "text-[#ffd60a]";
 
   const toggleItem = (id: string) => {
@@ -109,7 +109,7 @@ export function LocalScanReviewModal({
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${
                     isLight
-                      ? "bg-[#10B981]/12 text-[#047857]"
+                      ? "bg-[#10B981]/12 text-[#10B981]"
                       : "bg-[#10B981]/18 text-[#6ee7b7]"
                   }`}
                 >

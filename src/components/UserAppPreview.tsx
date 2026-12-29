@@ -125,13 +125,13 @@ function rowGoalCompact(row: PreviewMatchRow | null): string {
 }
 
 function moveColorClass(dir: Mix555MoveDirection, isLight: boolean): string {
-  if (dir === "up") return isLight ? "text-emerald-700" : "text-emerald-400";
+  if (dir === "up") return isLight ? "text-[#10B981]" : "text-emerald-400";
   if (dir === "down") return isLight ? "text-[#EF4444]" : "text-[#EF4444]";
   return isLight ? "text-slate-600" : "text-slate-300";
 }
 
 function movePillClass(dir: Mix555MoveDirection, isLight: boolean): string {
-  if (dir === "up") return isLight ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70" : "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/25";
+  if (dir === "up") return isLight ? "bg-[#10B981]/[0.08] text-[#10B981] ring-1 ring-[#10B981]/20" : "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/25";
   if (dir === "down") return isLight ? "bg-red-50 text-[#EF4444] ring-1 ring-red-200/70" : "bg-[#EF4444]/15 text-[#EF4444] ring-1 ring-[#EF4444]/25";
   return isLight ? "bg-slate-100 text-slate-700" : "bg-slate-800 text-slate-200";
 }
@@ -468,7 +468,7 @@ export function UserAppPreview({
                 className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
                   isLive
                     ? isLight
-                      ? "bg-emerald-50 text-emerald-700"
+                      ? "bg-[#10B981]/[0.08] text-[#10B981]"
                       : "bg-emerald-500/15 text-emerald-400"
                     : isFinished
                     ? isLight
@@ -622,7 +622,7 @@ export function UserAppPreview({
                 className={`text-[10px] font-semibold ${
                   item.localRow && item.mix555Row
                     ? isLight
-                      ? "text-emerald-700"
+                      ? "text-[#10B981]"
                       : "text-emerald-400"
                     : mutedText
                 }`}
@@ -816,7 +816,7 @@ export function UserAppPreview({
             className={`w-[52px] shrink-0 border-r pr-2.5 text-center font-mono text-[11px] tabular-nums leading-tight ${subtleBorder} ${
               isLive
                 ? isLight
-                  ? "font-bold text-emerald-700"
+                  ? "font-bold text-[#10B981]"
                   : "font-bold text-emerald-400"
                 : isFinished
                 ? "font-semibold"
@@ -932,7 +932,7 @@ export function UserAppPreview({
                     : "bg-amber-500/[0.11] text-amber-400"
                   : item.localRow && item.mix555Row
                   ? isLight
-                    ? "bg-emerald-50/80 text-emerald-700"
+                    ? "bg-[#10B981]/[0.08] text-[#10B981]"
                     : "bg-emerald-500/[0.09] text-emerald-400"
                   : mutedText
               }`}
@@ -983,7 +983,7 @@ export function UserAppPreview({
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div className="flex items-center gap-2 min-w-0">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-sm">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#10B981] text-white shadow-sm">
               <Activity className="h-4 w-4" />
             </span>
             <div className="min-w-0 leading-none">
@@ -1173,7 +1173,7 @@ export function UserAppPreview({
                 <div
                   className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ring-1 ${
                     isLight
-                      ? "from-[#10B981]/18 via-[#34d399]/10 to-white/80 ring-[#10B981]/25 text-[#047857]"
+                      ? "from-[#10B981]/18 via-[#34d399]/10 to-white/80 ring-[#10B981]/25 text-[#10B981]"
                       : "from-[#10B981]/24 via-[#34d399]/10 to-white/[0.04] ring-[#10B981]/30 text-[#6ee7b7]"
                   }`}
                 >

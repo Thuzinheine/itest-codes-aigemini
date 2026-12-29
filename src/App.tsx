@@ -9284,7 +9284,7 @@ export default function App() {
   const mix555MoveColorClass = (dir: Mix555MoveDirection): string =>
     dir === "up"
       ? isLight
-        ? "text-[#047857]"
+        ? "text-[#10B981]"
         : "text-[#10B981]"
       : dir === "down"
       ? isLight
@@ -10627,7 +10627,7 @@ export default function App() {
   const goodSoftText = accent("text-good", GOOD);
   const warnText = accent("text-warn", WARN);
   const goodChip = isLight
-    ? "bg-emerald-50 text-good-ink border-emerald-300"
+    ? "bg-[#10B981]/[0.08] text-good-ink border-[#10B981]/30"
     : "bg-fill/15 text-good border-emerald-500/30";
   const warnChip = isLight
     ? "bg-amber-50 text-warn border-amber-300"
@@ -11192,7 +11192,7 @@ export default function App() {
                 className={`flex h-9 w-9 items-center justify-center overflow-hidden rounded-full text-[13.5px] font-bold ${
                   googleAuthUser
                     ? isLight
-                      ? "bg-[#10B981]/12 text-[#047857]"
+                      ? "bg-[#10B981]/12 text-[#10B981]"
                       : "bg-[#10B981]/18 text-[#6ee7b7]"
                     : ""
                 }`}
@@ -11578,7 +11578,7 @@ export default function App() {
                   }}
                   className={`group relative overflow-hidden liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[0.985] flex flex-col justify-between min-h-[104px] ${
                     homeLocalMix555LiveCount > 0
-                      ? (isLight ? "ring-1 ring-emerald-500/20 hover:bg-emerald-50/50" : "ring-1 ring-emerald-400/20 hover:bg-emerald-400/[0.06]")
+                      ? (isLight ? "ring-1 ring-emerald-500/20 hover:bg-[#10B981]/[0.06]" : "ring-1 ring-emerald-400/20 hover:bg-emerald-400/[0.06]")
                       : (isLight ? "hover:bg-white/90" : "hover:bg-white/[0.08]")
                   }`}
                 >
@@ -11598,7 +11598,7 @@ export default function App() {
                     <span
                       className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ring-1 ${
                         homeLocalMix555LiveCount > 0
-                          ? (isLight ? "bg-emerald-500/12 text-emerald-700 ring-emerald-500/20" : "bg-emerald-400/14 text-emerald-300 ring-emerald-300/20")
+                          ? (isLight ? "bg-emerald-500/12 text-[#10B981] ring-emerald-500/20" : "bg-emerald-400/14 text-emerald-300 ring-emerald-300/20")
                           : (isLight ? "bg-black/[0.04] text-[#3a3a3c] ring-black/[0.06]" : "bg-white/[0.06] text-[#d1d1d6] ring-white/[0.08]")
                       }`}
                     >
@@ -11608,7 +11608,7 @@ export default function App() {
                   <div className="relative mt-3">
                     <div className={`font-mono text-[28px] sm:text-[30px] font-bold tabular-nums leading-none tracking-[-0.02em] ${
                       homeLocalMix555LiveCount > 0
-                        ? (isLight ? "text-emerald-700" : "text-emerald-300")
+                        ? (isLight ? "text-[#10B981]" : "text-emerald-300")
                         : (isLight ? "text-[#111113]" : "text-[#ffffff]")
                     }`}>
                       {homeLocalMix555LiveCount > 0 ? homeLocalMix555LiveCount : "-"}
@@ -12703,12 +12703,12 @@ export default function App() {
                       isLight ? "border-black/[0.06] bg-[#10B981]/[0.05]" : "border-white/[0.07] bg-[#10B981]/[0.06]"
                     }`}
                   >
-                    <span className={`inline-flex items-center gap-2 text-[13px] font-semibold ${isLight ? "text-[#047857]" : "text-[#6ee7b7]"}`}>
+                    <span className={`inline-flex items-center gap-2 text-[13px] font-semibold ${isLight ? "text-[#10B981]" : "text-[#6ee7b7]"}`}>
                       <Sparkles className="w-4 h-4 animate-spin shrink-0" />
                       {language === "mm" ? "Local ဒေတာ ဖတ်နေသည်..." : "Loading Local data..."}
                       {localBatchStatus ? ` (${localBatchStatus.current}/${localBatchStatus.total})` : ""}
                     </span>
-                    <span className={`font-mono text-[12.5px] tabular-nums ${isLight ? "text-[#047857]/80" : "text-[#6ee7b7]/80"}`}>
+                    <span className={`font-mono text-[12.5px] tabular-nums ${isLight ? "text-[#10B981]/80" : "text-[#6ee7b7]/80"}`}>
                       {scanElapsed}s
                     </span>
                   </div>
@@ -13578,7 +13578,7 @@ export default function App() {
                                           <span
                                             className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold leading-none tabular-nums ${
                                               isLight
-                                                ? "bg-[#10B981]/[0.14] text-[#047857]"
+                                                ? "bg-[#10B981]/[0.14] text-[#10B981]"
                                                 : "bg-[#10B981]/[0.16] text-[#6ee7b7]"
                                             }`}
                                           >
@@ -13741,7 +13741,7 @@ export default function App() {
                                               <span className="font-semibold opacity-75">{liveInfo.state}</span>
                                             )}
                                             {isLiveNow && liveClockState && (
-                                              <span className={`font-semibold ${isLight ? "text-[#047857]" : "text-[#10B981]"}`}>
+                                              <span className={`font-semibold ${isLight ? "text-[#10B981]" : "text-[#10B981]"}`}>
                                                 {liveClockState}
                                               </span>
                                             )}
@@ -13961,7 +13961,7 @@ export default function App() {
                                                     liveInfo.state.trim().toUpperCase() !== "LIVE" ? (
                                                       <span
                                                         className={`text-[11px] font-semibold leading-none truncate ${
-                                                          isLight ? "text-[#047857]" : "text-[#10B981]"
+                                                          isLight ? "text-[#10B981]" : "text-[#10B981]"
                                                         }`}
                                                       >
                                                         {liveInfo.state}
@@ -14540,7 +14540,7 @@ export default function App() {
                           : "bg-[#EF4444]/[0.16] text-[#EF4444]"
                         : badge.tone === "local"
                         ? isLight
-                          ? "bg-[#10B981]/[0.12] text-[#065f46]"
+                          ? "bg-[#10B981]/[0.12] text-[#10B981]"
                           : "bg-[#10B981]/[0.15] text-[#6ee7b7]"
                         : isLight
                         ? "bg-black/[0.05] text-[#1c1c1e]"
@@ -15503,7 +15503,7 @@ export default function App() {
                     <div
                       className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-[1.6] ${
                         isLight
-                          ? "bg-[#10B981]/[0.1] text-[#047857]"
+                          ? "bg-[#10B981]/[0.1] text-[#10B981]"
                           : "bg-[#10B981]/[0.14] text-[#6ee7b7]"
                       }`}
                     >
@@ -16937,7 +16937,7 @@ export default function App() {
                           ? Boolean(draftGeminiApiKey.trim() || keyActive)
                           : draftOpenRouterConnections.length > 0)
                           ? isLight
-                            ? "bg-[#10B981]/10 text-[#047857] border-[#10B981]/25"
+                            ? "bg-[#10B981]/10 text-[#10B981] border-[#10B981]/25"
                             : "bg-[#10B981]/14 text-[#6ee7b7] border-[#10B981]/30"
                           : isLight
                           ? "bg-[#ff9f0a]/10 text-[#9a5200] border-[#ff9f0a]/25"
@@ -17101,7 +17101,7 @@ export default function App() {
                             className={`text-[11.5px] font-mono tabular-nums px-2.5 py-0.5 rounded-full border ${
                               draftOpenRouterConnections.length > 0
                                 ? isLight
-                                  ? "bg-[#10B981]/10 text-[#047857] border-[#10B981]/25"
+                                  ? "bg-[#10B981]/10 text-[#10B981] border-[#10B981]/25"
                                   : "bg-[#10B981]/14 text-[#6ee7b7] border-[#10B981]/30"
                                 : isLight
                                 ? "bg-black/[0.04] text-[#6e6e73] border-black/[0.08]"
@@ -17500,7 +17500,7 @@ export default function App() {
                                           className={`flex min-h-11 md:min-h-0 w-full items-center justify-between gap-2 text-left px-3 py-2 rounded-xl text-[12.5px] font-mono transition ${
                                             selected
                                               ? isLight
-                                                ? "bg-[#10B981]/12 text-[#047857]"
+                                                ? "bg-[#10B981]/12 text-[#10B981]"
                                                 : "bg-[#10B981]/16 text-[#6ee7b7]"
                                               : isLight
                                               ? "text-[#3a3a3c] hover:bg-black/[0.04]"
@@ -17618,7 +17618,7 @@ export default function App() {
                       className={`text-[13px] px-4 py-3 rounded-2xl border font-medium ${
                         testResult.ok
                           ? isLight
-                            ? "bg-[#10B981]/10 text-[#047857] border-[#10B981]/30"
+                            ? "bg-[#10B981]/10 text-[#10B981] border-[#10B981]/30"
                             : "bg-[#10B981]/14 text-[#6ee7b7] border-[#10B981]/35"
                           : isLight
                           ? "bg-[#EF4444]/[0.08] text-[#EF4444] border-[#EF4444]/25"
@@ -17637,7 +17637,7 @@ export default function App() {
                                 className={
                                   key.ok
                                     ? isLight
-                                      ? "text-[#047857]"
+                                      ? "text-[#10B981]"
                                       : "text-[#6ee7b7]"
                                     : isLight
                                     ? "text-[#EF4444]"
@@ -17939,8 +17939,8 @@ export default function App() {
         const moveDotClass = (dir: Mix555MoveDirection) =>
           dir === "up"
             ? isLight
-              ? "bg-green-600"
-              : "bg-green-500"
+              ? "bg-[#10B981]"
+              : "bg-[#10B981]"
             : dir === "down"
             ? isLight
               ? "bg-[#EF4444]"
@@ -18431,7 +18431,7 @@ export default function App() {
         const first = mix555NoticeToast.items[0];
         const count = mix555NoticeToast.items.length;
         const firstIsMatch = isMatchNoticeItem(first);
-        const greenText = isLight ? "text-[#047857]" : "text-[#6ee7b7]";
+        const greenText = isLight ? "text-[#10B981]" : "text-[#6ee7b7]";
         const crimsonText = isLight ? "text-[#EF4444]" : "text-[#EF4444]";
         const warnText = isLight ? "text-[#9a5200]" : "text-[#ffd60a]";
         const dirColor = firstIsMatch
@@ -18612,7 +18612,7 @@ export default function App() {
                   : liveBroadcastToast.tone === "important"
                   ? isLight ? "text-[#9a5200]" : "text-[#ffd60a]"
                   : liveBroadcastToast.tone === "promo"
-                  ? isLight ? "text-[#047857]" : "text-[#6ee7b7]"
+                  ? isLight ? "text-[#10B981]" : "text-[#6ee7b7]"
                   : "opacity-75"
               }`}
             />
@@ -18626,7 +18626,7 @@ export default function App() {
                   href={liveBroadcastToast.linkUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`mt-1.5 inline-flex items-center gap-1 text-[12px] font-semibold underline underline-offset-2 ${isLight ? "text-[#047857]" : "text-[#6ee7b7]"}`}
+                  className={`mt-1.5 inline-flex items-center gap-1 text-[12px] font-semibold underline underline-offset-2 ${isLight ? "text-[#10B981]" : "text-[#6ee7b7]"}`}
                 >
                   {language === "mm" ? "ဆက်ကြည့်ရန်" : "Open link"}
                   <ExternalLink className="h-3 w-3" />

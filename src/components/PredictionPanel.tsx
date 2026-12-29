@@ -330,13 +330,13 @@ export default function PredictionPanel({
     ? "bg-black/[0.05] text-[#1c1c1e] hover:bg-black/[0.09]"
     : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.14]";
   const iconBox = isLight
-    ? "bg-[#10B981]/[0.1] text-[#047857]"
+    ? "bg-[#10B981]/[0.1] text-[#10B981]"
     : "bg-[#10B981]/[0.14] text-[#10B981]";
   const primaryBtn = isLight
     ? "liquid-active-item hover:brightness-[0.97]"
     : "liquid-active-item hover:brightness-[1.12]";
 
-  const goodTone = isLight ? "text-[#047857]" : "text-[#10B981]";
+  const goodTone = isLight ? "text-[#10B981]" : "text-[#10B981]";
   const drawTone = isLight ? "text-[#6e6e73]" : "text-[#aeaeb2]";
   const awayTone = isLight ? "text-[#1c1c1e]" : "text-[#e5e5ea]";
   const badTone = isLight ? "text-[#EF4444]" : "text-[#EF4444]";

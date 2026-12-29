@@ -400,7 +400,7 @@ export function SettingsView({
       subtitle: mm
         ? `မဖတ်ရသေး ${unreadNoticesCount} · စုစုပေါင်း ${totalNoticesCount}`
         : `${unreadNoticesCount} unread · ${totalNoticesCount} total`,
-      badgeBg: "bg-emerald-600",
+      badgeBg: "bg-emerald-500",
       icon: <History className="w-4 h-4" />,
       dirty: false,
     },
@@ -464,7 +464,7 @@ export function SettingsView({
                     </span>
                     <span
                       className={`absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full border-2 ${
-                        isLight ? "bg-green-600 border-white" : "bg-green-500 border-slate-900"
+                        isLight ? "bg-[#10B981] border-white" : "bg-green-500 border-slate-900"
                       }`}
                     />
                   </span>
@@ -620,7 +620,7 @@ export function SettingsView({
                         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
                           followSystem
                             ? isLight
-                              ? "border-green-600/30 bg-green-600/10 text-green-700"
+                              ? "border-[#10B981]/30 bg-[#10B981]/10 text-[#10B981]"
                               : "border-green-500/30 bg-green-500/10 text-green-400"
                             : isLight
                             ? "border-slate-200 bg-slate-50 text-slate-500"
@@ -703,7 +703,7 @@ export function SettingsView({
                       {/* Active fill */}
                       <div
                         className={`pointer-events-none absolute left-0 h-[3px] rounded-full transition-[width] duration-100 ${
-                          isLight ? "bg-green-600" : "bg-green-500"
+                          isLight ? "bg-[#10B981]" : "bg-green-500"
                         }`}
                         style={{ width: `${pct}%` }}
                       />
@@ -720,7 +720,7 @@ export function SettingsView({
                               } ${
                                 passed
                                   ? isLight
-                                    ? "bg-green-600"
+                                    ? "bg-[#10B981]"
                                     : "bg-green-500"
                                   : isLight
                                   ? "bg-slate-300"
@@ -1178,7 +1178,7 @@ export function SettingsView({
                   >
                     <span className={`text-[14px] font-medium ${titleText}`}>{opt.label}</span>
                     {selected && (
-                      <Check className={`w-5 h-5 shrink-0 ${isLight ? "text-[#047857]" : "text-[#6ee7b7]"}`} />
+                      <Check className={`w-5 h-5 shrink-0 ${isLight ? "text-[#10B981]" : "text-[#6ee7b7]"}`} />
                     )}
                   </button>
                 );
@@ -1267,7 +1267,7 @@ export function SettingsView({
                         className={`inline-flex h-8 w-8 items-center justify-center rounded-full ${
                           active
                             ? isLight
-                              ? "bg-[#10B981]/12 text-[#047857]"
+                              ? "bg-[#10B981]/12 text-[#10B981]"
                               : "bg-[#10B981]/18 text-[#6ee7b7]"
                             : isLight
                             ? "bg-black/[0.05] text-[#6e6e73]"
@@ -1277,7 +1277,7 @@ export function SettingsView({
                         <Volume2 className="h-3.5 w-3.5" />
                       </span>
                       {active && (
-                        <Check className={`w-5 h-5 ${isLight ? "text-[#047857]" : "text-[#6ee7b7]"}`} />
+                        <Check className={`w-5 h-5 ${isLight ? "text-[#10B981]" : "text-[#6ee7b7]"}`} />
                       )}
                     </div>
                   </button>
@@ -1321,7 +1321,7 @@ export function SettingsView({
             <div className="flex items-center gap-3 min-w-0">
               <span
                 className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
-                  isLight ? "bg-[#10B981]/12 text-[#047857]" : "bg-[#10B981]/18 text-[#6ee7b7]"
+                  isLight ? "bg-[#10B981]/12 text-[#10B981]" : "bg-[#10B981]/18 text-[#6ee7b7]"
                 }`}
               >
                 <History className="w-5 h-5" />
@@ -1341,7 +1341,7 @@ export function SettingsView({
               className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-semibold ${
                 unreadNoticesCount > 0
                   ? isLight
-                    ? "bg-[#10B981]/12 text-[#047857]"
+                    ? "bg-[#10B981]/12 text-[#10B981]"
                     : "bg-[#10B981]/18 text-[#6ee7b7]"
                   : isLight
                   ? "bg-black/[0.05] text-[#6e6e73]"
@@ -1372,7 +1372,7 @@ export function SettingsView({
                 <p className={`text-[12px] font-medium ${mutedText}`}>
                   {mm ? "မဖတ်ရသေး" : "Unread"}
                 </p>
-                <Bell className={`w-3.5 h-3.5 ${isLight ? "text-[#047857]" : "text-[#6ee7b7]"}`} />
+                <Bell className={`w-3.5 h-3.5 ${isLight ? "text-[#10B981]" : "text-[#6ee7b7]"}`} />
               </div>
               <p className={`mt-1 text-2xl font-bold tabular-nums leading-none ${titleText}`}>
                 {unreadNoticesCount}
@@ -1485,7 +1485,7 @@ export function SettingsView({
             <span
               className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
                 isLight
-                  ? "bg-[#10B981]/12 text-[#047857]"
+                  ? "bg-[#10B981]/12 text-[#10B981]"
                   : "bg-[#10B981]/18 text-[#6ee7b7]"
               }`}
             >
@@ -1496,7 +1496,7 @@ export function SettingsView({
               <span
                 className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-bold tabular-nums ${
                   isLight
-                    ? "bg-[#10B981]/12 text-[#047857]"
+                    ? "bg-[#10B981]/12 text-[#10B981]"
                     : "bg-[#10B981]/18 text-[#6ee7b7]"
                 }`}
               >
@@ -1604,7 +1604,7 @@ export function SettingsView({
           <span
             className={`flex h-12 w-12 items-center justify-center rounded-full overflow-hidden border text-base font-bold ${
               googleAuthUser
-                ? "border-[#10B981]/40 bg-[#10B981]/12 text-[#047857] dark:text-[#6ee7b7]"
+                ? "border-[#10B981]/40 bg-[#10B981]/12 text-[#10B981] dark:text-[#6ee7b7]"
                 : isLight
                 ? "border-black/[0.08] bg-black/[0.05] text-[#6e6e73]"
                 : "border-white/[0.1] bg-white/[0.07] text-[#a1a1aa]"
@@ -1669,7 +1669,7 @@ export function SettingsView({
         <div className="sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-4 z-10 pointer-events-none">
           <div
             className={`liquid-glass-sheet mx-auto max-w-xl rounded-2xl px-4 py-2.5 text-center text-[13px] font-semibold pointer-events-auto border border-[#10B981]/30 ${
-              isLight ? "text-[#047857]" : "text-[#6ee7b7]"
+              isLight ? "text-[#10B981]" : "text-[#6ee7b7]"
             }`}
           >
             ✓ {settingsSavedMsg}
@@ -1821,7 +1821,7 @@ export function SettingsView({
               <span
                 className={`flex h-10 w-10 items-center justify-center rounded-full overflow-hidden border text-sm font-bold ${
                   googleAuthUser
-                    ? "border-[#10B981]/40 bg-[#10B981]/12 text-[#047857] dark:text-[#6ee7b7]"
+                    ? "border-[#10B981]/40 bg-[#10B981]/12 text-[#10B981] dark:text-[#6ee7b7]"
                     : isLight
                     ? "border-black/[0.08] bg-black/[0.05] text-[#6e6e73]"
                     : "border-white/[0.1] bg-white/[0.07] text-[#a1a1aa]"

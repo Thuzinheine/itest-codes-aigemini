@@ -64,7 +64,7 @@ export function HomeGreeting({
         className={`flex h-11 w-11 items-center justify-center overflow-hidden rounded-full text-[15px] font-bold transition ${
           profile
             ? isLight
-              ? "bg-[#10B981]/14 text-[#047857] ring-1 ring-[#10B981]/35"
+              ? "bg-[#10B981]/14 text-[#10B981] ring-1 ring-[#10B981]/35"
               : "bg-[#10B981]/20 text-[#6ee7b7] ring-1 ring-[#10B981]/40"
             : isLight
             ? "bg-black/[0.06] text-[#3a3a3c] ring-1 ring-black/[0.08]"

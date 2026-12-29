@@ -625,7 +625,7 @@ export function UsersAccessPanel({
                                     onClick={() => handleQuickStatus(member.id, "active")}
                                     className={`inline-flex h-8 items-center rounded-full px-3 text-[12px] font-semibold transition ${
                                       isLight
-                                        ? "bg-[#10B981]/[0.12] text-[#047857] hover:bg-[#10B981]/[0.2]"
+                                        ? "bg-[#10B981]/[0.12] text-[#10B981] hover:bg-[#10B981]/[0.2]"
                                         : "bg-[#10B981]/[0.16] text-[#10B981] hover:bg-[#10B981]/[0.24]"
                                     }`}
                                   >

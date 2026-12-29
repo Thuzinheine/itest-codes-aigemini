@@ -240,13 +240,13 @@ export default function PredictionCalibrationPanel({
     ? "bg-black/[0.05] text-[#1c1c1e] hover:bg-black/[0.09]"
     : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.14]";
   const goodIconBox = isLight
-    ? "bg-[#10B981]/[0.1] text-[#047857]"
+    ? "bg-[#10B981]/[0.1] text-[#10B981]"
     : "bg-[#10B981]/[0.14] text-[#10B981]";
   const primaryBtn = isLight
     ? "liquid-active-item hover:brightness-[0.97]"
     : "liquid-active-item hover:brightness-[1.12]";
 
-  const goodTone = isLight ? "text-[#047857]" : "text-[#10B981]";
+  const goodTone = isLight ? "text-[#10B981]" : "text-[#10B981]";
   const goodBar = isLight ? "bg-[#10B981]" : "bg-[#10B981]";
   const forecastTone = isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]";
   const forecastBar = isLight ? "bg-[#3a3a3c]" : "bg-[#d1d1d6]";
@@ -675,7 +675,7 @@ export default function PredictionCalibrationPanel({
                           }
                           className={`prediction-field h-10 sm:h-9 w-12 rounded-full text-center font-mono text-[13px] tabular-nums outline-none ${
                             isLight
-                              ? "bg-white/90 text-[#047857] focus:ring-1 focus:ring-black/[0.2]"
+                              ? "bg-white/90 text-[#10B981] focus:ring-1 focus:ring-black/[0.2]"
                               : "bg-white/[0.08] text-[#10B981] focus:ring-1 focus:ring-white/[0.28]"
                           }`}
                         />
@@ -704,7 +704,7 @@ export default function PredictionCalibrationPanel({
                             row.actual
                               ? tonalPill
                               : isLight
-                                ? "bg-[#10B981]/[0.11] text-[#047857] hover:bg-[#10B981]/[0.18]"
+                                ? "bg-[#10B981]/[0.11] text-[#10B981] hover:bg-[#10B981]/[0.18]"
                                 : "bg-[#10B981]/[0.15] text-[#10B981] hover:bg-[#10B981]/[0.24]"
                           }`}
                         >

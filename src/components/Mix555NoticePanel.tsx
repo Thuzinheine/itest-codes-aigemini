@@ -134,7 +134,7 @@ export function Mix555NoticePanel({
   const inkSecondary = isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]";
   const inkMuted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
   const hairline = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
-  const greenText = isLight ? "text-[#047857]" : "text-[#6ee7b7]";
+  const greenText = isLight ? "text-[#10B981]" : "text-[#6ee7b7]";
   const crimsonText = isLight ? "text-[#EF4444]" : "text-[#EF4444]";
   const warnText = isLight ? "text-[#9a5200]" : "text-[#ffd60a]";
 
@@ -183,7 +183,7 @@ export function Mix555NoticePanel({
 
   const matchTagClass = (kind: MatchNoticeItem["kind"]) => {
     if (kind === "kickoff" || kind === "score") {
-      return isLight ? "bg-[#10B981]/12 text-[#047857]" : "bg-[#10B981]/18 text-[#6ee7b7]";
+      return isLight ? "bg-[#10B981]/12 text-[#10B981]" : "bg-[#10B981]/18 text-[#6ee7b7]";
     }
     return isLight ? "bg-black/[0.06] text-[#3a3a3c]" : "bg-white/[0.1] text-[#d1d1d6]";
   };
@@ -211,7 +211,7 @@ export function Mix555NoticePanel({
       return isLight ? "bg-[#ff9f0a]/15 text-[#9a5200]" : "bg-[#ff9f0a]/18 text-[#ffd60a]";
     }
     if (tone === "promo") {
-      return isLight ? "bg-[#10B981]/12 text-[#047857]" : "bg-[#10B981]/18 text-[#6ee7b7]";
+      return isLight ? "bg-[#10B981]/12 text-[#10B981]" : "bg-[#10B981]/18 text-[#6ee7b7]";
     }
     return isLight ? "bg-black/[0.06] text-[#111113]" : "bg-white/[0.1] text-[#f5f5f7]";
   };
