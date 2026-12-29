@@ -51,7 +51,8 @@ import {
   SlidersHorizontal,
   Bell,
   Calendar,
-  Megaphone
+  Megaphone,
+  User
 } from "lucide-react";
 import { Sidebar, type AppTab } from "./components/Sidebar";
 import { Mix555NoticePanel, type NoticeFilter } from "./components/Mix555NoticePanel";
@@ -11054,6 +11055,17 @@ export default function App() {
         apiProvider={apiProvider}
         keyActive={keyActive}
         maskedKey={maskedKey}
+        userProfile={googleAuthUser}
+        onOpenAccount={() => {
+          setMobileMenuOpen(false);
+          setSettingsSection("account");
+          startTransition(() => setActiveTab("settings"));
+        }}
+        onOpenApiSettings={() => {
+          setMobileMenuOpen(false);
+          setSettingsSection("api");
+          startTransition(() => setActiveTab("settings"));
+        }}
       />
 
       {/* Main Content Area — the only column that scrolls. */}
@@ -11139,6 +11151,90 @@ export default function App() {
               className={`inline-flex text-xs font-bold tracking-wide ${headerIconButton}`}
             >
               {language === "mm" ? "EN" : "MM"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSettingsSection("account");
+                startTransition(() => setActiveTab("settings"));
+              }}
+              aria-label={
+                googleAuthUser
+                  ? `${googleAuthUser.displayName || googleAuthUser.email || "Account"} — ${
+                      language === "mm" ? "အကောင့်ကြည့်ရန်" : "View account"
+                    }`
+                  : language === "mm"
+                  ? "အကောင့်ဝင်ရန်"
+                  : "Sign in"
+              }
+              className={`group relative hidden lg:inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-[transform,background-color,box-shadow] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${
+                googleAuthUser
+                  ? isLight
+                    ? "bg-black/[0.05] ring-1 ring-[#10B981]/35 hover:bg-black/[0.09]"
+                    : "bg-white/[0.08] ring-1 ring-[#10B981]/40 hover:bg-white/[0.14]"
+                  : headerIconButton
+              }`}
+            >
+              <span
+                className={`flex h-9 w-9 items-center justify-center overflow-hidden rounded-full text-[13.5px] font-bold ${
+                  googleAuthUser
+                    ? isLight
+                      ? "bg-[#10B981]/12 text-[#047857]"
+                      : "bg-[#10B981]/18 text-[#6ee7b7]"
+                    : ""
+                }`}
+              >
+                {googleAuthUser?.photoURL ? (
+                  <img
+                    src={googleAuthUser.photoURL}
+                    alt={googleAuthUser.displayName || "Account"}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover"
+                  />
+                ) : googleAuthUser ? (
+                  <span>
+                    {(
+                      googleAuthUser.displayName?.[0] ||
+                      googleAuthUser.email?.[0] ||
+                      "U"
+                    ).toUpperCase()}
+                  </span>
+                ) : (
+                  <User className="h-[18px] w-[18px]" strokeWidth={2} />
+                )}
+              </span>
+              {googleAuthUser && (
+                <span
+                  className={`absolute bottom-0.5 right-0.5 h-2.5 w-2.5 rounded-full bg-[#10B981] ring-2 ${
+                    isLight ? "ring-white" : "ring-[#1c1c1e]"
+                  }`}
+                />
+              )}
+              <span
+                role="tooltip"
+                className={`pointer-events-none absolute top-full right-0 mt-2 z-50 whitespace-nowrap rounded-2xl px-3 py-2 text-left opacity-0 liquid-glass-menu transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 ${
+                  isLight ? "text-[#111113]" : "text-[#f5f5f7]"
+                }`}
+              >
+                <span className="block text-[12.5px] font-semibold leading-tight">
+                  {googleAuthUser
+                    ? googleAuthUser.displayName ||
+                      googleAuthUser.email?.split("@")[0] ||
+                      "Google Account"
+                    : language === "mm"
+                    ? "အကောင့်မဝင်ရသေးပါ"
+                    : "Not signed in"}
+                </span>
+                {googleAuthUser?.email && (
+                  <span
+                    className={`mt-0.5 block text-[11px] font-mono leading-tight ${
+                      isLight ? "text-[#6e6e73]" : "text-[#a1a1aa]"
+                    }`}
+                  >
+                    {googleAuthUser.email}
+                  </span>
+                )}
+              </span>
             </button>
           </div>
         </header>
@@ -16781,20 +16877,107 @@ export default function App() {
               onSaveAll={handleSaveAllSettings}
               onDiscardAll={handleDiscardAllSettings}
               apiContent={
-                <div className="liquid-glass-card rounded-2xl p-4 sm:p-5 space-y-5">
+                <div className="liquid-glass-card rounded-[24px] p-4 sm:p-5 space-y-5">
+                  {/* Frosted hero status header */}
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-3 pb-4 border-b ${
+                      isLight ? "border-black/[0.06]" : "border-white/[0.08]"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border ${
+                          draftApiProvider === "gemini"
+                            ? isLight
+                              ? "bg-black/[0.04] border-black/[0.06] text-[#111113]"
+                              : "bg-white/[0.07] border-white/[0.1] text-[#f5f5f7]"
+                            : isLight
+                            ? "bg-black/[0.04] border-black/[0.06] text-[#111113]"
+                            : "bg-white/[0.07] border-white/[0.1] text-[#f5f5f7]"
+                        }`}
+                      >
+                        {draftApiProvider === "gemini" ? (
+                          <Sparkles className="h-5 w-5" strokeWidth={1.9} />
+                        ) : (
+                          <Globe className="h-5 w-5" strokeWidth={1.9} />
+                        )}
+                      </span>
+                      <div className="min-w-0">
+                        <h4
+                          className={`text-[15.5px] font-bold leading-snug truncate ${
+                            isLight ? "text-[#111113]" : "text-[#f5f5f7]"
+                          }`}
+                        >
+                          {draftApiProvider === "gemini" ? "Google Gemini API" : "OpenRouter API"}
+                        </h4>
+                        <p
+                          className={`text-[12px] leading-snug truncate ${
+                            isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
+                          }`}
+                        >
+                          {draftApiProvider === "gemini"
+                            ? language === "mm"
+                              ? "Scan နှင့် AI ခန့်မှန်းချက်အတွက် ပင်မ Key"
+                              : "Primary key for scanning and AI predictions"
+                            : language === "mm"
+                            ? "Multi-key rotation နှင့် အလိုအလျောက် ပြောင်းသုံးစနစ်"
+                            : "Multi-key rotation with automatic failover"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-semibold border tabular-nums ${
+                        (draftApiProvider === "gemini"
+                          ? Boolean(draftGeminiApiKey.trim() || keyActive)
+                          : draftOpenRouterConnections.length > 0)
+                          ? isLight
+                            ? "bg-[#10B981]/10 text-[#047857] border-[#10B981]/25"
+                            : "bg-[#10B981]/14 text-[#6ee7b7] border-[#10B981]/30"
+                          : isLight
+                          ? "bg-[#ff9f0a]/10 text-[#9a5200] border-[#ff9f0a]/25"
+                          : "bg-[#ff9f0a]/12 text-[#ffd60a] border-[#ff9f0a]/25"
+                      }`}
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          (draftApiProvider === "gemini"
+                            ? Boolean(draftGeminiApiKey.trim() || keyActive)
+                            : draftOpenRouterConnections.length > 0)
+                            ? "bg-[#10B981]"
+                            : "bg-[#ff9f0a]"
+                        }`}
+                      />
+                      {draftApiProvider === "gemini"
+                        ? draftGeminiApiKey.trim()
+                          ? language === "mm"
+                            ? "Custom Key"
+                            : "Custom Key"
+                          : keyActive
+                          ? language === "mm"
+                            ? "အဆင်သင့်"
+                            : "Active"
+                          : language === "mm"
+                          ? "Key မရှိသေး"
+                          : "No key"
+                        : `${draftOpenRouterConnections.length} / ${MAX_OPENROUTER_CONNECTIONS}`}
+                    </span>
+                  </div>
 
                   {/* Provider segmented control */}
                   <div>
                     <label
-                      className={`block text-[12px] font-semibold mb-2 ${
+                      className={`block text-[12px] font-semibold mb-2 tracking-[0.01em] ${
                         isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
                       }`}
                     >
                       {t("apiProviderLabel")}
                     </label>
                     <div
-                      className={`grid grid-cols-2 gap-1 rounded-full p-1 ${
-                        isLight ? "bg-black/[0.05]" : "bg-white/[0.06]"
+                      className={`grid grid-cols-2 gap-1 rounded-full p-1 border ${
+                        isLight
+                          ? "bg-black/[0.04] border-black/[0.05]"
+                          : "bg-white/[0.05] border-white/[0.06]"
                       }`}
                     >
                       <button
@@ -16803,7 +16986,7 @@ export default function App() {
                           setDraftApiProvider("gemini");
                           setTestResult(null);
                         }}
-                        className={`h-10 rounded-full text-[13px] font-semibold flex items-center justify-center gap-2 transition active:scale-[0.98] ${
+                        className={`h-11 sm:h-10 rounded-full text-[13.5px] font-semibold flex items-center justify-center gap-2 transition active:scale-[0.98] ${
                           draftApiProvider === "gemini"
                             ? "liquid-active-item"
                             : isLight
@@ -16811,7 +16994,7 @@ export default function App() {
                             : "text-[#8e8e93] hover:text-[#f5f5f7]"
                         }`}
                       >
-                        <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                        <Sparkles className="w-4 h-4 shrink-0" />
                         <span className="truncate">Gemini</span>
                       </button>
                       <button
@@ -16820,7 +17003,7 @@ export default function App() {
                           setDraftApiProvider("openrouter");
                           setTestResult(null);
                         }}
-                        className={`h-10 rounded-full text-[13px] font-semibold flex items-center justify-center gap-2 transition active:scale-[0.98] ${
+                        className={`h-11 sm:h-10 rounded-full text-[13.5px] font-semibold flex items-center justify-center gap-2 transition active:scale-[0.98] ${
                           draftApiProvider === "openrouter"
                             ? "liquid-active-item"
                             : isLight
@@ -16828,20 +17011,20 @@ export default function App() {
                             : "text-[#8e8e93] hover:text-[#f5f5f7]"
                         }`}
                       >
-                        <Globe className="w-3.5 h-3.5 shrink-0" />
+                        <Globe className="w-4 h-4 shrink-0" />
                         <span className="truncate">OpenRouter</span>
                       </button>
                     </div>
                   </div>
 
                   {draftApiProvider === "gemini" ? (
-                    <div className="space-y-1.5">
+                    <div className="space-y-2.5">
                       <label
-                        className={`block text-[12.5px] font-semibold ${
-                          isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"
+                        className={`block text-[13px] font-semibold ${
+                          isLight ? "text-[#3a3a3c]" : "text-[#e5e5ea]"
                         }`}
                       >
-                        {t("customApiKeyLabel")} (Gemini / Custom Key)
+                        {t("customApiKeyLabel")}
                       </label>
                       <div className="relative">
                         <input
@@ -16852,28 +17035,36 @@ export default function App() {
                             setTestResult(null);
                           }}
                           placeholder="AIza... (blank = server .env)"
-                          className={`prediction-field w-full h-11 rounded-xl pl-3.5 pr-24 text-[13px] border font-mono outline-none transition ${
+                          spellCheck={false}
+                          autoComplete="off"
+                          className={`prediction-field w-full h-12 rounded-2xl pl-4 pr-24 text-[13.5px] border font-mono outline-none transition ${
                             isLight
-                              ? "bg-black/[0.03] border-black/[0.09] text-[#111113] focus:border-[#10B981] focus:bg-white"
-                              : "bg-white/[0.05] border-white/[0.1] text-[#f5f5f7] focus:border-[#10B981]/70"
+                              ? "bg-black/[0.03] border-black/[0.08] text-[#111113] placeholder:text-[#8e8e93] focus:border-[#10B981] focus:ring-2 focus:ring-[#10B981]/20 focus:bg-white"
+                              : "bg-white/[0.05] border-white/[0.1] text-[#f5f5f7] placeholder:text-[#6e6e73] focus:border-[#10B981]/80 focus:ring-2 focus:ring-[#10B981]/20 focus:bg-white/[0.07]"
                           }`}
                         />
                         <button
                           type="button"
                           onClick={() => setShowApiKey(!showApiKey)}
-                          className={`absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-8 min-w-[3.75rem] items-center justify-center rounded-lg px-2.5 text-[12px] font-semibold transition ${
+                          className={`absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-8 min-w-[3.75rem] items-center justify-center rounded-full px-3 text-[12px] font-semibold transition active:scale-95 ${
                             isLight
-                              ? "bg-black/[0.06] text-[#111113] hover:bg-black/[0.1]"
-                              : "bg-white/[0.09] text-[#f5f5f7] hover:bg-white/[0.15]"
+                              ? "bg-black/[0.07] text-[#111113] hover:bg-black/[0.12]"
+                              : "bg-white/[0.11] text-[#f5f5f7] hover:bg-white/[0.18]"
                           }`}
                         >
                           {showApiKey ? (language === "mm" ? "ဖျောက်" : "Hide") : language === "mm" ? "ပြ" : "Show"}
                         </button>
                       </div>
-                      <p className={`text-[11.5px] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                      <p
+                        className={`rounded-2xl border px-3.5 py-2.5 text-[12px] leading-relaxed ${
+                          isLight
+                            ? "bg-black/[0.02] border-black/[0.05] text-[#6e6e73]"
+                            : "bg-white/[0.03] border-white/[0.06] text-[#a1a1aa]"
+                        }`}
+                      >
                         {language === "mm"
-                          ? "ကွက်လပ်ထားပါက ဆာဗာ .env ထဲက Key ကို သုံးမည် (ဖွင့်ထားလျှင်)။"
-                          : "Leave blank to use the server .env key when enabled."}
+                          ? "ကွက်လပ်ထားပါက ဆာဗာ .env ထဲက Key ကို အလိုအလျောက် သုံးမည် (ဖွင့်ထားလျှင်)။"
+                          : "Leave blank to automatically use the server .env key when enabled."}
                       </p>
                     </div>
                   ) : (
@@ -16881,20 +17072,18 @@ export default function App() {
                       <div className="space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
                           <label
-                            className={`text-[12.5px] font-semibold ${
-                              isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"
+                            className={`text-[13px] font-semibold ${
+                              isLight ? "text-[#3a3a3c]" : "text-[#e5e5ea]"
                             }`}
                           >
-                            {language === "mm"
-                              ? "OpenRouter / Custom Connections"
-                              : "OpenRouter / Custom Connections"}
+                            OpenRouter / Custom Connections
                           </label>
                           <span
-                            className={`text-[11.5px] font-mono tabular-nums px-2 py-0.5 rounded-full border ${
+                            className={`text-[11.5px] font-mono tabular-nums px-2.5 py-0.5 rounded-full border ${
                               draftOpenRouterConnections.length > 0
                                 ? isLight
-                                  ? "bg-[#10B981]/10 text-[#047857] border-[#10B981]/30"
-                                  : "bg-[#10B981]/14 text-[#6ee7b7] border-[#10B981]/35"
+                                  ? "bg-[#10B981]/10 text-[#047857] border-[#10B981]/25"
+                                  : "bg-[#10B981]/14 text-[#6ee7b7] border-[#10B981]/30"
                                 : isLight
                                 ? "bg-black/[0.04] text-[#6e6e73] border-black/[0.08]"
                                 : "bg-white/[0.05] text-[#8e8e93] border-white/[0.1]"
@@ -16906,10 +17095,10 @@ export default function App() {
 
                         {draftOpenRouterConnections.length === 0 && !connectionForm && (
                           <div
-                            className={`rounded-xl border border-dashed p-3.5 text-[12.5px] leading-relaxed ${
+                            className={`rounded-2xl border border-dashed p-4 text-[12.5px] leading-relaxed ${
                               isLight
-                                ? "border-black/[0.12] bg-black/[0.02] text-[#6e6e73]"
-                                : "border-white/[0.12] bg-white/[0.03] text-[#8e8e93]"
+                                ? "border-black/[0.14] bg-black/[0.02] text-[#6e6e73]"
+                                : "border-white/[0.14] bg-white/[0.03] text-[#a1a1aa]"
                             }`}
                           >
                             {language === "mm"
@@ -16919,32 +17108,32 @@ export default function App() {
                         )}
 
                         {draftOpenRouterConnections.length > 0 && (
-                          <div className="space-y-2">
+                          <div className="space-y-2.5">
                             {draftOpenRouterConnections.map((connection, index) => (
                               <div
                                 key={connection.id}
-                                className={`rounded-xl border p-3 transition ${
+                                className={`rounded-2xl border p-3.5 transition ${
                                   connectionForm?.id === connection.id
                                     ? "border-[#10B981]/45 bg-[#10B981]/[0.08]"
                                     : isLight
                                     ? "border-black/[0.07] bg-black/[0.025]"
-                                    : "border-white/[0.08] bg-white/[0.03]"
+                                    : "border-white/[0.08] bg-white/[0.04]"
                                 }`}
                               >
-                                <div className="flex items-start justify-between gap-2.5">
-                                  <div className="min-w-0 flex-1 space-y-0.5">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0 flex-1 space-y-1">
                                     <div className="flex items-center gap-2 min-w-0">
                                       <span
-                                        className={`shrink-0 text-[11px] font-mono font-bold px-1.5 py-0.5 rounded border ${
+                                        className={`shrink-0 text-[11px] font-mono font-bold px-2 py-0.5 rounded-full border ${
                                           isLight
-                                            ? "bg-white/80 border-black/[0.08] text-[#3a3a3c]"
-                                            : "bg-white/[0.06] border-white/[0.1] text-[#d1d1d6]"
+                                            ? "bg-white/85 border-black/[0.08] text-[#3a3a3c]"
+                                            : "bg-white/[0.08] border-white/[0.1] text-[#e5e5ea]"
                                         }`}
                                       >
                                         #{index + 1}
                                       </span>
                                       <span
-                                        className={`truncate text-[12.5px] font-mono font-semibold ${
+                                        className={`truncate text-[13px] font-mono font-semibold ${
                                           isLight ? "text-[#111113]" : "text-[#f5f5f7]"
                                         }`}
                                         title={connection.model}
@@ -16954,30 +17143,30 @@ export default function App() {
                                     </div>
                                     <div
                                       className={`truncate text-[11.5px] font-mono ${
-                                        isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
+                                        isLight ? "text-[#6e6e73]" : "text-[#a1a1aa]"
                                       }`}
                                     >
                                       {maskApiKey(connection.apiKey)}
                                     </div>
                                     <div
                                       className={`truncate text-[11.5px] font-mono ${
-                                        isLight ? "text-[#8e8e93]" : "text-[#6e6e73]"
+                                        isLight ? "text-[#8e8e93]" : "text-[#8e8e93]"
                                       }`}
                                       title={connection.endpoint}
                                     >
                                       {connection.endpoint}
                                     </div>
                                   </div>
-                                  <div className="flex shrink-0 items-center gap-1">
+                                  <div className="flex shrink-0 items-center gap-1.5">
                                     <button
                                       type="button"
                                       onClick={() => openEditConnectionForm(connection)}
                                       title={language === "mm" ? "ပြင်ဆင်ရန်" : "Edit connection"}
                                       aria-label={language === "mm" ? "ပြင်ဆင်ရန်" : "Edit connection"}
-                                      className={`inline-flex h-9 w-9 md:h-8 md:w-8 items-center justify-center rounded-lg border transition ${
+                                      className={`inline-flex h-10 w-10 md:h-8 md:w-8 items-center justify-center rounded-full border transition active:scale-95 ${
                                         isLight
-                                          ? "border-black/[0.08] bg-white/80 text-[#3a3a3c] hover:bg-black/[0.05]"
-                                          : "border-white/[0.1] bg-white/[0.05] text-[#d1d1d6] hover:bg-white/[0.1]"
+                                          ? "border-black/[0.08] bg-white/85 text-[#3a3a3c] hover:bg-black/[0.05]"
+                                          : "border-white/[0.1] bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.12]"
                                       }`}
                                     >
                                       <Pencil className="w-3.5 h-3.5" />
@@ -16987,10 +17176,10 @@ export default function App() {
                                       onClick={() => handleRemoveConnection(connection.id)}
                                       title={language === "mm" ? "ဖျက်ရန်" : "Remove connection"}
                                       aria-label={language === "mm" ? "ဖျက်ရန်" : "Remove connection"}
-                                      className={`inline-flex h-9 w-9 md:h-8 md:w-8 items-center justify-center rounded-lg border transition ${
+                                      className={`inline-flex h-10 w-10 md:h-8 md:w-8 items-center justify-center rounded-full border transition active:scale-95 ${
                                         isLight
-                                          ? "border-black/[0.08] bg-white/80 text-[#d70015] hover:bg-[#d70015]/[0.08]"
-                                          : "border-white/[0.1] bg-white/[0.05] text-[#ff453a] hover:bg-[#ff453a]/[0.14]"
+                                          ? "border-black/[0.08] bg-white/85 text-[#d70015] hover:bg-[#d70015]/[0.08]"
+                                          : "border-white/[0.1] bg-white/[0.06] text-[#ff453a] hover:bg-[#ff453a]/[0.14]"
                                       }`}
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
@@ -17006,7 +17195,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={openNewConnectionForm}
-                            className="liquid-active-item h-10 px-4 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 transition active:scale-[0.98]"
+                            className="liquid-active-item h-11 px-5 rounded-full text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 w-full sm:w-auto transition active:scale-[0.98]"
                           >
                             <Plus className="w-4 h-4" />
                             {draftOpenRouterConnections.length === 0
@@ -17019,7 +17208,7 @@ export default function App() {
                           </button>
                         )}
 
-                        <p className={`text-[11.5px] leading-relaxed ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                        <p className={`text-[12px] leading-relaxed ${isLight ? "text-[#6e6e73]" : "text-[#a1a1aa]"}`}>
                           {language === "mm"
                             ? "Key များကို အလှည့်ကျသုံးပြီး တစ်ခုကုန်/ပျက်ပါက နောက်တစ်ခုသို့ အလိုအလျောက် ကူးပြောင်းပေးမည်။"
                             : "Requests rotate across keys and automatically fail over if one is exhausted or invalid."}
@@ -17028,16 +17217,16 @@ export default function App() {
 
                       {connectionForm && (
                         <div
-                          className={`space-y-3 rounded-2xl border p-3.5 ${
+                          className={`space-y-3.5 rounded-[22px] border p-4 ${
                             isLight
                               ? "border-black/[0.09] bg-black/[0.025]"
-                              : "border-white/[0.1] bg-white/[0.03]"
+                              : "border-white/[0.1] bg-white/[0.035]"
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <span
-                                className={`block text-[13.5px] font-bold ${
+                                className={`block text-[14.5px] font-bold ${
                                   isLight ? "text-[#111113]" : "text-[#f5f5f7]"
                                 }`}
                               >
@@ -17049,7 +17238,7 @@ export default function App() {
                                   ? `Connection #${draftOpenRouterConnections.length + 1} အသစ်`
                                   : `New connection #${draftOpenRouterConnections.length + 1}`}
                               </span>
-                              <span className={`block text-[11.5px] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                              <span className={`block mt-0.5 text-[12px] ${isLight ? "text-[#6e6e73]" : "text-[#a1a1aa]"}`}>
                                 Key → URL → Model → {language === "mm" ? "စာရင်းထဲထည့်" : "Add to list"}
                               </span>
                             </div>
@@ -17057,10 +17246,10 @@ export default function App() {
                               type="button"
                               onClick={closeConnectionForm}
                               aria-label={language === "mm" ? "ပိတ်ရန်" : "Close"}
-                              className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition ${
+                              className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition active:scale-95 ${
                                 isLight
-                                  ? "text-[#6e6e73] hover:bg-black/[0.06]"
-                                  : "text-[#8e8e93] hover:bg-white/[0.1]"
+                                  ? "bg-black/[0.05] text-[#3a3a3c] hover:bg-black/[0.09]"
+                                  : "bg-white/[0.08] text-[#d1d1d6] hover:bg-white/[0.14]"
                               }`}
                             >
                               <X className="w-4 h-4" />
@@ -17068,7 +17257,7 @@ export default function App() {
                           </div>
 
                           <div>
-                            <label className={`block text-[12px] font-semibold mb-1 ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
+                            <label className={`block text-[12.5px] font-semibold mb-1.5 ${isLight ? "text-[#3a3a3c]" : "text-[#e5e5ea]"}`}>
                               Custom API Key
                             </label>
                             <div className="relative">
@@ -17079,19 +17268,19 @@ export default function App() {
                                 placeholder="sk-or-v1-..."
                                 spellCheck={false}
                                 autoComplete="off"
-                                className={`prediction-field w-full h-11 rounded-xl pl-3 pr-24 text-[13px] border font-mono outline-none transition ${
+                                className={`prediction-field w-full h-12 rounded-2xl pl-4 pr-24 text-[13.5px] border font-mono outline-none transition ${
                                   isLight
-                                    ? "bg-white border-black/[0.09] text-[#111113] focus:border-[#10B981]"
-                                    : "bg-white/[0.05] border-white/[0.1] text-[#f5f5f7] focus:border-[#10B981]/70"
+                                    ? "bg-white border-black/[0.09] text-[#111113] focus:border-[#10B981] focus:ring-2 focus:ring-[#10B981]/20"
+                                    : "bg-white/[0.06] border-white/[0.1] text-[#f5f5f7] focus:border-[#10B981]/80 focus:ring-2 focus:ring-[#10B981]/20"
                                 }`}
                               />
                               <button
                                 type="button"
                                 onClick={() => setShowApiKey(!showApiKey)}
-                                className={`absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-8 min-w-[3.75rem] items-center justify-center rounded-lg px-2.5 text-[12px] font-semibold transition ${
+                                className={`absolute right-2 top-1/2 -translate-y-1/2 inline-flex h-8 min-w-[3.75rem] items-center justify-center rounded-full px-3 text-[12px] font-semibold transition active:scale-95 ${
                                   isLight
                                     ? "bg-black/[0.06] text-[#111113] hover:bg-black/[0.1]"
-                                    : "bg-white/[0.09] text-[#f5f5f7] hover:bg-white/[0.15]"
+                                    : "bg-white/[0.1] text-[#f5f5f7] hover:bg-white/[0.16]"
                                 }`}
                               >
                                 {showApiKey ? (language === "mm" ? "ဖျောက်" : "Hide") : language === "mm" ? "ပြ" : "Show"}
@@ -17100,7 +17289,7 @@ export default function App() {
                           </div>
 
                           <div>
-                            <label className={`block text-[12px] font-semibold mb-1 ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
+                            <label className={`block text-[12.5px] font-semibold mb-1.5 ${isLight ? "text-[#3a3a3c]" : "text-[#e5e5ea]"}`}>
                               Endpoint URL
                             </label>
                             <input
@@ -17109,16 +17298,16 @@ export default function App() {
                               onChange={(e) => updateConnectionForm({ endpoint: e.target.value })}
                               placeholder={DEFAULT_OPENROUTER_ENDPOINT}
                               spellCheck={false}
-                              className={`prediction-field w-full h-11 rounded-xl px-3 text-[13px] border font-mono outline-none transition ${
+                              className={`prediction-field w-full h-12 rounded-2xl px-4 text-[13.5px] border font-mono outline-none transition ${
                                 isLight
-                                  ? "bg-white border-black/[0.09] text-[#111113] focus:border-[#10B981]"
-                                  : "bg-white/[0.05] border-white/[0.1] text-[#f5f5f7] focus:border-[#10B981]/70"
+                                  ? "bg-white border-black/[0.09] text-[#111113] focus:border-[#10B981] focus:ring-2 focus:ring-[#10B981]/20"
+                                  : "bg-white/[0.06] border-white/[0.1] text-[#f5f5f7] focus:border-[#10B981]/80 focus:ring-2 focus:ring-[#10B981]/20"
                               }`}
                             />
                           </div>
 
                           <div>
-                            <label className={`block text-[12px] font-semibold mb-1 ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
+                            <label className={`block text-[12.5px] font-semibold mb-1.5 ${isLight ? "text-[#3a3a3c]" : "text-[#e5e5ea]"}`}>
                               Model ID
                             </label>
                             <input
@@ -17127,21 +17316,21 @@ export default function App() {
                               onChange={(e) => updateConnectionForm({ model: e.target.value })}
                               placeholder={DEFAULT_OPENROUTER_MODEL}
                               spellCheck={false}
-                              className={`prediction-field w-full h-11 rounded-xl px-3 text-[13px] border font-mono outline-none transition ${
+                              className={`prediction-field w-full h-12 rounded-2xl px-4 text-[13.5px] border font-mono outline-none transition ${
                                 isLight
-                                  ? "bg-white border-black/[0.09] text-[#111113] focus:border-[#10B981]"
-                                  : "bg-white/[0.05] border-white/[0.1] text-[#f5f5f7] focus:border-[#10B981]/70"
+                                  ? "bg-white border-black/[0.09] text-[#111113] focus:border-[#10B981] focus:ring-2 focus:ring-[#10B981]/20"
+                                  : "bg-white/[0.06] border-white/[0.1] text-[#f5f5f7] focus:border-[#10B981]/80 focus:ring-2 focus:ring-[#10B981]/20"
                               }`}
                             />
-                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <div className="mt-2.5 flex flex-wrap items-center gap-2">
                               <button
                                 type="button"
                                 onClick={handleLoadOpenRouterModels}
                                 disabled={modelsLoading || !connectionForm.apiKey.trim()}
-                                className={`h-9 px-3.5 rounded-full text-[12px] font-semibold border transition disabled:opacity-50 disabled:cursor-not-allowed ${
+                                className={`h-10 px-4 rounded-full text-[12.5px] font-semibold border transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed ${
                                   isLight
                                     ? "bg-black/[0.05] border-black/[0.08] text-[#111113] hover:bg-black/[0.09]"
-                                    : "bg-white/[0.07] border-white/[0.1] text-[#f5f5f7] hover:bg-white/[0.12]"
+                                    : "bg-white/[0.08] border-white/[0.1] text-[#f5f5f7] hover:bg-white/[0.14]"
                                 }`}
                               >
                                 {modelsLoading
@@ -17156,31 +17345,31 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setModelPickerOpen(true)}
-                                  className={`h-9 px-3.5 rounded-full text-[12px] font-semibold border transition ${
+                                  className={`h-10 px-4 rounded-full text-[12.5px] font-semibold border transition active:scale-[0.98] ${
                                     isLight
                                       ? "bg-black/[0.05] border-black/[0.08] text-[#111113] hover:bg-black/[0.09]"
-                                      : "bg-white/[0.07] border-white/[0.1] text-[#f5f5f7] hover:bg-white/[0.12]"
+                                      : "bg-white/[0.08] border-white/[0.1] text-[#f5f5f7] hover:bg-white/[0.14]"
                                   }`}
                                 >
                                   {language === "mm" ? "စာရင်းပြန်ဖွင့်" : "Show models"}
                                 </button>
                               )}
                             </div>
-                            <p className={`mt-1.5 text-[11.5px] leading-relaxed ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                            <p className={`mt-2 text-[12px] leading-relaxed ${isLight ? "text-[#6e6e73]" : "text-[#a1a1aa]"}`}>
                               {language === "mm"
                                 ? "ပုံ Scan အတွက် (image) အမှတ်အသားပါသော model ကို ရွေးပါ။"
                                 : "Pick an (image) model for image scanning."}
                             </p>
                             {openRouterModels.length > 0 && modelPickerOpen && (
                               <div
-                                className={`mt-2 rounded-xl border overflow-hidden ${
+                                className={`mt-2.5 rounded-2xl border overflow-hidden ${
                                   isLight
-                                    ? "bg-white/90 border-black/[0.08]"
-                                    : "bg-black/40 border-white/[0.1]"
+                                    ? "bg-white/95 border-black/[0.08]"
+                                    : "bg-black/45 border-white/[0.1]"
                                 }`}
                               >
                                 <div
-                                  className={`flex flex-wrap items-center gap-2 p-2 border-b ${
+                                  className={`flex flex-wrap items-center gap-2 p-2.5 border-b ${
                                     isLight ? "border-black/[0.06]" : "border-white/[0.08]"
                                   }`}
                                 >
@@ -17211,7 +17400,7 @@ export default function App() {
                                       placeholder={
                                         language === "mm" ? "Model ရှာရန်..." : "Search models..."
                                       }
-                                      className={`prediction-field w-full rounded-lg pl-9 pr-3 py-2 text-[13px] border font-mono outline-none ${
+                                      className={`prediction-field w-full rounded-xl pl-9 pr-3 py-2 text-[13px] border font-mono outline-none ${
                                         isLight
                                           ? "bg-black/[0.03] border-black/[0.08] text-[#111113]"
                                           : "bg-white/[0.06] border-white/[0.1] text-[#f5f5f7]"
@@ -17251,7 +17440,7 @@ export default function App() {
                                     </button>
                                   </div>
                                 </div>
-                                <div className="model-picker-list max-h-56 overflow-y-auto p-1">
+                                <div className="model-picker-list max-h-56 overflow-y-auto p-1.5">
                                   {filteredOpenRouterModels.length === 0 ? (
                                     <p className={`px-3 py-2 text-[13px] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                                       {language === "mm" ? "ရှာတွေ့သော Model မရှိပါ" : "No models found"}
@@ -17275,7 +17464,7 @@ export default function App() {
                                               setModelPickerOpen(false);
                                             }
                                           }}
-                                          className={`flex min-h-10 md:min-h-0 w-full items-center justify-between gap-2 text-left px-3 py-2 rounded-lg text-[12.5px] font-mono transition ${
+                                          className={`flex min-h-11 md:min-h-0 w-full items-center justify-between gap-2 text-left px-3 py-2 rounded-xl text-[12.5px] font-mono transition ${
                                             selected
                                               ? isLight
                                                 ? "bg-[#10B981]/12 text-[#047857]"
@@ -17288,7 +17477,7 @@ export default function App() {
                                           <span className="truncate">{m.id}</span>
                                           {m.vision && (
                                             <span
-                                              className={`shrink-0 text-[11px] font-sans font-medium px-1.5 py-0.5 rounded-full ${
+                                              className={`shrink-0 text-[11px] font-sans font-medium px-2 py-0.5 rounded-full ${
                                                 isLight
                                                   ? "bg-black/[0.06] text-[#3a3a3c]"
                                                   : "bg-white/[0.09] text-[#d1d1d6]"
@@ -17303,7 +17492,7 @@ export default function App() {
                                   )}
                                 </div>
                                 <div
-                                  className={`px-3 py-1.5 border-t text-[11px] font-mono tabular-nums ${
+                                  className={`px-3 py-2 border-t text-[11.5px] font-mono tabular-nums ${
                                     isLight ? "border-black/[0.06] text-[#6e6e73]" : "border-white/[0.08] text-[#8e8e93]"
                                   }`}
                                 >
@@ -17313,11 +17502,11 @@ export default function App() {
                             )}
                           </div>
 
-                          <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2 pt-1">
+                          <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2 pt-1.5">
                             <button
                               type="button"
                               onClick={closeConnectionForm}
-                              className={`h-10 px-4 rounded-full text-[13px] font-medium transition ${
+                              className={`h-11 px-4 rounded-full text-[13.5px] font-medium transition active:scale-[0.98] ${
                                 isLight
                                   ? "bg-black/[0.06] text-[#111113] hover:bg-black/[0.1]"
                                   : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.12]"
@@ -17329,7 +17518,7 @@ export default function App() {
                               type="button"
                               onClick={handleSaveConnection}
                               disabled={!connectionForm.apiKey.trim() || !connectionForm.model.trim()}
-                              className="liquid-active-item h-10 px-4 rounded-full text-[13px] font-semibold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
+                              className="liquid-active-item h-11 px-5 rounded-full text-[13.5px] font-semibold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
                             >
                               {connectionForm.id
                                 ? language === "mm" ? "ပြင်ဆင်မှုထည့်" : "Update item"
@@ -17341,42 +17530,59 @@ export default function App() {
                     </div>
                   )}
 
-                  <label
-                    className={`flex items-start gap-2.5 cursor-pointer select-none rounded-xl border p-3 ${
-                      isLight ? "border-black/[0.07] bg-black/[0.02]" : "border-white/[0.08] bg-white/[0.03]"
+                  {/* iOS Liquid Glass switch row for Remember API key */}
+                  <div
+                    className={`flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 ${
+                      isLight
+                        ? "border-black/[0.06] bg-black/[0.025]"
+                        : "border-white/[0.07] bg-white/[0.035]"
                     }`}
                   >
-                    <input
-                      type="checkbox"
-                      checked={draftRememberApiKey}
-                      onChange={(e) => setDraftRememberApiKey(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 shrink-0 accent-[#10B981]"
-                    />
-                    <span className="min-w-0">
-                      <span
-                        className={`block text-[13px] font-semibold ${
+                    <div className="min-w-0 flex-1">
+                      <p
+                        className={`text-[13.5px] font-semibold leading-snug ${
                           isLight ? "text-[#111113]" : "text-[#f5f5f7]"
                         }`}
                       >
                         {language === "mm"
                           ? "ဤစက်တွင် API Key မှတ်ထားမည်"
                           : "Remember API key on this device"}
-                      </span>
-                      <span
-                        className={`block mt-0.5 text-[11.5px] leading-relaxed ${
-                          isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
+                      </p>
+                      <p
+                        className={`mt-0.5 text-[12px] leading-relaxed ${
+                          isLight ? "text-[#6e6e73]" : "text-[#a1a1aa]"
                         }`}
                       >
                         {language === "mm"
                           ? "မရွေးပါက Tab ပိတ်သည်အထိသာ သိမ်းထားမည်။"
                           : "Off = stored for this browser tab only."}
-                      </span>
-                    </span>
-                  </label>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={draftRememberApiKey}
+                      aria-label={
+                        language === "mm"
+                          ? "ဤစက်တွင် API Key မှတ်ထားမည်"
+                          : "Remember API key on this device"
+                      }
+                      onClick={() => setDraftRememberApiKey(!draftRememberApiKey)}
+                      className={`liquid-switch shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+                        draftRememberApiKey
+                          ? "bg-[#10B981]"
+                          : isLight
+                          ? "bg-black/[0.16]"
+                          : "bg-white/[0.2]"
+                      }`}
+                    >
+                      <span className="liquid-switch-thumb" />
+                    </button>
+                  </div>
 
                   {testResult && (
                     <div
-                      className={`text-[12.5px] px-3 py-2.5 rounded-xl border font-medium ${
+                      className={`text-[13px] px-4 py-3 rounded-2xl border font-medium ${
                         testResult.ok
                           ? isLight
                             ? "bg-[#10B981]/10 text-[#047857] border-[#10B981]/30"
@@ -17391,10 +17597,20 @@ export default function App() {
                         {testResult.ok ? testResult.message : friendlyErrorText(testResult.message)}
                       </div>
                       {testResult.keys && testResult.keys.length > 0 && (
-                        <div className="mt-1.5 space-y-0.5 font-mono text-[11.5px] font-normal opacity-90">
+                        <div className="mt-2 space-y-1 font-mono text-[11.5px] font-normal opacity-95">
                           {testResult.keys.map((key) => (
                             <div key={key.index} className="flex items-start gap-1.5">
-                              <span className={key.ok ? (isLight ? "text-[#047857]" : "text-[#6ee7b7]") : isLight ? "text-[#d70015]" : "text-[#ff6961]"}>
+                              <span
+                                className={
+                                  key.ok
+                                    ? isLight
+                                      ? "text-[#047857]"
+                                      : "text-[#6ee7b7]"
+                                    : isLight
+                                    ? "text-[#d70015]"
+                                    : "text-[#ff6961]"
+                                }
+                              >
                                 {key.ok ? "✓" : "✕"}
                               </span>
                               <span className="shrink-0">
@@ -17409,12 +17625,16 @@ export default function App() {
                     </div>
                   )}
 
-                  <div className={`flex items-center justify-between gap-2.5 pt-3 border-t ${isLight ? "border-black/[0.06]" : "border-white/[0.08]"}`}>
+                  <div
+                    className={`flex items-center justify-between gap-2.5 pt-3.5 border-t ${
+                      isLight ? "border-black/[0.06]" : "border-white/[0.08]"
+                    }`}
+                  >
                     <button
                       type="button"
                       onClick={handleTestConnection}
                       disabled={testLoading}
-                      className="liquid-active-item w-full sm:w-auto h-10 px-4 rounded-full text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
+                      className="liquid-active-item w-full sm:w-auto h-11 px-5 rounded-full text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
                     >
                       <RefreshCw className={`w-4 h-4 ${testLoading ? "animate-spin" : ""}`} />
                       {testLoading

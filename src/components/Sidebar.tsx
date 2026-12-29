@@ -34,6 +34,7 @@ import {
   ShieldCheck,
   Smartphone,
   Target,
+  User,
   Users,
   X,
 } from "lucide-react";
@@ -91,6 +92,13 @@ export interface SidebarProps {
   apiProvider: "gemini" | "openrouter";
   keyActive: boolean;
   maskedKey: string;
+  userProfile?: {
+    displayName?: string | null;
+    email?: string | null;
+    photoURL?: string | null;
+  } | null;
+  onOpenAccount?: () => void;
+  onOpenApiSettings?: () => void;
 }
 
 /** Apple Liquid Glass active lens — pure translucent glass, zero blue slab. */
@@ -131,6 +139,9 @@ export function Sidebar({
   apiProvider,
   keyActive,
   maskedKey,
+  userProfile = null,
+  onOpenAccount,
+  onOpenApiSettings,
 }: SidebarProps) {
   const items: NavItem[] = [
     { id: "dashboard", icon: LayoutDashboard, labelKey: "dash", chevron: true },
@@ -362,84 +373,191 @@ export function Sidebar({
         })}
       </nav>
 
-      {/* Foot: read-only provider status chip — clean borderless tonal surface. */}
-      <div className="px-3.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shrink-0 md:pb-3">
-        <button
-          type="button"
-          disabled
-          aria-disabled="true"
-          title={language === "mm" ? "API Key ကို Settings ထဲမှာ ပြင်ဆင်ရန်" : "Manage the API key in Settings"}
-          aria-label={
-            keyActive
-              ? `${apiProvider === "openrouter" ? "OpenRouter" : "Google Gemini"} · ${maskedKey}`
-              : language === "mm"
-              ? "API Key မရှိသေးပါ"
-              : "No API key set"
-          }
-          className={`group relative w-full h-11 flex items-center rounded-full text-left cursor-not-allowed liquid-glass-card transition-colors ${
-            isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"
+      {/* Foot: roomy AI provider card + Phone/Tablet Profile avatar button beside it. */}
+      <div className="px-3.5 py-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] shrink-0 md:pb-3.5">
+        <div
+          className={`flex items-center gap-2 ${
+            collapsed ? "md:flex-col md:items-center md:gap-2" : ""
           }`}
         >
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center">
-            <span className="relative flex items-center justify-center w-7 h-7 rounded-full">
+          <button
+            type="button"
+            onClick={onOpenApiSettings}
+            title={
+              keyActive
+                ? `${apiProvider === "openrouter" ? "OpenRouter" : "Google Gemini"} · ${maskedKey}`
+                : language === "mm"
+                ? "API Key ကို Settings ထဲမှာ ပြင်ဆင်ရန်"
+                : "Manage the API key in Settings"
+            }
+            aria-label={
+              keyActive
+                ? `${apiProvider === "openrouter" ? "OpenRouter" : "Google Gemini"} · ${maskedKey}`
+                : language === "mm"
+                ? "API Key မရှိသေးပါ"
+                : "No API key set"
+            }
+            className={`group relative flex items-center text-left liquid-glass-card transition-[background-color,color,transform,box-shadow] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+              collapsed
+                ? "flex-1 min-w-0 min-h-[54px] rounded-2xl px-2.5 py-2 md:flex-none md:w-11 md:h-11 md:min-h-0 md:p-0 md:rounded-full md:justify-center"
+                : "flex-1 min-w-0 min-h-[54px] rounded-2xl px-2.5 py-2"
+            } ${
+              onOpenApiSettings
+                ? isLight
+                  ? "text-[#3a3a3c] hover:bg-black/[0.04]"
+                  : "text-[#d1d1d6] hover:bg-white/[0.08]"
+                : isLight
+                ? "text-[#3a3a3c] cursor-default"
+                : "text-[#d1d1d6] cursor-default"
+            }`}
+          >
+            <span
+              className={`relative flex shrink-0 items-center justify-center rounded-full ${
+                collapsed
+                  ? "h-8 w-8 md:h-11 md:w-11"
+                  : "h-8 w-8"
+              } ${
+                isLight ? "bg-black/[0.04]" : "bg-white/[0.06]"
+              }`}
+            >
               <Key
-                className={`w-4 h-4 ${
-                  keyActive ? "text-good" : isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
+                className={`w-[16px] h-[16px] ${
+                  keyActive
+                    ? isLight
+                      ? "text-[#047857]"
+                      : "text-[#6ee7b7]"
+                    : isLight
+                    ? "text-[#6e6e73]"
+                    : "text-[#8e8e93]"
                 }`}
-                strokeWidth={2.2}
+                strokeWidth={2.15}
               />
               <span
                 className={`absolute bottom-0 right-0 w-2 h-2 rounded-full ring-2 ${
                   isLight ? "ring-white" : "ring-[#1c1c1e]"
                 } ${
                   keyActive
-                    ? isLight
-                      ? "bg-[#10B981]"
-                      : "bg-[#10B981]"
+                    ? "bg-[#10B981]"
                     : isLight
                     ? "bg-[#c7c7cc]"
-                    : "bg-[#48484a]"
+                    : "bg-[#636366]"
                 }`}
               />
             </span>
-          </span>
 
-          <span className="min-w-0 flex-1 overflow-hidden">
             <span
-              className={`flex w-full md:w-[216px] items-center justify-between gap-2 pr-3 whitespace-nowrap transition-[opacity,transform] duration-200 ${easeRail} ${
-                collapsed ? "md:opacity-0 md:-translate-x-1.5 md:pointer-events-none" : "opacity-100 translate-x-0"
+              className={`min-w-0 flex-1 overflow-hidden ${
+                collapsed ? "ml-2 md:hidden" : "ml-2"
               }`}
             >
-              <span className="min-w-0 flex-1">
+              <span className="flex flex-col justify-center gap-0.5 pr-0.5">
                 <span
-                  className={`block text-xs font-semibold leading-tight truncate ${
+                  className={`block text-[12.5px] font-semibold leading-[1.3] truncate ${
                     isLight ? "text-[#111113]" : "text-[#f5f5f7]"
                   }`}
                 >
                   {apiProvider === "openrouter" ? "OpenRouter" : "Google Gemini"}
                 </span>
                 <span
-                  className={`mt-0.5 block text-[11px] font-normal leading-tight truncate ${
+                  className={`block text-[11px] leading-[1.35] truncate ${
                     keyActive
                       ? isLight
-                        ? "text-[#6e6e73] font-mono"
-                        : "text-[#8e8e93] font-mono"
-                      : "text-warn"
+                        ? "text-[#6e6e73] font-mono tabular-nums"
+                        : "text-[#a1a1aa] font-mono tabular-nums"
+                      : isLight
+                      ? "text-[#9a5200] font-medium"
+                      : "text-[#ffd60a] font-medium"
                   }`}
                 >
                   {keyActive ? maskedKey : language === "mm" ? "Key မရှိသေးပါ" : "No key set"}
                 </span>
               </span>
             </span>
-          </span>
 
-          {collapsed && (
-            <span role="tooltip" className={`hidden md:block ${tooltipPosition} ${tooltipLook}`}>
-              {apiProvider === "openrouter" ? "OpenRouter" : "Google Gemini"} ·{" "}
-              {keyActive ? maskedKey : language === "mm" ? "Key မရှိသေးပါ" : "No key set"}
-            </span>
+            {collapsed && (
+              <span role="tooltip" className={`hidden md:block ${tooltipPosition} ${tooltipLook}`}>
+                {apiProvider === "openrouter" ? "OpenRouter" : "Google Gemini"} ·{" "}
+                {keyActive ? maskedKey : language === "mm" ? "Key မရှိသေးပါ" : "No key set"}
+              </span>
+            )}
+          </button>
+
+          {/* Phone & Tablet only: Profile avatar button right beside Google Gemini */}
+          {onOpenAccount && (
+            <button
+              type="button"
+              onClick={onOpenAccount}
+              title={
+                userProfile?.email ||
+                userProfile?.displayName ||
+                (language === "mm" ? "အကောင့်ဝင်ရန်" : "Sign in")
+              }
+              aria-label={
+                userProfile
+                  ? `${userProfile.displayName || userProfile.email || "Account"} — ${
+                      language === "mm" ? "အကောင့်ကြည့်ရန်" : "View account"
+                    }`
+                  : language === "mm"
+                  ? "အကောင့်ဝင်ရန်"
+                  : "Sign in"
+              }
+              className={`group relative flex lg:hidden shrink-0 items-center justify-center rounded-full liquid-glass-card transition-[transform,background-color,box-shadow] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 h-[46px] w-[46px] ${
+                collapsed ? "md:h-11 md:w-11" : ""
+              } ${
+                userProfile
+                  ? "ring-1 ring-[#10B981]/35"
+                  : isLight
+                  ? "text-[#3a3a3c] hover:bg-black/[0.05]"
+                  : "text-[#d1d1d6] hover:bg-white/[0.1]"
+              }`}
+            >
+              <span
+                className={`flex h-9 w-9 items-center justify-center overflow-hidden rounded-full text-[13.5px] font-bold ${
+                  userProfile
+                    ? isLight
+                      ? "bg-[#10B981]/12 text-[#047857]"
+                      : "bg-[#10B981]/18 text-[#6ee7b7]"
+                    : isLight
+                    ? "bg-black/[0.05] text-[#6e6e73]"
+                    : "bg-white/[0.07] text-[#a1a1aa]"
+                }`}
+              >
+                {userProfile?.photoURL ? (
+                  <img
+                    src={userProfile.photoURL}
+                    alt={userProfile.displayName || "Account"}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover"
+                  />
+                ) : userProfile ? (
+                  <span>
+                    {(
+                      userProfile.displayName?.[0] ||
+                      userProfile.email?.[0] ||
+                      "U"
+                    ).toUpperCase()}
+                  </span>
+                ) : (
+                  <User className="h-[18px] w-[18px]" strokeWidth={2} />
+                )}
+              </span>
+              {userProfile && (
+                <span
+                  className={`absolute bottom-0.5 right-0.5 h-2.5 w-2.5 rounded-full bg-[#10B981] ring-2 ${
+                    isLight ? "ring-white" : "ring-[#1c1c1e]"
+                  }`}
+                />
+              )}
+              {collapsed && (
+                <span role="tooltip" className={`hidden md:block ${tooltipPosition} ${tooltipLook}`}>
+                  {userProfile?.displayName ||
+                    userProfile?.email ||
+                    (language === "mm" ? "အကောင့်" : "Account")}
+                </span>
+              )}
+            </button>
           )}
-        </button>
+        </div>
       </div>
     </aside>
     </>
