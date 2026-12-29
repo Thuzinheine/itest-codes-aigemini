@@ -48,8 +48,14 @@ export function NotificationSettingsCard({
   const mm = language === "mm";
   const [confirmClear, setConfirmClear] = useState(false);
 
-  const mutedText = isLight ? "text-slate-500" : "text-slate-400";
-  const subtleBorder = isLight ? "border-slate-200/80" : "border-slate-800";
+  const inkPrimary = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
+  const inkSecondary = isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]";
+  const mutedText = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
+  const subtleBorder = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
+  const greenText = isLight ? "text-[#047857]" : "text-[#6ee7b7]";
+  const crimsonText = isLight ? "text-[#d70015]" : "text-[#ff6961]";
+  const trackBg = isLight ? "bg-black/[0.05]" : "bg-white/[0.07]";
+  const switchOff = isLight ? "bg-black/[0.16]" : "bg-white/[0.2]";
 
   const handleSelectTone = (tone: NoticeSoundTone) => {
     onChangeSoundTone(tone);
@@ -64,25 +70,21 @@ export function NotificationSettingsCard({
   };
 
   return (
-    <div
-      className={`border rounded-2xl p-4 sm:p-6 space-y-5 shadow-xs ${
-        isLight ? "bg-white border-slate-200" : "bg-slate-900/70 border-slate-800"
-      }`}
-    >
+    <div className="liquid-glass-card rounded-3xl p-4 sm:p-6 space-y-5">
       {/* Card header */}
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-3">
         <span
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-            isLight ? "bg-slate-100 text-slate-700" : "bg-slate-800 text-slate-300"
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
+            isLight ? "bg-black/[0.05] text-[#111113]" : "bg-white/[0.08] text-[#f5f5f7]"
           }`}
         >
-          {enabled ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />}
+          {enabled ? <Bell className="w-[18px] h-[18px]" /> : <BellOff className="w-[18px] h-[18px]" />}
         </span>
         <div className="min-w-0">
-          <h3 className={`text-sm font-bold ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+          <h3 className={`text-[15px] font-bold tracking-tight ${inkPrimary}`}>
             {mm ? "အသိပေးချက်" : "Notifications"}
           </h3>
-          <p className={`text-xs ${mutedText} tabular-nums`}>
+          <p className={`text-[12px] leading-snug ${mutedText} tabular-nums`}>
             {enabled || matchAlertPrefs.enabled ? (mm ? "ဖွင့်ထား" : "ON") : mm ? "ပိတ်ထား" : "OFF"} ·{" "}
             {mm ? `မဖတ်ရသေး ${unreadCount}` : `${unreadCount} unread`} ·{" "}
             {mm ? `စုစုပေါင်း ${totalCount}` : `${totalCount} total`}
@@ -93,13 +95,13 @@ export function NotificationSettingsCard({
       {/* Master ON/OFF */}
       <div className={`flex items-center justify-between gap-3 border-t pt-4 ${subtleBorder}`}>
         <div className="min-w-0">
-          <p className={`text-xs sm:text-sm font-semibold ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+          <p className={`text-[13.5px] font-semibold ${inkPrimary}`}>
             {mm ? "555mix ကြေးပြောင်း အသိပေးချက်" : "555mix Odds Alerts"}
           </p>
-          <p className={`text-[11px] mt-0.5 ${mutedText}`}>
+          <p className={`text-[12px] mt-0.5 leading-snug ${mutedText}`}>
             {mm
-              ? "ကြေးပြောင်းတိုင်း Toast နှင့် ခေါင်းလောင်းစာရင်းတွင် ပြမည်"
-              : "Show live toast and bell alerts on odds changes"}
+              ? "ကြေးပြောင်းတိုင်း Toast နှင့် ခေါင်းလောင်းစာရင်းတွင် ပြမည် (၂၅ စက္ကန့်တစ်ခါစစ်)"
+              : "Live toast and bell alerts on odds changes (checks every 25s while open)"}
           </p>
         </div>
         <button
@@ -108,10 +110,8 @@ export function NotificationSettingsCard({
           aria-checked={enabled}
           aria-label={mm ? "555mix အသိပေးချက် ဖွင့်/ပိတ်" : "Toggle 555mix alerts"}
           onClick={onToggleEnabled}
-          className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
-            enabled
-              ? isLight ? "bg-[#10B981]" : "bg-[#10B981]"
-              : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"
+          className={`liquid-switch shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+            enabled ? "bg-[#10B981]" : switchOff
           }`}
         >
           <span className="liquid-switch-thumb" />
@@ -122,13 +122,13 @@ export function NotificationSettingsCard({
       <div className={`space-y-3 border-t pt-4 ${subtleBorder}`}>
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className={`text-xs sm:text-sm font-semibold ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+            <p className={`text-[13.5px] font-semibold ${inkPrimary}`}>
               {mm ? "ပွဲစဉ် တိုက်ရိုက် အသိပေးချက်" : "Live Match Alerts"}
             </p>
-            <p className={`text-[11px] mt-0.5 ${mutedText}`}>
+            <p className={`text-[12px] mt-0.5 leading-snug ${mutedText}`}>
               {mm
-                ? "Local Baseline နှင့် 555mix ပွဲစ၊ ဂိုး၊ ပွဲပြီးသတင်း (အက်ပ်ဖွင့်ထားချိန် ၃၀ စက္ကန့်တစ်ခါစစ်)"
-                : "Local Baseline & 555mix kick-off, goal, FT (checks every 30s while open)"}
+                ? "Local Baseline နှင့် 555mix ပွဲစ၊ ဂိုး၊ ပွဲပြီးသတင်း (၁၅ စက္ကန့်တစ်ခါစစ်)"
+                : "Local Baseline & 555mix kick-off, goal, FT (checks every 15s while open)"}
             </p>
           </div>
           <button
@@ -137,10 +137,8 @@ export function NotificationSettingsCard({
             aria-checked={matchAlertPrefs.enabled}
             aria-label={mm ? "ပွဲစဉ် အသိပေးချက် ဖွင့်/ပိတ်" : "Toggle live match alerts"}
             onClick={() => onToggleMatchAlerts("enabled")}
-            className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
-              matchAlertPrefs.enabled
-                ? isLight ? "bg-[#10B981]" : "bg-[#10B981]"
-                : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"
+            className={`liquid-switch shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+              matchAlertPrefs.enabled ? "bg-[#10B981]" : switchOff
             }`}
           >
             <span className="liquid-switch-thumb" />
@@ -148,7 +146,7 @@ export function NotificationSettingsCard({
         </div>
 
         <div
-          className={`grid grid-cols-3 gap-1.5 transition-opacity ${
+          className={`grid grid-cols-3 gap-1.5 rounded-2xl p-1 transition-opacity ${trackBg} ${
             matchAlertPrefs.enabled ? "opacity-100" : "opacity-50 pointer-events-none"
           }`}
         >
@@ -166,20 +164,18 @@ export function NotificationSettingsCard({
                 type="button"
                 aria-pressed={on}
                 onClick={() => onToggleMatchAlerts(item.key)}
-                className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-semibold transition ${
+                className={`inline-flex h-10 sm:h-9 items-center justify-center gap-1.5 rounded-xl px-2 text-[12px] sm:text-[12.5px] font-semibold transition active:scale-[0.98] ${
                   on
-                    ? isLight
-                      ? "border-green-200 bg-green-50 text-green-700"
-                      : "border-green-500/30 bg-green-500/15 text-green-400"
+                    ? "liquid-active-item"
                     : isLight
-                    ? "border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100"
-                    : "border-slate-800 bg-slate-950/60 text-slate-500 hover:bg-slate-900"
+                    ? "text-[#6e6e73] hover:text-[#111113]"
+                    : "text-[#8e8e93] hover:text-white"
                 }`}
               >
                 <span
                   aria-hidden="true"
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    on ? (isLight ? "bg-green-600" : "bg-green-400") : isLight ? "bg-slate-300" : "bg-slate-700"
+                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                    on ? "bg-[#10B981]" : isLight ? "bg-black/20" : "bg-white/25"
                   }`}
                 />
                 <span className="truncate">{item.label}</span>
@@ -191,14 +187,10 @@ export function NotificationSettingsCard({
 
       {/* Notice filter (All / Body / Goal / Match) */}
       <div className="space-y-2">
-        <label className={`block text-xs font-semibold ${isLight ? "text-slate-600" : "text-slate-400"}`}>
+        <label className={`block text-[12.5px] font-semibold ${inkSecondary}`}>
           {mm ? "ပြသမည့် အမျိုးအစား" : "Alert Type"}
         </label>
-        <div
-          className={`grid grid-cols-4 gap-1 rounded-xl p-1 border ${
-            isLight ? "bg-slate-100 border-slate-200" : "bg-slate-950/70 border-slate-800"
-          }`}
-        >
+        <div className={`grid grid-cols-4 gap-1 rounded-2xl p-1 ${trackBg}`}>
           {(
             [
               { id: "all", label: mm ? "အားလုံး" : "All" },
@@ -211,14 +203,12 @@ export function NotificationSettingsCard({
               key={opt.id}
               type="button"
               onClick={() => onChangeFilter(opt.id)}
-              className={`h-10 rounded-lg text-[11px] sm:text-xs font-semibold transition truncate px-1 ${
+              className={`h-10 sm:h-9 rounded-xl text-[12px] sm:text-[12.5px] font-semibold transition truncate px-1 active:scale-[0.98] ${
                 filter === opt.id
-                  ? isLight
-                    ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
-                    : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
+                  ? "liquid-active-item"
                   : isLight
-                  ? "text-slate-600 hover:text-slate-900"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "text-[#6e6e73] hover:text-[#111113]"
+                  : "text-[#8e8e93] hover:text-white"
               }`}
             >
               {opt.label}
@@ -230,17 +220,17 @@ export function NotificationSettingsCard({
       {/* Alert sound toggle + 5 selectable tones */}
       <div className={`space-y-3 border-t pt-4 ${subtleBorder}`}>
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             {soundEnabled ? (
-              <Volume2 className={`w-4 h-4 shrink-0 ${isLight ? "text-slate-700" : "text-slate-300"}`} />
+              <Volume2 className={`w-4 h-4 shrink-0 ${inkSecondary}`} />
             ) : (
               <VolumeX className={`w-4 h-4 shrink-0 ${mutedText}`} />
             )}
             <div className="min-w-0">
-              <p className={`text-xs sm:text-sm font-semibold ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+              <p className={`text-[13.5px] font-semibold ${inkPrimary}`}>
                 {mm ? "အသိပေးချက် အသံ" : "Alert Sound"}
               </p>
-              <p className={`text-[11px] ${mutedText}`}>
+              <p className={`text-[12px] leading-snug ${mutedText}`}>
                 {mm ? "အသံတစ်ခုနှိပ်ပြီး တိုက်ရိုက်စမ်းနားထောင်နိုင်ပါတယ်" : "Tap any tone to preview and select"}
               </p>
             </div>
@@ -251,10 +241,8 @@ export function NotificationSettingsCard({
             aria-checked={soundEnabled}
             aria-label={mm ? "အသိပေးချက် အသံ ဖွင့်/ပိတ်" : "Toggle alert sound"}
             onClick={handleToggleSound}
-            className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
-              soundEnabled
-                ? isLight ? "bg-[#10B981]" : "bg-[#10B981]"
-                : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"
+            className={`liquid-switch shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+              soundEnabled ? "bg-[#10B981]" : switchOff
             }`}
           >
             <span className="liquid-switch-thumb" />
@@ -263,9 +251,9 @@ export function NotificationSettingsCard({
 
         {/* 5 sound options */}
         <ul
-          className={`divide-y rounded-xl border overflow-hidden transition-opacity ${
+          className={`divide-y rounded-2xl overflow-hidden transition-opacity ${
             soundEnabled ? "opacity-100" : "opacity-55"
-          } ${isLight ? "divide-slate-100 border-slate-200 bg-slate-50/60" : "divide-slate-800/80 border-slate-800 bg-slate-950/50"}`}
+          } ${isLight ? "divide-black/[0.055] bg-black/[0.03]" : "divide-white/[0.06] bg-white/[0.04]"}`}
         >
           {NOTICE_SOUND_OPTIONS.map((opt) => {
             const active = soundTone === opt.id;
@@ -274,39 +262,37 @@ export function NotificationSettingsCard({
                 <button
                   type="button"
                   onClick={() => handleSelectTone(opt.id)}
-                  className={`flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition ${
+                  className={`flex min-h-[48px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition ${
                     active
                       ? isLight
-                        ? "bg-white text-slate-900"
-                        : "bg-emerald-500/10 text-white"
+                        ? "bg-white/90 text-[#111113]"
+                        : "bg-white/[0.09] text-white"
                       : isLight
-                      ? "hover:bg-white/80 text-slate-700"
-                      : "hover:bg-slate-900/70 text-slate-300"
+                      ? "hover:bg-white/50 text-[#3a3a3c]"
+                      : "hover:bg-white/[0.05] text-[#d1d1d6]"
                   }`}
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-semibold truncate">
+                      <span className="text-[13px] font-semibold truncate">
                         {mm ? opt.labelMm : opt.labelEn}
                       </span>
-                      {active && (
-                        <Check className={`h-3.5 w-3.5 shrink-0 ${isLight ? "text-green-600" : "text-green-400"}`} />
-                      )}
+                      {active && <Check className={`h-3.5 w-3.5 shrink-0 ${greenText}`} />}
                     </div>
-                    <p className={`text-[11px] truncate ${mutedText}`}>
+                    <p className={`text-[12px] truncate ${mutedText}`}>
                       {mm ? opt.descMm : opt.descEn}
                     </p>
                   </div>
                   <span
                     aria-hidden="true"
-                    className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border ${
+                    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
                       active
                         ? isLight
-                          ? "border-green-200 bg-green-50 text-green-700"
-                          : "border-green-500/30 bg-green-500/15 text-green-400"
+                          ? "bg-[#10B981]/12 text-[#047857]"
+                          : "bg-[#10B981]/18 text-[#6ee7b7]"
                         : isLight
-                        ? "border-slate-200 bg-white text-slate-400"
-                        : "border-slate-700 bg-slate-900 text-slate-500"
+                        ? "bg-black/[0.05] text-[#6e6e73]"
+                        : "bg-white/[0.07] text-[#8e8e93]"
                     }`}
                   >
                     <Volume2 className="h-3.5 w-3.5" />
@@ -324,36 +310,36 @@ export function NotificationSettingsCard({
           type="button"
           disabled={unreadCount === 0}
           onClick={onMarkAllRead}
-          className={`inline-flex h-10 flex-1 min-w-[130px] items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition disabled:opacity-45 disabled:cursor-not-allowed ${
+          className={`inline-flex h-11 sm:h-10 flex-1 min-w-[130px] items-center justify-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed ${
             isLight
-              ? "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-              : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
+              ? "bg-black/[0.055] text-[#111113] hover:bg-black/[0.09]"
+              : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.14]"
           }`}
         >
-          <CheckCheck className="h-3.5 w-3.5 shrink-0" />
+          <CheckCheck className="h-4 w-4 shrink-0" />
           <span>{mm ? "အားလုံးဖတ်ပြီးမှတ်" : "Mark all read"}</span>
         </button>
 
         {confirmClear ? (
-          <div className="flex flex-1 min-w-[150px] items-center gap-1.5">
+          <div className="flex flex-1 min-w-[155px] items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
                 onClearAll();
                 setConfirmClear(false);
               }}
-              className="inline-flex h-10 flex-1 items-center justify-center gap-1 rounded-lg bg-[#DC2626] px-3 text-xs font-semibold text-white hover:bg-red-700 transition"
+              className="inline-flex h-11 sm:h-10 flex-1 items-center justify-center gap-1 rounded-full bg-[#d70015] px-4 text-[12.5px] font-semibold text-white hover:bg-[#b80012] transition active:scale-[0.98]"
             >
-              <Trash2 className="h-3.5 w-3.5 shrink-0" />
+              <Trash2 className="h-4 w-4 shrink-0" />
               <span>{mm ? "အတည်ပြု ဖျက်" : "Confirm"}</span>
             </button>
             <button
               type="button"
               onClick={() => setConfirmClear(false)}
-              className={`h-10 rounded-lg border px-3 text-xs font-semibold transition ${
+              className={`h-11 sm:h-10 rounded-full px-4 text-[12.5px] font-semibold transition active:scale-[0.98] ${
                 isLight
-                  ? "border-slate-200 text-slate-600 hover:bg-slate-100"
-                  : "border-slate-700 text-slate-300 hover:bg-slate-800"
+                  ? "bg-black/[0.05] text-[#3a3a3c] hover:bg-black/[0.09]"
+                  : "bg-white/[0.08] text-[#d1d1d6] hover:bg-white/[0.14]"
               }`}
             >
               {mm ? "မဖျက်" : "Cancel"}
@@ -364,13 +350,13 @@ export function NotificationSettingsCard({
             type="button"
             disabled={totalCount === 0}
             onClick={() => setConfirmClear(true)}
-            className={`inline-flex h-10 flex-1 min-w-[130px] items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition disabled:opacity-45 disabled:cursor-not-allowed ${
+            className={`inline-flex h-11 sm:h-10 flex-1 min-w-[130px] items-center justify-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed ${crimsonText} ${
               isLight
-                ? "border-slate-200 bg-white text-[#DC2626] hover:bg-red-50 hover:border-red-200"
-                : "border-slate-700 bg-slate-900 text-[#EF4444] hover:bg-[#EF4444]/15 hover:border-[#EF4444]/30"
+                ? "bg-[#d70015]/[0.08] hover:bg-[#d70015]/[0.14]"
+                : "bg-[#ff453a]/[0.12] hover:bg-[#ff453a]/[0.2]"
             }`}
           >
-            <Trash2 className="h-3.5 w-3.5 shrink-0" />
+            <Trash2 className="h-4 w-4 shrink-0" />
             <span>{mm ? "အားလုံးဖျက်မည်" : "Clear all"}</span>
           </button>
         )}

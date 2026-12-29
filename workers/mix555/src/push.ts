@@ -897,6 +897,7 @@ export async function sendPush(
       method: "POST",
       headers,
       body: body as unknown as BodyInit,
+      signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(6_000) : undefined,
     });
     let detail: string | undefined;
     if (!response.ok) {
@@ -1152,29 +1153,39 @@ export async function evaluateAndSend(
   let sent = 0;
   const gone: string[] = [];
   const ledger: unknown[] = [];
-  for (const { sub, message, sentKey } of pushes.slice(0, 20)) {
-    const result = await sendPush(
-      env,
-      { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-      message
+  const queue = pushes.slice(0, 80);
+  const BATCH_SIZE = 10;
+  for (let i = 0; i < queue.length; i += BATCH_SIZE) {
+    const chunk = queue.slice(i, i + BATCH_SIZE);
+    const results = await Promise.all(
+      chunk.map(async (item) => ({
+        item,
+        result: await sendPush(
+          env,
+          { endpoint: item.sub.endpoint, keys: { p256dh: item.sub.p256dh, auth: item.sub.auth } },
+          item.message
+        ),
+      }))
     );
-    if (result.ok) {
-      sent += 1;
-      ledger.push(
-        env.DB.prepare(
-          "INSERT OR REPLACE INTO push_sent (id, at_ms) VALUES (?, ?)"
-        ).bind(sentKey, nowMs)
-      );
-    } else {
-      console.warn(
-        "push delivery failed",
-        sub.id.slice(0, 8),
-        result.provider,
-        result.status,
-        result.detail || ""
-      );
+    for (const { item, result } of results) {
+      if (result.ok) {
+        sent += 1;
+        ledger.push(
+          env.DB.prepare(
+            "INSERT OR REPLACE INTO push_sent (id, at_ms) VALUES (?, ?)"
+          ).bind(item.sentKey, nowMs)
+        );
+      } else {
+        console.warn(
+          "push delivery failed",
+          item.sub.id.slice(0, 8),
+          result.provider,
+          result.status,
+          result.detail || ""
+        );
+      }
+      if (result.gone) gone.push(item.sub.id);
     }
-    if (result.gone) gone.push(sub.id);
   }
 
   // Prune dead endpoints so a reinstall does not keep failing forever.

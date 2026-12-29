@@ -125,8 +125,6 @@ export function ScanAliasModal(props: ScanAliasModalProps) {
             score: simScore + (sameLeague ? 0.3 : 0),
           });
         } else {
-          // Empty query: show best similarity matches for `scannedName` first,
-          // prioritizing the row's own league when known.
           let sim = 0;
           if (scannedKey) {
             const subBoost =
@@ -166,9 +164,14 @@ export function ScanAliasModal(props: ScanAliasModalProps) {
 
   if (!open) return null;
 
+  const inkPrimary = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
+  const inkSecondary = isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]";
+  const inkMuted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
+  const hairline = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-3 py-3 backdrop-blur-[2px] pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4 backdrop-blur-[4px]"
       role="presentation"
       onClick={() => {
         if (!saving) props.onClose();
@@ -178,34 +181,30 @@ export function ScanAliasModal(props: ScanAliasModalProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`flex max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] w-full max-w-lg flex-col rounded-2xl border shadow-xl overflow-hidden ${
-          isLight
-            ? "bg-white border-slate-200 text-slate-900"
-            : "bg-slate-900 border-slate-700 text-slate-100"
-        }`}
+        className={`liquid-glass-sheet flex max-h-[86dvh] sm:max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col rounded-t-[28px] sm:rounded-3xl overflow-hidden ${inkPrimary}`}
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="flex shrink-0 justify-center pt-2.5 pb-0.5 sm:hidden">
+          <span aria-hidden="true" className={`h-1 w-10 rounded-full ${isLight ? "bg-black/20" : "bg-white/25"}`} />
+        </div>
+
         {/* Header */}
-        <div
-          className={`flex items-start justify-between gap-3 border-b px-5 py-4 ${
-            isLight ? "border-slate-200" : "border-slate-700/80"
-          }`}
-        >
+        <div className={`flex shrink-0 items-start justify-between gap-3 border-b px-4 py-3.5 sm:px-5 sm:py-4 ${hairline}`}>
           <div className="min-w-0 space-y-1">
-            <h3 id={titleId} className="text-base font-bold leading-snug">
+            <h3 id={titleId} className="text-[15px] sm:text-base font-bold leading-snug tracking-tight">
               {language === "mm" ? "Registry အသင်းနှင့် Alias ချိတ်ရန်" : "Link as Alias"}
             </h3>
-            <p className={`text-xs flex flex-wrap items-center gap-1.5 ${isLight ? "text-slate-600" : "text-slate-400"}`}>
+            <p className={`text-[12px] flex flex-wrap items-center gap-1.5 ${inkMuted}`}>
               <span
-                className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${
+                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${
                   isLight
-                    ? "border-slate-300 bg-slate-100 text-slate-900"
-                    : "border-slate-600 bg-slate-800 text-slate-100"
+                    ? "bg-black/[0.06] text-[#111113]"
+                    : "bg-white/[0.1] text-[#f5f5f7]"
                 }`}
               >
                 {scannedName}
               </span>
-              {league && <span className="truncate opacity-80">· {league}</span>}
+              {league && <span className="truncate">· {league}</span>}
             </p>
           </div>
           <button
@@ -213,8 +212,8 @@ export function ScanAliasModal(props: ScanAliasModalProps) {
             onClick={props.onClose}
             disabled={saving}
             aria-label={language === "mm" ? "ပိတ်ရန်" : "Close"}
-            className={`shrink-0 rounded-lg p-1.5 transition disabled:opacity-50 ${
-              isLight ? "text-slate-500 hover:bg-slate-100" : "text-slate-400 hover:bg-slate-800"
+            className={`inline-flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full transition active:scale-95 disabled:opacity-50 ${
+              isLight ? "bg-black/[0.05] text-[#3a3a3c] hover:bg-black/[0.09]" : "bg-white/[0.08] text-[#d1d1d6] hover:bg-white/[0.14]"
             }`}
           >
             <X className="w-4 h-4" />
@@ -222,13 +221,13 @@ export function ScanAliasModal(props: ScanAliasModalProps) {
         </div>
 
         {/* Search + Auth notice */}
-        <div className="px-5 pt-3.5 pb-2 space-y-2.5">
+        <div className="px-4 pt-3.5 pb-2 sm:px-5 space-y-2.5">
           {!signedIn && (
             <div
-              className={`rounded-xl border p-3 text-xs space-y-2 ${
+              className={`rounded-2xl p-3.5 text-[12.5px] space-y-2 ${
                 isLight
-                  ? "border-amber-200 bg-amber-50 text-amber-900"
-                  : "border-amber-500/30 bg-amber-500/10 text-warn"
+                  ? "bg-[#ff9f0a]/12 text-[#7c4000]"
+                  : "bg-[#ff9f0a]/15 text-[#ffd60a]"
               }`}
             >
               <p>
@@ -239,7 +238,7 @@ export function ScanAliasModal(props: ScanAliasModalProps) {
               <button
                 type="button"
                 onClick={props.onSignIn}
-                className="rounded-btn bg-fill px-3 py-1.5 text-xs font-bold text-on-fill hover:opacity-90 transition"
+                className="liquid-active-item h-9 rounded-full px-4 text-[12.5px] font-semibold transition active:scale-[0.98]"
               >
                 {language === "mm" ? "Google နဲ့ ဝင်မည်" : "Sign in with Google"}
               </button>
@@ -248,9 +247,7 @@ export function ScanAliasModal(props: ScanAliasModalProps) {
 
           <div className="relative">
             <Search
-              className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${
-                isLight ? "text-slate-400" : "text-slate-500"
-              }`}
+              className={`pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 ${inkMuted}`}
             />
             <input
               ref={inputRef}
@@ -262,10 +259,10 @@ export function ScanAliasModal(props: ScanAliasModalProps) {
                   ? "ရှိပြီးသား အသင်းနာမည် / English / လိဂ် ရှာရန်…"
                   : "Search existing team, alias, or league…"
               }
-              className={`w-full rounded-xl border py-2 pl-9 pr-8 text-[13px] focus:outline-none focus:ring-1 focus:ring-focus ${
+              className={`prediction-field w-full rounded-full py-2.5 pl-10 pr-10 text-[13px] outline-none transition focus:ring-2 focus:ring-focus/40 ${
                 isLight
-                  ? "border-slate-300 bg-white text-slate-900 placeholder:text-slate-400"
-                  : "border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-500"
+                  ? "bg-black/[0.045] text-[#111113] placeholder:text-[#6e6e73] focus:bg-white"
+                  : "bg-white/[0.07] text-[#f5f5f7] placeholder:text-[#8e8e93] focus:bg-white/[0.11]"
               }`}
             />
             {query && (
@@ -273,8 +270,8 @@ export function ScanAliasModal(props: ScanAliasModalProps) {
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label="Clear search"
-                className={`absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 ${
-                  isLight ? "text-slate-400 hover:text-slate-700" : "text-slate-500 hover:text-slate-200"
+                className={`absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full ${
+                  isLight ? "text-[#6e6e73] hover:bg-black/[0.06]" : "text-[#8e8e93] hover:bg-white/[0.1]"
                 }`}
               >
                 <X className="w-3.5 h-3.5" />
@@ -284,9 +281,9 @@ export function ScanAliasModal(props: ScanAliasModalProps) {
         </div>
 
         {/* Results */}
-        <div className="flex-1 overflow-y-auto px-5 py-2 space-y-1.5 min-h-[12rem]">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-2 sm:px-5 space-y-1.5 min-h-[12rem]">
           {results.length === 0 ? (
-            <div className={`py-10 text-center text-xs space-y-2 ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+            <div className={`py-10 text-center text-[13px] space-y-2 ${inkMuted}`}>
               <p>
                 {language === "mm"
                   ? "တူညီသော အသင်း မတွေ့ပါ။ အသင်းအသစ် ထည့်နိုင်ပါသည်။"
@@ -297,10 +294,10 @@ export function ScanAliasModal(props: ScanAliasModalProps) {
             results.map((item) => (
               <div
                 key={`${item.league}::${item.team.name}`}
-                className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition ${
+                className={`flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 transition ${
                   isLight
-                    ? "border-slate-200 bg-slate-50/60 hover:bg-slate-100/80"
-                    : "border-slate-800 bg-slate-800/40 hover:bg-slate-800/80"
+                    ? "bg-black/[0.03] hover:bg-black/[0.055]"
+                    : "bg-white/[0.045] hover:bg-white/[0.08]"
                 }`}
               >
                 <div className="min-w-0 flex-1 space-y-0.5">
@@ -311,11 +308,11 @@ export function ScanAliasModal(props: ScanAliasModalProps) {
                       size={16}
                       isLight={isLight}
                     />
-                    <span className={`truncate text-sm font-semibold ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+                    <span className={`truncate text-[13.5px] font-semibold ${inkPrimary}`}>
                       {item.team.name}
                     </span>
                   </div>
-                  <p className={`truncate text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                  <p className={`truncate text-[12px] ${inkMuted}`}>
                     {item.league}
                     {item.team.aliases.length > 0
                       ? ` · ${item.team.aliases.slice(0, 3).join(", ")}`
@@ -330,10 +327,10 @@ export function ScanAliasModal(props: ScanAliasModalProps) {
                     onClick={() => props.onEditExisting(item.league, item.team)}
                     title={language === "mm" ? "Alias / အချက်အလက် ပြင်မည်" : "Edit team & aliases"}
                     aria-label={language === "mm" ? `${item.team.name} ပြင်မည်` : `Edit ${item.team.name}`}
-                    className={`inline-flex h-8 w-8 items-center justify-center rounded-btn border transition disabled:opacity-50 ${
+                    className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition active:scale-95 disabled:opacity-50 ${
                       isLight
-                        ? "border-slate-300 bg-white text-slate-600 hover:bg-slate-100"
-                        : "border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-700"
+                        ? "bg-black/[0.05] text-[#3a3a3c] hover:bg-black/[0.09]"
+                        : "bg-white/[0.08] text-[#d1d1d6] hover:bg-white/[0.14]"
                     }`}
                   >
                     <Pencil className="w-3.5 h-3.5" />
@@ -345,7 +342,7 @@ export function ScanAliasModal(props: ScanAliasModalProps) {
                       await props.onLinkAlias(scannedName, item.team.name, item.league);
                       props.onClose();
                     }}
-                    className="inline-flex h-8 items-center gap-1 rounded-btn bg-fill px-2.5 text-xs font-semibold text-on-fill hover:opacity-90 transition disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="liquid-active-item inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <Link2 className="w-3.5 h-3.5" />
                     <span>{language === "mm" ? "ချိတ်မည်" : "Link"}</span>
@@ -358,11 +355,7 @@ export function ScanAliasModal(props: ScanAliasModalProps) {
 
         {/* Footer */}
         <div
-          className={`flex flex-wrap items-center justify-between gap-2 border-t px-5 py-3.5 ${
-            isLight
-              ? "border-slate-200 bg-slate-50/70"
-              : "border-slate-700/80 bg-slate-900/90"
-          }`}
+          className={`flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-5 sm:pb-3.5 ${hairline}`}
         >
           <button
             type="button"
@@ -371,10 +364,10 @@ export function ScanAliasModal(props: ScanAliasModalProps) {
               props.onClose();
               props.onAddNew(league, scannedName);
             }}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-btn border px-3 text-xs font-semibold transition disabled:opacity-50 ${
+            className={`inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold transition active:scale-[0.98] disabled:opacity-50 ${
               isLight
-                ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
+                ? "bg-black/[0.055] text-[#111113] hover:bg-black/[0.1]"
+                : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.14]"
             }`}
           >
             <Plus className="w-3.5 h-3.5" />
@@ -385,10 +378,8 @@ export function ScanAliasModal(props: ScanAliasModalProps) {
             type="button"
             onClick={props.onClose}
             disabled={saving}
-            className={`inline-flex h-9 items-center rounded-btn border px-3.5 text-xs font-semibold transition disabled:opacity-50 ${
-              isLight
-                ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
+            className={`inline-flex h-10 items-center rounded-full px-4 text-[12.5px] font-semibold transition active:scale-[0.98] disabled:opacity-50 ${inkSecondary} ${
+              isLight ? "bg-black/[0.05] hover:bg-black/[0.09]" : "bg-white/[0.08] hover:bg-white/[0.14]"
             }`}
           >
             {language === "mm" ? "ပိတ်မည်" : "Close"}

@@ -745,22 +745,28 @@ function PriceChange({
 }) {
   return (
     <span
-      className={`inline-flex whitespace-nowrap ${
-        stacked ? "flex-col items-center justify-center gap-0 leading-tight" : "items-baseline gap-1.5"
+      className={`inline-flex whitespace-nowrap font-mono tabular-nums ${
+        stacked ? "flex-col items-center justify-center gap-0.5 leading-tight" : "items-baseline gap-1.5"
       } ${className}`}
     >
       <span
         className={`relative inline-block ${
-          isLight ? "text-slate-900" : "text-slate-400 opacity-70"
-        } ${stacked ? "text-[10px]" : "text-xs"}`}
+          isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
+        } ${stacked ? "text-[11px]" : "text-[12px]"}`}
       >
         {previous}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -left-0.5 -right-0.5 top-1/2 h-px -rotate-[8deg] bg-current"
+          className="pointer-events-none absolute -left-0.5 -right-0.5 top-1/2 h-px -rotate-[8deg] bg-current opacity-80"
         />
       </span>
-      <span className={`${stacked ? "text-[12px] sm:text-[13px]" : "text-[13px] sm:text-sm"} text-bad ${bold ? "font-bold" : ""}`}>
+      <span
+        className={`${
+          stacked ? "text-[13px] sm:text-[13.5px]" : "text-[13px] sm:text-[13.5px]"
+        } leading-none ${isLight ? "text-[#d70015]" : "text-[#ff6961]"} ${
+          bold ? "font-bold" : "font-semibold"
+        }`}
+      >
         {current}
       </span>
     </span>
@@ -811,8 +817,8 @@ function LiveResult({
     if (info.tone !== "done") return null;
     return (
       <span
-        className={`text-[9px] font-medium leading-none tracking-[0.08em] ${
-          isLight ? "text-slate-400" : "text-slate-500"
+        className={`text-[11px] font-medium leading-none tracking-[0.04em] ${
+          isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
         }`}
       >
         {info.state}
@@ -823,7 +829,7 @@ function LiveResult({
   if (!fixture) {
     return (
       <span
-        className={`text-xs ${isLight ? "text-slate-300" : "text-slate-600"}`}
+        className={`text-[13px] font-mono ${isLight ? "text-[#c7c7cc]" : "text-[#48484a]"}`}
         title={emptyReason || (language === "mm" ? "ဒီပွဲကို Live မှာ မတွေ့ပါ" : "No live fixture for this row")}
       >
         —
@@ -832,26 +838,29 @@ function LiveResult({
   }
 
   if (!info.score) {
-    return <span className={`text-xs ${isLight ? "text-slate-400" : "text-slate-600"}`}>—</span>;
+    return (
+      <span className={`text-[13px] font-mono ${isLight ? "text-[#aeaeb2]" : "text-[#636366]"}`}>
+        —
+      </span>
+    );
   }
 
   const scoreClass =
     info.tone === "live" || info.tone === "done"
       ? isLight
-        ? "text-slate-900 font-semibold"
-        : "text-slate-100 font-semibold"
+        ? "text-[#111113] font-semibold"
+        : "text-[#f5f5f7] font-semibold"
       : isLight
-      ? "text-slate-500"
-      : "text-slate-400";
+      ? "text-[#6e6e73]"
+      : "text-[#8e8e93]";
 
-  // One score per side, so the winner stays dark and the loser fades. A sheet
-  // read at a glance should not need a second look to see who won.
+  // One score per side, so the winner stays crisp and the loser softens.
   const homeScore = fixture.home?.score;
   const awayScore = fixture.away?.score;
   const sideInk = (side: "home" | "away") =>
     info.winner === null || info.winner === "draw" || info.winner === side
       ? scoreClass
-      : `${isLight ? "text-slate-400" : "text-slate-500"} font-normal`;
+      : `${isLight ? "text-[#8e8e93]" : "text-[#636366]"} font-normal`;
 
   return (
     <span
@@ -862,13 +871,13 @@ function LiveResult({
     >
       <span
         className={`inline-flex items-baseline whitespace-nowrap font-mono tabular-nums ${
-          variant === "card" ? "gap-1 text-base" : "gap-0.5 text-[13px]"
+          variant === "card" ? "gap-1 text-[16px]" : "gap-0.5 text-[13.5px]"
         }`}
       >
         {typeof homeScore === "number" ? (
           <>
             <span className={sideInk("home")}>{homeScore}</span>
-            <span className={isLight ? "text-slate-400" : "text-slate-500"}>-</span>
+            <span className={isLight ? "text-[#aeaeb2]" : "text-[#636366]"}>-</span>
             <span className={sideInk("away")}>{awayScore}</span>
           </>
         ) : (
@@ -934,10 +943,10 @@ function LeagueNameField({
         }}
         placeholder={language === "mm" ? "လိဂ်နာမည်" : "League name"}
         aria-label={language === "mm" ? "လိဂ်နာမည် ပြင်ရန်" : "Edit league name"}
-        className={`min-w-0 flex-1 rounded border px-2 py-1 text-center text-[13px] font-bold focus:outline-none focus:ring-1 ${
+        className={`scan-edit-field min-w-0 flex-1 rounded-xl border px-2.5 py-1 text-center font-semibold focus:outline-none focus:ring-1 ${
           isLight
-            ? "border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:ring-slate-400"
-            : "border-slate-600 bg-slate-900 text-slate-100 placeholder:text-slate-500 focus:ring-focus"
+            ? "border-black/[0.12] bg-white/80 text-[#111113] placeholder:text-[#8e8e93] focus:ring-black/25"
+            : "border-white/[0.14] bg-white/[0.08] text-[#f5f5f7] placeholder:text-[#636366] focus:ring-white/30"
         }`}
       />
     </span>
@@ -4197,52 +4206,80 @@ export default function App() {
       ).padStart(2, "0")}`;
     };
 
-    const pull = async () => {
-      // Yesterday, today, and tomorrow so cross-midnight and pre-opened 555mix fixtures link automatically.
-      const days = [localDay(-1), localDay(0), localDay(1)];
-      try {
-        const payloads = await Promise.all(
-          days.map((day) =>
-            apiFetch(`/api/live-scores?date=${day}&fallback=1`, { cache: "no-store" })
-              .then((r) => r.json())
-              .catch(() => null)
-          )
-        );
-        if (cancelled) return;
-        const matches: any[] = [];
-        const leagues: any[] = [];
-        const seenMatchIds = new Set<string>();
-        const seenLeagueIds = new Set<string>();
-        for (const payload of payloads) {
-          if (!payload?.ok) continue;
-          for (const m of payload.matches ?? []) {
-            if (!m?.id || seenMatchIds.has(m.id)) continue;
-            seenMatchIds.add(m.id);
-            matches.push(m);
-          }
-          for (const l of payload.leagues ?? []) {
-            if (!l?.id || seenLeagueIds.has(l.id)) continue;
-            seenLeagueIds.add(l.id);
-            leagues.push(l);
-          }
+    const dayCache = new Map<string, { matches: any[]; leagues: any[]; fetchedAt: number }>();
+    const ARCHIVE_REFRESH_MS = 3 * 60_000;
+    const TODAY_POLL_MS = 15_000;
+
+    const commitMerged = (todayKey: string, days: string[]) => {
+      const matches: any[] = [];
+      const leagues: any[] = [];
+      const seenMatchIds = new Set<string>();
+      const seenLeagueIds = new Set<string>();
+      for (const day of days) {
+        const entry = dayCache.get(day);
+        if (!entry) continue;
+        for (const m of entry.matches) {
+          if (!m?.id || seenMatchIds.has(m.id)) continue;
+          seenMatchIds.add(m.id);
+          matches.push(m);
         }
-        if (matches.length === 0) return;
-        registerLiveLeagueBadges(leagues);
-        setLiveDay({ date: days[1], matches, leagues });
+        for (const l of entry.leagues) {
+          if (!l?.id || seenLeagueIds.has(l.id)) continue;
+          seenLeagueIds.add(l.id);
+          leagues.push(l);
+        }
+      }
+      if (matches.length === 0) return;
+      registerLiveLeagueBadges(leagues);
+      setLiveDay({ date: todayKey, matches, leagues });
+    };
+
+    const fetchDay = async (day: string, days: string[], todayKey: string) => {
+      try {
+        const payload = await apiFetch(`/api/live-scores?date=${day}&fallback=1`, { cache: "no-store" })
+          .then((r) => r.json())
+          .catch(() => null);
+        if (cancelled || !payload?.ok) return;
+        dayCache.set(day, {
+          matches: Array.isArray(payload.matches) ? payload.matches : [],
+          leagues: Array.isArray(payload.leagues) ? payload.leagues : [],
+          fetchedAt: Date.now(),
+        });
+        // Merge and publish immediately so a slow yesterday/tomorrow fetch never delays today's goal alerts.
+        commitMerged(todayKey, days);
       } catch {
         // A failed pull leaves the last scores on screen; it never blanks them.
       }
     };
 
-    const tick = () => {
-      if (document.visibilityState !== "visible") return;
-      void pull();
+    const pull = (forceArchive = false) => {
+      const yesterday = localDay(-1);
+      const today = localDay(0);
+      const tomorrow = localDay(1);
+      const days = [yesterday, today, tomorrow];
+      const now = Date.now();
+
+      // Today always polls immediately for fast kick-off / goal / FT alerts.
+      void fetchDay(today, days, today);
+
+      // Refresh yesterday/tomorrow on mount, foreground return after stale window, or every 3 minutes.
+      for (const archiveDay of [yesterday, tomorrow]) {
+        const cached = dayCache.get(archiveDay);
+        if (forceArchive || !cached || now - cached.fetchedAt >= ARCHIVE_REFRESH_MS) {
+          void fetchDay(archiveDay, days, today);
+        }
+      }
     };
 
-    void pull();
-    timer = window.setInterval(tick, 30_000);
+    const tick = () => {
+      if (document.visibilityState !== "visible") return;
+      pull(false);
+    };
+
+    pull(true);
+    timer = window.setInterval(tick, TODAY_POLL_MS);
     const onVisible = () => {
-      if (document.visibilityState === "visible") void pull();
+      if (document.visibilityState === "visible") pull(false);
     };
     document.addEventListener("visibilitychange", onVisible);
 
@@ -4410,14 +4447,18 @@ export default function App() {
       .map((w) => w.key)
       .join(",")}|${JSON.stringify(alertTemplatesRef.current)}`;
     if (sig === pushSyncSigRef.current) return;
-    pushSyncSigRef.current = sig;
-
-    void syncPushWatches({
-      watches,
-      kinds: pushKinds(pushPrefs),
-      uid: firebaseUidRef.current ?? undefined,
-      templates: alertTemplatesRef.current as unknown as Record<string, string>,
-    });
+    const debounceTimer = window.setTimeout(() => {
+      pushSyncSigRef.current = sig;
+      void syncPushWatches({
+        watches,
+        kinds: pushKinds(pushPrefs),
+        uid: firebaseUidRef.current ?? undefined,
+        templates: alertTemplatesRef.current as unknown as Record<string, string>,
+      });
+    }, 600);
+    return () => {
+      window.clearTimeout(debounceTimer);
+    };
   }, [
     pushPrefs.enabled,
     pushPrefs.kickoff,
@@ -8815,49 +8856,47 @@ export default function App() {
   }`;
 
   const renderMix555PullBlock = (liveCount: number) => (
-    <div className="liquid-glass-card rounded-2xl px-3.5 py-2 space-y-2">
-      <div className="flex items-center justify-between gap-2">
+    <div className="liquid-glass-card rounded-2xl px-3.5 py-2.5 space-y-2.5">
+      <div className="flex items-center justify-between gap-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             onClick={() => setScanLiveOnly((on) => !on)}
             aria-pressed={scanLiveOnly}
-            className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-3 text-xs font-medium transition active:scale-[0.98] ${
+            className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-[12.5px] font-semibold transition active:scale-[0.98] ${
               scanLiveOnly
-                ? isLight
-                  ? "bg-[#111113] text-white shadow-sm"
-                  : "bg-white/[0.18] text-white ring-1 ring-white/[0.22]"
+                ? "liquid-active-item"
                 : isLight
-                ? "bg-black/[0.05] text-[#1c1c1e] hover:bg-black/[0.09]"
-                : "bg-white/[0.08] text-[#e5e5ea] hover:bg-white/[0.13]"
+                ? "bg-black/[0.045] text-[#1c1c1e] hover:bg-black/[0.08]"
+                : "bg-white/[0.06] text-[#e5e5ea] hover:bg-white/[0.11]"
             }`}
           >
             <span
               className={
                 liveCount > 0
-                  ? `live-blink-dot ${scanLiveOnly || !isLight ? "live-blink-dot-dark" : ""}`
+                  ? `live-blink-dot ${!isLight ? "live-blink-dot-dark" : ""}`
                   : `h-1.5 w-1.5 rounded-full shrink-0 ${
-                      scanLiveOnly ? "bg-white/60" : isLight ? "bg-black/25" : "bg-white/25"
+                      isLight ? "bg-black/25" : "bg-white/25"
                     }`
               }
               aria-hidden="true"
             />
             <span className="whitespace-nowrap">{language === "mm" ? "Live သာ" : "Live Only"}</span>
-            <span className="font-mono text-[11px] tabular-nums opacity-75">
-              ({liveCount})
+            <span className="font-mono text-[12px] font-medium tabular-nums opacity-70">
+              {liveCount}
             </span>
           </button>
 
           <span
-            className={`hidden sm:inline-flex items-center gap-1.5 min-w-0 truncate text-[11px] tabular-nums ${
-              isLight ? "text-[#57575c]" : "text-[#a1a1aa]"
+            className={`hidden sm:inline-flex items-center gap-1.5 min-w-0 truncate text-[12px] tabular-nums ${
+              isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
             }`}
           >
             {(mix555IsArchive ? mix555ArchiveLoading : mix555Loading) && (
-              <RefreshCw className="h-3 w-3 shrink-0 animate-spin opacity-70" />
+              <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin opacity-75" />
             )}
             {mix555IsArchive ? (
-              <span className={`font-medium truncate ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+              <span className={`font-semibold truncate ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
                 {mix555ArchiveDate || `#${mix555SelectedSlateId}`}
               </span>
             ) : mix555UpdatedAt ? (
@@ -8870,7 +8909,7 @@ export default function App() {
                   : ""}
               </span>
             ) : (
-              <span>60s auto</span>
+              <span>25s auto</span>
             )}
           </span>
         </div>
@@ -8895,13 +8934,11 @@ export default function App() {
                   : "Result history: Today"
               }
               title={language === "mm" ? "နေ့စွဲအလိုက် Result မှတ်တမ်း" : "Result history by date"}
-              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
+              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium transition ${
                 mix555IsArchive || mix555DateMenuOpen
-                  ? isLight
-                    ? "bg-black/[0.1] text-[#111113]"
-                    : "bg-white/[0.18] text-white"
+                  ? "liquid-active-item"
                   : isLight
-                  ? "bg-black/[0.04] text-[#3a3a3c] hover:bg-black/[0.08]"
+                  ? "bg-black/[0.045] text-[#3a3a3c] hover:bg-black/[0.08]"
                   : "bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.11]"
               }`}
             >
@@ -8934,13 +8971,11 @@ export default function App() {
               aria-expanded={mix555OrderMenuOpen}
               aria-label={language === "mm" ? `အစီအစဉ်: ${activeMix555Order.label}` : `Order: ${activeMix555Order.label}`}
               title={activeMix555Order.label}
-              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
+              className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium transition ${
                 mix555OrderMenuOpen
-                  ? isLight
-                    ? "bg-black/[0.1] text-[#111113]"
-                    : "bg-white/[0.18] text-white"
+                  ? "liquid-active-item"
                   : isLight
-                  ? "bg-black/[0.04] text-[#3a3a3c] hover:bg-black/[0.08]"
+                  ? "bg-black/[0.045] text-[#3a3a3c] hover:bg-black/[0.08]"
                   : "bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.11]"
               }`}
             >
@@ -8962,13 +8997,13 @@ export default function App() {
             title={language === "mm" ? "ကြေးပြောင်း အသိပေးချက်များ" : "Odds change notices"}
             className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
               isLight
-                ? "bg-black/[0.04] text-[#3a3a3c] hover:bg-black/[0.08]"
+                ? "bg-black/[0.045] text-[#3a3a3c] hover:bg-black/[0.08]"
                 : "bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.11]"
             }`}
           >
             <Bell className="h-4 w-4 shrink-0 opacity-85" />
             {mix555UnreadCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-[16px] h-[16px] items-center justify-center rounded-full bg-[#ff453a] px-1 font-mono text-[10px] font-bold leading-none text-white">
+              <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[#ff453a] px-1 font-mono text-[11px] font-bold leading-none text-white shadow-sm">
                 {mix555UnreadCount > 99 ? "99+" : mix555UnreadCount}
               </span>
             )}
@@ -8978,9 +9013,9 @@ export default function App() {
 
       {mix555IsArchive && (
         <div
-          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-[11px] ${
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-[12px] leading-[1.4] ${
             isLight
-              ? "bg-black/[0.04] text-[#3a3a3c]"
+              ? "bg-black/[0.035] text-[#3a3a3c]"
               : "bg-white/[0.05] text-[#d1d1d6]"
           }`}
         >
@@ -8989,7 +9024,7 @@ export default function App() {
             <span className="font-semibold truncate">
               {language === "mm" ? "မနေ့က Result မှတ်တမ်း" : "Yesterday's Result History"}
             </span>
-            <span className="font-mono tabular-nums opacity-70">
+            <span className="font-mono tabular-nums opacity-75">
               · {mix555ArchiveDate || mix555SelectedSlate?.slateDate || `#${mix555SelectedSlateId}`} ·{" "}
               {mix555ArchiveRows.length} {language === "mm" ? "ပွဲ" : "matches"}
             </span>
@@ -8998,7 +9033,7 @@ export default function App() {
             type="button"
             onClick={() => void selectMix555Slate(null)}
             className={`shrink-0 font-semibold underline underline-offset-2 hover:opacity-75 ${
-              isLight ? "text-[#111113]" : "text-white"
+              isLight ? "text-[#111113]" : "text-[#f5f5f7]"
             }`}
           >
             {language === "mm" ? "ဒီနေ့သို့ ပြန်" : "Back to Today"}
@@ -9007,15 +9042,15 @@ export default function App() {
       )}
 
       {mix555IsArchive && mix555ArchiveError && (
-        <p className="text-[11px] font-medium text-bad">{mix555ArchiveError}</p>
+        <p className="text-[12px] font-medium text-bad leading-[1.45]">{mix555ArchiveError}</p>
       )}
       {!mix555IsArchive && mix555SyncSource === "direct" && mix555SyncNote && (
-        <p className={`text-[11px] leading-tight font-mono break-all ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+        <p className={`text-[12px] leading-[1.45] font-mono break-all ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
           {mix555SyncNote}
         </p>
       )}
       {mix555Error && (
-        <p className="text-[11px] leading-tight text-bad">{mix555Error}</p>
+        <p className="text-[12px] leading-[1.45] text-bad">{mix555Error}</p>
       )}
     </div>
   );
@@ -9225,12 +9260,12 @@ export default function App() {
   const mix555MoveColorClass = (dir: Mix555MoveDirection): string =>
     dir === "up"
       ? isLight
-        ? "text-green-600"
-        : "text-green-500"
+        ? "text-[#047857]"
+        : "text-[#10B981]"
       : dir === "down"
       ? isLight
-        ? "text-[#DC2626]"
-        : "text-[#EF4444]"
+        ? "text-[#d70015]"
+        : "text-[#ff6961]"
       : "text-warn";
 
   const mix555MoveArrow = (dir: Mix555MoveDirection): string =>
@@ -9306,8 +9341,8 @@ export default function App() {
         <span
           className={
             compact
-              ? `font-mono text-[12px] sm:text-[13px] tabular-nums leading-none ${
-                  isLight ? "text-slate-900 font-medium" : "text-slate-100 font-medium"
+              ? `font-mono text-[13px] sm:text-[13.5px] font-semibold tabular-nums leading-none ${
+                  isLight ? "text-[#111113]" : "text-[#f5f5f7]"
                 }`
               : ""
           }
@@ -9321,23 +9356,23 @@ export default function App() {
     const label = move.kind === "body" ? "Body" : "Goal";
     const bgHover =
       move.direction === "up"
-        ? "hover:bg-green-500/15"
+        ? "hover:bg-[#10B981]/[0.12]"
         : move.direction === "down"
         ? isLight
-          ? "hover:bg-[#DC2626]/15"
-          : "hover:bg-[#EF4444]/15"
-        : "hover:bg-amber-500/10";
+          ? "hover:bg-[#d70015]/[0.1]"
+          : "hover:bg-[#ff453a]/[0.14]"
+        : "hover:bg-[#ffd60a]/[0.12]";
     return (
       <button
         type="button"
         onClick={() => openMix555MoveModal(row)}
         title={`${label}: ${move.from || "—"} → ${move.to || "—"} · ${formatMix555ClockFromMs(move.at)}`}
-        className={`inline-flex items-center justify-center gap-1 rounded px-1 py-0.5 font-mono font-bold tabular-nums transition ${colorClass} ${bgHover} ${
-          compact ? "text-[12px] sm:text-[13px] leading-none" : ""
+        className={`inline-flex items-center justify-center gap-1 rounded-md px-1 py-0.5 font-mono font-bold tabular-nums transition ${colorClass} ${bgHover} ${
+          compact ? "text-[13px] sm:text-[13.5px] leading-none" : ""
         }`}
       >
         <span>{value}</span>
-        <span aria-hidden="true" className={compact ? "text-[10px]" : "text-[11px]"}>
+        <span aria-hidden="true" className="text-[11px] leading-none">
           {arrow}
         </span>
       </button>
@@ -11078,7 +11113,7 @@ export default function App() {
             >
               <Bell className="h-[18px] w-[18px]" strokeWidth={2} />
               {mix555UnreadCount > 0 && (
-                <span className="absolute top-0 right-0 inline-flex min-w-[16px] h-[16px] items-center justify-center rounded-full bg-[#ff453a] px-1 font-mono text-[9px] font-bold leading-none text-white shadow-sm">
+                <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[#ff453a] px-1 font-mono text-[10.5px] font-bold leading-none text-white tabular-nums shadow-sm">
                   {mix555UnreadCount > 99 ? "99+" : mix555UnreadCount}
                 </span>
               )}
@@ -11127,9 +11162,7 @@ export default function App() {
                   a coloured outline on glass reads as a plastic sticker. */}
               <span
                 aria-hidden="true"
-                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
-                  isLight ? "bg-emerald-600 text-white" : "bg-emerald-400/90 text-slate-950"
-                }`}
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#10B981] text-[12px] font-bold text-white"
               >
                 ✓
               </span>
@@ -11263,7 +11296,7 @@ export default function App() {
                       >
                         <Bell className="h-[18px] w-[18px]" strokeWidth={2} />
                         {mix555UnreadCount > 0 && (
-                          <span className="absolute top-0.5 right-0.5 inline-flex min-w-[16px] h-[16px] items-center justify-center rounded-full bg-[#ff453a] px-1 font-mono text-[9px] font-bold leading-none text-white">
+                          <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[#ff453a] px-1 font-mono text-[10.5px] font-bold leading-none text-white tabular-nums shadow-sm">
                             {mix555UnreadCount > 99 ? "99+" : mix555UnreadCount}
                           </span>
                         )}
@@ -11422,7 +11455,7 @@ export default function App() {
                     <div className={`mt-1.5 text-[11px] sm:text-[11.5px] font-medium truncate ${isLight ? "text-[#6e6e73]" : "text-[#a1a1aa]"}`}>
                       {mix555UpdatedAt
                         ? formatMix555ClockFromMs(mix555UpdatedAt)
-                        : "Auto · 60s"}
+                        : "Auto · 25s"}
                     </div>
                   </div>
                 </button>
@@ -11631,7 +11664,7 @@ export default function App() {
                                 className="max-h-36 w-full rounded-xl object-contain mx-auto transition-transform duration-200 group-hover:scale-[1.02]"
                               />
                             </button>
-                            <span className="pointer-events-none absolute top-2 left-2 rounded-full bg-black/65 px-2 py-0.5 font-mono text-[10px] font-semibold text-white backdrop-blur-sm">
+                            <span className="pointer-events-none absolute top-2 left-2 rounded-full bg-black/65 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-white backdrop-blur-sm">
                               #1
                             </span>
                             <button
@@ -11661,7 +11694,7 @@ export default function App() {
                                 >
                                   <img src={src} alt={`Local ${idx + 1}`} className="h-20 w-full object-cover transition-transform duration-200 group-hover:scale-105" />
                                 </button>
-                                <span className="pointer-events-none absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-black/65 text-[10px] font-mono text-white">
+                                <span className="pointer-events-none absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-black/65 text-[10.5px] font-mono text-white">
                                   #{idx + 1}
                                 </span>
                                 <button
@@ -11815,7 +11848,7 @@ export default function App() {
                             <span>
                               {homeMix555Highlights.source === "local"
                                 ? "Local Scan"
-                                : "Auto-sync · 60s"}
+                                : "Auto-sync · 25s"}
                             </span>
                           </span>
                         </div>
@@ -11864,7 +11897,7 @@ export default function App() {
                                 isLight ? "hover:bg-black/[0.035]" : "hover:bg-white/[0.05]"
                               }`}
                             >
-                              <div className="min-w-[58px] max-w-[92px] shrink-0 text-[10.5px] font-mono tabular-nums leading-snug">
+                              <div className="min-w-[58px] max-w-[92px] shrink-0 text-[11px] font-mono tabular-nums leading-snug">
                                 {isLive ? (
                                   <span className={`inline-flex items-start gap-1.5 font-semibold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
                                     <span
@@ -11881,11 +11914,11 @@ export default function App() {
                               </div>
 
                               <div className="min-w-0 flex-1 py-0.5">
-                                <div className={`text-[12.5px] font-semibold leading-[1.6] break-words ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                                <div className={`text-[13px] font-semibold leading-[1.55] break-words ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
                                   {row.homeTeam} <span className={`font-normal ${isLight ? "text-[#8e8e93]" : "text-[#6e6e73]"}`}>vs</span> {row.awayTeam}
                                 </div>
                                 {row.league && (
-                                  <div className={`mt-0.5 text-[11px] leading-[1.55] break-words ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                                  <div className={`mt-0.5 text-[11.5px] leading-[1.5] break-words ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                                     {row.league}
                                   </div>
                                 )}
@@ -11894,7 +11927,7 @@ export default function App() {
                                   const ouP = impliedFromOverUnder(row.overOdds, row.underOdds);
                                   if (!bodyP && !ouP) return null;
                                   return (
-                                    <div className={`mt-1 text-[10px] leading-snug break-words ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                                    <div className={`mt-1 text-[11px] leading-snug break-words ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                                       {bodyP ? `Mkt ${formatPct(bodyP.homeFairPct)}-${formatPct(bodyP.awayFairPct)}%` : ""}
                                       {bodyP && ouP ? " · " : ""}
                                       {ouP ? `O/U ${formatPct(ouP.homeFairPct)}-${formatPct(ouP.awayFairPct)}%` : ""}
@@ -11906,21 +11939,21 @@ export default function App() {
                               <div className="shrink-0 text-right font-mono tabular-nums leading-snug">
                                 {isLive ? (
                                   <>
-                                    <div className={`whitespace-nowrap text-xs font-bold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                                    <div className={`whitespace-nowrap text-[12.5px] font-bold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
                                       {liveScore || "LIVE"}
                                     </div>
-                                    <div className={`whitespace-nowrap text-[10px] ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
+                                    <div className={`whitespace-nowrap text-[11px] ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
                                       {row.handicap || row.awayOdds || "—"}
                                       {(row.goalLine || row.goalDown) ? ` · G ${row.goalLine || row.goalDown}` : ""}
                                     </div>
                                   </>
                                 ) : (
                                   <>
-                                    <div className={`whitespace-nowrap text-[11px] font-medium ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
+                                    <div className={`whitespace-nowrap text-[11.5px] font-medium ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
                                       {row.handicap || row.awayOdds || "—"}
                                     </div>
                                     {(row.goalLine || row.goalDown) && (
-                                      <div className={`whitespace-nowrap text-[10px] ${isLight ? "text-[#8e8e93]" : "text-[#6e6e73]"}`}>
+                                      <div className={`whitespace-nowrap text-[11px] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                                         G {row.goalLine || row.goalDown}
                                       </div>
                                     )}
@@ -12259,18 +12292,26 @@ export default function App() {
             );
           })()}
 
-          {/* TAB 2: SCAN RESULT & SEAMLESS EDIT MODE */}
+          {/* TAB 2: SCAN RESULT & SEAMLESS EDIT MODE — Apple Liquid Glass Redesign */}
           {activeTab === "scan" && (
-            <div className="space-y-6 animate-fadeIn">
+            <div className="space-y-5 animate-fadeIn">
               <div className="space-y-3">
-                {/* Compact header: title + Tools, full-width tab switch, collapsible actions */}
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
+                {/* Compact header: typographic title + crystal Tools button */}
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <h2 className={`font-bold text-base truncate ${isLight ? "text-slate-900" : "text-white"}`}>
+                      <h2
+                        className={`text-[17px] sm:text-[18px] font-bold tracking-[-0.015em] leading-[1.35] truncate ${
+                          isLight ? "text-[#111113]" : "text-[#f5f5f7]"
+                        }`}
+                      >
                         {language === "mm" ? "စကန်ဖတ်ထားသော ဇယား" : "Scan Results"}
                       </h2>
-                      <p className={`hidden sm:block text-xs truncate ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                      <p
+                        className={`hidden sm:block mt-0.5 text-[12.5px] sm:text-[13px] leading-[1.5] truncate ${
+                          isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
+                        }`}
+                      >
                         {language === "mm"
                           ? "စာရွက်မှားဖတ်မိပါက Edit ကိုနှိပ်၍ အတန်းများကို တိုက်ရိုက်ပြင်ဆင်/ထပ်ထည့်နိုင်သည်"
                           : "Tap Edit to correct the sheet in place"}
@@ -12280,26 +12321,22 @@ export default function App() {
                       type="button"
                       onClick={() => setScanToolsOpen((open) => !open)}
                       aria-expanded={scanToolsOpen}
-                      className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition ${
+                      className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition active:scale-[0.98] ${
                         scanToolsOpen
-                          ? isLight
-                            ? "bg-black/[0.1] text-[#111113]"
-                            : "bg-white/[0.16] text-white"
+                          ? "liquid-active-item"
                           : isLight
-                          ? "bg-black/[0.05] text-[#3a3a3c] hover:bg-black/[0.09]"
-                          : "bg-white/[0.07] text-[#d1d1d6] hover:bg-white/[0.12]"
+                          ? "bg-black/[0.045] text-[#3a3a3c] hover:bg-black/[0.08]"
+                          : "bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.11]"
                       }`}
                     >
                       <span>{language === "mm" ? "လုပ်ဆောင်ချက်" : "Tools"}</span>
-                      <ChevronDown className={`w-3.5 h-3.5 opacity-75 transition-transform ${scanToolsOpen ? "rotate-180" : ""}`} />
+                      <ChevronDown className={`w-3.5 h-3.5 opacity-75 transition-transform duration-150 ${scanToolsOpen ? "rotate-180" : ""}`} />
                     </button>
                   </div>
 
                   {/* Unified Liquid Glass segmented control */}
                   <div
-                    className={`grid ${showOnlineTab ? "grid-cols-3" : "grid-cols-2"} gap-1 p-1 rounded-full ${
-                      isLight ? "bg-black/[0.05]" : "bg-white/[0.07]"
-                    }`}
+                    className={`liquid-glass-card grid ${showOnlineTab ? "grid-cols-3" : "grid-cols-2"} gap-1 p-1 rounded-full`}
                   >
                     <button
                       type="button"
@@ -12307,17 +12344,18 @@ export default function App() {
                         setScanSubTab("local");
                         setRefImageIdx(0);
                       }}
-                      className={`inline-flex min-w-0 h-10 md:h-9 items-center justify-center whitespace-nowrap rounded-full px-2 text-[11px] sm:text-xs font-semibold transition ${
+                      className={`inline-flex min-w-0 h-10 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12.5px] sm:text-[13px] font-semibold transition ${
                         scanSubTab === "local"
-                          ? isLight
-                            ? "bg-white text-[#111113] shadow-[0_1px_3px_rgba(0,0,0,0.1)]"
-                            : "bg-white/[0.16] text-white shadow-[0_1px_4px_rgba(0,0,0,0.3)]"
+                          ? "liquid-active-item"
                           : isLight
                           ? "text-[#6e6e73] hover:text-[#111113]"
-                          : "text-[#8e8e93] hover:text-white"
+                          : "text-[#8e8e93] hover:text-[#f5f5f7]"
                       }`}
                     >
-                      <span className="truncate tabular-nums">Local ({localScanned.length})</span>
+                      <span className="truncate">Local</span>
+                      <span className="font-mono text-[12px] font-medium tabular-nums opacity-70">
+                        {localScanned.length}
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -12325,17 +12363,18 @@ export default function App() {
                         setScanSubTab("mix555");
                         setRefImageIdx(0);
                       }}
-                      className={`inline-flex min-w-0 h-10 md:h-9 items-center justify-center whitespace-nowrap rounded-full px-2 text-[11px] sm:text-xs font-semibold transition ${
+                      className={`inline-flex min-w-0 h-10 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12.5px] sm:text-[13px] font-semibold transition ${
                         scanSubTab === "mix555"
-                          ? isLight
-                            ? "bg-white text-[#111113] shadow-[0_1px_3px_rgba(0,0,0,0.1)]"
-                            : "bg-white/[0.16] text-white shadow-[0_1px_4px_rgba(0,0,0,0.3)]"
+                          ? "liquid-active-item"
                           : isLight
                           ? "text-[#6e6e73] hover:text-[#111113]"
-                          : "text-[#8e8e93] hover:text-white"
+                          : "text-[#8e8e93] hover:text-[#f5f5f7]"
                       }`}
                     >
-                      <span className="truncate tabular-nums">555mix ({mix555Scanned.length})</span>
+                      <span className="truncate">555mix</span>
+                      <span className="font-mono text-[12px] font-medium tabular-nums opacity-70">
+                        {mix555Scanned.length}
+                      </span>
                     </button>
                     {showOnlineTab && (
                       <button
@@ -12344,17 +12383,18 @@ export default function App() {
                           setScanSubTab("online");
                           setRefImageIdx(0);
                         }}
-                        className={`inline-flex min-w-0 h-10 md:h-9 items-center justify-center whitespace-nowrap rounded-full px-2 text-[11px] sm:text-xs font-semibold transition ${
+                        className={`inline-flex min-w-0 h-10 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12.5px] sm:text-[13px] font-semibold transition ${
                           scanSubTab === "online"
-                            ? isLight
-                              ? "bg-white text-[#111113] shadow-[0_1px_3px_rgba(0,0,0,0.1)]"
-                              : "bg-white/[0.16] text-white shadow-[0_1px_4px_rgba(0,0,0,0.3)]"
+                            ? "liquid-active-item"
                             : isLight
                             ? "text-[#6e6e73] hover:text-[#111113]"
-                            : "text-[#8e8e93] hover:text-white"
+                            : "text-[#8e8e93] hover:text-[#f5f5f7]"
                         }`}
                       >
-                        <span className="truncate tabular-nums">Online ({onlineScanned.length})</span>
+                        <span className="truncate">Online</span>
+                        <span className="font-mono text-[12px] font-medium tabular-nums opacity-70">
+                          {onlineScanned.length}
+                        </span>
                       </button>
                     )}
                   </div>
@@ -12366,33 +12406,31 @@ export default function App() {
                         type="button"
                         onClick={() => setScanLiveOnly((on) => !on)}
                         aria-pressed={scanLiveOnly}
-                        className={`inline-flex h-8 items-center gap-2 rounded-full px-3 text-xs font-medium transition active:scale-[0.98] ${
+                        className={`inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[12.5px] font-semibold transition active:scale-[0.98] ${
                           scanLiveOnly
-                            ? isLight
-                              ? "bg-[#111113] text-white shadow-sm"
-                              : "bg-white/[0.18] text-white ring-1 ring-white/[0.22]"
+                            ? "liquid-active-item"
                             : isLight
-                            ? "bg-black/[0.05] text-[#1c1c1e] hover:bg-black/[0.09]"
-                            : "bg-white/[0.07] text-[#e5e5ea] hover:bg-white/[0.12]"
+                            ? "bg-black/[0.045] text-[#1c1c1e] hover:bg-black/[0.08]"
+                            : "bg-white/[0.06] text-[#e5e5ea] hover:bg-white/[0.11]"
                         }`}
                       >
                         <span
                           className={
                             currentLiveIndexes.size > 0
-                              ? `live-blink-dot ${scanLiveOnly || !isLight ? "live-blink-dot-dark" : ""}`
+                              ? `live-blink-dot ${!isLight ? "live-blink-dot-dark" : ""}`
                               : `h-1.5 w-1.5 rounded-full shrink-0 ${
-                                  scanLiveOnly ? "bg-white/60" : isLight ? "bg-black/25" : "bg-white/25"
+                                  isLight ? "bg-black/25" : "bg-white/25"
                                 }`
                           }
                           aria-hidden="true"
                         />
                         <span>{language === "mm" ? "Live သာ" : "Live Only"}</span>
-                        <span className="font-mono text-[11px] tabular-nums opacity-75">
-                          ({currentLiveIndexes.size})
+                        <span className="font-mono text-[12px] font-medium tabular-nums opacity-70">
+                          {currentLiveIndexes.size}
                         </span>
                       </button>
 
-                      <span className={`text-[11px] font-mono tabular-nums ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
+                      <span className={`text-[12px] font-medium font-mono tabular-nums ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                         {liveOnlyActive
                           ? `${currentLiveIndexes.size} / ${currentScannedList.length}`
                           : `${currentScannedList.length} ${language === "mm" ? "ပွဲ" : "matches"}`}
@@ -12413,10 +12451,10 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => handleAddMatchRow(scanSubTab)}
-                        className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium transition ${
+                        className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-[12.5px] font-medium transition ${
                           isLight
                             ? "bg-black/[0.04] text-[#111113] hover:bg-black/[0.08]"
-                            : "bg-white/[0.06] text-[#f5f5f7] hover:bg-white/[0.12]"
+                            : "bg-white/[0.06] text-[#f5f5f7] hover:bg-white/[0.11]"
                         }`}
                       >
                         <Plus className="w-3.5 h-3.5 shrink-0 opacity-80" />
@@ -12427,14 +12465,12 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => setShowReferenceImage(!showReferenceImage)}
-                          className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium transition ${
+                          className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-[12.5px] font-medium transition ${
                             showReferenceImage
-                              ? isLight
-                                ? "bg-black/[0.12] text-[#111113]"
-                                : "bg-white/[0.18] text-white"
+                              ? "liquid-active-item"
                               : isLight
                               ? "bg-black/[0.04] text-[#111113] hover:bg-black/[0.08]"
-                              : "bg-white/[0.06] text-[#f5f5f7] hover:bg-white/[0.12]"
+                              : "bg-white/[0.06] text-[#f5f5f7] hover:bg-white/[0.11]"
                           }`}
                         >
                           <ZoomIn className="w-3.5 h-3.5 shrink-0 opacity-80" />
@@ -12446,10 +12482,10 @@ export default function App() {
                         type="button"
                         onClick={handleExportScanCsv}
                         disabled={currentScannedList.length === 0}
-                        className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium transition disabled:opacity-35 disabled:cursor-not-allowed ${
+                        className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-[12.5px] font-medium transition disabled:opacity-35 disabled:cursor-not-allowed ${
                           isLight
                             ? "bg-black/[0.04] text-[#111113] hover:bg-black/[0.08]"
-                            : "bg-white/[0.06] text-[#f5f5f7] hover:bg-white/[0.12]"
+                            : "bg-white/[0.06] text-[#f5f5f7] hover:bg-white/[0.11]"
                         }`}
                       >
                         <Download className="w-3.5 h-3.5 shrink-0 opacity-80" />
@@ -12479,10 +12515,10 @@ export default function App() {
                             ? "Online Website ဖျက်မည်"
                             : "Clear Online Website"
                         }
-                        className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-medium transition disabled:opacity-35 disabled:cursor-not-allowed ${
+                        className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-[12.5px] font-medium transition disabled:opacity-35 disabled:cursor-not-allowed ${
                           isLight
                             ? "bg-black/[0.04] text-[#d70015] hover:bg-[#d70015]/[0.08]"
-                            : "bg-white/[0.06] text-[#ff453a] hover:bg-[#ff453a]/[0.14]"
+                            : "bg-white/[0.06] text-[#ff6961] hover:bg-[#ff453a]/[0.14]"
                         }`}
                       >
                         <Trash2 className="w-3.5 h-3.5 shrink-0" />
@@ -12506,14 +12542,10 @@ export default function App() {
               </div>
 
               {showReferenceImage && currentReferenceImage && (
-                <div
-                  className={`border rounded-2xl p-4 ${
-                    isLight ? "bg-white border-slate-200" : "bg-slate-900 border-slate-800"
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-info">
+                <div className="liquid-glass-card rounded-2xl p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`text-[13px] font-semibold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
                         {scanSubTab === "local" ? "Local Reference Image" : "Online Website Image"}
                       </span>
                       {currentReferenceImages.length > 1 && (
@@ -12523,12 +12555,12 @@ export default function App() {
                               key={idx}
                               type="button"
                               onClick={() => setRefImageIdx(idx)}
-                              className={`inline-flex min-h-11 min-w-11 md:min-h-0 md:min-w-0 items-center justify-center px-2 py-0.5 rounded text-xs font-mono font-bold transition ${
+                              className={`inline-flex min-h-9 min-w-9 md:min-h-7 md:min-w-7 items-center justify-center px-2.5 py-0.5 rounded-full text-[12px] font-mono font-semibold transition ${
                                 safeRefImageIdx === idx
-                                  ? "bg-info-fill text-on-info-fill"
+                                  ? "liquid-active-item"
                                   : isLight
-                                    ? "bg-slate-200 text-slate-700 hover:bg-slate-300"
-                                    : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                                  ? "bg-black/[0.045] text-[#3a3a3c] hover:bg-black/[0.08]"
+                                  : "bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.11]"
                               }`}
                             >
                               #{idx + 1}
@@ -12538,8 +12570,13 @@ export default function App() {
                       )}
                     </div>
                     <button
+                      type="button"
                       onClick={() => setShowReferenceImage(false)}
-                      className="inline-flex min-h-11 md:min-h-0 items-center px-2 text-xs text-slate-400 hover:text-slate-200"
+                      className={`inline-flex h-8 items-center rounded-full px-3 text-[12.5px] font-medium transition ${
+                        isLight
+                          ? "bg-black/[0.045] text-[#3a3a3c] hover:bg-black/[0.08]"
+                          : "bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.11]"
+                      }`}
                     >
                       {language === "mm" ? "ပိတ်ရန်" : "Close"}
                     </button>
@@ -12547,44 +12584,44 @@ export default function App() {
                   <img
                     src={currentReferenceImage}
                     alt="Reference"
-                    className="max-h-96 mx-auto rounded-lg object-contain border border-slate-700"
+                    className={`max-h-96 mx-auto rounded-xl object-contain border ${
+                      isLight ? "border-black/[0.08]" : "border-white/[0.08]"
+                    }`}
                   />
                 </div>
               )}
 
               {localScanLoading && (
                 <div
-                  className={`rounded-2xl border overflow-hidden shadow-xs ${
-                    isLight
-                      ? "bg-white border-emerald-200/80"
-                      : "bg-slate-900/80 border-emerald-500/25"
-                  }`}
+                  className="liquid-glass-card rounded-2xl overflow-hidden"
                   aria-busy="true"
                   aria-live="polite"
                 >
                   <div
                     className={`flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b ${
-                      isLight ? "border-slate-200 bg-emerald-50/50" : "border-slate-800 bg-emerald-500/5"
+                      isLight ? "border-black/[0.06] bg-[#10B981]/[0.05]" : "border-white/[0.07] bg-[#10B981]/[0.06]"
                     }`}
                   >
-                    <span className={`inline-flex items-center gap-2 text-xs font-bold ${goodText}`}>
+                    <span className={`inline-flex items-center gap-2 text-[13px] font-semibold ${isLight ? "text-[#047857]" : "text-[#6ee7b7]"}`}>
                       <Sparkles className="w-4 h-4 animate-spin shrink-0" />
                       {language === "mm" ? "Local ဒေတာ ဖတ်နေသည်..." : "Loading Local data..."}
                       {localBatchStatus ? ` (${localBatchStatus.current}/${localBatchStatus.total})` : ""}
                     </span>
-                    <span className={`font-mono text-xs ${goodSoftText}`}>{scanElapsed}s</span>
+                    <span className={`font-mono text-[12.5px] tabular-nums ${isLight ? "text-[#047857]/80" : "text-[#6ee7b7]/80"}`}>
+                      {scanElapsed}s
+                    </span>
                   </div>
                   <div className="px-4 py-1">
                     {[0, 1, 2, 3, 4, 5].map((i) => (
                       <div
                         key={i}
                         className={`flex items-center gap-3 py-3 border-b last:border-b-0 ${
-                          isLight ? "border-slate-100" : "border-slate-800/70"
+                          isLight ? "border-black/[0.05]" : "border-white/[0.06]"
                         }`}
                       >
                         <div
                           className={`shimmer-bone h-4 w-12 sm:w-16 rounded-md shrink-0 ${
-                            isLight ? "bg-slate-200" : "bg-slate-700/70"
+                            isLight ? "bg-black/[0.06]" : "bg-white/[0.08]"
                           }`}
                         />
                         <div className="flex-1 min-w-0 space-y-2">
@@ -12592,35 +12629,35 @@ export default function App() {
                             <div
                               className={`shimmer-bone h-3.5 rounded-md ${
                                 ["w-[38%]", "w-[46%]", "w-[42%]", "w-[50%]", "w-[36%]", "w-[44%]"][i]
-                              } ${isLight ? "bg-slate-200" : "bg-slate-700/70"}`}
+                              } ${isLight ? "bg-black/[0.07]" : "bg-white/[0.09]"}`}
                             />
                             <div
                               className={`shimmer-bone h-3 w-9 rounded-full shrink-0 ${
-                                isLight ? "bg-slate-200/80" : "bg-slate-700/50"
+                                isLight ? "bg-black/[0.05]" : "bg-white/[0.06]"
                               }`}
                             />
                           </div>
                           <div
                             className={`shimmer-bone h-3 rounded-md ${
                               ["w-[30%]", "w-[36%]", "w-[28%]", "w-[40%]", "w-[32%]", "w-[34%]"][i]
-                            } ${isLight ? "bg-slate-100" : "bg-slate-800"}`}
+                            } ${isLight ? "bg-black/[0.04]" : "bg-white/[0.05]"}`}
                           />
                         </div>
                         <div className="hidden sm:flex items-center gap-2 shrink-0">
                           <div
                             className={`shimmer-bone h-7 w-14 sm:w-16 rounded-lg ${
-                              isLight ? "bg-slate-200" : "bg-slate-700/70"
+                              isLight ? "bg-black/[0.06]" : "bg-white/[0.07]"
                             }`}
                           />
                           <div
                             className={`shimmer-bone h-7 w-14 sm:w-16 rounded-lg ${
-                              isLight ? "bg-slate-200/80" : "bg-slate-700/50"
+                              isLight ? "bg-black/[0.045]" : "bg-white/[0.055]"
                             }`}
                           />
                         </div>
                         <div
                           className={`shimmer-bone h-8 w-14 sm:w-20 rounded-xl shrink-0 ${
-                            isLight ? "bg-emerald-100/80" : "bg-emerald-500/15"
+                            isLight ? "bg-[#10B981]/[0.12]" : "bg-[#10B981]/[0.14]"
                           }`}
                         />
                       </div>
@@ -12631,16 +12668,18 @@ export default function App() {
 
               {currentScannedList.length === 0 ? (
                 localScanLoading ? null : (
-                <div
-                  className={`text-center px-5 sm:px-8 py-12 sm:py-20 rounded-2xl border ${
-                    isLight ? "bg-white border-slate-200" : "bg-slate-900/40 border-slate-800"
-                  }`}
-                >
-                  <ScanText className="w-10 h-10 sm:w-12 sm:h-12 text-slate-500 mx-auto mb-3" />
-                  <p className={`text-sm sm:text-base font-semibold break-words ${isLight ? "text-slate-800" : "text-slate-200"}`}>
+                <div className="liquid-glass-card rounded-2xl text-center px-6 sm:px-8 py-14 sm:py-20">
+                  <div
+                    className={`mx-auto mb-3.5 inline-flex h-14 w-14 items-center justify-center rounded-2xl ${
+                      isLight ? "bg-black/[0.045] text-[#6e6e73]" : "bg-white/[0.07] text-[#8e8e93]"
+                    }`}
+                  >
+                    <ScanText className="w-7 h-7" />
+                  </div>
+                  <p className={`text-[15px] sm:text-[16px] font-semibold leading-[1.4] break-words ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
                     {language === "mm" ? "ဒေတာ မရှိသေးပါ။" : "No matches yet."}
                   </p>
-                  <p className={`mt-1.5 mx-auto max-w-[18rem] sm:max-w-sm text-[13px] sm:text-sm leading-relaxed text-balance break-words ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                  <p className={`mt-1.5 mx-auto max-w-[19rem] sm:max-w-sm text-[13px] leading-[1.6] text-balance break-words ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                     {language === "mm"
                       ? "Dashboard တွင် Scan ဖတ်ပါ (သို့) 'ပွဲထည့်မည်' ဖြင့် ကိုယ်တိုင်ထည့်ပါ။"
                       : "Scan from Dashboard or click 'Add Match'."}
@@ -12648,31 +12687,29 @@ export default function App() {
                 </div>
                 )
               ) : (
-                <div className="space-y-4 xl:space-y-6">
-                  <div
-                    className={`xl:border xl:rounded-2xl xl:p-6 xl:shadow-md xl:overflow-hidden ${
-                      isLight ? "xl:bg-white xl:border-slate-200" : "xl:bg-slate-900/90 xl:border-slate-800"
-                    }`}
-                  >
+                <div className="space-y-4 xl:space-y-5">
+                  <div className="xl:liquid-glass-card xl:rounded-2xl xl:p-5 xl:overflow-hidden">
                     <div
-                      className={`flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b ${
-                        isLight ? "border-slate-200" : "border-slate-800"
+                      className={`flex flex-wrap items-center justify-between gap-2.5 mb-3 xl:mb-4 pb-3 border-b ${
+                        isLight ? "border-black/[0.06]" : "border-white/[0.07]"
                       }`}
                     >
                       <h3
-                        className={`font-bold text-base md:text-sm flex items-center gap-2 ${
+                        className={`font-bold text-[14.5px] sm:text-[15px] tracking-[-0.01em] flex items-center gap-2 ${
                           isLight ? "text-[#111113]" : "text-[#f5f5f7]"
                         }`}
                       >
-                        <FileText className="w-4 h-4 opacity-70" />
-                        {scanSubTab === "local"
-                          ? "Local Odds Sheet"
-                          : scanSubTab === "mix555"
-                          ? "555mix Odds Sheet"
-                          : "Online Website Odds Sheet"}
+                        <FileText className="w-4 h-4 opacity-65 shrink-0" />
+                        <span>
+                          {scanSubTab === "local"
+                            ? "Local Odds Sheet"
+                            : scanSubTab === "mix555"
+                            ? "555mix Odds Sheet"
+                            : "Online Website Odds Sheet"}
+                        </span>
                       </h3>
                       <div className="flex items-center gap-2.5 ml-auto">
-                        <span className={`hidden md:inline text-xs ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                        <span className={`hidden md:inline text-[12px] font-medium ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                           {isEditMode
                             ? language === "mm"
                               ? "ပြင်ဆင်နေသည်"
@@ -12683,45 +12720,51 @@ export default function App() {
                         </span>
                         {currentChangedCount > 0 && (
                           <span
-                            className={`hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium tabular-nums ${
+                            className={`hidden sm:inline-flex items-center gap-1.5 text-[12px] font-medium tabular-nums ${
                               isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"
                             }`}
                           >
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#ff453a]" aria-hidden="true" />
-                            {currentChangedCount} {t("changedRows")}
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#ff453a] shrink-0" aria-hidden="true" />
+                            <span>
+                              {currentChangedCount} {t("changedRows")}
+                            </span>
                           </span>
                         )}
                         <button
                           type="button"
                           onClick={() => setIsEditMode((on) => !on)}
                           aria-pressed={isEditMode}
-                          className={`hidden xl:inline-flex min-h-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                          className={`hidden xl:inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold transition active:scale-[0.98] ${
                             isEditMode
-                              ? isLight
-                                ? "bg-[#111113] text-white"
-                                : "bg-white/[0.18] text-white"
+                              ? "liquid-active-item"
                               : isLight
-                              ? "bg-black/[0.05] text-[#111113] hover:bg-black/[0.09]"
-                              : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.14]"
+                              ? "bg-black/[0.045] text-[#111113] hover:bg-black/[0.08]"
+                              : "bg-white/[0.06] text-[#f5f5f7] hover:bg-white/[0.11]"
                           }`}
                         >
-                          <Pencil className="w-3.5 h-3.5" />
-                          {isEditMode
-                            ? language === "mm"
-                              ? "ပြင်ဆင်မှု ပြီးပါပြီ"
-                              : "Done"
-                            : language === "mm"
-                            ? "ပြင်ဆင်ရန်"
-                            : "Edit"}
+                          {isEditMode ? <Check className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5" />}
+                          <span>
+                            {isEditMode
+                              ? language === "mm"
+                                ? "ပြင်ဆင်မှု ပြီးပါပြီ"
+                                : "Done"
+                              : language === "mm"
+                              ? "ပြင်ဆင်ရန်"
+                              : "Edit"}
+                          </span>
                         </button>
                       </div>
                     </div>
 
-                    {/* Desktop (xl and up): the fixed 8-column grid (avoids cramped sideways scrolling on tablets). */}
+                    {/* Desktop (xl and up): fixed 8-column Apple Liquid Glass ledger */}
                     {isWideLayout && (
                     <div className="hidden xl:block">
-                    <div className="w-full overflow-x-auto">
-                      <table className="w-full min-w-[940px] text-left text-sm border-collapse table-fixed">
+                    <div
+                      className={`w-full overflow-x-auto rounded-2xl border ${
+                        isLight ? "border-black/[0.06] bg-white/40" : "border-white/[0.07] bg-white/[0.015]"
+                      }`}
+                    >
+                      <table className="w-full min-w-[940px] text-left border-collapse table-fixed">
                         {/* One grid for both modes: entering or leaving edit
                             mode must not shift a single column, so the widths
                             never depend on isEditMode. */}
@@ -12738,20 +12781,20 @@ export default function App() {
                         </colgroup>
                         <thead>
                           <tr
-                            className={`border-b ${
+                            className={`border-b text-[12px] font-semibold tracking-[0.01em] ${
                               isLight
-                                ? "bg-slate-100 text-slate-800 border-slate-300"
-                                : "bg-slate-950 text-slate-200 border-slate-700"
+                                ? "bg-black/[0.025] text-[#6e6e73] border-black/[0.06]"
+                                : "bg-white/[0.03] text-[#8e8e93] border-white/[0.07]"
                             }`}
                           >
-                            <th className="py-3 px-2 border border-slate-700/30 text-center">အချိန်</th>
-                            <th className="py-3 px-3 border border-slate-700/30">အိမ်ရှင် (Home)</th>
-                            <th className="py-3 px-3 border border-slate-700/30">ဧည့်သည် (Away)</th>
-                            <th className="py-3 px-2 border border-slate-700/30 text-center">Body 1</th>
-                            <th className="py-3 px-2 border border-slate-700/30 text-center">Body 2</th>
-                            <th className="py-3 px-2 border border-slate-700/30 text-center">G ↑</th>
-                            <th className="py-3 px-2 border border-slate-700/30 text-center">G ↓</th>
-                            <th className="py-3 px-2 border border-slate-700/30 text-center">
+                            <th className="py-3 px-2 text-center font-semibold">အချိန်</th>
+                            <th className="py-3 px-3 font-semibold">အိမ်ရှင် (Home)</th>
+                            <th className="py-3 px-3 font-semibold">ဧည့်သည် (Away)</th>
+                            <th className="py-3 px-2 text-center font-semibold">Body 1</th>
+                            <th className="py-3 px-2 text-center font-semibold">Body 2</th>
+                            <th className="py-3 px-2 text-center font-semibold">G ↑</th>
+                            <th className="py-3 px-2 text-center font-semibold">G ↓</th>
+                            <th className="py-3 px-2 text-center font-semibold">
                               <span className="inline-flex items-center gap-1.5">
                                 {hasLiveNow && (
                                   <span
@@ -12759,7 +12802,7 @@ export default function App() {
                                     aria-hidden="true"
                                   />
                                 )}
-                                {language === "mm" ? "Live / ရလဒ်" : "Live / Result"}
+                                <span>{language === "mm" ? "Live / ရလဒ်" : "Live / Result"}</span>
                               </span>
                             </th>
                           </tr>
@@ -12774,7 +12817,7 @@ export default function App() {
                               return (
                                 <tr>
                                   <td colSpan={8} className="py-14 px-4 text-center">
-                                    <p className={`text-sm font-medium ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
+                                    <p className={`text-[14px] font-medium ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
                                       {language === "mm"
                                         ? "လက်ရှိ ကစားနေဆဲ Live ပွဲစဉ် မရှိပါ"
                                         : "No live matches right now"}
@@ -12782,10 +12825,10 @@ export default function App() {
                                     <button
                                       type="button"
                                       onClick={() => setScanLiveOnly(false)}
-                                      className={`mt-3 inline-flex h-8 items-center justify-center rounded-full px-4 text-xs font-medium transition ${
+                                      className={`mt-3 inline-flex h-9 items-center justify-center rounded-full px-4 text-[12.5px] font-medium transition ${
                                         isLight
-                                          ? "bg-black/[0.06] text-[#111113] hover:bg-black/[0.1]"
-                                          : "bg-white/[0.1] text-[#f5f5f7] hover:bg-white/[0.16]"
+                                          ? "bg-black/[0.05] text-[#111113] hover:bg-black/[0.09]"
+                                          : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.14]"
                                       }`}
                                     >
                                       {language === "mm" ? "အားလုံး ပြန်ပြမည်" : "Show all matches"}
@@ -12796,18 +12839,18 @@ export default function App() {
                             }
                             return desktopGroups.map(([leagueName, entries]) => (
                             <React.Fragment key={leagueName || "__flat"}>
-                              {/* League header spans the whole 8-column grid.
-                                  All scan tabs (including 555mix orders) stay
-                                  grouped under their league headers. */}
+                              {/* League header spans the whole 8-column grid. */}
                               {leagueName && (
                               <tr
-                                className={`font-semibold text-center ${
-                                  isLight ? "bg-black/[0.03] text-[#111113]" : "bg-white/[0.05] text-[#f5f5f7]"
+                                className={`border-b ${
+                                  isLight
+                                    ? "bg-black/[0.025] border-black/[0.055] text-[#111113]"
+                                    : "bg-white/[0.035] border-white/[0.065] text-[#f5f5f7]"
                                 }`}
                               >
                                 <td
                                   colSpan={8}
-                                  className="py-2.5 px-4 border border-slate-700/30 text-sm tracking-wide select-none"
+                                  className="py-2.5 px-4 text-[13px] font-bold tracking-[0.005em] select-none"
                                 >
                                   <div className="flex items-center justify-center gap-2">
                                     {(() => {
@@ -12828,7 +12871,7 @@ export default function App() {
                                       language={language}
                                       onCommit={(next) => handleLeagueRename(scanSubTab, leagueName, next)}
                                     />
-                                    <span className={`text-xs font-mono font-normal ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                                    <span className={`text-[12px] font-mono font-normal tabular-nums ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                                       ({entries.length})
                                     </span>
                                   </div>
@@ -12836,17 +12879,15 @@ export default function App() {
                               </tr>
                               )}
                               {entries.map(({ match: m, globalIndex }) => {
-                                const inputClass = `w-full bg-transparent text-sm focus:outline-none focus:ring-1 focus:ring-focus rounded px-1 ${
-                                  isLight ? "text-slate-900" : "text-slate-100"
+                                const inputClass = `scan-edit-field w-full rounded-lg px-2 py-1 focus:outline-none focus:ring-1 transition ${
+                                  isLight
+                                    ? "bg-black/[0.03] text-[#111113] focus:bg-white focus:ring-black/25"
+                                    : "bg-white/[0.05] text-[#f5f5f7] focus:bg-white/[0.09] focus:ring-white/30"
                                 }`;
                                 const bodyChanged = hasChange(m.handicap, m.prevHandicap);
                                 const priceChanged = hasChange(m.awayOdds, m.prevAwayOdds);
                                 const goalUpChanged = hasChange(m.goalLine, m.prevGoalLine);
                                 const goalDownChanged = hasChange(m.goalDown, m.prevGoalDown);
-                                // Local sheets print both Body cells and both goal lines on
-                                // most rows. A blank cell is legal (some rows truly have no
-                                // G ↑ / G ↓), but a blank Body or a missing ↑ is usually a
-                                // scan miss — flag it so the user can check the row.
                                 const rowWarnings: string[] = [];
                                 if (scanSubTab === "local") {
                                   if (!m.handicap) rowWarnings.push(language === "mm" ? "Body 1 ဗလာ" : "Body 1 blank");
@@ -12869,19 +12910,21 @@ export default function App() {
                                 return (
                                   <tr
                                     key={globalIndex}
-                                    className={`border-b border-slate-700/20 ${
+                                    className={`border-b last:border-b-0 transition-colors ${
+                                      isLight ? "border-black/[0.05]" : "border-white/[0.06]"
+                                    } ${
                                       isEditMode
                                         ? isLight
-                                          ? "hover:bg-amber-50"
-                                          : "hover:bg-slate-800/60"
+                                          ? "hover:bg-black/[0.025]"
+                                          : "hover:bg-white/[0.035]"
                                         : isLight
-                                        ? "hover:bg-slate-50"
-                                        : "hover:bg-slate-800/40"
+                                        ? "hover:bg-black/[0.02]"
+                                        : "hover:bg-white/[0.025]"
                                     }`}
                                   >
                                     <td
-                                      className={`py-2.5 px-2 border border-slate-700/20 text-center font-mono whitespace-nowrap ${
-                                        isLight ? "text-slate-600" : "text-slate-400"
+                                      className={`py-3 px-2 text-center font-mono text-[12.5px] tabular-nums whitespace-nowrap align-middle ${
+                                        isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
                                       }`}
                                     >
                                       {isEditMode ? (
@@ -12899,26 +12942,29 @@ export default function App() {
                                       {rowWarnings.length > 0 && (
                                         <span
                                           title={rowWarnings.join(" · ")}
-                                          className="block mt-1 text-[10px] leading-tight font-sans font-semibold text-warn"
+                                          className="block mt-1 text-[11.5px] leading-tight font-sans font-semibold text-warn"
                                         >
                                           ⚠ {rowWarnings.length}
                                         </span>
                                       )}
                                     </td>
-                                    <td className="py-2.5 px-2 border border-slate-700/20 font-medium">
+                                    <td
+                                      className={`py-3 px-3 text-[13.5px] leading-[1.45] align-middle ${
+                                        isSet(m.homeHasArrow) ? "font-semibold" : "font-medium"
+                                      } ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}
+                                    >
                                       {isEditMode ? (
-                                        <div className="flex items-center gap-1">
-                                          {/* Nothing is marked until the user
-                                              picks a side. Clicking here hands
-                                              the marker to the home team. */}
+                                        <div className="flex items-center gap-1.5">
                                           <button
                                             type="button"
                                             onClick={() => handlePickArrow(globalIndex, false)}
                                             title="နှိပ်ရင် ↑ ဤအသင်း (ပေါ်အသင်း) ဘက်သို့ ရောက်မည်"
-                                            className={`shrink-0 w-6 h-6 rounded text-xs font-bold border ${
+                                            className={`shrink-0 w-7 h-7 rounded-lg text-[12.5px] font-bold border transition ${
                                               isSet(m.homeHasArrow)
-                                                ? isLight ? "bg-black/[0.1] border-black/25 text-[#111113]" : "bg-white/[0.18] border-white/30 text-white"
-                                                : "border-dashed border-slate-600 text-slate-600 hover:text-slate-400"
+                                                ? "liquid-active-item border-transparent"
+                                                : isLight
+                                                ? "border-dashed border-black/20 text-[#8e8e93] hover:text-[#111113]"
+                                                : "border-dashed border-white/20 text-[#636366] hover:text-[#f5f5f7]"
                                             }`}
                                           >
                                             ↑
@@ -12950,7 +12996,7 @@ export default function App() {
                                           />
                                         </div>
                                       ) : (
-                                        <span className="inline-flex items-center gap-1 min-w-0">
+                                        <span className="inline-flex items-center gap-1.5 min-w-0">
                                           {isSet(m.homeHasArrow) && (
                                             <span
                                               className="text-info font-bold leading-none shrink-0"
@@ -12965,14 +13011,14 @@ export default function App() {
                                       {!leagueName && m.league && (
                                         <span
                                           title={m.league}
-                                          className={`mt-0.5 flex min-w-0 items-center gap-1 text-[10px] font-normal leading-tight ${
-                                            isLight ? "text-slate-500" : "text-slate-400"
+                                          className={`mt-0.5 flex min-w-0 items-center gap-1.5 text-[11.5px] font-normal leading-tight ${
+                                            isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
                                           }`}
                                         >
                                           <LeagueBadge
                                             league={m.league}
                                             file={findLeagueBadgeFile(m.league)}
-                                            size={12}
+                                            size={13}
                                             isLight={isLight}
                                           />
                                           <span className="truncate">{m.league}</span>
@@ -12980,7 +13026,7 @@ export default function App() {
                                       )}
                                       {m.nameCheck === "diff" && m.nameAltHome && (
                                         <span
-                                          className="block mt-0.5 text-[10px] leading-tight text-warn/90"
+                                          className="block mt-0.5 text-[11.5px] leading-tight text-warn/90"
                                           title={
                                             language === "mm"
                                               ? "ဒုတိယအကြိမ်ဖတ်တာ — ဒီစာလုံးနဲ့ မတူပါ"
@@ -12991,19 +13037,23 @@ export default function App() {
                                         </span>
                                       )}
                                     </td>
-                                    <td className="py-2.5 px-2 border border-slate-700/20 font-medium">
+                                    <td
+                                      className={`py-3 px-3 text-[13.5px] leading-[1.45] align-middle ${
+                                        isSet(m.awayHasArrow) ? "font-semibold" : "font-medium"
+                                      } ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}
+                                    >
                                       {isEditMode ? (
-                                        <div className="flex items-center gap-1">
-                                          {/* Same picker as the home cell —
-                                              nothing is marked automatically. */}
+                                        <div className="flex items-center gap-1.5">
                                           <button
                                             type="button"
                                             onClick={() => handlePickArrow(globalIndex, true)}
                                             title="နှိပ်ရင် ↑ ဤအသင်း (ပေါ်အသင်း) ဘက်သို့ ရောက်မည်"
-                                            className={`shrink-0 w-6 h-6 rounded text-xs font-bold border ${
+                                            className={`shrink-0 w-7 h-7 rounded-lg text-[12.5px] font-bold border transition ${
                                               isSet(m.awayHasArrow)
-                                                ? isLight ? "bg-black/[0.1] border-black/25 text-[#111113]" : "bg-white/[0.18] border-white/30 text-white"
-                                                : "border-dashed border-slate-600 text-slate-600 hover:text-slate-400"
+                                                ? "liquid-active-item border-transparent"
+                                                : isLight
+                                                ? "border-dashed border-black/20 text-[#8e8e93] hover:text-[#111113]"
+                                                : "border-dashed border-white/20 text-[#636366] hover:text-[#f5f5f7]"
                                             }`}
                                           >
                                             ↑
@@ -13035,7 +13085,7 @@ export default function App() {
                                           />
                                         </div>
                                       ) : (
-                                        <span className="inline-flex items-center gap-1 min-w-0">
+                                        <span className="inline-flex items-center gap-1.5 min-w-0">
                                           {isSet(m.awayHasArrow) && (
                                             <span
                                               className="text-info font-bold leading-none shrink-0"
@@ -13058,7 +13108,9 @@ export default function App() {
                                                 type="button"
                                                 title={changeBadge.title}
                                                 onClick={() => openMix555MoveModal(m)}
-                                                className="inline-flex flex-wrap items-center gap-1 rounded px-0.5 py-0.5 -ml-0.5 text-[10px] leading-tight tabular-nums hover:bg-slate-500/10 transition"
+                                                className={`inline-flex flex-wrap items-center gap-1 rounded-md px-1 py-0.5 -ml-1 text-[11.5px] leading-tight tabular-nums transition ${
+                                                  isLight ? "hover:bg-black/[0.05]" : "hover:bg-white/[0.08]"
+                                                }`}
                                               >
                                                 {renderMix555MoveBadgeContent(changeBadge)}
                                               </button>
@@ -13067,7 +13119,7 @@ export default function App() {
                                         })()}
                                       {m.nameCheck === "diff" && m.nameAltAway && (
                                         <span
-                                          className="block mt-0.5 text-[10px] leading-tight text-warn/90"
+                                          className="block mt-0.5 text-[11.5px] leading-tight text-warn/90"
                                           title={
                                             language === "mm"
                                               ? "ဒုတိယအကြိမ်ဖတ်တာ — ဒီစာလုံးနဲ့ မတူပါ"
@@ -13080,8 +13132,8 @@ export default function App() {
                                     </td>
                                     {/* Body 1 — မူလဂိုးလိုင်းကြေး */}
                                     <td
-                                      className={`py-2.5 px-2 border border-slate-700/20 text-center font-mono whitespace-nowrap ${
-                                        isLight ? "text-slate-900" : "text-slate-100"
+                                      className={`py-3 px-2 text-center font-mono text-[13px] font-medium tabular-nums whitespace-nowrap align-middle ${
+                                        isLight ? "text-[#111113]" : "text-[#f5f5f7]"
                                       }`}
                                     >
                                       {isEditMode ? (
@@ -13091,7 +13143,7 @@ export default function App() {
                                           onChange={(e) =>
                                             handleMatchFieldChange(scanSubTab, globalIndex, "handicap", e.target.value)
                                           }
-                                          className="w-full bg-transparent text-center font-mono text-[13px] focus:outline-none focus:ring-1 focus:ring-focus rounded px-1"
+                                          className={`${inputClass} text-center font-mono`}
                                         />
                                       ) : bodyChanged ? (
                                         <PriceChange
@@ -13106,13 +13158,13 @@ export default function App() {
                                           summarizeMix555Moves(activeMix555History, m)?.body ?? null
                                         )
                                       ) : (
-                                        <span>{m.handicap || "-"}</span>
+                                        <span>{m.handicap || <span className="opacity-35">-</span>}</span>
                                       )}
                                     </td>
                                     {/* Body 2 — that team's price */}
                                     <td
-                                      className={`py-2.5 px-2 border border-slate-700/20 text-center font-mono whitespace-nowrap ${
-                                        isLight ? "text-slate-900" : "text-slate-100"
+                                      className={`py-3 px-2 text-center font-mono text-[13px] font-medium tabular-nums whitespace-nowrap align-middle ${
+                                        isLight ? "text-[#111113]" : "text-[#f5f5f7]"
                                       }`}
                                     >
                                       {isEditMode ? (
@@ -13137,13 +13189,13 @@ export default function App() {
                                           summarizeMix555Moves(activeMix555History, m)?.body ?? null
                                         )
                                       ) : (
-                                        <span>{m.awayOdds || "-"}</span>
+                                        <span>{m.awayOdds || <span className="opacity-35">-</span>}</span>
                                       )}
                                     </td>
                                     {/* G ↑ — left-hand progress column, owned by the ↑ side */}
                                     <td
-                                      className={`py-2.5 px-2 border border-slate-700/20 text-center font-mono whitespace-nowrap ${
-                                        isLight ? "text-slate-900" : "text-slate-100"
+                                      className={`py-3 px-2 text-center font-mono text-[13px] font-medium tabular-nums whitespace-nowrap align-middle ${
+                                        isLight ? "text-[#111113]" : "text-[#f5f5f7]"
                                       }`}
                                     >
                                       {isEditMode ? (
@@ -13153,9 +13205,7 @@ export default function App() {
                                           onChange={(e) =>
                                             handleMatchFieldChange(scanSubTab, globalIndex, "goalLine", e.target.value)
                                           }
-                                          className={`w-full bg-transparent text-center font-mono text-[13px] focus:outline-none focus:ring-1 focus:ring-focus rounded px-1 ${
-                                            isLight ? "text-slate-900" : "text-slate-100"
-                                          }`}
+                                          className={`${inputClass} text-center font-mono`}
                                         />
                                       ) : goalUpChanged ? (
                                         <PriceChange
@@ -13170,13 +13220,13 @@ export default function App() {
                                           summarizeMix555Moves(activeMix555History, m)?.goal ?? null
                                         )
                                       ) : (
-                                        <span>{m.goalLine || "-"}</span>
+                                        <span>{m.goalLine || <span className="opacity-35">-</span>}</span>
                                       )}
                                     </td>
                                     {/* G ↓ — far-right column: the Goal Under line (ဂိုးအောက်) */}
                                     <td
-                                      className={`py-2.5 px-2 border border-slate-700/20 text-center font-mono whitespace-nowrap ${
-                                        isLight ? "text-slate-900" : "text-slate-100"
+                                      className={`py-3 px-2 text-center font-mono text-[13px] font-medium tabular-nums whitespace-nowrap align-middle ${
+                                        isLight ? "text-[#111113]" : "text-[#f5f5f7]"
                                       }`}
                                     >
                                       {isEditMode ? (
@@ -13186,9 +13236,7 @@ export default function App() {
                                           onChange={(e) =>
                                             handleMatchFieldChange(scanSubTab, globalIndex, "goalDown", e.target.value)
                                           }
-                                          className={`w-full bg-transparent text-center font-mono text-sm focus:outline-none focus:ring-1 focus:ring-focus rounded px-1 ${
-                                            isLight ? "text-slate-900" : "text-slate-100"
-                                          }`}
+                                          className={`${inputClass} text-center font-mono`}
                                         />
                                       ) : goalDownChanged ? (
                                         <PriceChange
@@ -13197,20 +13245,15 @@ export default function App() {
                                           isLight={isLight}
                                         />
                                       ) : (
-                                        m.goalDown || <span className="opacity-40">-</span>
+                                        <span>{m.goalDown || <span className="opacity-35">-</span>}</span>
                                       )}
                                     </td>
-                                    {/* Live — the same fixture from today's feed.
-                                        A row whose clubs are not in the registry
-                                        shows a dash, never a guessed score. A
-                                        fixture in play gets a soft red edge so
-                                        the eye finds it without the score
-                                        shouting over a changed price. */}
+                                    {/* Live / Result score */}
                                     <td
-                                      className={`relative w-[12%] py-1.5 px-1 border border-slate-700/20 text-center align-middle ${
+                                      className={`relative w-[12%] py-2 px-1.5 text-center align-middle ${
                                         isEditMode ? "pr-9" : ""
                                       } ${
-                                        isLight ? "text-slate-900" : "text-slate-100"
+                                        isLight ? "text-[#111113]" : "text-[#f5f5f7]"
                                       }`}
                                     >
                                       <div
@@ -13229,7 +13272,7 @@ export default function App() {
                                         <button
                                           type="button"
                                           onClick={() => handleDeleteMatchRow(scanSubTab, globalIndex)}
-                                          className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-bad hover:bg-red-500/15"
+                                          className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-bad hover:bg-[#ff453a]/[0.12] transition"
                                           title="Delete row"
                                           aria-label="Delete row"
                                         >
@@ -13249,11 +13292,9 @@ export default function App() {
                     </div>
                     )}
 
-                    {/* Phone & Tablet (below xl): Collapsible unified card per
+                    {/* Phone & Tablet (below xl): Collapsible Liquid Glass card per
                         league containing its header and matches divided by
-                        crisp hairlines. In View Mode, Time + status sit on the
-                        left rail and Live/Result scores align right alongside
-                        the Home & Away team names. */}
+                        crisp neutral hairlines. */}
                     {!isWideLayout && (() => {
                       const leagueGroups = scanLeagueGroups(
                         currentScannedList,
@@ -13280,13 +13321,13 @@ export default function App() {
                       };
 
                       return (
-                        <div className="xl:hidden space-y-2.5 pb-24">
+                        <div className="xl:hidden space-y-3 pb-24">
                           {/* League count + expand/collapse controls for grouped scan lists. */}
                           {(flatGroups || leagueGroups.length >= 2) && (
                             <div className="flex items-center justify-between gap-2 px-1">
                               <span
-                                className={`text-[11px] font-medium tabular-nums ${
-                                  isLight ? "text-slate-500" : "text-slate-400"
+                                className={`text-[12px] font-medium tabular-nums ${
+                                  isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
                                 }`}
                               >
                                 {flatGroups
@@ -13301,10 +13342,10 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={toggleAllLeagues}
-                                  className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold transition ${
+                                  className={`inline-flex h-8 items-center gap-1 rounded-full px-3 text-[12px] font-medium transition ${
                                     isLight
-                                      ? "text-slate-600 hover:bg-slate-200/70"
-                                      : "text-slate-300 hover:bg-slate-800/80"
+                                      ? "bg-black/[0.045] text-[#3a3a3c] hover:bg-black/[0.08]"
+                                      : "bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.11]"
                                   }`}
                                 >
                                   <ChevronDown
@@ -13328,7 +13369,7 @@ export default function App() {
 
                           {liveOnlyActive && leagueGroups.length === 0 && (
                             <div className="liquid-glass-card rounded-2xl px-5 py-12 text-center">
-                              <p className={`text-sm font-medium ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
+                              <p className={`text-[14px] font-medium ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
                                 {language === "mm"
                                   ? "လက်ရှိ ကစားနေဆဲ Live ပွဲစဉ် မရှိပါ"
                                   : "No live matches right now"}
@@ -13336,10 +13377,10 @@ export default function App() {
                               <button
                                 type="button"
                                 onClick={() => setScanLiveOnly(false)}
-                                className={`mt-3 inline-flex h-9 items-center justify-center rounded-full px-4 text-xs font-medium transition ${
+                                className={`mt-3 inline-flex h-9 items-center justify-center rounded-full px-4 text-[12.5px] font-medium transition ${
                                   isLight
-                                    ? "bg-black/[0.06] text-[#111113] hover:bg-black/[0.1]"
-                                    : "bg-white/[0.1] text-[#f5f5f7] hover:bg-white/[0.16]"
+                                    ? "bg-black/[0.05] text-[#111113] hover:bg-black/[0.09]"
+                                    : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.14]"
                                 }`}
                               >
                                 {language === "mm" ? "အားလုံး ပြန်ပြမည်" : "Show all matches"}
@@ -13357,38 +13398,34 @@ export default function App() {
                             );
                             const lastIdx = entries.length - 1;
                             const hasOddCount = entries.length % 2 === 1;
-                            const dividerColor = isLight ? "border-slate-200/90" : "border-slate-800";
+                            const dividerColor = isLight ? "border-black/[0.055]" : "border-white/[0.065]";
 
                             return (
                               <div
                                 key={leagueName}
-                                className={`rounded-xl border overflow-hidden ${
-                                  isLight
-                                    ? "bg-white border-slate-200 shadow-xs"
-                                    : "bg-slate-900/80 border-slate-800"
-                                }`}
+                                className="liquid-glass-card rounded-2xl overflow-hidden"
                               >
-                                {/* Collapsible league header inside the same box. */}
+                                {/* Collapsible league header inside the same Liquid Glass card. */}
                                 {leagueName && (
                                 <div
                                   className={`flex items-center justify-between gap-2 select-none ${
                                     !isCollapsed ? "border-b" : ""
                                   } ${
                                     isLight
-                                      ? "bg-black/[0.03] border-black/[0.06] text-[#111113]"
-                                      : "bg-white/[0.04] border-white/[0.07] text-[#f5f5f7]"
+                                      ? "bg-black/[0.025] border-black/[0.06] text-[#111113]"
+                                      : "bg-white/[0.035] border-white/[0.07] text-[#f5f5f7]"
                                   }`}
                                 >
                                   {isEditMode ? (
                                     <>
-                                      <div className="flex min-w-0 flex-1 items-center gap-2 pl-3 py-2">
+                                      <div className="flex min-w-0 flex-1 items-center gap-2 pl-3.5 py-2.5">
                                         <LeagueBadge
                                           league={badgeInfo.league}
                                           file={badgeInfo.file}
                                           size={20}
                                           isLight={isLight}
                                         />
-                                        <div className="min-w-0 flex-1 text-[13px] font-bold tracking-wide">
+                                        <div className="min-w-0 flex-1 text-[13.5px] font-bold tracking-[0.005em]">
                                           <LeagueNameField
                                             leagueName={leagueName}
                                             isEditMode={isEditMode}
@@ -13403,13 +13440,11 @@ export default function App() {
                                         onClick={() => toggleLeague(leagueName)}
                                         aria-expanded={!isCollapsed}
                                         aria-label={isCollapsed ? "Expand league" : "Collapse league"}
-                                        className="inline-flex h-10 shrink-0 items-center gap-1.5 px-3 text-slate-400 hover:text-slate-200"
+                                        className={`inline-flex h-10 shrink-0 items-center gap-1.5 px-3.5 transition ${
+                                          isLight ? "text-[#6e6e73] hover:text-[#111113]" : "text-[#8e8e93] hover:text-[#f5f5f7]"
+                                        }`}
                                       >
-                                        <span
-                                          className={`text-[11px] font-mono tabular-nums ${
-                                            isLight ? "text-slate-500" : "text-slate-400"
-                                          }`}
-                                        >
+                                        <span className="text-[12px] font-mono tabular-nums">
                                           ({entries.length})
                                         </span>
                                         <ChevronDown
@@ -13424,26 +13459,26 @@ export default function App() {
                                       type="button"
                                       onClick={() => toggleLeague(leagueName)}
                                       aria-expanded={!isCollapsed}
-                                      className="flex min-h-[42px] w-full items-center justify-between gap-2 px-3 py-2 text-left transition active:opacity-80"
+                                      className="flex min-h-[44px] w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition active:opacity-80"
                                     >
-                                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
                                         <LeagueBadge
                                           league={badgeInfo.league}
                                           file={badgeInfo.file}
                                           size={20}
                                           isLight={isLight}
                                         />
-                                        <span className="min-w-0 flex-1 break-words text-[13px] font-bold tracking-wide">
+                                        <span className="min-w-0 flex-1 break-words text-[13.5px] font-bold tracking-[0.005em] leading-[1.35]">
                                           {leagueName}
                                         </span>
                                       </div>
                                       <div className="flex shrink-0 items-center gap-2">
                                         {isCollapsed && liveCount > 0 && (
                                           <span
-                                            className={`inline-flex items-center gap-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                                            className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold leading-none tabular-nums ${
                                               isLight
-                                                ? "bg-green-500/15 text-green-700"
-                                                : "bg-green-500/15 text-green-400"
+                                                ? "bg-[#10B981]/[0.14] text-[#047857]"
+                                                : "bg-[#10B981]/[0.16] text-[#6ee7b7]"
                                             }`}
                                           >
                                             <span
@@ -13454,15 +13489,15 @@ export default function App() {
                                           </span>
                                         )}
                                         <span
-                                          className={`text-[11px] font-mono tabular-nums ${
-                                            isLight ? "text-slate-500" : "text-slate-400"
+                                          className={`text-[12px] font-mono tabular-nums ${
+                                            isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
                                           }`}
                                         >
                                           ({entries.length})
                                         </span>
                                         <ChevronDown
                                           className={`w-4 h-4 transition-transform ${
-                                            isLight ? "text-slate-400" : "text-slate-400"
+                                            isLight ? "text-[#8e8e93]" : "text-[#636366]"
                                           } ${isCollapsed ? "-rotate-90" : ""}`}
                                         />
                                       </div>
@@ -13471,14 +13506,14 @@ export default function App() {
                                 </div>
                                 )}
 
-                                {/* Matches packed directly inside the league card */}
+                                {/* Matches packed cleanly inside the Liquid Glass league card */}
                                 {!isCollapsed && (
                                   <div className="grid grid-cols-1 md:grid-cols-2">
                                     {entries.map(({ match: m, globalIndex }, entryIdx) => {
-                                      const cardInputBase = `min-w-0 w-full rounded-lg border px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-focus ${
+                                      const cardInputBase = `scan-edit-field min-w-0 w-full rounded-xl border px-2.5 py-2 focus:outline-none focus:ring-1 transition ${
                                         isLight
-                                          ? "bg-white border-slate-300 text-slate-900 placeholder:text-slate-400"
-                                          : "bg-slate-950/60 border-slate-700 text-slate-100 placeholder:text-slate-500"
+                                          ? "bg-white/80 border-black/[0.1] text-[#111113] placeholder:text-[#8e8e93] focus:ring-black/25"
+                                          : "bg-white/[0.06] border-white/[0.12] text-[#f5f5f7] placeholder:text-[#636366] focus:ring-white/30"
                                       }`;
                                       const rowWarnings: string[] = [];
                                       if (scanSubTab === "local") {
@@ -13496,18 +13531,18 @@ export default function App() {
                                           );
                                       }
                                       const arrowButtonClass = (on: boolean) =>
-                                        `inline-flex h-11 w-10 shrink-0 items-center justify-center rounded-lg text-sm font-bold border transition-colors ${
+                                        `inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[13.5px] font-bold border transition ${
                                           on
-                                            ? isLight ? "bg-black/[0.1] border-black/25 text-[#111113]" : "bg-white/[0.18] border-white/30 text-white"
+                                            ? "liquid-active-item border-transparent"
                                             : isLight
-                                            ? "border-dashed border-slate-300 text-slate-400 hover:text-slate-700"
-                                            : "border-dashed border-slate-600 text-slate-500 hover:text-slate-300"
+                                            ? "border-dashed border-black/20 text-[#8e8e93] hover:text-[#111113]"
+                                            : "border-dashed border-white/20 text-[#636366] hover:text-[#f5f5f7]"
                                         }`;
                                       const editPriceCellClass = `min-w-0 px-2.5 py-2 ${
-                                        isLight ? "bg-slate-50/70" : "bg-slate-950/35"
+                                        isLight ? "bg-black/[0.02]" : "bg-white/[0.025]"
                                       }`;
-                                      const editPriceLabelClass = `shrink-0 text-[10px] font-semibold uppercase tracking-wide ${
-                                        isLight ? "text-slate-500" : "text-slate-400"
+                                      const editPriceLabelClass = `shrink-0 text-[11px] font-semibold uppercase tracking-[0.02em] ${
+                                        isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
                                       }`;
                                       const liveHit = liveHits.hits.get(globalIndex);
                                       const isLiveNow = liveHit?.fixture.status === "live";
@@ -13525,26 +13560,20 @@ export default function App() {
                                             liveInfo.winner === side
                                           ) {
                                             return isLight
-                                              ? "text-slate-900 font-bold"
-                                              : "text-slate-100 font-bold";
+                                              ? "text-[#111113] font-bold"
+                                              : "text-[#f5f5f7] font-bold";
                                           }
                                           return isLight
-                                            ? "text-slate-400 font-normal"
-                                            : "text-slate-500 font-normal";
+                                            ? "text-[#8e8e93] font-normal"
+                                            : "text-[#636366] font-normal";
                                         }
-                                        return isLight ? "text-slate-600" : "text-slate-300";
+                                        return isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
                                       };
                                       const isLastOnPhone = entryIdx === lastIdx;
                                       const isInLastTabletRow = hasOddCount
                                         ? entryIdx === lastIdx
                                         : entryIdx >= entries.length - 2;
                                       const isLeftColTablet = entryIdx % 2 === 0;
-                                      /**
-                                       * A league with an odd number of matches left the
-                                       * last tablet cell empty, so a one-match league
-                                       * showed only its left half. The trailing card
-                                       * now spans both columns instead.
-                                       */
                                       const isSpanningTabletCol =
                                         hasOddCount && entryIdx === lastIdx;
 
@@ -13583,17 +13612,17 @@ export default function App() {
                                         },
                                       ];
 
-                                      // Compact inline Live/Result chip for Edit Mode top bar
+                                      // Compact inline Live/Result readout for Edit Mode top bar
                                       const editLiveBadge = (() => {
                                         if (!liveHit || !liveInfo) {
                                           return (
                                             <span
-                                              className={`text-[11px] font-mono ${
-                                                isLight ? "text-slate-400" : "text-slate-500"
+                                              className={`text-[12px] font-mono ${
+                                                isLight ? "text-[#8e8e93]" : "text-[#636366]"
                                               }`}
                                               title={liveEmptyReason(globalIndex)}
                                             >
-                                              {language === "mm" ? "Live —" : "Live —"}
+                                              Live —
                                             </span>
                                           );
                                         }
@@ -13603,15 +13632,17 @@ export default function App() {
                                             : "";
                                         return (
                                           <span
-                                            className={`inline-flex items-center gap-1 text-[11px] leading-none ${
-                                              isLight ? "text-slate-700" : "text-slate-200"
+                                            className={`inline-flex items-center gap-1.5 text-[12px] leading-none ${
+                                              isLight ? "text-[#111113]" : "text-[#f5f5f7]"
                                             }`}
                                           >
                                             {!isLiveNow && liveInfo.state && (
-                                              <span className="font-semibold">{liveInfo.state}</span>
+                                              <span className="font-semibold opacity-75">{liveInfo.state}</span>
                                             )}
                                             {isLiveNow && liveClockState && (
-                                              <span className="font-semibold">{liveClockState}</span>
+                                              <span className={`font-semibold ${isLight ? "text-[#047857]" : "text-[#10B981]"}`}>
+                                                {liveClockState}
+                                              </span>
                                             )}
                                             {hasNumericScore && (
                                               <span className="font-mono tabular-nums font-bold">
@@ -13625,7 +13656,7 @@ export default function App() {
                                       return (
                                         <div
                                           key={globalIndex}
-                                          className={`px-3 py-2.5 flex flex-col gap-2 ${
+                                          className={`px-3.5 py-3 flex flex-col gap-2.5 ${
                                             isSpanningTabletCol ? "md:col-span-2" : ""
                                           } ${
                                             !isLastOnPhone ? `border-b ${dividerColor}` : ""
@@ -13633,7 +13664,7 @@ export default function App() {
                                             isLeftColTablet && !isSpanningTabletCol
                                               ? `md:border-r ${dividerColor}`
                                               : ""
-                                          } ${isEditMode ? "py-3" : ""}`}
+                                          }`}
                                         >
                                           {isEditMode ? (
                                             <>
@@ -13656,7 +13687,7 @@ export default function App() {
                                                     onClick={() => handleDeleteMatchRow(scanSubTab, globalIndex)}
                                                     title="Delete row"
                                                     aria-label="Delete row"
-                                                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-bad hover:bg-red-500/15 transition-colors -mr-1.5"
+                                                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-bad hover:bg-[#ff453a]/[0.12] transition -mr-1"
                                                   >
                                                     <Trash2 className="w-4 h-4" />
                                                   </button>
@@ -13664,14 +13695,14 @@ export default function App() {
                                               </div>
 
                                               {rowWarnings.length > 0 && (
-                                                <p className="text-[11px] leading-tight text-warn flex items-start gap-1">
+                                                <p className="text-[11.5px] leading-[1.4] text-warn flex items-start gap-1">
                                                   <span aria-hidden="true" className="shrink-0">⚠</span>
                                                   <span className="break-words">{rowWarnings.join(" · ")}</span>
                                                 </p>
                                               )}
 
                                               <div className="space-y-1.5">
-                                                <div className="flex items-center gap-1.5">
+                                                <div className="flex items-center gap-2">
                                                   <button
                                                     type="button"
                                                     onClick={() => handlePickArrow(globalIndex, false)}
@@ -13707,11 +13738,11 @@ export default function App() {
                                                   />
                                                 </div>
                                                 {m.nameCheck === "diff" && m.nameAltHome && (
-                                                  <p className="pl-11 text-[11px] leading-tight text-warn/90">
+                                                  <p className="pl-12 text-[11.5px] leading-tight text-warn/90">
                                                     2nd: {m.nameAltHome}
                                                   </p>
                                                 )}
-                                                <div className="flex items-center gap-1.5">
+                                                <div className="flex items-center gap-2">
                                                   <button
                                                     type="button"
                                                     onClick={() => handlePickArrow(globalIndex, true)}
@@ -13747,20 +13778,31 @@ export default function App() {
                                                   />
                                                 </div>
                                                 {m.nameCheck === "diff" && m.nameAltAway && (
-                                                  <p className="pl-11 text-[11px] leading-tight text-warn/90">
+                                                  <p className="pl-12 text-[11.5px] leading-tight text-warn/90">
                                                     2nd: {m.nameAltAway}
                                                   </p>
                                                 )}
                                               </div>
 
                                               <div
-                                                className={`grid grid-cols-2 gap-px overflow-hidden rounded-lg ${
-                                                  isLight ? "bg-slate-200/80" : "bg-slate-800"
+                                                className={`grid grid-cols-2 overflow-hidden rounded-xl border ${
+                                                  isLight ? "border-black/[0.06]" : "border-white/[0.07]"
                                                 }`}
                                               >
-                                                {oddsItems.map(({ label, val, field }) => (
-                                                  <div key={field} className={editPriceCellClass}>
-                                                    <label className="block space-y-0.5">
+                                                {oddsItems.map(({ label, val, field }, idx) => (
+                                                  <div
+                                                    key={field}
+                                                    className={`${editPriceCellClass} ${
+                                                      idx % 2 === 0
+                                                        ? `border-r ${isLight ? "border-black/[0.06]" : "border-white/[0.07]"}`
+                                                        : ""
+                                                    } ${
+                                                      idx < 2
+                                                        ? `border-b ${isLight ? "border-black/[0.06]" : "border-white/[0.07]"}`
+                                                        : ""
+                                                    }`}
+                                                  >
+                                                    <label className="block space-y-1">
                                                       <span className={editPriceLabelClass}>{label}</span>
                                                       <input
                                                         type="text"
@@ -13786,8 +13828,8 @@ export default function App() {
                                             <>
                                               {flatGroups && m.league && (
                                                 <div
-                                                  className={`flex min-w-0 items-center gap-1.5 text-[10px] font-medium leading-tight ${
-                                                    isLight ? "text-slate-500" : "text-slate-400"
+                                                  className={`flex min-w-0 items-center gap-1.5 text-[11.5px] font-medium leading-tight ${
+                                                    isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
                                                   }`}
                                                 >
                                                   <LeagueBadge
@@ -13799,16 +13841,16 @@ export default function App() {
                                                   <span className="truncate">{m.league}</span>
                                                 </div>
                                               )}
-                                              {/* View Mode: Left Time+Status rail | Center Teams | Right Live/Result Scores (same rows!) */}
+                                              {/* View Mode: Left Time+Status rail | Center Teams | Right Live/Result Scores */}
                                               <div className="flex items-center gap-2.5">
                                                 <div
-                                                  className={`w-[54px] shrink-0 flex flex-col items-center justify-center gap-0.5 pr-2 border-r text-center ${
-                                                    isLight ? "border-slate-200/80" : "border-slate-800"
+                                                  className={`w-[58px] shrink-0 flex flex-col items-center justify-center gap-0.5 pr-2.5 border-r text-center ${
+                                                    isLight ? "border-black/[0.06]" : "border-white/[0.07]"
                                                   }`}
                                                 >
                                                   <span
-                                                    className={`text-[11px] font-mono tabular-nums leading-tight ${
-                                                      isLight ? "text-slate-500" : "text-slate-400"
+                                                    className={`text-[12px] font-mono font-medium tabular-nums leading-tight ${
+                                                      isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"
                                                     }`}
                                                   >
                                                     {localTimeOnly(m.time) || "—"}
@@ -13817,8 +13859,8 @@ export default function App() {
                                                     liveInfo?.state &&
                                                     liveInfo.state.trim().toUpperCase() !== "LIVE" ? (
                                                       <span
-                                                        className={`text-[10px] font-semibold leading-none truncate ${
-                                                          isLight ? "text-slate-500" : "text-slate-400"
+                                                        className={`text-[11px] font-semibold leading-none truncate ${
+                                                          isLight ? "text-[#047857]" : "text-[#10B981]"
                                                         }`}
                                                       >
                                                         {liveInfo.state}
@@ -13826,16 +13868,16 @@ export default function App() {
                                                     ) : null
                                                   ) : liveInfo?.tone === "done" ? (
                                                     <span
-                                                      className={`text-[10px] font-semibold leading-none ${
-                                                        isLight ? "text-slate-500" : "text-slate-400"
+                                                      className={`text-[11px] font-semibold leading-none ${
+                                                        isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
                                                       }`}
                                                     >
                                                       {liveInfo.state}
                                                     </span>
                                                   ) : liveInfo?.tone === "wait" ? (
                                                     <span
-                                                      className={`text-[10px] font-medium leading-none ${
-                                                        isLight ? "text-slate-400" : "text-slate-500"
+                                                      className={`text-[11px] font-medium leading-none ${
+                                                        isLight ? "text-[#8e8e93]" : "text-[#636366]"
                                                       }`}
                                                     >
                                                       {liveInfo.state}
@@ -13854,36 +13896,36 @@ export default function App() {
                                                   }
                                                 >
                                                   <div className="min-w-0 flex-1 space-y-1">
-                                                    <div className="flex items-baseline gap-1">
+                                                    <div className="flex items-baseline gap-1.5">
                                                       <span
                                                         title={isSet(m.homeHasArrow) ? "ကြေးရှိသော အပေါ်အသင်း" : undefined}
-                                                        className={`w-3 shrink-0 text-center text-xs font-bold leading-none ${
+                                                        className={`w-3 shrink-0 text-center text-[12.5px] font-bold leading-none ${
                                                           isSet(m.homeHasArrow) ? "text-info" : "opacity-0"
                                                         }`}
                                                       >
                                                         ↑
                                                       </span>
                                                       <span
-                                                        className={`min-w-0 flex-1 break-words text-[14px] leading-snug ${
-                                                          isSet(m.homeHasArrow) ? "font-bold" : "font-medium"
-                                                        } ${isLight ? "text-slate-900" : "text-slate-100"}`}
+                                                        className={`min-w-0 flex-1 break-words text-[14px] leading-[1.4] ${
+                                                          isSet(m.homeHasArrow) ? "font-semibold" : "font-medium"
+                                                        } ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}
                                                       >
                                                         {m.homeTeam || "-"}
                                                       </span>
                                                     </div>
-                                                    <div className="flex items-baseline gap-1">
+                                                    <div className="flex items-baseline gap-1.5">
                                                       <span
                                                         title={isSet(m.awayHasArrow) ? "ကြေးရှိသော အပေါ်အသင်း" : undefined}
-                                                        className={`w-3 shrink-0 text-center text-xs font-bold leading-none ${
+                                                        className={`w-3 shrink-0 text-center text-[12.5px] font-bold leading-none ${
                                                           isSet(m.awayHasArrow) ? "text-info" : "opacity-0"
                                                         }`}
                                                       >
                                                         ↑
                                                       </span>
                                                       <span
-                                                        className={`min-w-0 flex-1 break-words text-[14px] leading-snug ${
-                                                          isSet(m.awayHasArrow) ? "font-bold" : "font-medium"
-                                                        } ${isLight ? "text-slate-900" : "text-slate-100"}`}
+                                                        className={`min-w-0 flex-1 break-words text-[14px] leading-[1.4] ${
+                                                          isSet(m.awayHasArrow) ? "font-semibold" : "font-medium"
+                                                        } ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}
                                                       >
                                                         {m.awayTeam || "-"}
                                                       </span>
@@ -13898,7 +13940,9 @@ export default function App() {
                                                             type="button"
                                                             title={changeBadge.title}
                                                             onClick={() => openMix555MoveModal(m)}
-                                                            className="mt-0.5 inline-flex flex-wrap items-center gap-1 rounded px-0.5 py-0.5 -ml-0.5 text-[10px] leading-tight tabular-nums active:bg-slate-500/15 hover:bg-slate-500/10 transition"
+                                                            className={`mt-0.5 inline-flex flex-wrap items-center gap-1 rounded-md px-1 py-0.5 -ml-1 text-[11.5px] leading-tight tabular-nums transition ${
+                                                              isLight ? "hover:bg-black/[0.05] active:bg-black/[0.08]" : "hover:bg-white/[0.08] active:bg-white/[0.12]"
+                                                            }`}
                                                           >
                                                             {renderMix555MoveBadgeContent(changeBadge)}
                                                           </button>
@@ -13909,8 +13953,14 @@ export default function App() {
                                                       const ouP = impliedFromOverUnder(m.overOdds, m.underOdds);
                                                       if (!bodyP && !ouP) return null;
                                                       return (
-                                                        <div className={`mt-1 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] leading-tight tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                                                          <span className={`font-semibold ${isLight ? "text-slate-400" : "text-slate-500"}`}>Mkt%</span>
+                                                        <div
+                                                          className={`mt-1 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] leading-[1.35] tabular-nums ${
+                                                            isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
+                                                          }`}
+                                                        >
+                                                          <span className={`font-semibold ${isLight ? "text-[#8e8e93]" : "text-[#636366]"}`}>
+                                                            Mkt%
+                                                          </span>
                                                           {bodyP && <span>Body {formatPct(bodyP.homeFairPct)}-{formatPct(bodyP.awayFairPct)}</span>}
                                                           {ouP && <span>O/U {formatPct(ouP.homeFairPct)}-{formatPct(ouP.awayFairPct)}</span>}
                                                         </div>
@@ -13920,20 +13970,20 @@ export default function App() {
 
                                                   {/* Live / Result score column aligned straight across Home & Away */}
                                                   {hasNumericScore ? (
-                                                    <div className="shrink-0 flex items-center gap-2.5 pl-1 pr-2.5 sm:pr-3">
+                                                    <div className="shrink-0 flex items-center gap-2 pl-1 pr-1 sm:pr-2">
                                                       {isLiveNow && (
                                                         <span
                                                           className={`live-blink-dot shrink-0 ${isLight ? "" : "live-blink-dot-dark"}`}
                                                           aria-label={language === "mm" ? "တိုက်ရိုက်ကစားနေသည်" : "Match in progress"}
                                                         />
                                                       )}
-                                                      <div className="min-w-[20px] flex flex-col items-end justify-center gap-1 py-0.5 font-mono text-[13px] sm:text-[14px] tabular-nums leading-snug">
+                                                      <div className="min-w-[22px] flex flex-col items-end justify-center gap-1 py-0.5 font-mono text-[14px] tabular-nums leading-[1.4]">
                                                         <span className={scoreInk("home")}>{homeScore}</span>
                                                         <span className={scoreInk("away")}>{awayScore}</span>
                                                       </div>
                                                     </div>
                                                   ) : isLiveNow ? (
-                                                    <div className="shrink-0 flex items-center justify-center min-w-[26px] pl-1 pr-2.5 sm:pr-3">
+                                                    <div className="shrink-0 flex items-center justify-center min-w-[26px] pl-1 pr-1 sm:pr-2">
                                                       <span
                                                         className={`live-blink-dot shrink-0 ${isLight ? "" : "live-blink-dot-dark"}`}
                                                         aria-label={language === "mm" ? "တိုက်ရိုက်ကစားနေသည်" : "Match in progress"}
@@ -13941,8 +13991,8 @@ export default function App() {
                                                     </div>
                                                   ) : (
                                                     <span
-                                                      className={`shrink-0 min-w-[26px] pr-2.5 sm:pr-3 text-center font-mono text-xs ${
-                                                        isLight ? "text-slate-300" : "text-slate-600"
+                                                      className={`shrink-0 min-w-[26px] pr-1 sm:pr-2 text-center font-mono text-[13px] ${
+                                                        isLight ? "text-[#c7c7cc]" : "text-[#48484a]"
                                                       }`}
                                                     >
                                                       —
@@ -13953,40 +14003,40 @@ export default function App() {
 
                                               {/* Second-read mismatch notes (kept under teams so scores stay locked to team rows) */}
                                               {m.nameCheck === "diff" && (m.nameAltHome || m.nameAltAway) && (
-                                                <p className="pl-[64px] text-[10px] leading-tight text-warn/90">
+                                                <p className="pl-[68px] text-[11.5px] leading-tight text-warn/90">
                                                   2nd: {m.nameAltHome || "-"} / {m.nameAltAway || "-"}
                                                 </p>
                                               )}
 
                                               {/* Concise warning line */}
                                               {rowWarnings.length > 0 && (
-                                                <p className="text-[11px] leading-tight text-warn flex items-start gap-1">
+                                                <p className="text-[11.5px] leading-[1.4] text-warn flex items-start gap-1">
                                                   <span aria-hidden="true" className="shrink-0">⚠</span>
                                                   <span className="break-words">{rowWarnings.join(" · ")}</span>
                                                 </p>
                                               )}
 
-                                              {/* Single compact 4-col odds strip */}
+                                              {/* Clean frosted 4-column odds strip with hairline dividers */}
                                               <div
-                                                className={`mt-auto grid grid-cols-4 gap-px overflow-hidden rounded-lg ${
-                                                  isLight ? "bg-slate-200/80" : "bg-slate-800"
+                                                className={`mt-auto grid grid-cols-4 overflow-hidden rounded-xl border divide-x ${
+                                                  isLight
+                                                    ? "bg-black/[0.025] border-black/[0.055] divide-black/[0.055]"
+                                                    : "bg-white/[0.035] border-white/[0.065] divide-white/[0.065]"
                                                 }`}
                                               >
                                                 {oddsItems.map(({ label, val, prev, changed, field }) => (
                                                   <div
                                                     key={field}
-                                                    className={`flex flex-col items-center justify-center px-1 py-1.5 text-center ${
-                                                      isLight ? "bg-slate-50/90" : "bg-slate-950/45"
-                                                    }`}
+                                                    className="flex flex-col items-center justify-center px-1 py-2 text-center"
                                                   >
                                                     <span
-                                                      className={`text-[10px] font-semibold leading-none tracking-wide ${
-                                                        isLight ? "text-slate-400" : "text-slate-500"
+                                                      className={`text-[11px] font-semibold leading-none tracking-[0.02em] ${
+                                                        isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
                                                       }`}
                                                     >
                                                       {label}
                                                     </span>
-                                                    <div className="mt-1 min-h-[18px] flex items-center justify-center">
+                                                    <div className="mt-1.5 min-h-[18px] flex items-center justify-center">
                                                       {changed ? (
                                                         <PriceChange
                                                           previous={prev || ""}
@@ -14010,11 +14060,11 @@ export default function App() {
                                                         })()
                                                       ) : (
                                                         <span
-                                                          className={`font-mono text-[12px] sm:text-[13px] tabular-nums leading-none ${
+                                                          className={`font-mono text-[13px] sm:text-[13.5px] font-semibold tabular-nums leading-none ${
                                                             val
                                                               ? isLight
-                                                                ? "text-slate-900 font-medium"
-                                                                : "text-slate-100 font-medium"
+                                                                ? "text-[#111113]"
+                                                                : "text-[#f5f5f7]"
                                                               : "opacity-35"
                                                           }`}
                                                         >
@@ -14063,14 +14113,12 @@ export default function App() {
                             ? "ပြင်မည်"
                             : "Edit"
                         }
-                        className={`xl:hidden fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-5 right-4 md:right-5 z-30 inline-flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition active:scale-95 ${
+                        className={`xl:hidden fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-5 right-4 md:right-5 z-30 inline-flex h-12 w-12 items-center justify-center rounded-full shadow-lg backdrop-blur-xl transition active:scale-95 ${
                           isEditMode
-                            ? isLight
-                              ? "bg-[#111113] text-white shadow-black/20"
-                              : "bg-white/[0.22] text-white ring-1 ring-white/25 backdrop-blur-xl shadow-black/40"
+                            ? "liquid-active-item"
                             : isLight
-                            ? "bg-white/90 text-[#111113] ring-1 ring-black/10 backdrop-blur-xl shadow-black/15"
-                            : "bg-[#1c1c1e]/85 text-[#f5f5f7] ring-1 ring-white/15 backdrop-blur-xl shadow-black/40"
+                            ? "bg-white/88 text-[#111113] ring-1 ring-black/[0.08] shadow-black/15"
+                            : "bg-[#1c1c1e]/85 text-[#f5f5f7] ring-1 ring-white/[0.14] shadow-black/45"
                         }`}
                       >
                         {isEditMode ? <Check className="w-5 h-5" /> : <Pencil className="w-5 h-5" />}
@@ -14078,21 +14126,12 @@ export default function App() {
                     )}
                   </div>
 
-                  {/* A dash in the Live column should never be a dead end. This
-                      list names every row the linker could not place and says
-                      which of the two causes it is, because only one of them is
-                      fixable from here: a club missing from the registry is
-                      taught once and every later sheet benefits, while an
-                      absent fixture simply has no score to show today. */}
+                  {/* Unmatched rows explanation panel — Apple Liquid Glass */}
                   {liveDay && liveHits.reasons.size > 0 && (
-                    <div
-                      className={`mt-4 rounded-2xl border p-4 ${
-                        isLight ? "border-slate-200 bg-slate-50" : "border-slate-700/70 bg-slate-900/60"
-                      }`}
-                    >
+                    <div className="liquid-glass-card mt-4 rounded-2xl p-4 sm:p-5">
                       <div
-                        className={`flex flex-wrap items-center justify-between gap-2 text-sm font-bold ${
-                          isLight ? "text-slate-800" : "text-slate-100"
+                        className={`flex flex-wrap items-center justify-between gap-2.5 text-[14px] font-bold pb-3 border-b ${
+                          isLight ? "text-[#111113] border-black/[0.06]" : "text-[#f5f5f7] border-white/[0.07]"
                         }`}
                       >
                         <span>
@@ -14100,17 +14139,13 @@ export default function App() {
                             ? `ရလဒ် မရသေးသော ပွဲ ${liveHits.reasons.size} ပွဲ`
                             : `${liveHits.reasons.size} rows without a result`}
                         </span>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2.5">
                           {missingRegistryEntries.length > 0 && (
                             <button
                               type="button"
                               onClick={() => void handleResolveMissingTeams(undefined, missingRegistryEntries)}
                               disabled={missingTeamsLoading}
-                              className={`inline-flex items-center gap-1.5 rounded-btn px-3 py-1.5 text-xs font-semibold transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-60 ${
-                                isLight
-                                  ? "bg-fill text-on-fill hover:opacity-90"
-                                  : "bg-fill text-on-fill hover:opacity-90"
-                              }`}
+                              className="liquid-active-item inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus disabled:opacity-50"
                             >
                               <Sparkles className={`w-3.5 h-3.5 ${missingTeamsLoading ? "animate-spin" : ""}`} />
                               <span>
@@ -14120,12 +14155,12 @@ export default function App() {
                               </span>
                             </button>
                           )}
-                          <span className={`text-xs font-normal ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                          <span className={`text-[12px] font-normal ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                             {language === "mm" ? "အကြောင်းရင်း" : "Reason"}
                           </span>
                         </div>
                       </div>
-                      <ul className="mt-2.5 space-y-2">
+                      <ul className={`mt-2 divide-y ${isLight ? "divide-black/[0.05]" : "divide-white/[0.06]"}`}>
                         {currentScannedList.map((row, index) => {
                           const reason = liveHits.reasons.get(index);
                           if (!reason) return null;
@@ -14133,29 +14168,33 @@ export default function App() {
                           return (
                             <li
                               key={`miss-${index}`}
-                              className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-xs ${
-                                isLight ? "text-slate-700" : "text-slate-300"
+                              className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2.5 text-[12.5px] leading-[1.45] ${
+                                isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"
                               }`}
                             >
                               <span className="min-w-0">
-                                <span className="font-semibold">{row.homeTeam || "—"}</span>
-                                <span className="opacity-50"> v </span>
-                                <span className="font-semibold">{row.awayTeam || "—"}</span>
-                                <span className={`ml-2 ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                                <span className={`font-semibold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                                  {row.homeTeam || "—"}
+                                </span>
+                                <span className="opacity-45"> v </span>
+                                <span className={`font-semibold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                                  {row.awayTeam || "—"}
+                                </span>
+                                <span className={`ml-2 text-[12px] ${isLight ? "text-[#8e8e93]" : "text-[#636366]"}`}>
                                   {row.league}
                                 </span>
                               </span>
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span
-                                  className={
+                                  className={`text-[12px] ${
                                     reason === "registry"
                                       ? isLight
-                                        ? "text-amber-700"
-                                        : "text-amber-400"
+                                        ? "text-[#9a5200]"
+                                        : "text-[#ffd60a]"
                                       : isLight
-                                      ? "text-slate-500"
-                                      : "text-slate-400"
-                                  }
+                                      ? "text-[#6e6e73]"
+                                      : "text-[#8e8e93]"
+                                  }`}
                                 >
                                   {liveEmptyReason(index)}
                                 </span>
@@ -14163,8 +14202,8 @@ export default function App() {
                                   ? rowMissing.map((missingName) => (
                                       <div
                                         key={`add-${index}-${missingName}`}
-                                        className={`inline-flex items-center overflow-hidden rounded-btn border ${
-                                          isLight ? "border-slate-300" : "border-slate-600"
+                                        className={`inline-flex items-center overflow-hidden rounded-full border ${
+                                          isLight ? "border-black/[0.1]" : "border-white/[0.12]"
                                         }`}
                                       >
                                         <button
@@ -14175,10 +14214,10 @@ export default function App() {
                                               scannedName: missingName,
                                             })
                                           }
-                                          className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus ${
+                                          className={`inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-medium transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus ${
                                             isLight
-                                              ? "bg-slate-50 text-slate-700 hover:bg-slate-100"
-                                              : "bg-slate-800 text-slate-200 hover:bg-slate-700"
+                                              ? "bg-black/[0.03] text-[#111113] hover:bg-black/[0.07]"
+                                              : "bg-white/[0.06] text-[#f5f5f7] hover:bg-white/[0.11]"
                                           }`}
                                           title={
                                             language === "mm"
@@ -14186,16 +14225,16 @@ export default function App() {
                                               : `Link "${missingName}" as an alias of an existing team`
                                           }
                                         >
-                                          <Link2 className="w-3 h-3 shrink-0" />
+                                          <Link2 className="w-3 h-3 shrink-0 opacity-75" />
                                           <span className="max-w-[9rem] truncate">{missingName}</span>
                                         </button>
                                         <button
                                           type="button"
                                           onClick={() => openAddTeamModal(row.league || "", missingName, "")}
-                                          className={`inline-flex items-center justify-center border-l px-1.5 py-0.5 text-[11px] transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus ${
+                                          className={`inline-flex items-center justify-center border-l px-2 py-1 text-[12px] transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus ${
                                             isLight
-                                              ? "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-200"
-                                              : "border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-700"
+                                              ? "border-black/[0.08] bg-black/[0.03] text-[#3a3a3c] hover:bg-black/[0.08]"
+                                              : "border-white/[0.1] bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.12]"
                                           }`}
                                           title={
                                             language === "mm"
@@ -14222,10 +14261,10 @@ export default function App() {
                                             key={`fix-${index}-${teamName}`}
                                             type="button"
                                             onClick={() => openEditForScannedName(teamName, row.league || "")}
-                                            className={`inline-flex items-center gap-1 rounded-btn border px-2 py-0.5 text-[11px] font-medium transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus ${
+                                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-medium transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus ${
                                               isLight
-                                                ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                                                : "border-slate-700 bg-slate-800/80 text-slate-200 hover:bg-slate-700"
+                                                ? "border-black/[0.1] bg-black/[0.03] text-[#111113] hover:bg-black/[0.07]"
+                                                : "border-white/[0.12] bg-white/[0.06] text-[#f5f5f7] hover:bg-white/[0.11]"
                                             }`}
                                             title={
                                               foundEntry
@@ -14238,7 +14277,7 @@ export default function App() {
                                             }
                                           >
                                             {foundEntry ? (
-                                              <Pencil className="w-2.5 h-2.5 shrink-0 opacity-75" />
+                                              <Pencil className="w-3 h-3 shrink-0 opacity-75" />
                                             ) : (
                                               <Link2 className="w-3 h-3 shrink-0 opacity-75" />
                                             )}
@@ -14255,26 +14294,20 @@ export default function App() {
                   )}
 
                   {/* Proceed to Compare Button — supports Local vs 555mix even when Online Scan is hidden */}
-                  <div className="flex flex-col items-center gap-2.5 pt-4">
+                  <div className="flex flex-col items-center gap-3 pt-4">
                     {onlineScanned.length > 0 && mix555Scanned.length > 0 && scanSubTab === "local" && (
-                      <div
-                        className={`inline-flex items-center gap-1 rounded-full p-0.5 text-[11px] font-medium ${
-                          isLight ? "bg-black/[0.05]" : "bg-white/[0.07]"
-                        }`}
-                      >
+                      <div className="liquid-glass-card inline-flex items-center gap-1 rounded-full p-1 text-[12.5px] font-semibold">
                         {(["mix555", "online"] as const).map((src) => (
                           <button
                             key={src}
                             type="button"
                             onClick={() => setCompareTargetChoice(src)}
-                            className={`rounded-full px-3 py-1 transition ${
+                            className={`rounded-full px-3.5 py-1.5 transition ${
                               compareTargetChoice === src
-                                ? isLight
-                                  ? "bg-white text-[#111113] shadow-sm"
-                                  : "bg-white/[0.16] text-white"
+                                ? "liquid-active-item"
                                 : isLight
                                 ? "text-[#6e6e73] hover:text-[#111113]"
-                                : "text-[#8e8e93] hover:text-white"
+                                : "text-[#8e8e93] hover:text-[#f5f5f7]"
                             }`}
                           >
                             {src === "mix555" ? "555mix" : "Online"}
@@ -14286,12 +14319,12 @@ export default function App() {
                       type="button"
                       onClick={() => void handleCompareScanned()}
                       disabled={compareLoading}
-                      className={`h-11 rounded-full font-semibold text-sm leading-none transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer relative overflow-hidden active:scale-[0.98] ${
+                      className={`h-11 rounded-full font-semibold text-[13.5px] leading-none transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer relative overflow-hidden active:scale-[0.98] ${
                         compareLoading
                           ? "min-w-[17rem] scan-btn-orbit scan-btn-orbit-both cursor-wait"
                           : isLight
-                          ? "px-7 bg-[#111113]/[0.9] text-white hover:bg-[#111113] shadow-sm"
-                          : "px-7 bg-white/[0.14] text-[#f5f5f7] ring-1 ring-white/[0.18] hover:bg-white/[0.2] backdrop-blur-md"
+                          ? "px-7 bg-[#111113]/[0.92] text-white hover:bg-[#111113] shadow-sm"
+                          : "liquid-active-item px-7 hover:brightness-110"
                       }`}
                     >
                       {compareLoading ? (
@@ -14300,7 +14333,7 @@ export default function App() {
                           <span className="truncate">
                             {language === "mm" ? "ဒေတာများကို တိုက်စစ်နေသည်..." : "Comparing verified data..."}
                           </span>
-                          <span className="font-mono shrink-0 text-xs opacity-75">{scanElapsed}s</span>
+                          <span className="font-mono shrink-0 text-[12px] opacity-75">{scanElapsed}s</span>
                         </span>
                       ) : (
                         <>
@@ -16748,24 +16781,20 @@ export default function App() {
               onSaveAll={handleSaveAllSettings}
               onDiscardAll={handleDiscardAllSettings}
               apiContent={
-                <div
-                  className={`border rounded-2xl p-4 sm:p-5 space-y-5 shadow-xs ${
-                    isLight ? "bg-white border-slate-200/90" : "bg-slate-900/75 border-slate-800"
-                  }`}
-                >
+                <div className="liquid-glass-card rounded-2xl p-4 sm:p-5 space-y-5">
 
                   {/* Provider segmented control */}
                   <div>
                     <label
-                      className={`block text-xs font-semibold mb-2 ${
-                        isLight ? "text-slate-600" : "text-slate-400"
+                      className={`block text-[12px] font-semibold mb-2 ${
+                        isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
                       }`}
                     >
                       {t("apiProviderLabel")}
                     </label>
                     <div
-                      className={`grid grid-cols-2 gap-1 rounded-xl p-1 border ${
-                        isLight ? "bg-slate-100 border-slate-200" : "bg-slate-950/70 border-slate-800"
+                      className={`grid grid-cols-2 gap-1 rounded-full p-1 ${
+                        isLight ? "bg-black/[0.05]" : "bg-white/[0.06]"
                       }`}
                     >
                       <button
@@ -16774,14 +16803,12 @@ export default function App() {
                           setDraftApiProvider("gemini");
                           setTestResult(null);
                         }}
-                        className={`h-10 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition ${
+                        className={`h-10 rounded-full text-[13px] font-semibold flex items-center justify-center gap-2 transition active:scale-[0.98] ${
                           draftApiProvider === "gemini"
-                            ? isLight
-                              ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
-                              : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
+                            ? "liquid-active-item"
                             : isLight
-                            ? "text-slate-600 hover:text-slate-900"
-                            : "text-slate-400 hover:text-slate-200"
+                            ? "text-[#6e6e73] hover:text-[#111113]"
+                            : "text-[#8e8e93] hover:text-[#f5f5f7]"
                         }`}
                       >
                         <Sparkles className="w-3.5 h-3.5 shrink-0" />
@@ -16793,14 +16820,12 @@ export default function App() {
                           setDraftApiProvider("openrouter");
                           setTestResult(null);
                         }}
-                        className={`h-10 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition ${
+                        className={`h-10 rounded-full text-[13px] font-semibold flex items-center justify-center gap-2 transition active:scale-[0.98] ${
                           draftApiProvider === "openrouter"
-                            ? isLight
-                              ? "bg-white text-good-ink shadow-xs ring-1 ring-slate-200"
-                              : "bg-emerald-500/15 text-good ring-1 ring-emerald-500/30"
+                            ? "liquid-active-item"
                             : isLight
-                            ? "text-slate-600 hover:text-slate-900"
-                            : "text-slate-400 hover:text-slate-200"
+                            ? "text-[#6e6e73] hover:text-[#111113]"
+                            : "text-[#8e8e93] hover:text-[#f5f5f7]"
                         }`}
                       >
                         <Globe className="w-3.5 h-3.5 shrink-0" />
@@ -16812,8 +16837,8 @@ export default function App() {
                   {draftApiProvider === "gemini" ? (
                     <div className="space-y-1.5">
                       <label
-                        className={`block text-xs font-semibold ${
-                          isLight ? "text-slate-700" : "text-slate-300"
+                        className={`block text-[12.5px] font-semibold ${
+                          isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"
                         }`}
                       >
                         {t("customApiKeyLabel")} (Gemini / Custom Key)
@@ -16827,25 +16852,25 @@ export default function App() {
                             setTestResult(null);
                           }}
                           placeholder="AIza... (blank = server .env)"
-                          className={`w-full h-11 rounded-xl pl-3.5 pr-24 text-[13px] border font-mono outline-none transition ${
+                          className={`prediction-field w-full h-11 rounded-xl pl-3.5 pr-24 text-[13px] border font-mono outline-none transition ${
                             isLight
-                              ? "bg-slate-50 border-slate-200 text-slate-900 focus:border-emerald-500 focus:bg-white"
-                              : "bg-slate-950/70 border-slate-800 text-slate-100 focus:border-emerald-500/70"
+                              ? "bg-black/[0.03] border-black/[0.09] text-[#111113] focus:border-[#10B981] focus:bg-white"
+                              : "bg-white/[0.05] border-white/[0.1] text-[#f5f5f7] focus:border-[#10B981]/70"
                           }`}
                         />
                         <button
                           type="button"
                           onClick={() => setShowApiKey(!showApiKey)}
-                          className={`absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-8 min-w-[3.75rem] items-center justify-center rounded-lg px-2.5 text-xs font-semibold transition ${
+                          className={`absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-8 min-w-[3.75rem] items-center justify-center rounded-lg px-2.5 text-[12px] font-semibold transition ${
                             isLight
-                              ? "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
-                              : "bg-slate-800 text-slate-200 hover:bg-slate-700"
+                              ? "bg-black/[0.06] text-[#111113] hover:bg-black/[0.1]"
+                              : "bg-white/[0.09] text-[#f5f5f7] hover:bg-white/[0.15]"
                           }`}
                         >
                           {showApiKey ? (language === "mm" ? "ဖျောက်" : "Hide") : language === "mm" ? "ပြ" : "Show"}
                         </button>
                       </div>
-                      <p className={`text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                      <p className={`text-[11.5px] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                         {language === "mm"
                           ? "ကွက်လပ်ထားပါက ဆာဗာ .env ထဲက Key ကို သုံးမည် (ဖွင့်ထားလျှင်)။"
                           : "Leave blank to use the server .env key when enabled."}
@@ -16856,8 +16881,8 @@ export default function App() {
                       <div className="space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
                           <label
-                            className={`text-xs font-semibold ${
-                              isLight ? "text-slate-700" : "text-slate-300"
+                            className={`text-[12.5px] font-semibold ${
+                              isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"
                             }`}
                           >
                             {language === "mm"
@@ -16865,14 +16890,14 @@ export default function App() {
                               : "OpenRouter / Custom Connections"}
                           </label>
                           <span
-                            className={`text-[11px] font-mono tabular-nums px-2 py-0.5 rounded-full border ${
+                            className={`text-[11.5px] font-mono tabular-nums px-2 py-0.5 rounded-full border ${
                               draftOpenRouterConnections.length > 0
                                 ? isLight
-                                  ? "bg-emerald-50 text-good-ink border-emerald-200"
-                                  : "bg-emerald-500/12 text-good border-emerald-500/30"
+                                  ? "bg-[#10B981]/10 text-[#047857] border-[#10B981]/30"
+                                  : "bg-[#10B981]/14 text-[#6ee7b7] border-[#10B981]/35"
                                 : isLight
-                                ? "bg-slate-100 text-slate-500 border-slate-200"
-                                : "bg-slate-900 text-slate-400 border-slate-700"
+                                ? "bg-black/[0.04] text-[#6e6e73] border-black/[0.08]"
+                                : "bg-white/[0.05] text-[#8e8e93] border-white/[0.1]"
                             }`}
                           >
                             {draftOpenRouterConnections.length} / {MAX_OPENROUTER_CONNECTIONS}
@@ -16881,10 +16906,10 @@ export default function App() {
 
                         {draftOpenRouterConnections.length === 0 && !connectionForm && (
                           <div
-                            className={`rounded-xl border border-dashed p-3.5 text-xs leading-relaxed ${
+                            className={`rounded-xl border border-dashed p-3.5 text-[12.5px] leading-relaxed ${
                               isLight
-                                ? "border-slate-300 bg-slate-50/70 text-slate-500"
-                                : "border-slate-700/80 bg-slate-950/40 text-slate-400"
+                                ? "border-black/[0.12] bg-black/[0.02] text-[#6e6e73]"
+                                : "border-white/[0.12] bg-white/[0.03] text-[#8e8e93]"
                             }`}
                           >
                             {language === "mm"
@@ -16900,29 +16925,27 @@ export default function App() {
                                 key={connection.id}
                                 className={`rounded-xl border p-3 transition ${
                                   connectionForm?.id === connection.id
-                                    ? isLight
-                                      ? "border-emerald-400 bg-emerald-50/50"
-                                      : "border-emerald-500/50 bg-emerald-500/10"
+                                    ? "border-[#10B981]/45 bg-[#10B981]/[0.08]"
                                     : isLight
-                                    ? "border-slate-200 bg-slate-50/70"
-                                    : "border-slate-800 bg-slate-950/40"
+                                    ? "border-black/[0.07] bg-black/[0.025]"
+                                    : "border-white/[0.08] bg-white/[0.03]"
                                 }`}
                               >
                                 <div className="flex items-start justify-between gap-2.5">
                                   <div className="min-w-0 flex-1 space-y-0.5">
                                     <div className="flex items-center gap-2 min-w-0">
                                       <span
-                                        className={`shrink-0 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border ${
+                                        className={`shrink-0 text-[11px] font-mono font-bold px-1.5 py-0.5 rounded border ${
                                           isLight
-                                            ? "bg-white border-slate-200 text-slate-600"
-                                            : "bg-slate-900 border-slate-700 text-slate-300"
+                                            ? "bg-white/80 border-black/[0.08] text-[#3a3a3c]"
+                                            : "bg-white/[0.06] border-white/[0.1] text-[#d1d1d6]"
                                         }`}
                                       >
                                         #{index + 1}
                                       </span>
                                       <span
-                                        className={`truncate text-xs font-mono font-semibold ${
-                                          isLight ? "text-slate-900" : "text-slate-100"
+                                        className={`truncate text-[12.5px] font-mono font-semibold ${
+                                          isLight ? "text-[#111113]" : "text-[#f5f5f7]"
                                         }`}
                                         title={connection.model}
                                       >
@@ -16930,15 +16953,15 @@ export default function App() {
                                       </span>
                                     </div>
                                     <div
-                                      className={`truncate text-[11px] font-mono ${
-                                        isLight ? "text-slate-500" : "text-slate-400"
+                                      className={`truncate text-[11.5px] font-mono ${
+                                        isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
                                       }`}
                                     >
                                       {maskApiKey(connection.apiKey)}
                                     </div>
                                     <div
-                                      className={`truncate text-[11px] font-mono ${
-                                        isLight ? "text-slate-400" : "text-slate-500"
+                                      className={`truncate text-[11.5px] font-mono ${
+                                        isLight ? "text-[#8e8e93]" : "text-[#6e6e73]"
                                       }`}
                                       title={connection.endpoint}
                                     >
@@ -16953,8 +16976,8 @@ export default function App() {
                                       aria-label={language === "mm" ? "ပြင်ဆင်ရန်" : "Edit connection"}
                                       className={`inline-flex h-9 w-9 md:h-8 md:w-8 items-center justify-center rounded-lg border transition ${
                                         isLight
-                                          ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
-                                          : "border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800"
+                                          ? "border-black/[0.08] bg-white/80 text-[#3a3a3c] hover:bg-black/[0.05]"
+                                          : "border-white/[0.1] bg-white/[0.05] text-[#d1d1d6] hover:bg-white/[0.1]"
                                       }`}
                                     >
                                       <Pencil className="w-3.5 h-3.5" />
@@ -16966,8 +16989,8 @@ export default function App() {
                                       aria-label={language === "mm" ? "ဖျက်ရန်" : "Remove connection"}
                                       className={`inline-flex h-9 w-9 md:h-8 md:w-8 items-center justify-center rounded-lg border transition ${
                                         isLight
-                                          ? "border-slate-200 bg-white text-bad hover:bg-red-50"
-                                          : "border-slate-800 bg-slate-900 text-bad hover:bg-red-500/10"
+                                          ? "border-black/[0.08] bg-white/80 text-[#d70015] hover:bg-[#d70015]/[0.08]"
+                                          : "border-white/[0.1] bg-white/[0.05] text-[#ff453a] hover:bg-[#ff453a]/[0.14]"
                                       }`}
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
@@ -16983,11 +17006,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={openNewConnectionForm}
-                            className={`h-10 px-3.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 border transition ${
-                              isLight
-                                ? "bg-emerald-50 text-good-ink border-emerald-300/70 hover:bg-emerald-100"
-                                : "bg-emerald-500/10 text-good border-emerald-500/35 hover:bg-emerald-500/20"
-                            }`}
+                            className="liquid-active-item h-10 px-4 rounded-full text-[13px] font-semibold inline-flex items-center gap-1.5 transition active:scale-[0.98]"
                           >
                             <Plus className="w-4 h-4" />
                             {draftOpenRouterConnections.length === 0
@@ -17000,7 +17019,7 @@ export default function App() {
                           </button>
                         )}
 
-                        <p className={`text-[11px] leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                        <p className={`text-[11.5px] leading-relaxed ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                           {language === "mm"
                             ? "Key များကို အလှည့်ကျသုံးပြီး တစ်ခုကုန်/ပျက်ပါက နောက်တစ်ခုသို့ အလိုအလျောက် ကူးပြောင်းပေးမည်။"
                             : "Requests rotate across keys and automatically fail over if one is exhausted or invalid."}
@@ -17009,17 +17028,17 @@ export default function App() {
 
                       {connectionForm && (
                         <div
-                          className={`space-y-3 rounded-xl border p-3.5 ${
+                          className={`space-y-3 rounded-2xl border p-3.5 ${
                             isLight
-                              ? "border-emerald-300/80 bg-emerald-50/35"
-                              : "border-emerald-500/35 bg-emerald-500/5"
+                              ? "border-black/[0.09] bg-black/[0.025]"
+                              : "border-white/[0.1] bg-white/[0.03]"
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <span
-                                className={`block text-xs sm:text-sm font-bold ${
-                                  isLight ? "text-slate-900" : "text-slate-100"
+                                className={`block text-[13.5px] font-bold ${
+                                  isLight ? "text-[#111113]" : "text-[#f5f5f7]"
                                 }`}
                               >
                                 {connectionForm.id
@@ -17030,7 +17049,7 @@ export default function App() {
                                   ? `Connection #${draftOpenRouterConnections.length + 1} အသစ်`
                                   : `New connection #${draftOpenRouterConnections.length + 1}`}
                               </span>
-                              <span className={`block text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                              <span className={`block text-[11.5px] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                                 Key → URL → Model → {language === "mm" ? "စာရင်းထဲထည့်" : "Add to list"}
                               </span>
                             </div>
@@ -17038,10 +17057,10 @@ export default function App() {
                               type="button"
                               onClick={closeConnectionForm}
                               aria-label={language === "mm" ? "ပိတ်ရန်" : "Close"}
-                              className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition ${
+                              className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition ${
                                 isLight
-                                  ? "text-slate-500 hover:bg-slate-200/70"
-                                  : "text-slate-400 hover:bg-slate-800"
+                                  ? "text-[#6e6e73] hover:bg-black/[0.06]"
+                                  : "text-[#8e8e93] hover:bg-white/[0.1]"
                               }`}
                             >
                               <X className="w-4 h-4" />
@@ -17049,7 +17068,7 @@ export default function App() {
                           </div>
 
                           <div>
-                            <label className={`block text-xs font-semibold mb-1 ${isLight ? "text-slate-700" : "text-slate-300"}`}>
+                            <label className={`block text-[12px] font-semibold mb-1 ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
                               Custom API Key
                             </label>
                             <div className="relative">
@@ -17060,19 +17079,19 @@ export default function App() {
                                 placeholder="sk-or-v1-..."
                                 spellCheck={false}
                                 autoComplete="off"
-                                className={`w-full h-11 rounded-xl pl-3 pr-24 text-[13px] border font-mono outline-none transition ${
+                                className={`prediction-field w-full h-11 rounded-xl pl-3 pr-24 text-[13px] border font-mono outline-none transition ${
                                   isLight
-                                    ? "bg-white border-slate-200 text-slate-900 focus:border-emerald-500"
-                                    : "bg-slate-950 border-slate-800 text-slate-100 focus:border-emerald-500/70"
+                                    ? "bg-white border-black/[0.09] text-[#111113] focus:border-[#10B981]"
+                                    : "bg-white/[0.05] border-white/[0.1] text-[#f5f5f7] focus:border-[#10B981]/70"
                                 }`}
                               />
                               <button
                                 type="button"
                                 onClick={() => setShowApiKey(!showApiKey)}
-                                className={`absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-8 min-w-[3.75rem] items-center justify-center rounded-lg px-2.5 text-xs font-semibold transition ${
+                                className={`absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-8 min-w-[3.75rem] items-center justify-center rounded-lg px-2.5 text-[12px] font-semibold transition ${
                                   isLight
-                                    ? "bg-slate-100 border border-slate-200 text-slate-700 hover:bg-slate-200"
-                                    : "bg-slate-800 text-slate-200 hover:bg-slate-700"
+                                    ? "bg-black/[0.06] text-[#111113] hover:bg-black/[0.1]"
+                                    : "bg-white/[0.09] text-[#f5f5f7] hover:bg-white/[0.15]"
                                 }`}
                               >
                                 {showApiKey ? (language === "mm" ? "ဖျောက်" : "Hide") : language === "mm" ? "ပြ" : "Show"}
@@ -17081,7 +17100,7 @@ export default function App() {
                           </div>
 
                           <div>
-                            <label className={`block text-xs font-semibold mb-1 ${isLight ? "text-slate-700" : "text-slate-300"}`}>
+                            <label className={`block text-[12px] font-semibold mb-1 ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
                               Endpoint URL
                             </label>
                             <input
@@ -17090,16 +17109,16 @@ export default function App() {
                               onChange={(e) => updateConnectionForm({ endpoint: e.target.value })}
                               placeholder={DEFAULT_OPENROUTER_ENDPOINT}
                               spellCheck={false}
-                              className={`w-full h-11 rounded-xl px-3 text-[13px] border font-mono outline-none transition ${
+                              className={`prediction-field w-full h-11 rounded-xl px-3 text-[13px] border font-mono outline-none transition ${
                                 isLight
-                                  ? "bg-white border-slate-200 text-slate-900 focus:border-emerald-500"
-                                  : "bg-slate-950 border-slate-800 text-slate-100 focus:border-emerald-500/70"
+                                  ? "bg-white border-black/[0.09] text-[#111113] focus:border-[#10B981]"
+                                  : "bg-white/[0.05] border-white/[0.1] text-[#f5f5f7] focus:border-[#10B981]/70"
                               }`}
                             />
                           </div>
 
                           <div>
-                            <label className={`block text-xs font-semibold mb-1 ${isLight ? "text-slate-700" : "text-slate-300"}`}>
+                            <label className={`block text-[12px] font-semibold mb-1 ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
                               Model ID
                             </label>
                             <input
@@ -17108,10 +17127,10 @@ export default function App() {
                               onChange={(e) => updateConnectionForm({ model: e.target.value })}
                               placeholder={DEFAULT_OPENROUTER_MODEL}
                               spellCheck={false}
-                              className={`w-full h-11 rounded-xl px-3 text-sm border font-mono outline-none transition ${
+                              className={`prediction-field w-full h-11 rounded-xl px-3 text-[13px] border font-mono outline-none transition ${
                                 isLight
-                                  ? "bg-white border-slate-200 text-slate-900 focus:border-emerald-500"
-                                  : "bg-slate-950 border-slate-800 text-slate-100 focus:border-emerald-500/70"
+                                  ? "bg-white border-black/[0.09] text-[#111113] focus:border-[#10B981]"
+                                  : "bg-white/[0.05] border-white/[0.1] text-[#f5f5f7] focus:border-[#10B981]/70"
                               }`}
                             />
                             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -17119,10 +17138,10 @@ export default function App() {
                                 type="button"
                                 onClick={handleLoadOpenRouterModels}
                                 disabled={modelsLoading || !connectionForm.apiKey.trim()}
-                                className={`h-9 px-3 rounded-lg text-xs font-semibold border transition disabled:opacity-50 disabled:cursor-not-allowed ${
+                                className={`h-9 px-3.5 rounded-full text-[12px] font-semibold border transition disabled:opacity-50 disabled:cursor-not-allowed ${
                                   isLight
-                                    ? "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
-                                    : "bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700"
+                                    ? "bg-black/[0.05] border-black/[0.08] text-[#111113] hover:bg-black/[0.09]"
+                                    : "bg-white/[0.07] border-white/[0.1] text-[#f5f5f7] hover:bg-white/[0.12]"
                                 }`}
                               >
                                 {modelsLoading
@@ -17137,17 +17156,17 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setModelPickerOpen(true)}
-                                  className={`h-9 px-3 rounded-lg text-xs font-semibold border transition ${
+                                  className={`h-9 px-3.5 rounded-full text-[12px] font-semibold border transition ${
                                     isLight
-                                      ? "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
-                                      : "bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700"
+                                      ? "bg-black/[0.05] border-black/[0.08] text-[#111113] hover:bg-black/[0.09]"
+                                      : "bg-white/[0.07] border-white/[0.1] text-[#f5f5f7] hover:bg-white/[0.12]"
                                   }`}
                                 >
                                   {language === "mm" ? "စာရင်းပြန်ဖွင့်" : "Show models"}
                                 </button>
                               )}
                             </div>
-                            <p className={`mt-1.5 text-[11px] leading-relaxed ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                            <p className={`mt-1.5 text-[11.5px] leading-relaxed ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                               {language === "mm"
                                 ? "ပုံ Scan အတွက် (image) အမှတ်အသားပါသော model ကို ရွေးပါ။"
                                 : "Pick an (image) model for image scanning."}
@@ -17156,17 +17175,17 @@ export default function App() {
                               <div
                                 className={`mt-2 rounded-xl border overflow-hidden ${
                                   isLight
-                                    ? "bg-white border-slate-200"
-                                    : "bg-slate-950 border-slate-800"
+                                    ? "bg-white/90 border-black/[0.08]"
+                                    : "bg-black/40 border-white/[0.1]"
                                 }`}
                               >
                                 <div
                                   className={`flex flex-wrap items-center gap-2 p-2 border-b ${
-                                    isLight ? "border-slate-200" : "border-slate-800"
+                                    isLight ? "border-black/[0.06]" : "border-white/[0.08]"
                                   }`}
                                 >
                                   <div className="relative flex-1 min-w-[160px]">
-                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+                                    <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none ${isLight ? "text-[#8e8e93]" : "text-[#6e6e73]"}`} />
                                     <input
                                       type="text"
                                       value={modelSearch}
@@ -17192,29 +17211,27 @@ export default function App() {
                                       placeholder={
                                         language === "mm" ? "Model ရှာရန်..." : "Search models..."
                                       }
-                                      className={`w-full rounded-lg pl-9 pr-3 py-2 text-[13px] border font-mono outline-none ${
+                                      className={`prediction-field w-full rounded-lg pl-9 pr-3 py-2 text-[13px] border font-mono outline-none ${
                                         isLight
-                                          ? "bg-slate-50 border-slate-200 text-slate-900"
-                                          : "bg-slate-900 border-slate-800 text-slate-100"
+                                          ? "bg-black/[0.03] border-black/[0.08] text-[#111113]"
+                                          : "bg-white/[0.06] border-white/[0.1] text-[#f5f5f7]"
                                       }`}
                                     />
                                   </div>
                                   <div
-                                    className={`inline-flex rounded-lg p-0.5 border text-xs font-semibold ${
-                                      isLight
-                                        ? "bg-slate-100 border-slate-200"
-                                        : "bg-slate-900 border-slate-800"
+                                    className={`inline-flex rounded-full p-0.5 text-[12px] font-semibold ${
+                                      isLight ? "bg-black/[0.05]" : "bg-white/[0.06]"
                                     }`}
                                   >
                                     <button
                                       type="button"
                                       onClick={() => setModelVisionOnly(false)}
-                                      className={`inline-flex min-h-9 md:min-h-0 items-center px-2.5 py-1 rounded-md transition ${
+                                      className={`inline-flex min-h-8 items-center px-3 py-1 rounded-full transition ${
                                         !modelVisionOnly
-                                          ? "bg-fill text-on-fill"
+                                          ? "liquid-active-item"
                                           : isLight
-                                          ? "text-slate-600 hover:text-slate-900"
-                                          : "text-slate-400 hover:text-slate-200"
+                                          ? "text-[#6e6e73] hover:text-[#111113]"
+                                          : "text-[#8e8e93] hover:text-[#f5f5f7]"
                                       }`}
                                     >
                                       {language === "mm" ? "အားလုံး" : "All"}
@@ -17222,12 +17239,12 @@ export default function App() {
                                     <button
                                       type="button"
                                       onClick={() => setModelVisionOnly(true)}
-                                      className={`inline-flex min-h-9 md:min-h-0 items-center px-2.5 py-1 rounded-md transition ${
+                                      className={`inline-flex min-h-8 items-center px-3 py-1 rounded-full transition ${
                                         modelVisionOnly
-                                          ? "bg-info-fill text-on-info-fill"
+                                          ? "liquid-active-item"
                                           : isLight
-                                          ? "text-slate-600 hover:text-slate-900"
-                                          : "text-slate-400 hover:text-slate-200"
+                                          ? "text-[#6e6e73] hover:text-[#111113]"
+                                          : "text-[#8e8e93] hover:text-[#f5f5f7]"
                                       }`}
                                     >
                                       image only
@@ -17236,7 +17253,7 @@ export default function App() {
                                 </div>
                                 <div className="model-picker-list max-h-56 overflow-y-auto p-1">
                                   {filteredOpenRouterModels.length === 0 ? (
-                                    <p className="px-3 py-2 text-sm text-slate-400">
+                                    <p className={`px-3 py-2 text-[13px] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                                       {language === "mm" ? "ရှာတွေ့သော Model မရှိပါ" : "No models found"}
                                     </p>
                                   ) : (
@@ -17258,19 +17275,25 @@ export default function App() {
                                               setModelPickerOpen(false);
                                             }
                                           }}
-                                          className={`flex min-h-10 md:min-h-0 w-full items-center justify-between gap-2 text-left px-3 py-2 rounded-lg text-xs sm:text-sm font-mono transition ${
+                                          className={`flex min-h-10 md:min-h-0 w-full items-center justify-between gap-2 text-left px-3 py-2 rounded-lg text-[12.5px] font-mono transition ${
                                             selected
                                               ? isLight
-                                                ? "bg-emerald-100 text-emerald-800"
-                                                : "bg-fill/15 text-good"
+                                                ? "bg-[#10B981]/12 text-[#047857]"
+                                                : "bg-[#10B981]/16 text-[#6ee7b7]"
                                               : isLight
-                                              ? "text-slate-700 hover:bg-slate-200"
-                                              : "text-slate-300 hover:bg-slate-800"
+                                              ? "text-[#3a3a3c] hover:bg-black/[0.04]"
+                                              : "text-[#d1d1d6] hover:bg-white/[0.06]"
                                           }`}
                                         >
                                           <span className="truncate">{m.id}</span>
                                           {m.vision && (
-                                            <span className="shrink-0 text-[11px] font-sans px-1.5 py-0.5 rounded bg-sky-500/15 text-info">
+                                            <span
+                                              className={`shrink-0 text-[11px] font-sans font-medium px-1.5 py-0.5 rounded-full ${
+                                                isLight
+                                                  ? "bg-black/[0.06] text-[#3a3a3c]"
+                                                  : "bg-white/[0.09] text-[#d1d1d6]"
+                                              }`}
+                                            >
                                               image
                                             </span>
                                           )}
@@ -17280,8 +17303,8 @@ export default function App() {
                                   )}
                                 </div>
                                 <div
-                                  className={`px-3 py-1.5 border-t text-[11px] text-slate-400 font-mono tabular-nums ${
-                                    isLight ? "border-slate-200" : "border-slate-800"
+                                  className={`px-3 py-1.5 border-t text-[11px] font-mono tabular-nums ${
+                                    isLight ? "border-black/[0.06] text-[#6e6e73]" : "border-white/[0.08] text-[#8e8e93]"
                                   }`}
                                 >
                                   {filteredOpenRouterModels.length} / {openRouterModels.length}
@@ -17294,10 +17317,10 @@ export default function App() {
                             <button
                               type="button"
                               onClick={closeConnectionForm}
-                              className={`h-10 px-4 rounded-xl text-xs font-semibold border transition ${
+                              className={`h-10 px-4 rounded-full text-[13px] font-medium transition ${
                                 isLight
-                                  ? "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
-                                  : "bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800"
+                                  ? "bg-black/[0.06] text-[#111113] hover:bg-black/[0.1]"
+                                  : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.12]"
                               }`}
                             >
                               {language === "mm" ? "ပယ်ဖျက်" : "Cancel"}
@@ -17306,11 +17329,7 @@ export default function App() {
                               type="button"
                               onClick={handleSaveConnection}
                               disabled={!connectionForm.apiKey.trim() || !connectionForm.model.trim()}
-                              className={`h-10 px-4 rounded-xl text-xs font-bold border transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                                isLight
-                                  ? "bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700"
-                                  : "bg-emerald-500/20 border-emerald-500/50 text-good hover:bg-emerald-500/30"
-                              }`}
+                              className="liquid-active-item h-10 px-4 rounded-full text-[13px] font-semibold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98]"
                             >
                               {connectionForm.id
                                 ? language === "mm" ? "ပြင်ဆင်မှုထည့်" : "Update item"
@@ -17324,21 +17343,19 @@ export default function App() {
 
                   <label
                     className={`flex items-start gap-2.5 cursor-pointer select-none rounded-xl border p-3 ${
-                      isLight ? "border-slate-200 bg-slate-50/70" : "border-slate-800 bg-slate-950/40"
+                      isLight ? "border-black/[0.07] bg-black/[0.02]" : "border-white/[0.08] bg-white/[0.03]"
                     }`}
                   >
                     <input
                       type="checkbox"
                       checked={draftRememberApiKey}
                       onChange={(e) => setDraftRememberApiKey(e.target.checked)}
-                      className={`mt-0.5 h-4 w-4 shrink-0 ${
-                        isLight ? "accent-green-600" : "accent-green-500"
-                      }`}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-[#10B981]"
                     />
                     <span className="min-w-0">
                       <span
-                        className={`block text-xs font-semibold ${
-                          isLight ? "text-slate-800" : "text-slate-100"
+                        className={`block text-[13px] font-semibold ${
+                          isLight ? "text-[#111113]" : "text-[#f5f5f7]"
                         }`}
                       >
                         {language === "mm"
@@ -17346,8 +17363,8 @@ export default function App() {
                           : "Remember API key on this device"}
                       </span>
                       <span
-                        className={`block mt-0.5 text-[11px] leading-relaxed ${
-                          isLight ? "text-slate-500" : "text-slate-400"
+                        className={`block mt-0.5 text-[11.5px] leading-relaxed ${
+                          isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
                         }`}
                       >
                         {language === "mm"
@@ -17359,10 +17376,14 @@ export default function App() {
 
                   {testResult && (
                     <div
-                      className={`text-xs px-3 py-2.5 rounded-xl border font-medium ${
+                      className={`text-[12.5px] px-3 py-2.5 rounded-xl border font-medium ${
                         testResult.ok
-                          ? goodChip
-                          : "bg-red-500/15 text-bad border-red-500/30"
+                          ? isLight
+                            ? "bg-[#10B981]/10 text-[#047857] border-[#10B981]/30"
+                            : "bg-[#10B981]/14 text-[#6ee7b7] border-[#10B981]/35"
+                          : isLight
+                          ? "bg-[#d70015]/[0.08] text-[#d70015] border-[#d70015]/25"
+                          : "bg-[#ff453a]/[0.14] text-[#ff6961] border-[#ff453a]/30"
                       }`}
                     >
                       <div>
@@ -17370,10 +17391,10 @@ export default function App() {
                         {testResult.ok ? testResult.message : friendlyErrorText(testResult.message)}
                       </div>
                       {testResult.keys && testResult.keys.length > 0 && (
-                        <div className="mt-1.5 space-y-0.5 font-mono text-[11px] font-normal opacity-90">
+                        <div className="mt-1.5 space-y-0.5 font-mono text-[11.5px] font-normal opacity-90">
                           {testResult.keys.map((key) => (
                             <div key={key.index} className="flex items-start gap-1.5">
-                              <span className={key.ok ? "text-good" : "text-bad"}>
+                              <span className={key.ok ? (isLight ? "text-[#047857]" : "text-[#6ee7b7]") : isLight ? "text-[#d70015]" : "text-[#ff6961]"}>
                                 {key.ok ? "✓" : "✕"}
                               </span>
                               <span className="shrink-0">
@@ -17388,16 +17409,12 @@ export default function App() {
                     </div>
                   )}
 
-                  <div className={`flex items-center justify-between gap-2.5 pt-3 border-t ${isLight ? "border-slate-100" : "border-slate-800/80"}`}>
+                  <div className={`flex items-center justify-between gap-2.5 pt-3 border-t ${isLight ? "border-black/[0.06]" : "border-white/[0.08]"}`}>
                     <button
                       type="button"
                       onClick={handleTestConnection}
                       disabled={testLoading}
-                      className={`w-full sm:w-auto h-10 px-4 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 border transition disabled:opacity-50 disabled:cursor-not-allowed ${
-                        isLight
-                          ? "bg-emerald-50 text-good-ink border-emerald-300/80 hover:bg-emerald-100"
-                          : "bg-emerald-500/10 text-good border-emerald-500/35 hover:bg-emerald-500/20"
-                      }`}
+                      className="liquid-active-item w-full sm:w-auto h-10 px-4 rounded-full text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
                     >
                       <RefreshCw className={`w-4 h-4 ${testLoading ? "animate-spin" : ""}`} />
                       {testLoading
@@ -18161,63 +18178,46 @@ export default function App() {
         const first = mix555NoticeToast.items[0];
         const count = mix555NoticeToast.items.length;
         const firstIsMatch = isMatchNoticeItem(first);
+        const greenText = isLight ? "text-[#047857]" : "text-[#6ee7b7]";
+        const crimsonText = isLight ? "text-[#d70015]" : "text-[#ff6961]";
+        const warnText = isLight ? "text-[#9a5200]" : "text-[#ffd60a]";
         const dirColor = firstIsMatch
-          ? first.kind === "score"
-            ? isLight
-              ? "text-emerald-700"
-              : "text-emerald-400"
-            : first.kind === "kickoff"
-            ? isLight
-              ? "text-green-700"
-              : "text-green-400"
+          ? first.kind === "score" || first.kind === "kickoff"
+            ? greenText
             : isLight
-            ? "text-slate-700"
-            : "text-slate-200"
+            ? "text-[#3a3a3c]"
+            : "text-[#d1d1d6]"
           : first.kind === "side"
-          ? "text-warn"
+          ? warnText
           : first.direction === "up"
-          ? isLight
-            ? "text-green-600"
-            : "text-green-500"
+          ? greenText
           : first.direction === "down"
-          ? isLight
-            ? "text-[#DC2626]"
-            : "text-[#EF4444]"
-          : "text-warn";
+          ? crimsonText
+          : warnText;
         const dotColor = firstIsMatch
-          ? first.kind === "kickoff"
-            ? isLight
-              ? "bg-green-600"
-              : "bg-green-500"
-            : first.kind === "score"
-            ? isLight
-              ? "bg-emerald-600"
-              : "bg-emerald-400"
+          ? first.kind === "kickoff" || first.kind === "score"
+            ? "bg-[#10B981]"
             : isLight
-            ? "bg-slate-500"
-            : "bg-slate-400"
+            ? "bg-black/30"
+            : "bg-white/35"
           : first.kind === "side"
-          ? "bg-amber-500"
+          ? "bg-[#ff9f0a]"
           : first.direction === "up"
-          ? isLight
-            ? "bg-green-600"
-            : "bg-green-500"
+          ? "bg-[#10B981]"
           : first.direction === "down"
           ? isLight
-            ? "bg-[#DC2626]"
-            : "bg-[#EF4444]"
-          : "bg-amber-500";
+            ? "bg-[#d70015]"
+            : "bg-[#ff453a]"
+          : "bg-[#ff9f0a]";
         return (
           <div
             role="status"
             aria-live="polite"
-            className={`fixed left-3 right-3 sm:left-auto sm:right-5 top-[max(0.75rem,env(safe-area-inset-top))] md:top-auto md:bottom-6 z-50 sm:w-96 rounded-2xl border shadow-2xl overflow-hidden animate-fadeIn ${
-              isLight
-                ? "bg-white/95 border-slate-200 text-slate-900 backdrop-blur-md"
-                : "bg-slate-900/95 border-slate-700 text-slate-100 backdrop-blur-md"
+            className={`liquid-glass-sheet fixed left-3 right-3 sm:left-auto sm:right-5 top-[max(0.75rem,env(safe-area-inset-top))] md:top-auto md:bottom-6 z-50 sm:w-96 rounded-2xl overflow-hidden animate-fadeIn ${
+              isLight ? "text-[#111113]" : "text-[#f5f5f7]"
             }`}
           >
-            <div className="flex items-start gap-2.5 px-3.5 py-3">
+            <div className="flex items-start gap-3 px-4 py-3.5">
               <span aria-hidden="true" className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${dotColor}`} />
               <button
                 type="button"
@@ -18266,10 +18266,10 @@ export default function App() {
                     );
                     return (
                       <>
-                        <p className="text-xs font-bold truncate">{tplTitle || `${first.homeTeam} Vs ${first.awayTeam}`}</p>
-                        <p className="mt-0.5 text-[11px] font-mono tabular-nums truncate">
+                        <p className="text-[13.5px] font-bold leading-snug truncate">{tplTitle || `${first.homeTeam} Vs ${first.awayTeam}`}</p>
+                        <p className="mt-0.5 text-[12px] font-mono tabular-nums truncate">
                           <span className={dirColor}>{tplBody || first.to || "0 - 0"}</span>
-                          <span className="font-sans opacity-55 ml-1.5">
+                          <span className="font-sans opacity-60 ml-1.5">
                             · {formatMatchAlertSource(first.source, language)}
                           </span>
                         </p>
@@ -18301,8 +18301,8 @@ export default function App() {
                     const tplBody = renderAlertTemplate(alertTemplates.oddsBody, tplVars);
                     return (
                       <>
-                        <p className="text-xs font-bold truncate">{tplTitle || `${first.homeTeam} Vs ${first.awayTeam}`}</p>
-                        <p className="mt-0.5 text-[11px] font-mono tabular-nums truncate">
+                        <p className="text-[13.5px] font-bold leading-snug truncate">{tplTitle || `${first.homeTeam} Vs ${first.awayTeam}`}</p>
+                        <p className="mt-0.5 text-[12px] font-mono tabular-nums truncate">
                           <span className={`font-bold ${dirColor}`}>{tplBody || `${fromFmt} → ${toFmt}`}</span>
                         </p>
                       </>
@@ -18310,7 +18310,7 @@ export default function App() {
                   })()
                 ) : (
                   <>
-                    <p className="text-xs font-bold">
+                    <p className="text-[13.5px] font-bold leading-snug">
                       {firstIsMatch
                         ? language === "mm"
                           ? `ပွဲစဉ် အသိပေးချက် ${count} ခု အသစ်ရောက်ပါပြီ`
@@ -18319,7 +18319,7 @@ export default function App() {
                         ? `555mix ကြေးပြောင်းမှု ${count} ခု အသစ်ရောက်ပါပြီ`
                         : `${count} new 555mix odds changes`}
                     </p>
-                    <p className="mt-0.5 text-[11px] opacity-70 truncate">
+                    <p className="mt-0.5 text-[12px] opacity-70 truncate">
                       {language === "mm" ? "နှိပ်ပြီး စာရင်းအပြည့်ကြည့်ရန်" : "Tap to view all notices"}
                     </p>
                   </>
@@ -18329,11 +18329,11 @@ export default function App() {
                 type="button"
                 onClick={() => setMix555NoticeToast(null)}
                 aria-label={language === "mm" ? "ပိတ်ရန်" : "Dismiss"}
-                className={`shrink-0 rounded-full p-1 transition ${
-                  isLight ? "text-slate-400 hover:bg-slate-100 hover:text-slate-600" : "text-slate-500 hover:bg-slate-800 hover:text-slate-300"
+                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition active:scale-95 ${
+                  isLight ? "text-[#6e6e73] hover:bg-black/[0.06]" : "text-[#8e8e93] hover:bg-white/[0.1]"
                 }`}
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
           </div>
@@ -18343,33 +18343,29 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed left-3 right-3 sm:left-auto sm:right-5 ${
+          className={`liquid-glass-sheet fixed left-3 right-3 sm:left-auto sm:right-5 ${
             mix555NoticeToast
               ? "top-[max(5.5rem,calc(env(safe-area-inset-top)+4.75rem))] md:top-auto md:bottom-28"
               : "top-[max(0.75rem,env(safe-area-inset-top))] md:top-auto md:bottom-6"
-          } z-50 sm:w-96 rounded-2xl border shadow-2xl overflow-hidden animate-fadeIn ${
-            liveBroadcastToast.tone === "alert"
-              ? isLight
-                ? "bg-red-50/95 border-red-300 text-red-950 backdrop-blur-md"
-                : "bg-red-950/95 border-red-500/45 text-red-50 backdrop-blur-md"
-              : liveBroadcastToast.tone === "important"
-              ? isLight
-                ? "bg-amber-50/95 border-amber-300 text-amber-950 backdrop-blur-md"
-                : "bg-amber-950/95 border-amber-500/45 text-amber-50 backdrop-blur-md"
-              : liveBroadcastToast.tone === "promo"
-              ? isLight
-                ? "bg-emerald-50/95 border-emerald-300 text-emerald-950 backdrop-blur-md"
-                : "bg-emerald-950/95 border-emerald-500/45 text-emerald-50 backdrop-blur-md"
-              : isLight
-              ? "bg-white/95 border-sky-200 text-slate-900 backdrop-blur-md"
-              : "bg-slate-900/95 border-sky-500/40 text-slate-100 backdrop-blur-md"
+          } z-50 sm:w-96 rounded-2xl overflow-hidden animate-fadeIn ${
+            isLight ? "text-[#111113]" : "text-[#f5f5f7]"
           }`}
         >
-          <div className="flex items-start gap-2.5 px-3.5 py-3">
-            <Megaphone className="mt-0.5 h-4 w-4 shrink-0 opacity-80" />
+          <div className="flex items-start gap-3 px-4 py-3.5">
+            <Megaphone
+              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                liveBroadcastToast.tone === "alert"
+                  ? isLight ? "text-[#d70015]" : "text-[#ff6961]"
+                  : liveBroadcastToast.tone === "important"
+                  ? isLight ? "text-[#9a5200]" : "text-[#ffd60a]"
+                  : liveBroadcastToast.tone === "promo"
+                  ? isLight ? "text-[#047857]" : "text-[#6ee7b7]"
+                  : "opacity-75"
+              }`}
+            />
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold leading-snug break-words">{liveBroadcastToast.title}</p>
-              <p className="mt-0.5 text-[11px] leading-relaxed opacity-85 line-clamp-3 break-words">
+              <p className="text-[13.5px] font-bold leading-snug break-words">{liveBroadcastToast.title}</p>
+              <p className={`mt-0.5 text-[12px] leading-relaxed line-clamp-3 break-words ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
                 {liveBroadcastToast.body}
               </p>
               {liveBroadcastToast.linkUrl && (
@@ -18377,7 +18373,7 @@ export default function App() {
                   href={liveBroadcastToast.linkUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold underline underline-offset-2 opacity-90 hover:opacity-100"
+                  className={`mt-1.5 inline-flex items-center gap-1 text-[12px] font-semibold underline underline-offset-2 ${isLight ? "text-[#047857]" : "text-[#6ee7b7]"}`}
                 >
                   {language === "mm" ? "ဆက်ကြည့်ရန်" : "Open link"}
                   <ExternalLink className="h-3 w-3" />
@@ -18388,9 +18384,11 @@ export default function App() {
               type="button"
               onClick={() => setLiveBroadcastToast(null)}
               aria-label={language === "mm" ? "ပိတ်ရန်" : "Dismiss"}
-              className="shrink-0 rounded-full p-1 opacity-65 transition hover:opacity-100"
+              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition active:scale-95 ${
+                isLight ? "text-[#6e6e73] hover:bg-black/[0.06]" : "text-[#8e8e93] hover:bg-white/[0.1]"
+              }`}
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-4 w-4" />
             </button>
           </div>
         </div>

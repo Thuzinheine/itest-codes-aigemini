@@ -183,7 +183,7 @@ export function GlobalSearch({
       {showShortcutHint && !query && (
         <kbd
           aria-hidden="true"
-          className={`pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded-full px-2 py-0.5 font-mono text-[10px] font-medium md:inline-flex ${
+          className={`pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded-full px-2 py-0.5 font-mono text-[11px] font-medium md:inline-flex ${
             isLight
               ? "bg-white/70 text-[#6e6e73]"
               : "bg-white/[0.06] text-[#8e8e93]"
@@ -215,10 +215,10 @@ export function GlobalSearch({
         <div
           id="global-search-results"
           role="listbox"
-          className={`absolute left-0 right-0 top-full z-50 mt-2 max-h-96 overflow-y-auto rounded-xl border p-1.5 ${menuLook}`}
+          className={`absolute left-0 right-0 top-full z-50 mt-2 max-h-96 overflow-y-auto rounded-2xl p-1.5 ${menuLook}`}
         >
           {results.length === 0 ? (
-            <p className={`px-3 py-6 text-center text-sm ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+            <p className={`px-3 py-6 text-center text-[13.5px] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
               {language === "mm" ? `"${query}" နှင့် ကိုက်ညီသည့် ရလဒ် မတွေ့ပါ` : `No results for "${query}"`}
             </p>
           ) : (
@@ -232,35 +232,33 @@ export function GlobalSearch({
                   aria-selected={selected}
                   onMouseEnter={() => setActive(index)}
                   onClick={() => choose(hit)}
-                  className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition md:min-h-0 ${
+                  className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition md:min-h-0 ${
                     selected
-                      ? isLight
-                        ? "bg-slate-100"
-                        : "bg-slate-800"
+                      ? "liquid-active-item"
                       : isLight
-                      ? "hover:bg-slate-50"
-                      : "hover:bg-slate-800/60"
+                      ? "hover:bg-black/[0.04]"
+                      : "hover:bg-white/[0.07]"
                   }`}
                 >
                   <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                      isLight ? "bg-slate-100 text-slate-500" : "bg-slate-800 text-slate-400"
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                      isLight ? "bg-black/[0.05] text-[#3a3a3c]" : "bg-white/[0.08] text-[#d1d1d6]"
                     }`}
                   >
                     <Icon className="h-4 w-4" strokeWidth={2.2} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{hit.label}</span>
+                    <span className={`block truncate text-[13.5px] font-semibold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>{hit.label}</span>
                     {hit.sub && (
                       <span
-                        className={`block truncate text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}
+                        className={`block truncate text-[12px] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}
                       >
                         {hit.sub}
                       </span>
                     )}
                   </span>
                   <span
-                    className={`shrink-0 text-[11px] font-medium ${
+                    className={`shrink-0 text-[11.5px] font-medium ${
                       isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
                     }`}
                   >

@@ -257,10 +257,8 @@ export function TeamNameField({
         : "Not in the registry — pick a suggestion"
       : "";
 
-  const panelClass = isLight
-    ? "bg-white border-slate-200 shadow-xl shadow-slate-300/40"
-    : "bg-slate-900 border-slate-700 shadow-xl shadow-black/60";
-  const hintClass = isLight ? "text-slate-500" : "text-slate-400";
+  const panelClass = "liquid-glass-menu border-0";
+  const hintClass = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
 
   return (
     <div className="relative min-w-0 flex-1">
@@ -312,11 +310,11 @@ export function TeamNameField({
           <div
             ref={listRef}
             style={{ top: box.top, left: box.left, width: box.width, maxHeight: box.maxHeight }}
-            className={`fixed z-[70] flex flex-col overflow-hidden rounded-xl border ${panelClass}`}
+            className={`fixed z-[70] flex flex-col overflow-hidden rounded-2xl ${panelClass}`}
           >
             {suggestions.length > 0 && (
               <>
-                <div className={`shrink-0 px-2.5 pb-1 pt-2 text-[10px] font-semibold ${hintClass}`}>
+                <div className={`shrink-0 px-3 pb-1 pt-2.5 text-[11.5px] font-semibold ${hintClass}`}>
                   {language === "mm" ? "Registry က ဒီလို ရေးထားတယ်" : "Registry spelling"}
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -331,9 +329,9 @@ export function TeamNameField({
                       <div
                         key={s.team.name}
                         onMouseEnter={() => setHighlighted(index)}
-                        className={`flex min-h-11 w-full items-center justify-between gap-1.5 px-2.5 py-1.5 text-left text-sm transition-colors ${
-                          index === highlighted ? (isLight ? "bg-slate-100" : "bg-slate-800") : ""
-                        } ${isLight ? "text-slate-900" : "text-slate-100"}`}
+                        className={`flex min-h-11 w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[13.5px] transition-colors ${
+                          index === highlighted ? (isLight ? "bg-black/[0.06]" : "bg-white/[0.1]") : ""
+                        } ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}
                       >
                         <button
                           type="button"
@@ -342,12 +340,12 @@ export function TeamNameField({
                         >
                           <span className="truncate">{s.team.name}</span>
                           {s.via === "similar" && (
-                            <span className={`shrink-0 text-[10px] ${hintClass}`}>
+                            <span className={`shrink-0 font-mono text-[11px] tabular-nums ${hintClass}`}>
                               {Math.round(s.score * 100)}
                             </span>
                           )}
                           {s.via === "prefix" && (
-                            <span className={`shrink-0 text-[10px] ${hintClass}`}>%</span>
+                            <span className={`shrink-0 font-mono text-[11px] ${hintClass}`}>%</span>
                           )}
                         </button>
                         {canQuickAlias && (
@@ -364,10 +362,10 @@ export function TeamNameField({
                                 ? `"${scanned}" ကို "${s.team.name}" ၏ Alias အဖြစ် မှတ်ထားမည်`
                                 : `Save "${scanned}" as an alias of "${s.team.name}"`
                             }
-                            className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-semibold transition disabled:opacity-50 ${
+                            className={`shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition disabled:opacity-50 ${
                               isLight
-                                ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                                : "border-slate-600 bg-slate-900 text-slate-200 hover:bg-slate-700"
+                                ? "bg-black/[0.06] text-[#111113] hover:bg-black/[0.1]"
+                                : "bg-white/[0.1] text-[#f5f5f7] hover:bg-white/[0.16]"
                             }`}
                           >
                             Alias
@@ -389,16 +387,16 @@ export function TeamNameField({
                   setOpen(false);
                   onEditTeam(target);
                 }}
-                className={`flex shrink-0 min-h-10 w-full items-center justify-between gap-2 border-t px-2.5 py-2 text-left text-[11px] font-semibold transition-colors ${
+                className={`flex shrink-0 min-h-10 w-full items-center justify-between gap-2 border-t px-3 py-2 text-left text-[12px] font-semibold transition-colors ${
                   isLight
-                    ? "border-slate-200 text-slate-700 hover:bg-slate-50"
-                    : "border-slate-700 text-slate-200 hover:bg-slate-800"
+                    ? "border-black/[0.06] text-[#3a3a3c] hover:bg-black/[0.04]"
+                    : "border-white/[0.07] text-[#d1d1d6] hover:bg-white/[0.07]"
                 }`}
               >
                 <span className="truncate">
                   {language === "mm" ? "Alias / နာမည် ပြင်မည်" : "Edit aliases / name"}
                 </span>
-                <span className={`shrink-0 max-w-[8rem] truncate text-[10px] font-normal ${hintClass}`}>
+                <span className={`shrink-0 max-w-[8rem] truncate text-[11.5px] font-normal ${hintClass}`}>
                   {draft.trim()}
                 </span>
               </button>
@@ -423,16 +421,16 @@ export function TeamNameField({
                     await onSaveAlias(scanned, target.team.name);
                     setOpen(false);
                   }}
-                  className={`flex shrink-0 min-h-11 w-full flex-col items-start justify-center gap-0.5 border-t px-2.5 py-2 text-left text-[11px] font-semibold transition-colors disabled:opacity-60 ${
+                  className={`flex shrink-0 min-h-11 w-full flex-col items-start justify-center gap-0.5 border-t px-3 py-2 text-left text-[12px] font-semibold transition-colors disabled:opacity-60 ${
                     isLight
-                      ? "border-slate-200 text-slate-700 hover:bg-slate-50"
-                      : "border-slate-700 text-slate-300 hover:bg-slate-800"
+                      ? "border-black/[0.06] text-[#3a3a3c] hover:bg-black/[0.04]"
+                      : "border-white/[0.07] text-[#d1d1d6] hover:bg-white/[0.07]"
                   }`}
                 >
                   <span className="w-full truncate">
                     {language === "mm" ? "ဒီစာလုံးကို မှတ်ထားမယ်" : "Remember this spelling"}
                   </span>
-                  <span className={`w-full truncate text-[10px] font-normal ${hintClass}`}>
+                  <span className={`w-full truncate text-[11.5px] font-normal ${hintClass}`}>
                     {scanned} → {target.team.name}
                   </span>
                 </button>
@@ -448,10 +446,10 @@ export function TeamNameField({
                   setOpen(false);
                   onLinkOther(scanned);
                 }}
-                className={`flex shrink-0 min-h-10 w-full items-center justify-between gap-2 border-t px-2.5 py-2 text-left text-[11px] font-semibold transition-colors ${
+                className={`flex shrink-0 min-h-10 w-full items-center justify-between gap-2 border-t px-3 py-2 text-left text-[12px] font-semibold transition-colors ${
                   isLight
-                    ? "border-slate-200 text-slate-700 hover:bg-slate-50"
-                    : "border-slate-700 text-slate-200 hover:bg-slate-800"
+                    ? "border-black/[0.06] text-[#3a3a3c] hover:bg-black/[0.04]"
+                    : "border-white/[0.07] text-[#d1d1d6] hover:bg-white/[0.07]"
                 }`}
               >
                 <span className="truncate">

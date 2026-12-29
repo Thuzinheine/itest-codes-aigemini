@@ -66,22 +66,22 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     return (
       <div
         role="alert"
-        className={`rounded-2xl border p-5 sm:p-6 space-y-4 animate-fadeIn ${
-          isLight ? "bg-white border-red-200" : "bg-slate-900/70 border-red-500/30"
+        className={`liquid-glass-card rounded-3xl p-5 sm:p-6 space-y-4 animate-fadeIn ${
+          isLight ? "text-[#111113]" : "text-[#f5f5f7]"
         }`}
       >
         <div className="flex items-start gap-3">
-          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-bad" />
+          <ShieldAlert className={`mt-0.5 h-5 w-5 shrink-0 ${isLight ? "text-[#d70015]" : "text-[#ff6961]"}`} />
           <div className="min-w-0 space-y-1">
-            <h2 className={`font-bold text-base ${isLight ? "text-slate-900" : "text-white"}`}>
+            <h2 className="font-bold text-[15.5px]">
               {mm ? `${label} ကို ပြသနိုင်မနေပါ` : `Could not display ${label}`}
             </h2>
-            <p className={`text-sm leading-relaxed ${isLight ? "text-slate-600" : "text-slate-300"}`}>
+            <p className={`text-[13.5px] leading-relaxed ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
               {mm
                 ? "ဒီမျက်နှာပြင်မှာ မမျှော်လင့်ထားတဲ့ အမှားတစ်ခု ဖြစ်သွားပါတယ်။ အောက်က ခလုတ်ကို နှိပ်ပြီး ပြန်စမ်းကြည့်နိုင်ပါတယ် — ဒေတာတွေ မပျက်ပါဘူး။"
                 : "Something went wrong while rendering this screen. Try again below — your saved data is untouched."}
             </p>
-            <p className={`break-words font-mono text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+            <p className={`break-words font-mono text-[12px] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
               {error.message || String(error)}
             </p>
           </div>
@@ -89,11 +89,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         <button
           type="button"
           onClick={this.handleRetry}
-          className={`inline-flex min-h-11 items-center justify-center rounded-btn px-4 text-sm font-semibold transition ${
-            isLight
-              ? "bg-slate-100 text-slate-900 hover:bg-slate-200"
-              : "bg-white/10 text-slate-100 hover:bg-white/15"
-          }`}
+          className="liquid-active-item inline-flex h-11 items-center justify-center rounded-full px-5 text-[13.5px] font-semibold transition active:scale-[0.98]"
         >
           {mm ? "ပြန်စမ်းရန်" : "Try again"}
         </button>

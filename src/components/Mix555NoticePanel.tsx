@@ -130,6 +130,17 @@ export function Mix555NoticePanel({
   if (!open) return null;
 
   const mm = language === "mm";
+  const inkPrimary = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
+  const inkSecondary = isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]";
+  const inkMuted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
+  const hairline = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
+  const greenText = isLight ? "text-[#047857]" : "text-[#6ee7b7]";
+  const crimsonText = isLight ? "text-[#d70015]" : "text-[#ff6961]";
+  const warnText = isLight ? "text-[#9a5200]" : "text-[#ffd60a]";
+
+  const iconBtnClass = isLight
+    ? "bg-black/[0.05] text-[#3a3a3c] hover:bg-black/[0.09] hover:text-[#111113]"
+    : "bg-white/[0.08] text-[#d1d1d6] hover:bg-white/[0.14] hover:text-white";
 
   const formatSide = (val: string) =>
     val === "home"
@@ -141,43 +152,40 @@ export function Mix555NoticePanel({
       : "Away ↑";
 
   const valueColorClass = (item: Mix555NoticeItem) => {
-    if (item.kind === "side") return "text-warn";
-    if (item.direction === "up") return isLight ? "text-green-600" : "text-green-500";
-    if (item.direction === "down") return isLight ? "text-[#DC2626]" : "text-[#EF4444]";
-    return "text-warn";
+    if (item.kind === "side") return warnText;
+    if (item.direction === "up") return greenText;
+    if (item.direction === "down") return crimsonText;
+    return warnText;
   };
 
   const dotColorClass = (item: Mix555NoticeItem) => {
-    if (item.kind === "side") return "bg-amber-500";
-    if (item.direction === "up") return isLight ? "bg-green-600" : "bg-green-500";
-    if (item.direction === "down") return isLight ? "bg-[#DC2626]" : "bg-[#EF4444]";
-    return "bg-amber-500";
+    if (item.kind === "side") return "bg-[#ff9f0a]";
+    if (item.direction === "up") return "bg-[#10B981]";
+    if (item.direction === "down") return isLight ? "bg-[#d70015]" : "bg-[#ff453a]";
+    return "bg-[#ff9f0a]";
   };
 
   const marketTagClass = (kind: Mix555NoticeItem["kind"]) => {
     if (kind === "body") {
-      return isLight ? "bg-black/[0.05] text-[#111113]" : "bg-white/[0.08] text-[#f5f5f7]";
+      return isLight ? "bg-black/[0.06] text-[#111113]" : "bg-white/[0.1] text-[#f5f5f7]";
     }
     if (kind === "goal") {
       return isLight ? "bg-black/[0.05] text-[#3a3a3c]" : "bg-white/[0.08] text-[#d1d1d6]";
     }
-    return isLight ? "bg-amber-50 text-amber-700" : "bg-amber-500/15 text-warn";
+    return isLight ? "bg-[#ff9f0a]/15 text-[#9a5200]" : "bg-[#ff9f0a]/18 text-[#ffd60a]";
   };
 
   const matchDotClass = (kind: MatchNoticeItem["kind"]) => {
-    if (kind === "kickoff") return isLight ? "bg-green-600" : "bg-green-500";
-    if (kind === "score") return isLight ? "bg-emerald-600" : "bg-emerald-400";
-    return isLight ? "bg-slate-500" : "bg-slate-400";
+    if (kind === "kickoff") return "bg-[#10B981]";
+    if (kind === "score") return "bg-[#10B981]";
+    return isLight ? "bg-black/30" : "bg-white/35";
   };
 
   const matchTagClass = (kind: MatchNoticeItem["kind"]) => {
-    if (kind === "kickoff") {
-      return isLight ? "bg-green-50 text-green-700" : "bg-green-500/15 text-green-400";
+    if (kind === "kickoff" || kind === "score") {
+      return isLight ? "bg-[#10B981]/12 text-[#047857]" : "bg-[#10B981]/18 text-[#6ee7b7]";
     }
-    if (kind === "score") {
-      return isLight ? "bg-emerald-50 text-emerald-700" : "bg-emerald-500/15 text-emerald-300";
-    }
-    return isLight ? "bg-slate-100 text-slate-700" : "bg-slate-800 text-slate-300";
+    return isLight ? "bg-black/[0.06] text-[#3a3a3c]" : "bg-white/[0.1] text-[#d1d1d6]";
   };
 
   const matchTagLabel = (kind: MatchNoticeItem["kind"]) => {
@@ -187,30 +195,30 @@ export function Mix555NoticePanel({
   };
 
   const broadcastDotClass = (tone: BroadcastNotice["tone"]) => {
-    if (tone === "alert") return isLight ? "bg-red-600" : "bg-red-500";
-    if (tone === "important") return isLight ? "bg-amber-600" : "bg-amber-400";
-    if (tone === "promo") return isLight ? "bg-emerald-600" : "bg-emerald-400";
-    return isLight ? "bg-slate-600" : "bg-slate-300";
+    if (tone === "alert") return isLight ? "bg-[#d70015]" : "bg-[#ff453a]";
+    if (tone === "important") return "bg-[#ff9f0a]";
+    if (tone === "promo") return "bg-[#10B981]";
+    return isLight ? "bg-[#111113]" : "bg-[#f5f5f7]";
   };
 
   const broadcastTagClass = (tone: BroadcastNotice["tone"]) => {
     if (tone === "alert") {
-      return isLight ? "bg-red-50 text-red-700" : "bg-red-500/15 text-red-300";
+      return isLight ? "bg-[#d70015]/10 text-[#d70015]" : "bg-[#ff453a]/18 text-[#ff6961]";
     }
     if (tone === "important") {
-      return isLight ? "bg-amber-50 text-amber-700" : "bg-amber-500/15 text-amber-300";
+      return isLight ? "bg-[#ff9f0a]/15 text-[#9a5200]" : "bg-[#ff9f0a]/18 text-[#ffd60a]";
     }
     if (tone === "promo") {
-      return isLight ? "bg-emerald-50 text-emerald-700" : "bg-emerald-500/15 text-emerald-300";
+      return isLight ? "bg-[#10B981]/12 text-[#047857]" : "bg-[#10B981]/18 text-[#6ee7b7]";
     }
-    return isLight ? "bg-black/[0.05] text-[#111113]" : "bg-white/[0.08] text-[#f5f5f7]";
+    return isLight ? "bg-black/[0.06] text-[#111113]" : "bg-white/[0.1] text-[#f5f5f7]";
   };
 
   const broadcastToneLabel = (tone: BroadcastNotice["tone"]) => {
     if (tone === "alert") return mm ? "သတိပေး" : "Alert";
     if (tone === "important") return mm ? "အရေးကြီး" : "Important";
-    if (tone === "promo") return mm ? "Promo" : "Promo";
-    return mm ? "Admin" : "Admin";
+    if (tone === "promo") return "Promo";
+    return "Admin";
   };
 
   const filterLabel =
@@ -247,48 +255,47 @@ export function Mix555NoticePanel({
       ? "ပိတ်ထား"
       : "OFF";
 
+  const rowSurface = (read: boolean) =>
+    read
+      ? isLight
+        ? "bg-transparent hover:bg-black/[0.025]"
+        : "bg-transparent hover:bg-white/[0.04]"
+      : isLight
+      ? "bg-white/75 hover:bg-white"
+      : "bg-white/[0.05] hover:bg-white/[0.08]";
+
   return (
     <div
       role="presentation"
       onClick={onClose}
-      className="confirm-dialog-backdrop fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/60 p-0 lg:p-4 backdrop-blur-[3px]"
+      className="confirm-dialog-backdrop fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/55 p-0 lg:p-4 backdrop-blur-[4px]"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={mm ? "အသိပေးချက်များ" : "Notifications"}
         onClick={(e) => e.stopPropagation()}
-        className={`mix555-sheet-panel liquid-glass-sheet flex w-full max-w-none md:max-w-lg lg:max-w-lg max-h-[85dvh] lg:max-h-[80dvh] flex-col overflow-hidden rounded-t-[28px] lg:rounded-3xl ${
-          isLight ? "text-[#111113]" : "text-[#f5f5f7]"
-        }`}
+        className={`mix555-sheet-panel liquid-glass-sheet flex w-full max-w-none md:max-w-lg max-h-[86dvh] lg:max-h-[80dvh] flex-col overflow-hidden rounded-t-[28px] lg:rounded-3xl ${inkPrimary}`}
       >
         {/* Drag handle for mobile & tablet bottom sheet */}
         <div className="flex shrink-0 justify-center pt-2.5 pb-1 lg:hidden">
-          <span aria-hidden="true" className={`h-1 w-10 rounded-full ${isLight ? "bg-[#d1d1d6]" : "bg-[#48484a]"}`} />
+          <span aria-hidden="true" className={`h-1 w-10 rounded-full ${isLight ? "bg-black/20" : "bg-white/25"}`} />
         </div>
 
-        {/* Clean header — controls live in Settings -> Notifications */}
-        <div
-          className={`flex shrink-0 items-center justify-between gap-3 border-b px-4 pt-2 pb-3 sm:px-5 lg:py-3.5 ${
-            isLight ? "border-black/[0.06]" : "border-white/[0.07]"
-          }`}
-        >
+        {/* Clean header */}
+        <div className={`flex shrink-0 items-center justify-between gap-3 border-b px-4 pt-2 pb-3 sm:px-5 lg:py-3.5 ${hairline}`}>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h3 className="text-[14px] sm:text-[15px] lg:text-base font-bold leading-snug tracking-tight">
+              <h3 className="text-[15px] sm:text-[16px] font-bold leading-snug tracking-tight">
                 {mm ? "အသိပေးချက်များ" : "Notices"}
               </h3>
               {unreadCount > 0 && (
-                <span
-                  className={`font-mono text-[11px] sm:text-xs font-bold tabular-nums ${
-                    isLight ? "text-amber-700" : "text-warn"
-                  }`}
-                >
+                <span className={`font-mono text-[12px] font-bold tabular-nums ${warnText}`}>
                   {unreadCount}
                 </span>
               )}
             </div>
-            <p className={`text-[10.5px] sm:text-[11px] mt-0.5 ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+            <p className={`text-[12px] mt-0.5 leading-snug ${inkMuted}`}>
               {filterLabel} · {activeSummary}
             </p>
           </div>
@@ -299,11 +306,7 @@ export function Mix555NoticePanel({
                 onClick={onMarkAllRead}
                 aria-label={mm ? "အားလုံး ဖတ်ပြီးမှတ်ရန်" : "Mark all as read"}
                 title={mm ? "အားလုံး ဖတ်ပြီးမှတ်ရန်" : "Mark all read"}
-                className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
-                  isLight
-                    ? "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800"
-                    : "bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white"
-                }`}
+                className={`inline-flex h-10 w-10 lg:h-9 lg:w-9 items-center justify-center rounded-full transition active:scale-95 ${iconBtnClass}`}
               >
                 <CheckCheck className="w-4 h-4" />
               </button>
@@ -313,11 +316,7 @@ export function Mix555NoticePanel({
               onClick={onOpenSettings}
               aria-label={mm ? "အသိပေးချက် Setting ဖွင့်ရန်" : "Open notification settings"}
               title={mm ? "အသိပေးချက် Setting" : "Notification settings"}
-              className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
-                isLight
-                  ? "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800"
-                  : "bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white"
-              }`}
+              className={`inline-flex h-10 w-10 lg:h-9 lg:w-9 items-center justify-center rounded-full transition active:scale-95 ${iconBtnClass}`}
             >
               <SettingsIcon className="w-4 h-4" />
             </button>
@@ -325,24 +324,18 @@ export function Mix555NoticePanel({
               type="button"
               onClick={onClose}
               aria-label={mm ? "ပိတ်ရန်" : "Close"}
-              className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
-                isLight
-                  ? "bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700"
-                  : "bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-slate-200"
-              }`}
+              className={`inline-flex h-10 w-10 lg:h-9 lg:w-9 items-center justify-center rounded-full transition active:scale-95 ${iconBtnClass}`}
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Interactive filter bar */}
+        {/* Liquid Glass filter bar */}
         <div
           role="tablist"
           aria-label={mm ? "အသိပေးချက် စစ်ထုတ်ရန်" : "Filter notices"}
-          className={`flex shrink-0 items-center gap-1 overflow-x-auto border-b px-3 py-2 sm:px-4 ${
-            isLight ? "border-black/[0.06]" : "border-white/[0.07]"
-          }`}
+          className={`flex shrink-0 items-center gap-1 overflow-x-auto no-scrollbar border-b px-3 py-2 sm:px-4 ${hairline}`}
         >
           {filterTabs.map((tab) => {
             const selected = panelFilter === tab.id;
@@ -354,7 +347,7 @@ export function Mix555NoticePanel({
                 type="button"
                 aria-selected={selected}
                 onClick={() => setPanelFilter(tab.id)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap transition ${
+                className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold whitespace-nowrap transition active:scale-[0.98] ${
                   selected
                     ? "liquid-active-item"
                     : isLight
@@ -365,14 +358,8 @@ export function Mix555NoticePanel({
                 <span>{tab.label}</span>
                 {count > 0 && (
                   <span
-                    className={`font-mono text-[10px] font-bold tabular-nums leading-none ${
-                      selected
-                        ? isLight
-                          ? "text-amber-300"
-                          : "text-amber-700"
-                        : isLight
-                        ? "text-amber-700"
-                        : "text-warn"
+                    className={`font-mono text-[11.5px] font-bold tabular-nums leading-none ${
+                      selected ? (isLight ? "text-[#9a5200]" : "text-[#ffd60a]") : warnText
                     }`}
                   >
                     {count > 99 ? "99+" : count}
@@ -386,25 +373,25 @@ export function Mix555NoticePanel({
         {/* Notice list */}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[max(1rem,env(safe-area-inset-bottom))]">
           {filtered.length === 0 ? (
-            <div className="px-6 py-12 text-center space-y-2">
+            <div className="px-6 py-12 text-center space-y-2.5">
               <div
-                className={`mx-auto inline-flex h-11 w-11 items-center justify-center rounded-full ${
-                  isLight ? "bg-slate-100 text-slate-400" : "bg-slate-900 text-slate-600"
+                className={`mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full ${
+                  isLight ? "bg-black/[0.05] text-[#6e6e73]" : "bg-white/[0.07] text-[#8e8e93]"
                 }`}
               >
                 <Bell className="h-5 w-5" />
               </div>
-              <p className={`text-[13px] sm:text-sm font-medium ${isLight ? "text-slate-600" : "text-slate-400"}`}>
+              <p className={`text-[14px] font-semibold ${inkSecondary}`}>
                 {mm ? "အသိပေးချက် မရှိသေးပါ။" : "No notices yet."}
               </p>
-              <p className={`text-[11px] sm:text-xs ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+              <p className={`text-[12.5px] leading-relaxed ${inkMuted}`}>
                 {mm
                   ? "555mix ကြေးပြောင်းတာနဲ့ Local/555mix ပွဲစ၊ ဂိုး၊ ပွဲပြီးသတင်းတွေ ဒီနေရာမှာ ပေါ်လာပါမယ်။"
                   : "Odds moves and live match events (kick-off, goals, FT) will appear here."}
               </p>
             </div>
           ) : (
-            <ul className={`divide-y ${isLight ? "divide-slate-200/70" : "divide-slate-800/80"}`}>
+            <ul className={`divide-y ${isLight ? "divide-black/[0.055]" : "divide-white/[0.065]"}`}>
               {filtered.map((entry) => {
                 if (entry.entryKind === "broadcast") {
                   const bc = entry.broadcast;
@@ -420,62 +407,38 @@ export function Mix555NoticePanel({
                             onSelectBroadcast?.(bc);
                           }
                         }}
-                        className={`w-full cursor-pointer text-left px-4 py-3 sm:px-5 transition flex items-start gap-3 ${
-                          bc.read
-                            ? isLight
-                              ? "bg-transparent hover:bg-white"
-                              : "bg-transparent hover:bg-slate-900/70"
-                            : isLight
-                            ? "bg-white hover:bg-slate-50"
-                            : "bg-slate-900/70 hover:bg-slate-900"
-                        }`}
+                        className={`w-full cursor-pointer text-left px-4 py-3.5 sm:px-5 transition flex items-start gap-3 ${rowSurface(bc.read)}`}
                       >
                         <span
                           aria-hidden="true"
-                          className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${broadcastDotClass(bc.tone)} ${
-                            bc.read ? "opacity-45" : ""
+                          className={`mt-2 h-2 w-2 shrink-0 rounded-full ${broadcastDotClass(bc.tone)} ${
+                            bc.read ? "opacity-40" : ""
                           }`}
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-2">
-                            <p
-                              className={`text-[13px] font-semibold leading-snug break-words ${
-                                isLight ? "text-slate-900" : "text-slate-100"
-                              }`}
-                            >
+                            <p className={`text-[13.5px] font-semibold leading-snug break-words ${inkPrimary}`}>
                               {bc.title}
                             </p>
-                            <span
-                              className={`shrink-0 font-mono text-[10px] tabular-nums mt-0.5 ${
-                                isLight ? "text-slate-400" : "text-slate-500"
-                              }`}
-                            >
+                            <span className={`shrink-0 font-mono text-[11.5px] tabular-nums mt-0.5 ${inkMuted}`}>
                               {formatMix555ClockFromMs(bc.atMs)}
                             </span>
                           </div>
-                          <p
-                            className={`mt-0.5 text-[12px] leading-relaxed line-clamp-3 whitespace-pre-line break-words ${
-                              isLight ? "text-slate-600" : "text-slate-300"
-                            }`}
-                          >
+                          <p className={`mt-1 text-[12.5px] leading-relaxed line-clamp-3 whitespace-pre-line break-words ${inkSecondary}`}>
                             {bc.body}
                           </p>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1">
                             <span
-                              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold leading-none ${broadcastTagClass(
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-semibold leading-tight ${broadcastTagClass(
                                 bc.tone
                               )}`}
                             >
-                              <Megaphone className="h-2.5 w-2.5" />
+                              <Megaphone className="h-3 w-3" />
                               {broadcastToneLabel(bc.tone)}
                             </span>
                             {bc.pinned && (
-                              <span
-                                className={`inline-flex items-center gap-0.5 text-[10px] font-medium ${
-                                  isLight ? "text-amber-700" : "text-amber-300"
-                                }`}
-                              >
-                                <Pin className="h-2.5 w-2.5" />
+                              <span className={`inline-flex items-center gap-1 text-[11.5px] font-medium ${warnText}`}>
+                                <Pin className="h-3 w-3" />
                                 {mm ? "Pin" : "Pinned"}
                               </span>
                             )}
@@ -488,12 +451,10 @@ export function Mix555NoticePanel({
                                   e.stopPropagation();
                                   onSelectBroadcast?.(bc);
                                 }}
-                                className={`inline-flex items-center gap-1 text-[10.5px] font-semibold underline underline-offset-2 ${
-                                  isLight ? "text-sky-700 hover:text-sky-900" : "text-sky-400 hover:text-sky-200"
-                                }`}
+                                className={`inline-flex items-center gap-1 text-[12px] font-semibold underline underline-offset-2 ${greenText}`}
                               >
                                 {mm ? "ဆက်ကြည့်ရန်" : "Open link"}
-                                <ExternalLink className="h-2.5 w-2.5" />
+                                <ExternalLink className="h-3 w-3" />
                               </a>
                             )}
                           </div>
@@ -513,78 +474,56 @@ export function Mix555NoticePanel({
                       <button
                         type="button"
                         onClick={() => onSelectNotice(item)}
-                        className={`w-full text-left px-4 py-3 sm:px-5 transition flex items-start gap-3 ${
-                          item.read
-                            ? isLight
-                              ? "bg-transparent hover:bg-white"
-                              : "bg-transparent hover:bg-slate-900/70"
-                            : isLight
-                            ? "bg-white hover:bg-slate-50"
-                            : "bg-slate-900/70 hover:bg-slate-900"
-                        }`}
+                        className={`w-full text-left px-4 py-3.5 sm:px-5 transition flex items-start gap-3 ${rowSurface(item.read)}`}
                       >
                         <span
                           aria-hidden="true"
-                          className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${matchDotClass(item.kind)} ${
-                            item.read ? "opacity-45" : ""
+                          className={`mt-2 h-2 w-2 shrink-0 rounded-full ${matchDotClass(item.kind)} ${
+                            item.read ? "opacity-40" : ""
                           }`}
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-2">
-                            <p
-                              className={`text-[13px] font-semibold leading-snug truncate ${
-                                isLight ? "text-slate-900" : "text-slate-100"
-                              }`}
-                            >
-                              <span className={homeScored ? (isLight ? "text-emerald-700 font-bold" : "text-emerald-400 font-bold") : ""}>
+                            <p className={`text-[13.5px] font-semibold leading-snug truncate ${inkPrimary}`}>
+                              <span className={homeScored ? `${greenText} font-bold` : ""}>
                                 {item.homeTeam}
                               </span>{" "}
-                              <span className={`font-normal ${isLight ? "text-slate-400" : "text-slate-500"}`}>Vs</span>{" "}
-                              <span className={awayScored ? (isLight ? "text-emerald-700 font-bold" : "text-emerald-400 font-bold") : ""}>
+                              <span className={`font-normal ${inkMuted}`}>Vs</span>{" "}
+                              <span className={awayScored ? `${greenText} font-bold` : ""}>
                                 {item.awayTeam}
                               </span>
                             </p>
-                            <span
-                              className={`shrink-0 font-mono text-[10px] tabular-nums mt-0.5 ${
-                                isLight ? "text-slate-400" : "text-slate-500"
-                              }`}
-                            >
+                            <span className={`shrink-0 font-mono text-[11.5px] tabular-nums mt-0.5 ${inkMuted}`}>
                               {formatMix555ClockFromMs(item.at)}
                             </span>
                           </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span
-                              className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold leading-none ${matchTagClass(
+                              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11.5px] font-semibold leading-tight ${matchTagClass(
                                 item.kind
                               )}`}
                             >
                               {matchTagLabel(item.kind)}
                             </span>
                             {item.kind === "score" && item.from ? (
-                              <span className="inline-flex items-center gap-1.5 font-mono text-[11px] sm:text-xs tabular-nums">
-                                <span className={isLight ? "text-slate-400" : "text-slate-500"}>{item.from}</span>
-                                <span aria-hidden="true" className={isLight ? "text-slate-300" : "text-slate-600"}>
+                              <span className="inline-flex items-center gap-1.5 font-mono text-[12.5px] tabular-nums">
+                                <span className={inkMuted}>{item.from}</span>
+                                <span aria-hidden="true" className={isLight ? "text-black/25" : "text-white/25"}>
                                   →
                                 </span>
-                                <span className={`font-bold ${isLight ? "text-emerald-700" : "text-emerald-400"}`}>
-                                  {item.to}
-                                </span>
+                                <span className={`font-bold ${greenText}`}>{item.to}</span>
                               </span>
                             ) : (
-                              <span
-                                className={`font-mono text-[11px] sm:text-xs font-bold tabular-nums ${
-                                  isLight ? "text-slate-900" : "text-slate-100"
-                                }`}
-                              >
+                              <span className={`font-mono text-[12.5px] font-bold tabular-nums ${inkPrimary}`}>
                                 {item.to || "0 - 0"}
                               </span>
                             )}
                             {typeof item.minute === "number" && item.kind !== "finished" && (
-                              <span className={`font-mono text-[10px] tabular-nums ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                              <span className={`font-mono text-[11.5px] tabular-nums ${inkMuted}`}>
                                 {item.minute}&apos;
                               </span>
                             )}
-                            <span className={`text-[10px] truncate ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                            <span className={`text-[11.5px] truncate ${inkMuted}`}>
                               · {sourceText}
                               {item.league ? ` · ${item.league}` : ""}
                             </span>
@@ -603,70 +542,50 @@ export function Mix555NoticePanel({
                     <button
                       type="button"
                       onClick={() => onSelectNotice(item)}
-                      className={`w-full text-left px-4 py-3 sm:px-5 transition flex items-start gap-3 ${
-                        item.read
-                          ? isLight
-                            ? "bg-transparent hover:bg-white"
-                            : "bg-transparent hover:bg-slate-900/70"
-                          : isLight
-                          ? "bg-white hover:bg-slate-50"
-                          : "bg-slate-900/70 hover:bg-slate-900"
-                      }`}
+                      className={`w-full text-left px-4 py-3.5 sm:px-5 transition flex items-start gap-3 ${rowSurface(item.read)}`}
                     >
                       <span
                         aria-hidden="true"
-                        className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${dotColorClass(item)} ${
-                          item.read ? "opacity-45" : ""
+                        className={`mt-2 h-2 w-2 shrink-0 rounded-full ${dotColorClass(item)} ${
+                          item.read ? "opacity-40" : ""
                         }`}
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
-                          <p
-                            className={`text-[13px] font-semibold leading-snug truncate ${
-                              isLight ? "text-slate-900" : "text-slate-100"
-                            }`}
-                          >
+                          <p className={`text-[13.5px] font-semibold leading-snug truncate ${inkPrimary}`}>
                             {item.homeTeam}{" "}
-                            <span className={`font-normal ${isLight ? "text-slate-400" : "text-slate-500"}`}>Vs</span>{" "}
+                            <span className={`font-normal ${inkMuted}`}>Vs</span>{" "}
                             {item.awayTeam}
                           </p>
-                          <span
-                            className={`shrink-0 font-mono text-[10px] tabular-nums mt-0.5 ${
-                              isLight ? "text-slate-400" : "text-slate-500"
-                            }`}
-                          >
+                          <span className={`shrink-0 font-mono text-[11.5px] tabular-nums mt-0.5 ${inkMuted}`}>
                             {formatMix555ClockFromMs(item.at)}
                           </span>
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span
-                            className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold leading-none ${marketTagClass(
+                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11.5px] font-semibold leading-tight ${marketTagClass(
                               item.kind
                             )}`}
                           >
                             {marketLabel}
                           </span>
-                          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] sm:text-xs tabular-nums">
-                            <span
-                              className={`relative inline-block px-0.5 ${
-                                isLight ? "text-slate-500" : "text-slate-400"
-                              }`}
-                            >
+                          <span className="inline-flex items-center gap-1.5 font-mono text-[12.5px] tabular-nums">
+                            <span className={`relative inline-block px-0.5 ${inkMuted}`}>
                               {fromLabel}
                               <span
                                 aria-hidden="true"
                                 className={`pointer-events-none absolute -inset-x-0.5 top-1/2 h-[1.15px] -translate-y-1/2 -rotate-[14deg] rounded-full ${
-                                  isLight ? "bg-slate-400/80" : "bg-slate-500/85"
+                                  isLight ? "bg-black/35" : "bg-white/40"
                                 }`}
                               />
                             </span>
-                            <span aria-hidden="true" className={isLight ? "text-slate-300" : "text-slate-600"}>
+                            <span aria-hidden="true" className={isLight ? "text-black/25" : "text-white/25"}>
                               →
                             </span>
                             <span className={`font-bold ${valueColorClass(item)}`}>{toLabel}</span>
                           </span>
                           {item.league && (
-                            <span className={`text-[10px] truncate ${isLight ? "text-slate-400" : "text-slate-500"}`}>
+                            <span className={`text-[11.5px] truncate ${inkMuted}`}>
                               · {item.league}
                             </span>
                           )}

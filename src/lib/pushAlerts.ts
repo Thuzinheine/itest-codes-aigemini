@@ -377,6 +377,8 @@ export async function unsubscribeFromPush(): Promise<void> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ endpoint: subscription.endpoint }),
+      keepalive: true,
+      signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(8_000) : undefined,
     });
   } catch {
     /* The server row expires on next send; the device still stops receiving. */
@@ -396,10 +398,13 @@ interface SyncPayload {
 
 async function sendSync(body: SyncPayload): Promise<boolean> {
   try {
+    const jsonBody = JSON.stringify(body);
     const response = await fetch(endpoint("/api/push/sync"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: jsonBody,
+      keepalive: jsonBody.length < 60_000,
+      signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(8_000) : undefined,
     });
     return response.ok;
   } catch {

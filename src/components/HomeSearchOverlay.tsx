@@ -3,20 +3,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-/**
- * Full-screen home search sheet for phone and tablet.
- *
- * Replaces the inline GlobalSearch dropdown that used to sit inside the old
- * top strip: the sheet owns the whole viewport, so the field can be a large
- * pill with a thumb-sized close button, the result rows can breathe, and the
- * first screen shows quick-jump tiles while the field is still empty.
- *
- * Filtering mirrors GlobalSearch (label + sub + hidden terms, first 12) so
- * both surfaces answer a query the same way; the index itself still lives in
- * App. Keyboard: ↑/↓ move, Enter opens, Esc closes, Tab stays inside the
- * sheet while it is modal.
- */
-
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
   ChevronRight,
@@ -97,10 +83,8 @@ export function HomeSearchOverlay({
 
   const quickPages = useMemo(() => hits.filter((hit) => hit.kind === "page").slice(0, 6), [hits]);
 
-  // Reset the highlighted row whenever the result set changes under it.
   useEffect(() => setActive(0), [query]);
 
-  // Focus the field on open and lock the page behind the sheet.
   useEffect(() => {
     inputRef.current?.focus();
     const previous = document.body.style.overflow;
@@ -110,7 +94,6 @@ export function HomeSearchOverlay({
     };
   }, []);
 
-  // Keep the keyboard-highlighted option on screen.
   useEffect(() => {
     if (!query.trim() || results.length === 0) return;
     document
@@ -118,7 +101,6 @@ export function HomeSearchOverlay({
       ?.scrollIntoView({ block: "nearest" });
   }, [active, query, results.length]);
 
-  // Escape closes; Tab cycles inside the sheet while it is modal.
   useEffect(() => {
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -168,13 +150,13 @@ export function HomeSearchOverlay({
     }
   };
 
-  const titleInk = isLight ? "text-slate-900" : "text-slate-100";
-  const subInk = isLight ? "text-slate-500" : "text-slate-400";
+  const titleInk = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
+  const subInk = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
   const tileLook = isLight
-    ? "bg-slate-100 text-slate-500"
-    : "bg-slate-800 text-slate-300";
+    ? "bg-black/[0.05] text-[#3a3a3c]"
+    : "bg-white/[0.08] text-[#d1d1d6]";
   const focusRing =
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50";
 
   return (
     <div
@@ -182,22 +164,16 @@ export function HomeSearchOverlay({
       role="dialog"
       aria-modal="true"
       aria-label={language === "mm" ? "ရှာရန်" : "Search"}
-      className={`liquid-canvas fixed inset-0 z-[70] xl:hidden flex flex-col animate-fadeIn ${
-        isLight ? "text-[#111113]" : "text-[#f5f5f7]"
-      }`}
+      className={`liquid-canvas fixed inset-0 z-[70] xl:hidden flex flex-col animate-fadeIn ${titleInk}`}
     >
       {/* Top row: elevated pill field + circular close button. */}
-      <div className="shrink-0 px-4 pb-3 pt-[max(2rem,calc(env(safe-area-inset-top)+1.25rem))]">
+      <div className="shrink-0 px-4 pb-3 pt-[max(1.5rem,calc(env(safe-area-inset-top)+1rem))]">
         <div className="search-bar-settle mx-auto flex w-full max-w-2xl items-center gap-2">
           <div className="search-orbit min-w-0 flex-1">
-            <div
-              className="search-ai-field liquid-glass-card relative rounded-full transition-shadow duration-150"
-            >
+            <div className="search-ai-field liquid-glass-card relative rounded-full transition-shadow duration-150">
               <Search
                 aria-hidden="true"
-                className={`pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 ${
-                  isLight ? "text-slate-400" : "text-slate-500"
-                }`}
+                className={`pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 ${subInk}`}
                 strokeWidth={2.2}
               />
               <input
@@ -222,12 +198,12 @@ export function HomeSearchOverlay({
                     ? "အသင်း၊ စာမျက်နှာ၊ စကန်ရလဒ် ရှာရန်…"
                     : "Search teams, pages, scans…"
                 }
-                className={`h-12 w-full rounded-full bg-transparent pl-11 text-[13px] outline-none ${
+                className={`prediction-field h-12 w-full rounded-full bg-transparent pl-11 text-[13.5px] outline-none ${
                   query ? "pr-11" : "pr-4"
                 } ${
                   isLight
-                    ? "text-slate-900 placeholder:text-slate-500"
-                    : "text-slate-100 placeholder:text-slate-400"
+                    ? "text-[#111113] placeholder:text-[#6e6e73]"
+                    : "text-[#f5f5f7] placeholder:text-[#8e8e93]"
                 }`}
               />
               {query && (
@@ -240,8 +216,8 @@ export function HomeSearchOverlay({
                   aria-label={language === "mm" ? "ရှာစကား ရှင်းမည်" : "Clear search"}
                   className={`absolute right-1 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full transition ${focusRing} ${
                     isLight
-                      ? "text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                      : "text-slate-500 hover:bg-slate-800 hover:text-slate-200"
+                      ? "text-[#6e6e73] hover:bg-black/[0.06] hover:text-[#111113]"
+                      : "text-[#8e8e93] hover:bg-white/[0.1] hover:text-white"
                   }`}
                 >
                   <X className="h-[18px] w-[18px]" />
@@ -253,10 +229,8 @@ export function HomeSearchOverlay({
             type="button"
             onClick={onClose}
             aria-label={language === "mm" ? "ပိတ်မည်" : "Close search"}
-            className={`liquid-glass-card inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ${focusRing} ${
-              isLight
-                ? "text-[#3a3a3c] hover:bg-white"
-                : "text-[#d1d1d6] hover:bg-white/[0.14]"
+            className={`liquid-glass-card inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-transform duration-150 active:scale-95 ${focusRing} ${
+              isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"
             }`}
           >
             <X className="h-5 w-5" strokeWidth={2.2} />
@@ -264,15 +238,15 @@ export function HomeSearchOverlay({
         </div>
       </div>
 
-      {/* Body: quick links while empty, grouped results once typing. */}
+      {/* Body */}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto w-full max-w-2xl">
           {!query.trim() ? (
             <>
-              <p className={`px-1 pb-2 pt-2 text-xs font-semibold ${subInk}`}>
+              <p className={`px-1 pb-2 pt-2 text-[12px] font-semibold ${subInk}`}>
                 {language === "mm" ? "အမြန်သွားရန်" : "Quick links"}
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 {quickPages.map((hit) => {
                   const Icon = TAB_ICON[hit.tab] || LayoutDashboard;
                   return (
@@ -280,25 +254,19 @@ export function HomeSearchOverlay({
                       key={hit.id}
                       type="button"
                       onClick={() => choose(hit)}
-                      className={`liquid-glass-card flex min-h-[56px] items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left transition active:scale-[0.98] ${focusRing} ${
-                        isLight
-                          ? "hover:bg-white"
-                          : "hover:bg-white/[0.12]"
-                      }`}
+                      className={`liquid-glass-card flex min-h-[56px] items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-left transition active:scale-[0.98] ${focusRing}`}
                     >
-                      <span
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tileLook}`}
-                      >
+                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tileLook}`}>
                         <Icon className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
                       </span>
-                      <span className={`min-w-0 flex-1 truncate text-sm font-semibold ${titleInk}`}>
+                      <span className={`min-w-0 flex-1 truncate text-[13.5px] font-semibold ${titleInk}`}>
                         {hit.label}
                       </span>
                     </button>
                   );
                 })}
               </div>
-              <p className={`px-1 pt-4 text-xs leading-relaxed ${subInk}`}>
+              <p className={`px-1 pt-4 text-[12px] leading-relaxed ${subInk}`}>
                 {language === "mm"
                   ? `အသင်း၊ စာမျက်နှာ၊ စကန်ရလဒ် နှင့် မှတ်တမ်း စုစုပေါင်း ${hits.length} ခုကို ရှာနိုင်သည်`
                   : `Search across ${hits.length} teams, pages, scan rows and history entries`}
@@ -306,17 +274,13 @@ export function HomeSearchOverlay({
             </>
           ) : results.length === 0 ? (
             <div className="flex flex-col items-center px-6 pb-10 pt-16 text-center">
-              <span
-                className={`flex h-16 w-16 items-center justify-center rounded-full ${
-                  isLight ? "bg-slate-100 text-slate-400" : "bg-slate-900 text-slate-500"
-                }`}
-              >
+              <span className={`flex h-16 w-16 items-center justify-center rounded-full ${tileLook}`}>
                 <Search className="h-7 w-7" strokeWidth={2} aria-hidden="true" />
               </span>
-              <p className={`mt-4 text-sm font-semibold ${titleInk}`}>
+              <p className={`mt-4 text-[14px] font-semibold ${titleInk}`}>
                 {language === "mm" ? "ရလဒ် မတွေ့ပါ" : "No results found"}
               </p>
-              <p className={`mt-1 max-w-xs text-xs leading-relaxed ${subInk}`}>
+              <p className={`mt-1 max-w-xs text-[12.5px] leading-relaxed ${subInk}`}>
                 {language === "mm"
                   ? `"${query.trim()}" နှင့် ကိုက်ညီသည့် အသင်း၊ စာမျက်နှာ သို့မဟုတ် စကန်ရလဒ် မရှိပါ`
                   : `Nothing matches "${query.trim()}". Try a team name or a page title.`}
@@ -336,10 +300,7 @@ export function HomeSearchOverlay({
                 return (
                   <div key={hit.id}>
                     {newGroup && (
-                      <p
-                        className={`px-1 pb-1 pt-3 text-xs font-semibold ${subInk}`}
-                        aria-hidden="true"
-                      >
+                      <p className={`px-1 pb-1 pt-3 text-[12px] font-semibold ${subInk}`} aria-hidden="true">
                         {KIND_LABEL[hit.kind][language]}
                       </p>
                     )}
@@ -350,7 +311,7 @@ export function HomeSearchOverlay({
                       aria-selected={selected}
                       onMouseEnter={() => setActive(index)}
                       onClick={() => choose(hit)}
-                      className={`flex min-h-[56px] w-full items-center gap-3 rounded-2xl px-3 py-2 text-left transition-colors ${focusRing} ${
+                      className={`flex min-h-[56px] w-full items-center gap-3 rounded-2xl px-3.5 py-2 text-left transition-colors ${focusRing} ${
                         selected
                           ? "liquid-active-item"
                           : isLight
@@ -358,23 +319,21 @@ export function HomeSearchOverlay({
                           : "hover:bg-white/[0.07]"
                       }`}
                     >
-                      <span
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tileLook}`}
-                      >
+                      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tileLook}`}>
                         <Icon className="h-[18px] w-[18px]" strokeWidth={2.1} aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className={`block truncate text-[15px] font-semibold leading-snug ${titleInk}`}>
+                        <span className={`block truncate text-[14.5px] font-semibold leading-snug ${titleInk}`}>
                           {hit.label}
                         </span>
                         {hit.sub && (
-                          <span className={`mt-0.5 block truncate text-xs ${subInk}`}>
+                          <span className={`mt-0.5 block truncate text-[12px] ${subInk}`}>
                             {hit.sub}
                           </span>
                         )}
                       </span>
                       <ChevronRight
-                        className={`h-4 w-4 shrink-0 ${isLight ? "text-slate-300" : "text-slate-600"}`}
+                        className={`h-4 w-4 shrink-0 ${isLight ? "text-black/25" : "text-white/25"}`}
                         aria-hidden="true"
                       />
                     </button>

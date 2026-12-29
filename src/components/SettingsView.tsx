@@ -1015,8 +1015,8 @@ export function SettingsView({
                   }`}
                 >
                   <div className="min-w-0">
-                    <p className={`text-sm font-medium ${titleText}`}>{item.label}</p>
-                    <p className={`text-[11px] ${mutedText}`}>{item.sub}</p>
+                    <p className={`text-[14px] font-medium ${titleText}`}>{item.label}</p>
+                    <p className={`text-[12px] leading-snug ${mutedText}`}>{item.sub}</p>
                   </div>
                   <IosSwitch
                     checked={draftMatchAlertPrefs[item.key]}
@@ -1067,12 +1067,12 @@ export function SettingsView({
                   </p>
                   {pushMessage && (!pushPrefs.enabled || pushBusy) && (
                     <p
-                      className={`text-[11px] mt-1 leading-snug font-medium ${
+                      className={`text-[12px] mt-1 leading-snug font-medium ${
                         pushBusy || pushMessage === "Disabled" || pushMessage === "ပိတ်ပြီးပါပြီ"
                           ? mutedText
                           : isLight
-                            ? "text-red-600"
-                            : "text-red-400"
+                            ? "text-[#d70015]"
+                            : "text-[#ff6961]"
                       }`}
                     >
                       {pushMessage}
@@ -1130,10 +1130,10 @@ export function SettingsView({
                 }`}
               >
                 <div className="min-w-0">
-                  <p className={`text-sm font-medium ${titleText}`}>
+                  <p className={`text-[14px] font-medium ${titleText}`}>
                     {mm ? "စမ်းသပ် push ပို့" : "Send a test push"}
                   </p>
-                  <p className={`text-[11px] leading-snug ${mutedText}`}>
+                  <p className={`text-[12px] leading-snug ${mutedText}`}>
                     {(pushPrefs.enabled ? pushMessage : null) ??
                       (mm
                         ? "ဖုန်းပေါ် notification တက်လား စမ်းကြည့်"
@@ -1144,11 +1144,7 @@ export function SettingsView({
                   type="button"
                   onClick={onSendTestPush}
                   disabled={pushBusy}
-                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
-                    isLight
-                      ? "bg-fill text-on-fill hover:opacity-90"
-                      : "bg-fill text-on-fill hover:opacity-90"
-                  }`}
+                  className="liquid-active-item shrink-0 rounded-full h-9 px-4 text-[12.5px] font-semibold transition active:scale-[0.98] disabled:opacity-50"
                 >
                   {pushBusy ? (mm ? "ပို့နေသည်…" : "Sending…") : mm ? "စမ်းမည်" : "Test"}
                 </button>
@@ -1177,12 +1173,12 @@ export function SettingsView({
                     type="button"
                     onClick={() => onChangeDraftMix555NoticeFilter(opt.id)}
                     className={`flex min-h-[48px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition ${
-                      isLight ? "hover:bg-slate-50" : "hover:bg-slate-800/40"
+                      isLight ? "hover:bg-black/[0.03]" : "hover:bg-white/[0.05]"
                     }`}
                   >
-                    <span className={`text-sm font-medium ${titleText}`}>{opt.label}</span>
+                    <span className={`text-[14px] font-medium ${titleText}`}>{opt.label}</span>
                     {selected && (
-                      <Check className="w-5 h-5 shrink-0 text-emerald-500" />
+                      <Check className={`w-5 h-5 shrink-0 ${isLight ? "text-[#047857]" : "text-[#6ee7b7]"}`} />
                     )}
                   </button>
                 );
@@ -1198,12 +1194,12 @@ export function SettingsView({
         <div className="space-y-5">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between px-1.5">
-              <p className={`text-[11px] font-semibold uppercase tracking-wider ${mutedText}`}>
+              <p className={`text-[11.5px] font-semibold uppercase tracking-wider ${mutedText}`}>
                 {mm ? "အသံ ဖွင့်/ပိတ်" : "Sound Output"}
               </p>
               {dirty.sound && (
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-500">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#ff9f0a]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#ff9f0a]" />
                   {unsavedLabel}
                 </span>
               )}
@@ -1219,10 +1215,10 @@ export function SettingsView({
                     )}
                   </IconBadge>
                   <div className="min-w-0">
-                    <p className={`text-sm font-semibold ${titleText}`}>
+                    <p className={`text-[14px] font-semibold ${titleText}`}>
                       {mm ? "အသိပေးချက် အသံ" : "Alert Sound"}
                     </p>
-                    <p className={`text-xs ${mutedText}`}>
+                    <p className={`text-[12px] ${mutedText}`}>
                       {mm
                         ? "အသံတစ်ခုနှိပ်ပြီး စမ်းနားထောင်နိုင်သည်"
                         : "Tap any tone below to preview"}
@@ -1254,34 +1250,34 @@ export function SettingsView({
                     type="button"
                     onClick={() => handleSelectTone(opt.id)}
                     className={`flex min-h-[54px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition ${
-                      isLight ? "hover:bg-slate-50" : "hover:bg-slate-800/40"
+                      isLight ? "hover:bg-black/[0.03]" : "hover:bg-white/[0.05]"
                     }`}
                   >
                     <div className="min-w-0 flex-1">
-                      <p className={`text-sm font-medium ${titleText}`}>
+                      <p className={`text-[14px] font-medium ${titleText}`}>
                         {mm ? opt.labelMm : opt.labelEn}
                       </p>
-                      <p className={`text-[11px] truncate ${mutedText}`}>
+                      <p className={`text-[12px] truncate ${mutedText}`}>
                         {mm ? opt.descMm : opt.descEn}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span
                         aria-hidden="true"
-                        className={`inline-flex h-7 w-7 items-center justify-center rounded-full border ${
+                        className={`inline-flex h-8 w-8 items-center justify-center rounded-full ${
                           active
                             ? isLight
-                              ? "border-emerald-200 bg-emerald-50 text-emerald-600"
-                              : "border-emerald-500/30 bg-emerald-500/15 text-emerald-400"
+                              ? "bg-[#10B981]/12 text-[#047857]"
+                              : "bg-[#10B981]/18 text-[#6ee7b7]"
                             : isLight
-                            ? "border-slate-200 bg-slate-50 text-slate-400"
-                            : "border-slate-700 bg-slate-800 text-slate-500"
+                            ? "bg-black/[0.05] text-[#6e6e73]"
+                            : "bg-white/[0.08] text-[#8e8e93]"
                         }`}
                       >
                         <Volume2 className="h-3.5 w-3.5" />
                       </span>
                       {active && (
-                        <Check className="w-5 h-5 text-emerald-500" />
+                        <Check className={`w-5 h-5 ${isLight ? "text-[#047857]" : "text-[#6ee7b7]"}`} />
                       )}
                     </div>
                   </button>
@@ -1320,29 +1316,21 @@ export function SettingsView({
     return (
       <div className="space-y-4">
         {/* Overview hero */}
-        <div className={`relative overflow-hidden rounded-2xl border p-4 sm:p-5 ${surfaceCard}`}>
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full blur-2xl ${
-              isLight ? "bg-green-100/70" : "bg-green-500/10"
-            }`}
-          />
+        <div className={`relative overflow-hidden rounded-3xl border p-4 sm:p-5 ${surfaceCard}`}>
           <div className="relative flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <span
-                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border ${
-                  isLight
-                    ? "border-green-200 bg-green-50 text-green-700"
-                    : "border-green-500/30 bg-green-500/15 text-green-400"
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
+                  isLight ? "bg-[#10B981]/12 text-[#047857]" : "bg-[#10B981]/18 text-[#6ee7b7]"
                 }`}
               >
                 <History className="w-5 h-5" />
               </span>
               <div className="min-w-0">
-                <p className={`text-sm font-bold ${titleText}`}>
+                <p className={`text-[15px] font-bold ${titleText}`}>
                   {mm ? "အသိပေးချက် မှတ်တမ်း" : "Notice History"}
                 </p>
-                <p className={`text-xs mt-0.5 leading-snug ${mutedText}`}>
+                <p className={`text-[12px] mt-0.5 leading-snug ${mutedText}`}>
                   {mm
                     ? "555mix ကြေးပြောင်းနှင့် ပွဲစဉ် အသိပေးချက်များ"
                     : "555mix odds moves and live match alerts"}
@@ -1350,25 +1338,23 @@ export function SettingsView({
               </div>
             </div>
             <span
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-semibold ${
                 unreadNoticesCount > 0
                   ? isLight
-                    ? "border-green-200 bg-green-50 text-green-700"
-                    : "border-green-500/30 bg-green-500/15 text-green-400"
+                    ? "bg-[#10B981]/12 text-[#047857]"
+                    : "bg-[#10B981]/18 text-[#6ee7b7]"
                   : isLight
-                  ? "border-slate-200 bg-slate-50 text-slate-500"
-                  : "border-slate-700 bg-slate-800/60 text-slate-300"
+                  ? "bg-black/[0.05] text-[#6e6e73]"
+                  : "bg-white/[0.08] text-[#8e8e93]"
               }`}
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
                   unreadNoticesCount > 0
-                    ? isLight
-                      ? "bg-green-600"
-                      : "bg-green-500"
+                    ? "bg-[#10B981]"
                     : isLight
-                    ? "bg-slate-300"
-                    : "bg-slate-600"
+                    ? "bg-black/25"
+                    : "bg-white/30"
                 }`}
               />
               {unreadNoticesCount > 0
@@ -1381,28 +1367,20 @@ export function SettingsView({
             </span>
           </div>
           <div className="relative mt-4 grid grid-cols-2 gap-2.5 sm:gap-3">
-            <div
-              className={`rounded-xl border px-3.5 py-3 ${
-                isLight ? "bg-white/80 border-slate-200/80" : "bg-slate-950/50 border-slate-800"
-              }`}
-            >
+            <div className={`rounded-2xl px-3.5 py-3 ${isLight ? "bg-black/[0.035]" : "bg-white/[0.05]"}`}>
               <div className="flex items-center justify-between gap-2">
-                <p className={`text-[11px] font-medium ${mutedText}`}>
+                <p className={`text-[12px] font-medium ${mutedText}`}>
                   {mm ? "မဖတ်ရသေး" : "Unread"}
                 </p>
-                <Bell className={`w-3.5 h-3.5 ${isLight ? "text-green-600" : "text-green-500"}`} />
+                <Bell className={`w-3.5 h-3.5 ${isLight ? "text-[#047857]" : "text-[#6ee7b7]"}`} />
               </div>
               <p className={`mt-1 text-2xl font-bold tabular-nums leading-none ${titleText}`}>
                 {unreadNoticesCount}
               </p>
             </div>
-            <div
-              className={`rounded-xl border px-3.5 py-3 ${
-                isLight ? "bg-white/80 border-slate-200/80" : "bg-slate-950/50 border-slate-800"
-              }`}
-            >
+            <div className={`rounded-2xl px-3.5 py-3 ${isLight ? "bg-black/[0.035]" : "bg-white/[0.05]"}`}>
               <div className="flex items-center justify-between gap-2">
-                <p className={`text-[11px] font-medium ${mutedText}`}>
+                <p className={`text-[12px] font-medium ${mutedText}`}>
                   {mm ? "စုစုပေါင်း" : "Total"}
                 </p>
                 <CheckCheck className={`w-3.5 h-3.5 ${mutedText}`} />
@@ -1415,12 +1393,12 @@ export function SettingsView({
         </div>
 
         {/* Recent notices timeline */}
-        <div className={`rounded-2xl border overflow-hidden ${surfaceCard}`}>
-          <div className={`flex items-center justify-between gap-2 px-4 py-3 border-b ${isLight ? "border-slate-100" : "border-slate-800/80"}`}>
-            <p className={`text-xs font-bold ${titleText}`}>
+        <div className={`rounded-3xl border overflow-hidden ${surfaceCard}`}>
+          <div className={`flex items-center justify-between gap-2 px-4 py-3 border-b ${isLight ? "border-black/[0.06]" : "border-white/[0.07]"}`}>
+            <p className={`text-[13px] font-bold ${titleText}`}>
               {mm ? "နောက်ဆုံး အသိပေးချက်များ" : "Recent Notices"}
             </p>
-            <span className={`text-[11px] font-mono tabular-nums ${mutedText}`}>
+            <span className={`text-[12px] font-mono tabular-nums ${mutedText}`}>
               {historyRows.length}/{totalNoticesCount}
             </span>
           </div>
@@ -1428,15 +1406,15 @@ export function SettingsView({
             <div className="px-4 py-9 text-center">
               <span
                 className={`mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl ${
-                  isLight ? "bg-slate-100 text-slate-400" : "bg-slate-800 text-slate-500"
+                  isLight ? "bg-black/[0.05] text-[#6e6e73]" : "bg-white/[0.08] text-[#8e8e93]"
                 }`}
               >
                 <Bell className="w-5 h-5" />
               </span>
-              <p className={`text-sm font-semibold ${titleText}`}>
+              <p className={`text-[14px] font-semibold ${titleText}`}>
                 {mm ? "အသိပေးချက် မရှိသေးပါ" : "No notices yet"}
               </p>
-              <p className={`mt-1 text-[11px] leading-relaxed ${mutedText}`}>
+              <p className={`mt-1 text-[12px] leading-relaxed ${mutedText}`}>
                 {mm
                   ? "ကြေးပြောင်း သို့မဟုတ် ပွဲစဉ် အခြေအနေပြောင်းလျှင် ဒီမှာ ပေါ်လာမည်"
                   : "Odds moves and match events will appear here"}
@@ -1447,46 +1425,44 @@ export function SettingsView({
               {historyRows.map((item) => (
                 <div
                   key={item.id}
-                  className={`flex items-center gap-3 px-4 py-2.5 ${
+                  className={`flex items-center gap-3 px-4 py-3 ${
                     item.read
                       ? ""
                       : isLight
-                      ? "bg-green-50/40"
-                      : "bg-green-500/[0.04]"
+                      ? "bg-[#10B981]/[0.05]"
+                      : "bg-[#10B981]/[0.07]"
                   }`}
                 >
                   <span
                     className={`h-2 w-2 shrink-0 rounded-full ${
                       item.read
                         ? isLight
-                          ? "bg-slate-200"
-                          : "bg-slate-700"
-                        : isLight
-                        ? "bg-green-600"
-                        : "bg-green-500"
+                          ? "bg-black/15"
+                          : "bg-white/20"
+                        : "bg-[#10B981]"
                     }`}
                   />
                   <div className="min-w-0 flex-1">
-                    <p className={`truncate text-xs sm:text-sm font-semibold ${titleText}`}>
+                    <p className={`truncate text-[13.5px] font-semibold ${titleText}`}>
                       {item.homeTeam || "—"}
                       <span className="px-1.5 opacity-40">v</span>
                       {item.awayTeam || "—"}
                     </p>
-                    <p className={`truncate text-[11px] ${mutedText}`}>
+                    <p className={`truncate text-[12px] ${mutedText}`}>
                       {item.league || (isMatchNoticeItem(item) ? item.source : "")}
                     </p>
                   </div>
                   <div className="shrink-0 text-right">
                     <span
-                      className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
+                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                         isLight
-                          ? "border-slate-200 bg-slate-50 text-slate-600"
-                          : "border-slate-700 bg-slate-800/70 text-slate-300"
+                          ? "bg-black/[0.05] text-[#3a3a3c]"
+                          : "bg-white/[0.08] text-[#d1d1d6]"
                       }`}
                     >
                       {historyKindLabel(item)}
                     </span>
-                    <p className={`mt-0.5 text-[10px] font-mono tabular-nums ${mutedText}`}>
+                    <p className={`mt-0.5 text-[11px] font-mono tabular-nums ${mutedText}`}>
                       {formatHistoryClock(item.at)}
                     </p>
                   </div>
@@ -1497,20 +1473,20 @@ export function SettingsView({
         </div>
 
         {/* Actions */}
-        <div className={`rounded-2xl border overflow-hidden divide-y ${surfaceCard} ${dividerClass}`}>
+        <div className={`rounded-3xl border overflow-hidden divide-y ${surfaceCard} ${dividerClass}`}>
           <button
             type="button"
             disabled={unreadNoticesCount === 0}
             onClick={onMarkAllRead}
-            className={`flex min-h-[54px] w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium transition disabled:opacity-40 disabled:cursor-not-allowed ${
-              isLight ? "text-slate-800 hover:bg-slate-50" : "text-slate-100 hover:bg-slate-800/40"
+            className={`flex min-h-[54px] w-full items-center gap-3 px-4 py-3 text-left text-[14px] font-medium transition disabled:opacity-40 disabled:cursor-not-allowed ${titleText} ${
+              isLight ? "hover:bg-black/[0.03]" : "hover:bg-white/[0.05]"
             }`}
           >
             <span
-              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
                 isLight
-                  ? "border-green-200 bg-green-50 text-green-700"
-                  : "border-green-500/25 bg-green-500/10 text-green-400"
+                  ? "bg-[#10B981]/12 text-[#047857]"
+                  : "bg-[#10B981]/18 text-[#6ee7b7]"
               }`}
             >
               <CheckCheck className="w-4 h-4" />
@@ -1518,10 +1494,10 @@ export function SettingsView({
             <span className="flex-1">{mm ? "အားလုံး ဖတ်ပြီးဟု မှတ်မည်" : "Mark all as read"}</span>
             {unreadNoticesCount > 0 && (
               <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-bold tabular-nums ${
                   isLight
-                    ? "bg-green-100 text-green-700"
-                    : "bg-green-500/15 text-green-400"
+                    ? "bg-[#10B981]/12 text-[#047857]"
+                    : "bg-[#10B981]/18 text-[#6ee7b7]"
                 }`}
               >
                 {unreadNoticesCount}
@@ -1530,24 +1506,20 @@ export function SettingsView({
           </button>
 
           {confirmClear ? (
-            <div
-              className={`space-y-3 px-4 py-3.5 ${
-                isLight ? "bg-red-50/60" : "bg-red-500/[0.06]"
-              }`}
-            >
+            <div className={`space-y-3 px-4 py-3.5 ${isLight ? "bg-[#d70015]/[0.05]" : "bg-[#ff453a]/[0.08]"}`}>
               <div className="flex items-start gap-2.5">
                 <span
-                  className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                    isLight ? "bg-red-100 text-bad" : "bg-red-500/15 text-bad"
+                  className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                    isLight ? "bg-[#d70015]/12 text-[#d70015]" : "bg-[#ff453a]/18 text-[#ff6961]"
                   }`}
                 >
                   <Trash2 className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">
-                  <p className={`text-xs font-semibold ${titleText}`}>
+                  <p className={`text-[13px] font-semibold ${titleText}`}>
                     {mm ? "မှတ်တမ်းအားလုံး ဖျက်မှာ သေချာပါသလား?" : "Delete all notices?"}
                   </p>
-                  <p className={`mt-0.5 text-[11px] leading-relaxed ${mutedText}`}>
+                  <p className={`mt-0.5 text-[12px] leading-relaxed ${mutedText}`}>
                     {mm
                       ? "ဖျက်ပြီးရင် ပြန်မရနိုင်ပါ။ လုပ်ဆောင်ချက်က ချက်ချင်း သက်ရောက်မည်။"
                       : "This cannot be undone and applies immediately."}
@@ -1558,10 +1530,10 @@ export function SettingsView({
                 <button
                   type="button"
                   onClick={() => setConfirmClear(false)}
-                  className={`h-9 rounded-lg border px-3.5 text-xs font-semibold transition ${
+                  className={`h-10 rounded-full px-4 text-[12.5px] font-semibold transition ${
                     isLight
-                      ? "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                      : "border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
+                      ? "bg-black/[0.06] text-[#3a3a3c] hover:bg-black/[0.1]"
+                      : "bg-white/[0.08] text-[#d1d1d6] hover:bg-white/[0.14]"
                   }`}
                 >
                   {mm ? "မဖျက်" : "Cancel"}
@@ -1572,7 +1544,7 @@ export function SettingsView({
                     onClearAll();
                     setConfirmClear(false);
                   }}
-                  className="h-9 rounded-lg bg-red-600 px-3.5 text-xs font-semibold text-white hover:bg-red-700 transition"
+                  className="h-10 rounded-full bg-[#d70015] px-4 text-[12.5px] font-semibold text-white hover:bg-[#b80012] transition"
                 >
                   {mm ? "ဖျက်မည်" : "Delete"}
                 </button>
@@ -1583,15 +1555,15 @@ export function SettingsView({
               type="button"
               disabled={totalNoticesCount === 0}
               onClick={() => setConfirmClear(true)}
-              className={`flex min-h-[54px] w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-bad transition disabled:opacity-40 disabled:cursor-not-allowed ${
-                isLight ? "hover:bg-red-50" : "hover:bg-red-500/10"
+              className={`flex min-h-[54px] w-full items-center gap-3 px-4 py-3 text-left text-[14px] font-medium transition disabled:opacity-40 disabled:cursor-not-allowed ${
+                isLight ? "text-[#d70015] hover:bg-[#d70015]/[0.05]" : "text-[#ff6961] hover:bg-[#ff453a]/[0.08]"
               }`}
             >
               <span
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
                   isLight
-                    ? "border-red-200 bg-red-50 text-bad"
-                    : "border-red-500/25 bg-red-500/10 text-bad"
+                    ? "bg-[#d70015]/10 text-[#d70015]"
+                    : "bg-[#ff453a]/16 text-[#ff6961]"
                 }`}
               >
                 <Trash2 className="w-4 h-4" />
@@ -1603,13 +1575,11 @@ export function SettingsView({
           )}
         </div>
         <div
-          className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-[11px] leading-relaxed ${
-            isLight
-              ? "border-slate-200 bg-slate-50 text-slate-500"
-              : "border-slate-800 bg-slate-900/50 text-slate-400"
+          className={`flex items-start gap-2 rounded-2xl px-4 py-3 text-[12px] leading-relaxed ${
+            isLight ? "bg-black/[0.035] text-[#6e6e73]" : "bg-white/[0.05] text-[#8e8e93]"
           }`}
         >
-          <Bell className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          <Bell className="w-4 h-4 shrink-0 mt-0.5" />
           <span>
             {mm
               ? "ဤလုပ်ဆောင်ချက်များသည် ချက်ချင်း သက်ရောက်ပါသည် (Save နှိပ်ရန်မလိုပါ)။"
@@ -1625,8 +1595,8 @@ export function SettingsView({
     <button
       type="button"
       onClick={() => onSelectSection("account")}
-      className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-left shadow-xs transition active:scale-[0.99] ${surfaceCard} ${
-        isLight ? "hover:bg-slate-50" : "hover:bg-slate-900"
+      className={`liquid-glass-card flex w-full items-center justify-between gap-3 rounded-2xl p-3.5 text-left transition active:scale-[0.99] ${
+        isLight ? "hover:bg-black/[0.025]" : "hover:bg-white/[0.04]"
       }`}
     >
       <div className="flex items-center gap-3.5 min-w-0">
@@ -1634,10 +1604,10 @@ export function SettingsView({
           <span
             className={`flex h-12 w-12 items-center justify-center rounded-full overflow-hidden border text-base font-bold ${
               googleAuthUser
-                ? "border-emerald-500/40 bg-emerald-500/10 text-good"
+                ? "border-[#10B981]/40 bg-[#10B981]/12 text-[#047857] dark:text-[#6ee7b7]"
                 : isLight
-                ? "border-slate-200 bg-slate-100 text-slate-500"
-                : "border-slate-700 bg-slate-800 text-slate-300"
+                ? "border-black/[0.08] bg-black/[0.05] text-[#6e6e73]"
+                : "border-white/[0.1] bg-white/[0.07] text-[#a1a1aa]"
             }`}
           >
             {googleAuthUser?.photoURL ? (
@@ -1661,14 +1631,14 @@ export function SettingsView({
           </span>
           {googleAuthUser && (
             <span
-              className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 ${
-                isLight ? "bg-green-600 border-white" : "bg-green-500 border-slate-900"
+              className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 bg-[#10B981] ${
+                isLight ? "border-white" : "border-[#111113]"
               }`}
             />
           )}
         </span>
         <div className="min-w-0">
-          <p className={`text-[15px] font-bold truncate ${titleText}`}>
+          <p className={`text-[15.5px] font-bold truncate ${titleText}`}>
             {googleAuthUser
               ? googleAuthUser.displayName ||
                 googleAuthUser.email?.split("@")[0] ||
@@ -1677,7 +1647,7 @@ export function SettingsView({
               ? "အကောင့်ဝင်ရန်"
               : "Sign in"}
           </p>
-          <p className={`text-xs truncate ${mutedText}`}>
+          <p className={`text-[12.5px] truncate ${mutedText}`}>
             {googleAuthUser
               ? googleAuthUser.email || (mm ? "Google ဖြင့် ချိတ်ဆက်ထားသည်" : "Connected")
               : mm
@@ -1697,7 +1667,11 @@ export function SettingsView({
     if (!hasUnsavedChanges && settingsSavedMsg) {
       return (
         <div className="sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-4 z-10 pointer-events-none">
-          <div className="mx-auto max-w-xl rounded-2xl border border-emerald-500/30 bg-emerald-500/15 backdrop-blur-md px-4 py-2.5 text-center text-xs sm:text-sm font-semibold text-emerald-500 shadow-lg pointer-events-auto">
+          <div
+            className={`liquid-glass-sheet mx-auto max-w-xl rounded-2xl px-4 py-2.5 text-center text-[13px] font-semibold pointer-events-auto border border-[#10B981]/30 ${
+              isLight ? "text-[#047857]" : "text-[#6ee7b7]"
+            }`}
+          >
             ✓ {settingsSavedMsg}
           </div>
         </div>
@@ -1707,15 +1681,15 @@ export function SettingsView({
     return (
       <div className="sticky bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-4 z-10">
         <div
-          className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-2xl border px-3.5 py-3 shadow-xl backdrop-blur-xl ${
+          className={`liquid-glass-sheet flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-2xl border px-3.5 py-3 ${
             isLight
-              ? "bg-white/95 border-amber-300/90 text-slate-900"
-              : "bg-slate-900/95 border-amber-500/40 text-slate-100"
+              ? "border-[#ff9f0a]/35 text-[#111113]"
+              : "border-[#ff9f0a]/30 text-[#f5f5f7]"
           }`}
         >
           <div className="flex items-center gap-2 min-w-0">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-500" />
-            <p className="text-xs sm:text-sm font-semibold truncate">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#ff9f0a]" />
+            <p className="text-[13px] font-semibold truncate">
               {mm
                 ? `မသိမ်းရသေးသော ပြင်ဆင်မှု ${dirtySectionsCount} ခုရှိသည်`
                 : `${dirtySectionsCount} unsaved change${dirtySectionsCount === 1 ? "" : "s"}`}
@@ -1725,7 +1699,7 @@ export function SettingsView({
             <button
               type="button"
               onClick={onDiscardAll}
-              className={`h-10 px-5 rounded-full text-xs sm:text-sm font-medium transition ${
+              className={`h-10 px-5 rounded-full text-[13px] font-medium transition active:scale-[0.98] ${
                 isLight
                   ? "bg-black/[0.06] text-[#111113] hover:bg-black/[0.1]"
                   : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.12]"
@@ -1736,7 +1710,7 @@ export function SettingsView({
             <button
               type="button"
               onClick={onSaveAll}
-              className="inline-flex h-10 items-center justify-center gap-1.5 px-5 rounded-full text-xs sm:text-sm font-semibold bg-fill text-on-fill hover:opacity-90 transition active:scale-[0.98]"
+              className="liquid-active-item inline-flex h-10 items-center justify-center gap-1.5 px-5 rounded-full text-[13px] font-semibold transition active:scale-[0.98]"
             >
               <Save className="w-4 h-4 shrink-0" />
               <span>{mm ? "သိမ်းဆည်းမည်" : "Save"}</span>
@@ -1774,17 +1748,17 @@ export function SettingsView({
                         key={id}
                         type="button"
                         onClick={() => onSelectSection(id)}
-                        className={`flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition active:opacity-80 ${
-                          isLight ? "hover:bg-slate-50" : "hover:bg-slate-800/40"
+                        className={`flex min-h-[58px] w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition active:opacity-80 ${
+                          isLight ? "hover:bg-black/[0.03]" : "hover:bg-white/[0.05]"
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0 flex-1">
                           <IconBadge isLight={isLight}>{meta.icon}</IconBadge>
                           <div className="min-w-0 flex-1">
-                            <p className={`text-[14px] font-semibold truncate ${titleText}`}>
+                            <p className={`text-[14.5px] font-semibold truncate ${titleText}`}>
                               {meta.title}
                             </p>
-                            <p className={`text-xs truncate ${mutedText}`}>{meta.subtitle}</p>
+                            <p className={`text-[12px] truncate ${mutedText}`}>{meta.subtitle}</p>
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
@@ -1800,23 +1774,21 @@ export function SettingsView({
           </>
         ) : (
           <div className="space-y-4">
-            {/* Sticky iOS Back Header */}
-            <div
-              className={`sticky top-0 z-10 -mx-1 flex items-center justify-between gap-2 rounded-xl border px-2 py-1.5 backdrop-blur-md ${
-                isLight
-                  ? "bg-white/90 border-slate-200/80"
-                  : "bg-slate-900/90 border-slate-800"
-              }`}
-            >
+            {/* Sticky iOS Liquid Glass Back Header */}
+            <div className="liquid-glass-sheet sticky top-0 z-10 -mx-1 flex items-center justify-between gap-2 rounded-2xl px-2 py-1.5">
               <button
                 type="button"
                 onClick={() => onSelectSection(null)}
-                className="inline-flex h-10 shrink-0 items-center gap-0.5 rounded-lg px-2 text-sm font-semibold text-emerald-500 transition hover:bg-emerald-500/10"
+                className={`inline-flex h-10 shrink-0 items-center gap-0.5 rounded-full px-2.5 text-[14px] font-semibold transition active:scale-[0.97] ${
+                  isLight
+                    ? "text-[#111113] hover:bg-black/[0.05]"
+                    : "text-[#f5f5f7] hover:bg-white/[0.08]"
+                }`}
               >
                 <ChevronLeft className="w-5 h-5 -ml-1" />
                 <span>{mm ? "ဆက်တင်" : "Settings"}</span>
               </button>
-              <span className={`text-sm font-bold truncate ${titleText}`}>
+              <span className={`text-[14.5px] font-bold truncate ${titleText}`}>
                 {sectionMeta[activeSection].title}
               </span>
               <span className="flex h-10 w-16 shrink-0 items-center justify-end pr-2">
@@ -1849,10 +1821,10 @@ export function SettingsView({
               <span
                 className={`flex h-10 w-10 items-center justify-center rounded-full overflow-hidden border text-sm font-bold ${
                   googleAuthUser
-                    ? "border-emerald-500/40 bg-emerald-500/10 text-good"
+                    ? "border-[#10B981]/40 bg-[#10B981]/12 text-[#047857] dark:text-[#6ee7b7]"
                     : isLight
-                    ? "border-slate-200 bg-slate-100 text-slate-500"
-                    : "border-slate-700 bg-slate-800 text-slate-300"
+                    ? "border-black/[0.08] bg-black/[0.05] text-[#6e6e73]"
+                    : "border-white/[0.1] bg-white/[0.07] text-[#a1a1aa]"
                 }`}
               >
                 {googleAuthUser?.photoURL ? (
@@ -1876,8 +1848,8 @@ export function SettingsView({
               </span>
               {googleAuthUser && (
                 <span
-                  className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 ${
-                    isLight ? "bg-green-600 border-white" : "bg-green-500 border-slate-900"
+                  className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 bg-[#10B981] ${
+                    isLight ? "border-white" : "border-[#111113]"
                   }`}
                 />
               )}

@@ -56,15 +56,15 @@ export function MobileSplashScreen({
         </div>
 
         <h1
-          className={`mt-6 text-xl font-bold tracking-tight ${
-            isLight ? "text-slate-900" : "text-white"
+          className={`mt-6 text-[20px] font-bold tracking-tight ${
+            isLight ? "text-[#111113]" : "text-[#f5f5f7]"
           }`}
         >
           {appName}
         </h1>
         <p
-          className={`mt-1.5 text-sm font-medium ${
-            isLight ? "text-slate-500" : "text-slate-400"
+          className={`mt-1.5 text-[14px] font-medium ${
+            isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
           }`}
         >
           {appSub}
@@ -73,8 +73,8 @@ export function MobileSplashScreen({
 
       {/* Quiet bottom status caption */}
       <p
-        className={`absolute bottom-[max(2rem,env(safe-area-inset-bottom))] text-xs font-medium tracking-wide animate-pulse ${
-          isLight ? "text-slate-600" : "text-slate-500"
+        className={`absolute bottom-[max(2rem,env(safe-area-inset-bottom))] text-[12px] font-medium tracking-wide ${
+          isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
         }`}
       >
         {language === "mm" ? "စတင်ဖွင့်နေသည်…" : "Starting…"}

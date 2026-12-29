@@ -1731,8 +1731,9 @@ export async function createApp(
   // The responses are small immutable PNGs, so a high ceiling is safe.
   const teamLogoLimiter = createRateLimiter("team logo", 60_000, 600);
 
-  /** One upstream call per day per interval, shared by every open tab. */
-  const LIVE_SCORES_TTL_MS = 45_000;
+  /** Today's live scores refresh every 15s for fast goal/kick-off/FT alerts; past/future days stay cached for 60s. */
+  const LIVE_SCORES_TODAY_TTL_MS = 15_000;
+  const LIVE_SCORES_ARCHIVE_TTL_MS = 60_000;
   /** How long a failed refresh may still answer from memory. */
   const LIVE_SCORES_STALE_MS = 10 * 60_000;
   const LIVE_SCORES_TIMEOUT_MS = 8_000;
@@ -2380,11 +2381,14 @@ export async function createApp(
     const withFallback = /^(1|true|yes|on)$/i.test(String(req.query.fallback || ""));
 
     const now = Date.now();
+    const isTodayRequest = requested === toIsoDate(new Date());
+    const ttlMs = isTodayRequest ? LIVE_SCORES_TODAY_TTL_MS : LIVE_SCORES_ARCHIVE_TTL_MS;
+    const cacheMaxAgeSec = isTodayRequest ? 15 : 60;
     const cached = liveScoresCache.get(upstreamDate);
-    const primaryFresh = Boolean(cached && now - cached.fetchedAt < LIVE_SCORES_TTL_MS);
+    const primaryFresh = Boolean(cached && now - cached.fetchedAt < ttlMs);
 
     const flashCached = flashscoreCache.get(requested);
-    const flashFresh = Boolean(flashCached && now - flashCached.fetchedAt < LIVE_SCORES_TTL_MS);
+    const flashFresh = Boolean(flashCached && now - flashCached.fetchedAt < ttlMs);
 
     const flashPromise: Promise<LiveScoresPayload | null> | null =
       withFallback && !flashFresh
@@ -2430,7 +2434,7 @@ export async function createApp(
       const payload = dedupeLiveScorePayload(
         flash ? mergeLiveScorePayloads(cached!.payload, flash) : cached!.payload
       );
-      res.setHeader("Cache-Control", "private, max-age=30");
+      res.setHeader("Cache-Control", `private, max-age=${cacheMaxAgeSec}`);
       res.setHeader("X-Cache", "hit");
       res.json(payload);
       return;
@@ -2450,7 +2454,7 @@ export async function createApp(
       const payload = dedupeLiveScorePayload(
         flash ? mergeLiveScorePayloads(basePayload, flash) : basePayload
       );
-      res.setHeader("Cache-Control", "private, max-age=30");
+      res.setHeader("Cache-Control", `private, max-age=${cacheMaxAgeSec}`);
       res.setHeader("X-Cache", "miss");
       res.json(payload);
     } catch (err: any) {

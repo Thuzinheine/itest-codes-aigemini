@@ -65,11 +65,6 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
     setAiError(null);
   }, [open, draft]);
 
-  /**
-   * Modal behaviour: focus starts in the first field, Tab stays inside the
-   * panel, Escape closes, and focus returns to whatever opened the dialog.
-   * Without this the editor could be tabbed away from into the page behind it.
-   */
   useEffect(() => {
     if (!open || !draft) return;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -106,8 +101,6 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
       document.removeEventListener("keydown", onKeyDown);
       previousFocus?.focus();
     };
-    // `props.onClose` is stable enough for this lifetime; re-running on every
-    // parent render would steal focus back to the first field.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, draft]);
 
@@ -119,6 +112,18 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
     draft.mode === "edit" &&
     league.trim().normalize("NFC").toLocaleLowerCase() !==
       draft.league.trim().normalize("NFC").toLocaleLowerCase();
+
+  const inkPrimary = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
+  const inkSecondary = isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]";
+  const inkMuted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
+  const hairline = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
+  const crimsonText = isLight ? "text-[#d70015]" : "text-[#ff6961]";
+
+  const inputClass = `w-full rounded-2xl px-3.5 py-2.5 text-[13px] border border-transparent focus:outline-none focus:ring-2 focus:ring-focus/40 disabled:opacity-60 transition ${
+    isLight
+      ? "bg-black/[0.045] text-[#111113] placeholder:text-[#6e6e73] focus:bg-white focus:border-black/[0.14]"
+      : "bg-white/[0.07] text-[#f5f5f7] placeholder:text-[#8e8e93] focus:bg-white/[0.1] focus:border-white/[0.2]"
+  }`;
 
   const handleAutoFill = async () => {
     if (!props.onAutoFill || !teamName.trim() || aiLoading || saving) return;
@@ -157,7 +162,7 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
 
   return (
     <div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 py-3 backdrop-blur-[2px] pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4 backdrop-blur-[4px]"
       role="presentation"
       onClick={props.onClose}
     >
@@ -166,17 +171,15 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`flex max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] w-full max-w-md flex-col overflow-hidden rounded-2xl border shadow-xl ${
-          isLight ? "bg-white border-slate-200 text-slate-900" : "bg-slate-900 border-slate-700 text-slate-100"
-        }`}
+        className={`liquid-glass-sheet flex max-h-[88dvh] sm:max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] sm:rounded-3xl ${inkPrimary}`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div
-          className={`flex shrink-0 items-center justify-between gap-2 border-b px-5 py-4 ${
-            isLight ? "border-slate-200" : "border-slate-700/80"
-          }`}
-        >
-          <h3 id={titleId} className="text-base font-bold">
+        <div className="flex shrink-0 justify-center pt-2.5 pb-0.5 sm:hidden">
+          <span aria-hidden="true" className={`h-1 w-10 rounded-full ${isLight ? "bg-black/20" : "bg-white/25"}`} />
+        </div>
+
+        <div className={`flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3.5 sm:px-5 sm:py-4 ${hairline}`}>
+          <h3 id={titleId} className="text-[15px] sm:text-base font-bold tracking-tight">
             {draft.mode === "add"
               ? language === "mm"
                 ? "အသင်းအသစ် ထည့်ရန်"
@@ -189,8 +192,8 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
             type="button"
             onClick={props.onClose}
             aria-label="Close"
-            className={`rounded-lg p-1.5 transition ${
-              isLight ? "text-slate-500 hover:bg-slate-100" : "text-slate-400 hover:bg-slate-800"
+            className={`inline-flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-full transition active:scale-95 ${
+              isLight ? "bg-black/[0.05] text-[#3a3a3c] hover:bg-black/[0.09]" : "bg-white/[0.08] text-[#d1d1d6] hover:bg-white/[0.14]"
             }`}
           >
             <X className="w-4 h-4" />
@@ -198,142 +201,132 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
         </div>
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-3">
-          {!signedIn && (
-            <div
-              className={`rounded-xl border p-3 text-xs space-y-2 ${
-                isLight
-                  ? "border-amber-200 bg-amber-50 text-amber-900"
-                  : "border-amber-500/30 bg-amber-500/10 text-warn"
-              }`}
-            >
-              <p>
-                {language === "mm"
-                  ? "ဖုန်းနဲ့ ကွန်ပျူတာ အကုန် sync ဖြစ်အောင် သိမ်းဖို့ Google Account ဝင်ပေးပါ။"
-                  : "Sign in with Google to save team changes across all your devices."}
-              </p>
-              <button
-                type="button"
-                onClick={props.onSignIn}
-                className="rounded-lg bg-fill px-3 py-1.5 text-xs font-bold text-on-fill hover:opacity-90 transition"
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 space-y-3.5">
+            {!signedIn && (
+              <div
+                className={`rounded-2xl p-3.5 text-[12.5px] space-y-2 ${
+                  isLight
+                    ? "bg-[#ff9f0a]/12 text-[#7c4000]"
+                    : "bg-[#ff9f0a]/15 text-[#ffd60a]"
+                }`}
               >
-                {language === "mm" ? "Google နဲ့ ဝင်မည်" : "Sign in with Google"}
-              </button>
-            </div>
-          )}
-
-          <label className="block space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className={`text-xs font-semibold ${isLight ? "text-slate-700" : "text-slate-300"}`}>
-                {language === "mm" ? "လိဂ်အမည် (ရွေးနိုင်/ရိုက်ထည့်နိုင်)" : "League (pick or type new)"}
-              </span>
-              {props.onAutoFill && (
+                <p>
+                  {language === "mm"
+                    ? "ဖုန်းနဲ့ ကွန်ပျူတာ အကုန် sync ဖြစ်အောင် သိမ်းဖို့ Google Account ဝင်ပေးပါ။"
+                    : "Sign in with Google to save team changes across all your devices."}
+                </p>
                 <button
                   type="button"
-                  disabled={!teamName.trim() || aiLoading || saving}
-                  onClick={() => void handleAutoFill()}
-                  className={`inline-flex items-center gap-1 rounded-btn border px-2 py-0.5 text-[11px] font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed ${
-                    isLight
-                      ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                      : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
-                  }`}
+                  onClick={props.onSignIn}
+                  className="liquid-active-item h-9 rounded-full px-4 text-[12.5px] font-semibold transition active:scale-[0.98]"
                 >
-                  <Sparkles className={`w-3 h-3 ${aiLoading ? "animate-spin" : ""}`} />
-                  {aiLoading
-                    ? language === "mm"
-                      ? "ရှာနေသည်…"
-                      : "Filling…"
-                    : language === "mm"
-                    ? "AI Eng/MM ဖြည့်မည်"
-                    : "AI Fill Eng/MM"}
+                  {language === "mm" ? "Google နဲ့ ဝင်မည်" : "Sign in with Google"}
                 </button>
-              )}
-            </div>
-            <input
-              list="team-editor-leagues"
-              value={league}
-              onChange={(e) => setLeague(e.target.value)}
-              maxLength={120}
-              disabled={saving || aiLoading}
-              placeholder={language === "mm" ? "ဥပမာ — Wales Premier League" : "e.g. Wales Premier League"}
-              className={`w-full rounded-xl px-3 py-2 text-[13px] border focus:outline-none focus:ring-1 focus:ring-focus disabled:opacity-60 ${
-                isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"
-              }`}
-            />
-            <datalist id="team-editor-leagues">
-              {leagues.map((l) => (
-                <option key={l} value={l} />
-              ))}
-            </datalist>
-            {leagueChangedInEdit && (
-              <p className={`text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
-                {language === "mm"
-                  ? `သိမ်းပါက "${draft.league}" မှ "${league.trim() || "—"}" သို့ ပြောင်းရွှေ့ပေးပါမည်။`
-                  : `Saving will move this team from "${draft.league}" to "${league.trim() || "—"}".`}
-              </p>
+              </div>
             )}
-            {aiError && <p className="text-[11px] text-bad break-words">{aiError}</p>}
-          </label>
 
-          <label className="block space-y-1">
-            <span className={`text-xs font-semibold ${isLight ? "text-slate-700" : "text-slate-300"}`}>
-              {language === "mm" ? "မြန်မာ / အဓိက နာမည်" : "Canonical team name"}
-            </span>
-            <input
-              value={teamName}
-              onChange={(e) => setTeamName(e.target.value)}
-              maxLength={120}
-              autoFocus
-              placeholder={language === "mm" ? "ဥပမာ — အာဆင်နယ်" : "e.g. Arsenal"}
-              className={`w-full rounded-xl px-3 py-2 text-[13px] border focus:outline-none focus:ring-1 focus:ring-focus ${
-                isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"
-              }`}
-            />
-          </label>
-
-          <label className="block space-y-1">
-            <span className={`text-xs font-semibold ${isLight ? "text-slate-700" : "text-slate-300"}`}>
-              {language === "mm"
-                ? "အခြားနာမည် / အတိုကောက် (ကော်မာဖြင့်ခွဲပါ)"
-                : "Aliases / short names (comma-separated)"}
-            </span>
-            <textarea
-              rows={2}
-              value={aliasesText}
-              onChange={(e) => setAliasesText(e.target.value)}
-              placeholder="Arsenal, Arsenal FC, Gunners"
-              className={`w-full rounded-xl px-3 py-2 text-[13px] border focus:outline-none focus:ring-1 focus:ring-focus ${
-                isLight ? "bg-white border-slate-300 text-slate-900" : "bg-slate-950 border-slate-700 text-slate-100"
-              }`}
-            />
-          </label>
-
-          {previewAliases.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {previewAliases.map((alias) => (
-                <span
-                  key={alias}
-                  className={`text-[11px] px-2 py-0.5 rounded-full ${
-                    isLight
-                      ? "bg-slate-100 text-slate-700 border border-slate-200"
-                      : "bg-slate-800 text-slate-200 border border-slate-700"
-                  }`}
-                >
-                  {alias}
+            <label className="block space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className={`text-[12.5px] font-semibold ${inkSecondary}`}>
+                  {language === "mm" ? "လိဂ်အမည် (ရွေးနိုင်/ရိုက်ထည့်နိုင်)" : "League (pick or type new)"}
                 </span>
-              ))}
-            </div>
-          )}
+                {props.onAutoFill && (
+                  <button
+                    type="button"
+                    disabled={!teamName.trim() || aiLoading || saving}
+                    onClick={() => void handleAutoFill()}
+                    className={`inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11.5px] font-semibold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed ${
+                      isLight
+                        ? "bg-black/[0.06] text-[#111113] hover:bg-black/[0.1]"
+                        : "bg-white/[0.1] text-[#f5f5f7] hover:bg-white/[0.15]"
+                    }`}
+                  >
+                    <Sparkles className={`w-3 h-3 ${aiLoading ? "animate-spin" : ""}`} />
+                    {aiLoading
+                      ? language === "mm"
+                        ? "ရှာနေသည်…"
+                        : "Filling…"
+                      : language === "mm"
+                      ? "AI Eng/MM ဖြည့်မည်"
+                      : "AI Fill Eng/MM"}
+                  </button>
+                )}
+              </div>
+              <input
+                list="team-editor-leagues"
+                value={league}
+                onChange={(e) => setLeague(e.target.value)}
+                maxLength={120}
+                disabled={saving || aiLoading}
+                placeholder={language === "mm" ? "ဥပမာ — Wales Premier League" : "e.g. Wales Premier League"}
+                className={inputClass}
+              />
+              <datalist id="team-editor-leagues">
+                {leagues.map((l) => (
+                  <option key={l} value={l} />
+                ))}
+              </datalist>
+              {leagueChangedInEdit && (
+                <p className={`text-[12px] ${inkMuted}`}>
+                  {language === "mm"
+                    ? `သိမ်းပါက "${draft.league}" မှ "${league.trim() || "—"}" သို့ ပြောင်းရွှေ့ပေးပါမည်။`
+                    : `Saving will move this team from "${draft.league}" to "${league.trim() || "—"}".`}
+                </p>
+              )}
+              {aiError && <p className={`text-[12px] break-words ${crimsonText}`}>{aiError}</p>}
+            </label>
 
-          {error && (
-            <p className="text-xs text-bad break-words">{error}</p>
-          )}
+            <label className="block space-y-1.5">
+              <span className={`text-[12.5px] font-semibold ${inkSecondary}`}>
+                {language === "mm" ? "မြန်မာ / အဓိက နာမည်" : "Canonical team name"}
+              </span>
+              <input
+                value={teamName}
+                onChange={(e) => setTeamName(e.target.value)}
+                maxLength={120}
+                autoFocus
+                placeholder={language === "mm" ? "ဥပမာ — အာဆင်နယ်" : "e.g. Arsenal"}
+                className={inputClass}
+              />
+            </label>
+
+            <label className="block space-y-1.5">
+              <span className={`text-[12.5px] font-semibold ${inkSecondary}`}>
+                {language === "mm"
+                  ? "အခြားနာမည် / အတိုကောက် (ကော်မာဖြင့်ခွဲပါ)"
+                  : "Aliases / short names (comma-separated)"}
+              </span>
+              <textarea
+                rows={2}
+                value={aliasesText}
+                onChange={(e) => setAliasesText(e.target.value)}
+                placeholder="Arsenal, Arsenal FC, Gunners"
+                className={inputClass}
+              />
+            </label>
+
+            {previewAliases.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {previewAliases.map((alias) => (
+                  <span
+                    key={alias}
+                    className={`text-[11.5px] px-2.5 py-0.5 rounded-full ${
+                      isLight
+                        ? "bg-black/[0.05] text-[#3a3a3c]"
+                        : "bg-white/[0.08] text-[#d1d1d6]"
+                    }`}
+                  >
+                    {alias}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {error && <p className={`text-[12.5px] break-words ${crimsonText}`}>{error}</p>}
           </div>
 
           <div
-            className={`flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-5 py-3.5 ${
-              isLight ? "border-slate-200 bg-slate-50/70" : "border-slate-700/80 bg-slate-900/95"
-            }`}
+            className={`flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-5 sm:pb-3.5 ${hairline}`}
           >
             <div className="flex items-center gap-2">
               {draft.mode === "edit" && signedIn && (
@@ -349,7 +342,7 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
                         overrideId: draft.overrideId,
                       })
                     }
-                    className="inline-flex h-9 items-center gap-1.5 rounded-btn bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700 transition disabled:opacity-60"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#d70015] px-4 text-[12.5px] font-semibold text-white hover:bg-[#b80012] transition active:scale-[0.98] disabled:opacity-60"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     {language === "mm" ? "အတည်ပြု ဖျက်မည်" : "Confirm delete"}
@@ -359,10 +352,10 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
                     type="button"
                     disabled={saving}
                     onClick={() => setConfirmDelete(true)}
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-btn border px-3 text-xs font-semibold transition ${
+                    className={`inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold transition active:scale-[0.98] ${crimsonText} ${
                       isLight
-                        ? "border-red-200 bg-red-50/50 text-red-700 hover:bg-red-50"
-                        : "border-red-500/30 bg-red-500/10 text-bad hover:bg-red-500/20"
+                        ? "bg-[#d70015]/[0.08] hover:bg-[#d70015]/[0.14]"
+                        : "bg-[#ff453a]/[0.14] hover:bg-[#ff453a]/[0.2]"
                     }`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -377,10 +370,10 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
                   disabled={saving}
                   onClick={() => props.onResetOverride?.(draft.overrideId!)}
                   title={language === "mm" ? "မူလစာရင်းအတိုင်း ပြန်ထားမည်" : "Reset to base list"}
-                  className={`inline-flex h-9 items-center gap-1.5 rounded-btn border px-3 text-xs font-semibold transition ${
+                  className={`inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold transition active:scale-[0.98] ${
                     isLight
-                      ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                      : "border-slate-700 bg-slate-800/60 text-slate-200 hover:bg-slate-800"
+                      ? "bg-black/[0.05] text-[#3a3a3c] hover:bg-black/[0.09]"
+                      : "bg-white/[0.08] text-[#d1d1d6] hover:bg-white/[0.14]"
                   }`}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
@@ -393,10 +386,10 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
               <button
                 type="button"
                 onClick={props.onClose}
-                className={`inline-flex h-9 items-center rounded-btn border px-3.5 text-xs font-semibold transition ${
+                className={`inline-flex h-10 items-center rounded-full px-4 text-[12.5px] font-semibold transition active:scale-[0.98] ${
                   isLight
-                    ? "border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                    : "border-slate-700 bg-slate-800/60 text-slate-200 hover:bg-slate-800"
+                    ? "bg-black/[0.05] text-[#3a3a3c] hover:bg-black/[0.09]"
+                    : "bg-white/[0.08] text-[#d1d1d6] hover:bg-white/[0.14]"
                 }`}
               >
                 {language === "mm" ? "ပိတ်မည်" : "Cancel"}
@@ -404,7 +397,7 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
               <button
                 type="submit"
                 disabled={!canSubmit}
-                className="inline-flex h-9 items-center gap-1.5 rounded-btn bg-fill px-4 text-xs font-bold text-on-fill hover:opacity-90 transition disabled:opacity-50"
+                className="liquid-active-item inline-flex h-10 items-center gap-1.5 rounded-full px-5 text-[12.5px] font-semibold transition active:scale-[0.98] disabled:opacity-40"
               >
                 <Save className="w-3.5 h-3.5" />
                 {saving

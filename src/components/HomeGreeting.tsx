@@ -46,16 +46,16 @@ export function HomeGreeting({
       <BrandLogo size={44} className="h-10 w-10 sm:h-11 sm:w-11" />
       <div className="min-w-0 flex-1">
         <p
-          className={`text-[17px] sm:text-lg font-bold leading-snug tracking-tight ${
-            isLight ? "text-slate-900" : "text-slate-100"
+          className={`text-[17px] sm:text-[18px] font-bold leading-snug tracking-tight ${
+            isLight ? "text-[#111113]" : "text-[#f5f5f7]"
           }`}
         >
           {greeting}
         </p>
         {accountLabel && (
           <p
-            className={`mt-0.5 truncate text-[13px] sm:text-sm leading-snug ${
-              isLight ? "text-slate-500" : "text-slate-400"
+            className={`mt-0.5 truncate text-[13px] sm:text-[13.5px] leading-snug ${
+              isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
             }`}
             title={accountLabel}
           >
