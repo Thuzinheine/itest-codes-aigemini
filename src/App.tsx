@@ -4191,11 +4191,16 @@ export default function App() {
    * matched together, which is also why the matching never relies on the clock —
    * a row links to whichever fixture carries its two clubs.
    *
-   * Refreshed on the Live Scores page's 30s beat, and only while the tab is
-   * visible: a phone in a pocket should not keep polling a score nobody reads.
+   * Refreshed on a 15s beat while on Home or Scan (or whenever Match Alerts
+   * are enabled), and only while the tab is visible: a phone in a pocket should
+   * not keep polling a score nobody reads.
    */
+  const liveDayCacheRef = useRef<Map<string, { matches: any[]; leagues: any[]; fetchedAt: number }>>(new Map());
+  const shouldPollLive =
+    activeTab === "dashboard" || activeTab === "scan" || matchAlertPrefs.enabled;
+
   useEffect(() => {
-    if (activeTab !== "scan" && !matchAlertPrefs.enabled) return;
+    if (!shouldPollLive) return;
     let cancelled = false;
     let timer: number | undefined;
 
@@ -4207,7 +4212,7 @@ export default function App() {
       ).padStart(2, "0")}`;
     };
 
-    const dayCache = new Map<string, { matches: any[]; leagues: any[]; fetchedAt: number }>();
+    const dayCache = liveDayCacheRef.current;
     const ARCHIVE_REFRESH_MS = 3 * 60_000;
     const TODAY_POLL_MS = 15_000;
 
@@ -4277,7 +4282,7 @@ export default function App() {
       pull(false);
     };
 
-    pull(true);
+    pull(false);
     timer = window.setInterval(tick, TODAY_POLL_MS);
     const onVisible = () => {
       if (document.visibilityState === "visible") pull(false);
@@ -4289,7 +4294,7 @@ export default function App() {
       if (timer) window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [activeTab, matchAlertPrefs.enabled]);
+  }, [shouldPollLive]);
 
   /**
    * Detects kick-off, goal/score change, and full-time transitions for every
@@ -8882,7 +8887,7 @@ export default function App() {
               }
               aria-hidden="true"
             />
-            <span className="whitespace-nowrap">{language === "mm" ? "Live သာ" : "Live Only"}</span>
+            <span className="whitespace-nowrap">Live</span>
             <span className="font-mono text-[12px] font-medium tabular-nums opacity-70">
               {liveCount}
             </span>
@@ -9624,6 +9629,7 @@ export default function App() {
             registry: activeLiveRegistry,
             fixtures: liveDay.matches,
             leagues: liveDay.leagues,
+            companions: source === "local" ? mix555Scanned : undefined,
           }).hits
         : null;
 
@@ -12519,7 +12525,7 @@ export default function App() {
                           }
                           aria-hidden="true"
                         />
-                        <span>{language === "mm" ? "Live သာ" : "Live Only"}</span>
+                        <span>Live</span>
                         <span className="font-mono text-[12px] font-medium tabular-nums opacity-70">
                           {currentLiveIndexes.size}
                         </span>
