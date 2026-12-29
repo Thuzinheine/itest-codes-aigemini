@@ -2850,14 +2850,18 @@ export default function App() {
         mix555NoticeSeenIdsRef.current
       );
       if (!mix555NoticeReadyRef.current) {
-        // Seed existing moves on the first poll after load so opening the app never spams old alerts.
+        // Seed only old moves on first load to avoid spam; recent unseen moves still notify.
+        const seedWindowMs = 10 * 60 * 1000;
         for (const [mId, bucket] of Object.entries(persistedHistory)) {
           for (const ch of bucket?.changes ?? []) {
-            mix555NoticeSeenIdsRef.current.add(`${mId}:${ch.kind}:${ch.at}:${ch.from}->${ch.to}`);
+            if (now - (ch.at || 0) > seedWindowMs) {
+              mix555NoticeSeenIdsRef.current.add(`${mId}:${ch.kind}:${ch.at}:${ch.from}->${ch.to}`);
+            }
           }
         }
         mix555NoticeReadyRef.current = true;
-      } else if (detectedMoves.length > 0) {
+      }
+      if (detectedMoves.length > 0) {
         const clearedAtMs = noticeAppStateRef.current.clearedAtMs;
         const freshMoves = detectedMoves.filter((n) => n.at > clearedAtMs);
         for (const n of detectedMoves) mix555NoticeSeenIdsRef.current.add(n.id);
