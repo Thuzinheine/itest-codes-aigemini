@@ -11055,12 +11055,6 @@ export default function App() {
         apiProvider={apiProvider}
         keyActive={keyActive}
         maskedKey={maskedKey}
-        userProfile={googleAuthUser}
-        onOpenAccount={() => {
-          setMobileMenuOpen(false);
-          setSettingsSection("account");
-          startTransition(() => setActiveTab("settings"));
-        }}
         onOpenApiSettings={() => {
           setMobileMenuOpen(false);
           setSettingsSection("api");
@@ -11377,6 +11371,11 @@ export default function App() {
                 <HomeGreeting
                   language={language}
                   isLight={isLight}
+                  profile={googleAuthUser}
+                  onOpenAccount={() => {
+                    setSettingsSection("account");
+                    startTransition(() => setActiveTab("settings"));
+                  }}
                   identity={
                     googleAuthUser?.displayName?.trim() ||
                     googleAuthUser?.email?.trim() ||

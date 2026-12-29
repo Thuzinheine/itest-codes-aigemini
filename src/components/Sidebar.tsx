@@ -34,7 +34,6 @@ import {
   ShieldCheck,
   Smartphone,
   Target,
-  User,
   Users,
   X,
 } from "lucide-react";
@@ -92,12 +91,6 @@ export interface SidebarProps {
   apiProvider: "gemini" | "openrouter";
   keyActive: boolean;
   maskedKey: string;
-  userProfile?: {
-    displayName?: string | null;
-    email?: string | null;
-    photoURL?: string | null;
-  } | null;
-  onOpenAccount?: () => void;
   onOpenApiSettings?: () => void;
 }
 
@@ -139,8 +132,6 @@ export function Sidebar({
   apiProvider,
   keyActive,
   maskedKey,
-  userProfile = null,
-  onOpenAccount,
   onOpenApiSettings,
 }: SidebarProps) {
   const items: NavItem[] = [
@@ -234,9 +225,9 @@ export function Sidebar({
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         } ${collapsed ? "md:w-sidebar-collapsed" : "md:w-sidebar"}`}
       >
-        {/* Brand block */}
+        {/* Brand block — clears iPhone/iPad safe area to match HomeGreeting */}
         <div
-          className="h-[calc(4rem+env(safe-area-inset-top))] px-3.5 flex items-center shrink-0 pt-[env(safe-area-inset-top)] md:h-header md:pt-0"
+          className="px-3.5 pt-[max(1.25rem,calc(env(safe-area-inset-top,0px)+1.125rem))] pb-3 flex items-center shrink-0 min-h-[44px] lg:h-header lg:py-0"
         >
           <div className="min-w-0 flex-1 overflow-hidden">
             <div
@@ -245,16 +236,16 @@ export function Sidebar({
               }`}
             >
               <BrandLogo size={34} className="shrink-0" />
-              <div className="min-w-0">
+              <div className="min-w-0 py-0.5">
                 <h1
-                  className={`font-semibold text-[13.5px] leading-tight truncate ${
+                  className={`font-semibold text-[13.5px] leading-snug truncate ${
                     isLight ? "text-[#111113]" : "text-[#f5f5f7]"
                   }`}
                 >
                   {t("appName")}
                 </h1>
                 <span
-                  className={`block text-[11px] font-normal leading-tight truncate ${
+                  className={`block text-[11px] font-normal leading-snug truncate ${
                     isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
                   }`}
                 >
@@ -373,12 +364,7 @@ export function Sidebar({
         })}
       </nav>
 
-      {/* Foot:
-          - Phone & Tablet (< lg): unified Apple Liquid Glass capsule dock with
-            Profile FIRST (avatar + name + email) and a sleek circular AI Key icon
-            button on the right (stacks cleanly when collapsed on md tablet rail).
-          - Desktop (>= lg): profile lives in the top header, so the rail keeps
-            a single roomy AI provider card. */}
+      {/* Foot: single clean AI provider card across Phone, Tablet & Desktop. */}
       <div className="px-3.5 py-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] shrink-0 md:pb-3.5">
         {(() => {
           const providerLabel = apiProvider === "openrouter" ? "OpenRouter" : "Google Gemini";
@@ -387,293 +373,84 @@ export function Sidebar({
             : language === "mm"
             ? `${providerLabel} · Key မရှိသေးပါ`
             : `${providerLabel} · No key set`;
-          const accountTitle = userProfile
-            ? userProfile.displayName || userProfile.email?.split("@")[0] || "Account"
-            : language === "mm"
-            ? "အကောင့်ဝင်ရန်"
-            : "Sign in";
-          const accountSub = userProfile
-            ? userProfile.email || (language === "mm" ? "ချိတ်ဆက်ထားသည်" : "Signed in")
-            : language === "mm"
-            ? "Google ဖြင့် ဝင်ရောက်ပါ"
-            : "Tap to sign in";
 
           return (
-            <>
-              {/* Phone & Tablet (< lg) */}
-              <div className="lg:hidden">
-                {/* Expanded capsule dock: visible on all Phones, and on Tablet when sidebar is expanded */}
-                <div
-                  className={`liquid-glass-card items-center gap-1 rounded-full p-1.5 ${
-                    collapsed ? "flex md:hidden" : "flex"
+            <button
+              type="button"
+              onClick={onOpenApiSettings}
+              title={providerAria}
+              aria-label={providerAria}
+              className={`group relative w-full flex items-center text-left liquid-glass-card transition-[background-color,color,transform,box-shadow] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+                collapsed
+                  ? "min-h-[54px] rounded-2xl px-2.5 py-2 md:w-11 md:h-11 md:min-h-0 md:p-0 md:rounded-full md:justify-center md:mx-auto"
+                  : "min-h-[54px] rounded-2xl px-2.5 py-2"
+              } ${
+                isLight
+                  ? "text-[#3a3a3c] hover:bg-black/[0.04]"
+                  : "text-[#d1d1d6] hover:bg-white/[0.08]"
+              }`}
+            >
+              <span
+                className={`relative flex shrink-0 items-center justify-center rounded-full ${
+                  collapsed ? "h-9 w-9 md:h-11 md:w-11" : "h-9 w-9"
+                } ${isLight ? "bg-black/[0.045]" : "bg-white/[0.07]"}`}
+              >
+                <Key
+                  className={`h-[16px] w-[16px] ${
+                    keyActive
+                      ? isLight
+                        ? "text-[#047857]"
+                        : "text-[#6ee7b7]"
+                      : isLight
+                      ? "text-[#6e6e73]"
+                      : "text-[#8e8e93]"
                   }`}
-                >
-                  <button
-                    type="button"
-                    onClick={onOpenAccount}
-                    title={userProfile?.email || accountTitle}
-                    aria-label={`${accountTitle}${userProfile?.email ? ` (${userProfile.email})` : ""}`}
-                    className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-full pl-0.5 pr-2 py-0.5 text-left transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
-                      isLight ? "hover:bg-black/[0.04]" : "hover:bg-white/[0.06]"
-                    }`}
-                  >
-                    <span className="relative flex h-9 w-9 shrink-0 items-center justify-center">
-                      <span
-                        className={`flex h-9 w-9 items-center justify-center overflow-hidden rounded-full text-[13.5px] font-bold ${
-                          userProfile
-                            ? isLight
-                              ? "bg-[#10B981]/14 text-[#047857] ring-1 ring-[#10B981]/30"
-                              : "bg-[#10B981]/20 text-[#6ee7b7] ring-1 ring-[#10B981]/35"
-                            : isLight
-                            ? "bg-black/[0.06] text-[#6e6e73]"
-                            : "bg-white/[0.08] text-[#a1a1aa]"
-                        }`}
-                      >
-                        {userProfile?.photoURL ? (
-                          <img
-                            src={userProfile.photoURL}
-                            alt={accountTitle}
-                            referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover"
-                          />
-                        ) : userProfile ? (
-                          <span>
-                            {(
-                              userProfile.displayName?.[0] ||
-                              userProfile.email?.[0] ||
-                              "U"
-                            ).toUpperCase()}
-                          </span>
-                        ) : (
-                          <User className="h-[17px] w-[17px]" strokeWidth={2} />
-                        )}
-                      </span>
-                      {userProfile && (
-                        <span
-                          className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-[#10B981] ring-2 ${
-                            isLight ? "ring-white" : "ring-[#1c1c1e]"
-                          }`}
-                        />
-                      )}
-                    </span>
+                  strokeWidth={2.15}
+                />
+                <span
+                  className={`absolute bottom-0.5 right-0.5 h-2 w-2 rounded-full ring-2 ${
+                    isLight ? "ring-white" : "ring-[#1c1c1e]"
+                  } ${keyActive ? "bg-[#10B981]" : "bg-[#ff9f0a]"}`}
+                />
+              </span>
 
-                    <span className="min-w-0 flex-1">
-                      <span
-                        className={`block text-[13px] font-semibold leading-[1.25] truncate ${
-                          isLight ? "text-[#111113]" : "text-[#f5f5f7]"
-                        }`}
-                      >
-                        {accountTitle}
-                      </span>
-                      <span
-                        className={`block text-[11px] leading-[1.3] truncate ${
-                          isLight ? "text-[#6e6e73]" : "text-[#a1a1aa]"
-                        }`}
-                      >
-                        {accountSub}
-                      </span>
-                    </span>
-                  </button>
-
-                  <span
-                    aria-hidden="true"
-                    className={`h-6 w-px shrink-0 ${
-                      isLight ? "bg-black/[0.08]" : "bg-white/[0.1]"
-                    }`}
-                  />
-
-                  <button
-                    type="button"
-                    onClick={onOpenApiSettings}
-                    title={providerAria}
-                    aria-label={providerAria}
-                    className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
-                      isLight
-                        ? "bg-black/[0.045] text-[#3a3a3c] hover:bg-black/[0.09]"
-                        : "bg-white/[0.07] text-[#e5e5ea] hover:bg-white/[0.14]"
-                    }`}
-                  >
-                    <Key
-                      className={`h-[16px] w-[16px] ${
-                        keyActive
-                          ? isLight
-                            ? "text-[#047857]"
-                            : "text-[#6ee7b7]"
-                          : ""
-                      }`}
-                      strokeWidth={2.1}
-                    />
-                    <span
-                      className={`absolute bottom-0.5 right-0.5 h-2 w-2 rounded-full ring-2 ${
-                        isLight ? "ring-white" : "ring-[#1c1c1e]"
-                      } ${keyActive ? "bg-[#10B981]" : "bg-[#ff9f0a]"}`}
-                    />
-                  </button>
-                </div>
-
-                {/* Collapsed Tablet rail (md to < lg): neat vertical stack of two circular buttons */}
-                {collapsed && (
-                  <div className="hidden md:flex flex-col items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={onOpenAccount}
-                      title={userProfile?.email || accountTitle}
-                      aria-label={accountTitle}
-                      className="group relative flex h-11 w-11 items-center justify-center rounded-full liquid-glass-card transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50"
-                    >
-                      <span
-                        className={`flex h-9 w-9 items-center justify-center overflow-hidden rounded-full text-[13px] font-bold ${
-                          userProfile
-                            ? isLight
-                              ? "bg-[#10B981]/14 text-[#047857]"
-                              : "bg-[#10B981]/20 text-[#6ee7b7]"
-                            : isLight
-                            ? "bg-black/[0.06] text-[#6e6e73]"
-                            : "bg-white/[0.08] text-[#a1a1aa]"
-                        }`}
-                      >
-                        {userProfile?.photoURL ? (
-                          <img
-                            src={userProfile.photoURL}
-                            alt={accountTitle}
-                            referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover"
-                          />
-                        ) : userProfile ? (
-                          <span>
-                            {(
-                              userProfile.displayName?.[0] ||
-                              userProfile.email?.[0] ||
-                              "U"
-                            ).toUpperCase()}
-                          </span>
-                        ) : (
-                          <User className="h-[17px] w-[17px]" strokeWidth={2} />
-                        )}
-                      </span>
-                      {userProfile && (
-                        <span
-                          className={`absolute bottom-0.5 right-0.5 h-2.5 w-2.5 rounded-full bg-[#10B981] ring-2 ${
-                            isLight ? "ring-white" : "ring-[#1c1c1e]"
-                          }`}
-                        />
-                      )}
-                      <span role="tooltip" className={`hidden md:block ${tooltipPosition} ${tooltipLook}`}>
-                        {accountTitle}
-                        {userProfile?.email ? ` · ${userProfile.email}` : ""}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={onOpenApiSettings}
-                      title={providerAria}
-                      aria-label={providerAria}
-                      className={`group relative flex h-11 w-11 items-center justify-center rounded-full liquid-glass-card transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
-                        isLight
-                          ? "text-[#3a3a3c] hover:bg-black/[0.04]"
-                          : "text-[#e5e5ea] hover:bg-white/[0.08]"
-                      }`}
-                    >
-                      <Key
-                        className={`h-[17px] w-[17px] ${
-                          keyActive
-                            ? isLight
-                              ? "text-[#047857]"
-                              : "text-[#6ee7b7]"
-                            : ""
-                        }`}
-                        strokeWidth={2.1}
-                      />
-                      <span
-                        className={`absolute bottom-1.5 right-1.5 h-2 w-2 rounded-full ring-2 ${
-                          isLight ? "ring-white" : "ring-[#1c1c1e]"
-                        } ${keyActive ? "bg-[#10B981]" : "bg-[#ff9f0a]"}`}
-                      />
-                      <span role="tooltip" className={`hidden md:block ${tooltipPosition} ${tooltipLook}`}>
-                        {providerAria}
-                      </span>
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Desktop (>= lg): single clean AI provider card (Profile sits in top Header) */}
-              <button
-                type="button"
-                onClick={onOpenApiSettings}
-                title={providerAria}
-                aria-label={providerAria}
-                className={`group relative hidden lg:flex items-center text-left liquid-glass-card transition-[background-color,color,transform,box-shadow] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
-                  collapsed
-                    ? "w-11 h-11 rounded-full justify-center p-0 mx-auto"
-                    : "w-full min-h-[54px] rounded-2xl px-2.5 py-2"
-                } ${
-                  isLight
-                    ? "text-[#3a3a3c] hover:bg-black/[0.04]"
-                    : "text-[#d1d1d6] hover:bg-white/[0.08]"
+              <span
+                className={`min-w-0 flex-1 ml-2.5 ${
+                  collapsed ? "md:hidden" : ""
                 }`}
               >
                 <span
-                  className={`relative flex shrink-0 items-center justify-center rounded-full ${
-                    collapsed ? "h-11 w-11" : "h-9 w-9"
-                  } ${isLight ? "bg-black/[0.045]" : "bg-white/[0.07]"}`}
+                  className={`block text-[13px] font-semibold leading-[1.3] truncate ${
+                    isLight ? "text-[#111113]" : "text-[#f5f5f7]"
+                  }`}
                 >
-                  <Key
-                    className={`h-[16px] w-[16px] ${
-                      keyActive
-                        ? isLight
-                          ? "text-[#047857]"
-                          : "text-[#6ee7b7]"
-                        : isLight
-                        ? "text-[#6e6e73]"
-                        : "text-[#8e8e93]"
-                    }`}
-                    strokeWidth={2.15}
-                  />
-                  <span
-                    className={`absolute bottom-0.5 right-0.5 h-2 w-2 rounded-full ring-2 ${
-                      isLight ? "ring-white" : "ring-[#1c1c1e]"
-                    } ${keyActive ? "bg-[#10B981]" : "bg-[#ff9f0a]"}`}
-                  />
+                  {providerLabel}
                 </span>
+                <span
+                  className={`block mt-0.5 text-[11px] leading-[1.35] truncate ${
+                    keyActive
+                      ? isLight
+                        ? "text-[#6e6e73] font-mono tabular-nums"
+                        : "text-[#a1a1aa] font-mono tabular-nums"
+                      : isLight
+                      ? "text-[#9a5200] font-medium"
+                      : "text-[#ffd60a] font-medium"
+                  }`}
+                >
+                  {keyActive
+                    ? maskedKey
+                    : language === "mm"
+                    ? "Key မရှိသေးပါ"
+                    : "No key set"}
+                </span>
+              </span>
 
-                {!collapsed && (
-                  <span className="min-w-0 flex-1 ml-2.5">
-                    <span
-                      className={`block text-[13px] font-semibold leading-[1.3] truncate ${
-                        isLight ? "text-[#111113]" : "text-[#f5f5f7]"
-                      }`}
-                    >
-                      {providerLabel}
-                    </span>
-                    <span
-                      className={`block mt-0.5 text-[11px] leading-[1.35] truncate ${
-                        keyActive
-                          ? isLight
-                            ? "text-[#6e6e73] font-mono tabular-nums"
-                            : "text-[#a1a1aa] font-mono tabular-nums"
-                          : isLight
-                          ? "text-[#9a5200] font-medium"
-                          : "text-[#ffd60a] font-medium"
-                      }`}
-                    >
-                      {keyActive
-                        ? maskedKey
-                        : language === "mm"
-                        ? "Key မရှိသေးပါ"
-                        : "No key set"}
-                    </span>
-                  </span>
-                )}
-
-                {collapsed && (
-                  <span role="tooltip" className={`hidden md:block ${tooltipPosition} ${tooltipLook}`}>
-                    {providerAria}
-                  </span>
-                )}
-              </button>
-            </>
+              {collapsed && (
+                <span role="tooltip" className={`hidden md:block ${tooltipPosition} ${tooltipLook}`}>
+                  {providerAria}
+                </span>
+              )}
+            </button>
           );
         })()}
       </div>
