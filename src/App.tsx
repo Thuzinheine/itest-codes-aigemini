@@ -302,7 +302,14 @@ import {
   type LiveTeamFilterSets,
   type ScannedTeamRow,
 } from "./lib/liveTeamFilter";
-import { LEGACY_TEXT_SCALE_BASELINE, clampFontScale, getTextScaleBaseline } from "./lib/textScale";
+import {
+  LEGACY_TEXT_SCALE_BASELINE,
+  clampFontScale,
+  fontScaleToPercent,
+  getTextScaleBaseline,
+  migrateLegacyScaleToPercent,
+  resolveFontScaleFromPercent,
+} from "./lib/textScale";
 
 interface OddsDetail {
   handicap: string;
@@ -1116,10 +1123,15 @@ function readInitialFontScale(): number {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
-    const next = clampFontScale(parsed?.fontScale);
-    // Migrate legacy default (0.9) to the new platform baseline.
-    if (Math.abs(next - LEGACY_TEXT_SCALE_BASELINE) < 0.001) return fallback;
-    return next;
+    // Device-independent percent (100 = this device's default).
+    if (typeof parsed?.fontScalePercent === "number" && Number.isFinite(parsed.fontScalePercent)) {
+      return resolveFontScaleFromPercent(parsed.fontScalePercent);
+    }
+    // Legacy raw scale -> migrate to percent, then resolve for this device.
+    if (typeof parsed?.fontScale === "number" && Number.isFinite(parsed.fontScale)) {
+      return resolveFontScaleFromPercent(migrateLegacyScaleToPercent(parsed.fontScale));
+    }
+    return fallback;
   } catch {
     return fallback;
   }
@@ -3999,11 +4011,18 @@ export default function App() {
       setTheme(parsedSettings.theme);
       setDraftTheme(parsedSettings.theme);
     }
-    if (parsedSettings.fontScale !== undefined) {
-      const clamped = clampFontScale(parsedSettings.fontScale);
-      const nextScale = Math.abs(clamped - LEGACY_TEXT_SCALE_BASELINE) < 0.001 ? getTextScaleBaseline() : clamped;
-      setFontScale(nextScale);
-      setDraftFontScale(nextScale);
+    if (parsedSettings.fontScalePercent !== undefined || parsedSettings.fontScale !== undefined) {
+      const pct =
+        typeof parsedSettings.fontScalePercent === "number" && Number.isFinite(parsedSettings.fontScalePercent)
+          ? parsedSettings.fontScalePercent
+          : typeof parsedSettings.fontScale === "number" && Number.isFinite(parsedSettings.fontScale)
+          ? migrateLegacyScaleToPercent(parsedSettings.fontScale)
+          : null;
+      if (pct !== null) {
+        const nextScale = resolveFontScaleFromPercent(pct);
+        setFontScale(nextScale);
+        setDraftFontScale(nextScale);
+      }
     }
     if (parsedSettings.followSystemFontSize !== undefined) {
       const followSystem = parsedSettings.followSystemFontSize === true;
@@ -4671,6 +4690,7 @@ export default function App() {
   ) => {
     const normalizedFontScale =
       newSettings.fontScale !== undefined ? clampFontScale(newSettings.fontScale) : fontScale;
+    const normalizedFontScalePercent = fontScaleToPercent(normalizedFontScale);
     const updated = {
       apiProvider,
       geminiApiKey,
@@ -4678,12 +4698,14 @@ export default function App() {
       language,
       theme,
       fontScale: normalizedFontScale,
+      fontScalePercent: normalizedFontScalePercent,
       followSystemFontSize,
       scanMode,
       rememberApiKey,
       ...newSettings,
     };
     updated.fontScale = normalizedFontScale;
+    updated.fontScalePercent = normalizedFontScalePercent;
     if (newSettings.apiProvider !== undefined) setApiProvider(newSettings.apiProvider);
     if (newSettings.geminiApiKey !== undefined) setGeminiApiKey(newSettings.geminiApiKey);
     if (newSettings.openRouterConnections !== undefined) {
@@ -6738,9 +6760,15 @@ export default function App() {
           setTheme(parsed.theme);
           setDraftTheme(parsed.theme);
         }
-        if (typeof parsed.fontScale === "number" && Number.isFinite(parsed.fontScale)) {
-          const clamped = clampFontScale(parsed.fontScale);
-          const nextScale = Math.abs(clamped - LEGACY_TEXT_SCALE_BASELINE) < 0.001 ? getTextScaleBaseline() : clamped;
+        if (
+          (typeof parsed.fontScalePercent === "number" && Number.isFinite(parsed.fontScalePercent)) ||
+          (typeof parsed.fontScale === "number" && Number.isFinite(parsed.fontScale))
+        ) {
+          const pct =
+            typeof parsed.fontScalePercent === "number" && Number.isFinite(parsed.fontScalePercent)
+              ? parsed.fontScalePercent
+              : migrateLegacyScaleToPercent(parsed.fontScale);
+          const nextScale = resolveFontScaleFromPercent(pct);
           setFontScale(nextScale);
           setDraftFontScale(nextScale);
         }
