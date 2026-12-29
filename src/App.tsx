@@ -17645,7 +17645,9 @@ export default function App() {
           _market: "body" | "goal",
           title: string,
           subtitle: string,
-          items: typeof bodyChanges
+          items: typeof bodyChanges,
+          openingValue?: string,
+          openingSide?: string
         ) => {
           const lineCls = isLight ? "bg-black/[0.08]" : "bg-white/[0.1]";
 
@@ -17656,13 +17658,21 @@ export default function App() {
                   isLight ? "border-black/[0.07]" : "border-white/[0.08]"
                 }`}
               >
-                <div className="flex items-baseline gap-2 min-w-0">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
                   <span className={`text-[13px] font-bold tracking-tight ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
                     {title}
                   </span>
-                  <span className={`text-[11px] truncate ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                  <span className={`text-[11px] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                     {subtitle}
                   </span>
+                  {openingValue ? (
+                    <span className="inline-flex items-baseline gap-1.5 font-mono tabular-nums">
+                      <span className={`text-[12px] font-semibold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>{openingValue}</span>
+                      {openingSide ? (
+                        <span className={`font-sans text-[10px] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>({openingSide})</span>
+                      ) : null}
+                    </span>
+                  ) : null}
                 </div>
                 <span
                   className={`shrink-0 font-mono text-[11px] tabular-nums ${
@@ -17856,14 +17866,17 @@ export default function App() {
                       {renderMarketSection(
                         "body",
                         "Body",
-                        language === "mm" ? "ဘော်ဒီ · Body ကြေး" : "Handicap · Body odds",
-                        bodyChanges
+                        language === "mm" ? "ဘော်ဒီ" : "Handicap",
+                        bodyChanges,
+                        opening?.handicap || undefined,
+                        opening ? (opening.homeUpper ? (language === "mm" ? "အိမ် ↑" : "H ↑") : (language === "mm" ? "ဧည့် ↑" : "A ↑")) : undefined
                       )}
                       {renderMarketSection(
                         "goal",
                         "Goal",
-                        language === "mm" ? "ဂိုးပေါင်း · Goal ကြေး" : "Total · Goal odds",
-                        goalChanges
+                        language === "mm" ? "ဂိုးပေါင်း" : "Total",
+                        goalChanges,
+                        opening?.goalLine || undefined
                       )}
                     </div>
 
