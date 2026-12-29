@@ -14520,7 +14520,10 @@ export default function App() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => setResult(null)}
+                          onClick={() => {
+                            setResult(null);
+                            safeRemoveLocalStorage("odds_compare_result");
+                          }}
                           className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition active:scale-[0.98] ${
                             isLight
                               ? "bg-[#FF3B30]/[0.08] text-[#c9342b] hover:bg-[#FF3B30]/[0.14]"
