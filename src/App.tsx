@@ -8613,7 +8613,7 @@ export default function App() {
         language === "mm"
           ? "သိမ်းထားသော မှတ်တမ်းအားလုံးကို ဖျက်မည်ဖြစ်ပြီး ပြန်လည်ရယူနိုင်မည် မဟုတ်ပါ။"
           : "Every saved history record will be deleted. This cannot be undone.",
-      confirmLabel: language === "mm" ? "မှတ်တမ်းအားလုံးဖျက်မည်" : "Delete all",
+      confirmLabel: language === "mm" ? "ဖျက်မည်" : "Delete",
       cancelLabel: language === "mm" ? "မဖျက်တော့ပါ" : "Cancel",
       tone: "danger",
       onConfirm: () => {
