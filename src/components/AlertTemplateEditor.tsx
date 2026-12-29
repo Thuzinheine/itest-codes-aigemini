@@ -488,7 +488,7 @@ export function AlertTemplateEditor({
               aria-checked={showSenderName}
               aria-label={mm ? "From ပြမည်" : "Show sender name"}
               onClick={() => onShowSenderNameChange(!showSenderName)}
-              className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${showSenderName ? (isLight ? "bg-[#34c759]" : "bg-[#30d158]") : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"}`}
+              className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${showSenderName ? (isLight ? "bg-[#10B981]" : "bg-[#10B981]") : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"}`}
             >
               <span className="liquid-switch-thumb" />
             </button>

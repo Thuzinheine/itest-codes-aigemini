@@ -110,7 +110,7 @@ export function NotificationSettingsCard({
           onClick={onToggleEnabled}
           className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
             enabled
-              ? isLight ? "bg-[#34c759]" : "bg-[#30d158]"
+              ? isLight ? "bg-[#10B981]" : "bg-[#10B981]"
               : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"
           }`}
         >
@@ -139,7 +139,7 @@ export function NotificationSettingsCard({
             onClick={() => onToggleMatchAlerts("enabled")}
             className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
               matchAlertPrefs.enabled
-                ? isLight ? "bg-[#34c759]" : "bg-[#30d158]"
+                ? isLight ? "bg-[#10B981]" : "bg-[#10B981]"
                 : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"
             }`}
           >
@@ -253,7 +253,7 @@ export function NotificationSettingsCard({
             onClick={handleToggleSound}
             className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
               soundEnabled
-                ? isLight ? "bg-[#34c759]" : "bg-[#30d158]"
+                ? isLight ? "bg-[#10B981]" : "bg-[#10B981]"
                 : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"
             }`}
           >

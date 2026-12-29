@@ -102,7 +102,7 @@ export default function PredictionScreen({
   };
 
   // Monochrome Apple Liquid Glass + Pitch Emerald analytics system (matches index.css)
-  // 90% neutral obsidian/alabaster/graphite · 1 signal hue (Emerald #248a3d / #30d158) · Crimson only for high risk/error
+  // 90% neutral obsidian/alabaster/graphite · 1 signal hue (Emerald #10B981) · Crimson only for high risk/error
   const inkPrimary = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
   const inkSecondary = isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]";
   const inkMuted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
@@ -117,8 +117,8 @@ export default function PredictionScreen({
     ? "bg-black/[0.055] text-[#1c1c1e]"
     : "bg-white/[0.09] text-[#f5f5f7]";
   const iconActive = isLight
-    ? "bg-[#248a3d]/[0.1] text-[#1c6e30]"
-    : "bg-[#30d158]/[0.14] text-[#30d158]";
+    ? "bg-[#10B981]/[0.1] text-[#047857]"
+    : "bg-[#10B981]/[0.14] text-[#10B981]";
   const activeRing = isLight
     ? "ring-[1.5px] ring-black/[0.16]"
     : "ring-[1.5px] ring-white/[0.26]";
@@ -132,8 +132,8 @@ export default function PredictionScreen({
   // Home / Over / Positive = Pitch Emerald (--tone-good)
   // Away                   = High-contrast Obsidian (light) / Pearl Silver (dark)
   // Under                  = Mid Graphite / Slate
-  const goodTone = isLight ? "text-[#1c6e30]" : "text-[#30d158]";
-  const goodBar = isLight ? "bg-[#248a3d]" : "bg-[#30d158]";
+  const goodTone = isLight ? "text-[#047857]" : "text-[#10B981]";
+  const goodBar = isLight ? "bg-[#10B981]" : "bg-[#10B981]";
   const awayTone = isLight ? "text-[#1c1c1e]" : "text-[#e5e5ea]";
   const awayBar = isLight ? "bg-[#2c2c2e]" : "bg-[#e5e5ea]";
   const underTone = isLight ? "text-[#6e6e73]" : "text-[#aeaeb2]";

@@ -165,8 +165,8 @@ function IosSwitch({
       className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:opacity-60 disabled:cursor-wait ${
         checked
           ? isLight
-            ? "bg-[#34c759]"
-            : "bg-[#30d158]"
+            ? "bg-[#10B981]"
+            : "bg-[#10B981]"
           : isLight
           ? "bg-black/[0.16]"
           : "bg-white/[0.2]"

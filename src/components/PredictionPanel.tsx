@@ -330,18 +330,18 @@ export default function PredictionPanel({
     ? "bg-black/[0.05] text-[#1c1c1e] hover:bg-black/[0.09]"
     : "bg-white/[0.08] text-[#f5f5f7] hover:bg-white/[0.14]";
   const iconBox = isLight
-    ? "bg-[#248a3d]/[0.1] text-[#1c6e30]"
-    : "bg-[#30d158]/[0.14] text-[#30d158]";
+    ? "bg-[#10B981]/[0.1] text-[#047857]"
+    : "bg-[#10B981]/[0.14] text-[#10B981]";
   const primaryBtn = isLight
     ? "liquid-active-item hover:brightness-[0.97]"
     : "liquid-active-item hover:brightness-[1.12]";
 
-  const goodTone = isLight ? "text-[#1c6e30]" : "text-[#30d158]";
+  const goodTone = isLight ? "text-[#047857]" : "text-[#10B981]";
   const drawTone = isLight ? "text-[#6e6e73]" : "text-[#aeaeb2]";
   const awayTone = isLight ? "text-[#1c1c1e]" : "text-[#e5e5ea]";
   const badTone = isLight ? "text-[#b80012]" : "text-[#ff6961]";
 
-  const homeBar = isLight ? "bg-[#248a3d]" : "bg-[#30d158]";
+  const homeBar = isLight ? "bg-[#10B981]" : "bg-[#10B981]";
   const drawBar = isLight ? "bg-[#c7c7cc]" : "bg-[#636366]";
   const awayBar = isLight ? "bg-[#2c2c2e]" : "bg-[#e5e5ea]";
   const underBar = isLight ? "bg-[#a1a1aa]" : "bg-[#636366]";

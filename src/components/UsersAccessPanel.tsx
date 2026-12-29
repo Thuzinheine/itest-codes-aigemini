@@ -239,7 +239,7 @@ export function UsersAccessPanel({
       return isLight ? "text-[#DC2626]" : "text-[#FF453A]";
     }
     if (member.status === "pending") return "text-warn";
-    return isLight ? "text-[#16a34a]" : "text-[#30d158]";
+    return isLight ? "text-[#10B981]" : "text-[#10B981]";
   };
 
   const statusDotClass = (member: ManagedMember) => {
@@ -247,7 +247,7 @@ export function UsersAccessPanel({
       return isLight ? "bg-[#DC2626]" : "bg-[#FF453A]";
     }
     if (member.status === "pending") return "bg-[#ff9f0a]";
-    return isLight ? "bg-[#34c759]" : "bg-[#30d158]";
+    return isLight ? "bg-[#10B981]" : "bg-[#10B981]";
   };
 
   const statusDisplayText = (member: ManagedMember) => {
@@ -379,7 +379,7 @@ export function UsersAccessPanel({
             {([
               { id: "all" as const, label: mm ? "စုစုပေါင်း" : "Total", value: counts.total, dot: isLight ? "bg-black/25" : "bg-white/30", valCls: inkPrimary },
               { id: "pending" as const, label: mm ? "စောင့်ဆိုင်း" : "Pending", value: counts.pending, dot: "bg-[#ff9f0a]", valCls: counts.pending > 0 ? "text-warn" : inkPrimary },
-              { id: "active" as const, label: mm ? "ဖွင့်ထား" : "Active", value: counts.active, dot: isLight ? "bg-[#34c759]" : "bg-[#30d158]", valCls: inkPrimary },
+              { id: "active" as const, label: mm ? "ဖွင့်ထား" : "Active", value: counts.active, dot: isLight ? "bg-[#10B981]" : "bg-[#10B981]", valCls: inkPrimary },
               { id: "suspended" as const, label: mm ? "ပိတ်ထား" : "Suspended", value: counts.suspended, dot: isLight ? "bg-[#DC2626]" : "bg-[#FF453A]", valCls: counts.suspended > 0 ? (isLight ? "text-[#DC2626]" : "text-[#FF453A]") : inkPrimary },
             ]).map((card) => {
               const active = statusFilter === card.id;
@@ -597,7 +597,7 @@ export function UsersAccessPanel({
                                   <button
                                     type="button"
                                     onClick={() => handleQuickStatus(member.id, "active")}
-                                    className="inline-flex h-8 items-center gap-1 rounded-full bg-[#34c759] px-3 text-[12px] font-semibold text-white transition hover:brightness-95 active:scale-[0.98]"
+                                    className="inline-flex h-8 items-center gap-1 rounded-full bg-[#10B981] px-3 text-[12px] font-semibold text-white transition hover:brightness-95 active:scale-[0.98]"
                                   >
                                     <Check className="h-3.5 w-3.5" />
                                     <span>Approve</span>
@@ -625,8 +625,8 @@ export function UsersAccessPanel({
                                     onClick={() => handleQuickStatus(member.id, "active")}
                                     className={`inline-flex h-8 items-center rounded-full px-3 text-[12px] font-semibold transition ${
                                       isLight
-                                        ? "bg-[#34c759]/[0.12] text-[#15803d] hover:bg-[#34c759]/[0.2]"
-                                        : "bg-[#30d158]/[0.16] text-[#30d158] hover:bg-[#30d158]/[0.24]"
+                                        ? "bg-[#10B981]/[0.12] text-[#047857] hover:bg-[#10B981]/[0.2]"
+                                        : "bg-[#10B981]/[0.16] text-[#10B981] hover:bg-[#10B981]/[0.24]"
                                     }`}
                                   >
                                     {mm ? "ပြန်ဖွင့်" : "Restore"}
@@ -703,7 +703,7 @@ export function UsersAccessPanel({
                                   handleQuickStatus(member.id, "active");
                                 }
                               }}
-                              className="shrink-0 inline-flex h-9 items-center gap-1 rounded-full bg-[#34c759] px-3.5 text-[12px] font-semibold text-white"
+                              className="shrink-0 inline-flex h-9 items-center gap-1 rounded-full bg-[#10B981] px-3.5 text-[12px] font-semibold text-white"
                             >
                               <Check className="h-3.5 w-3.5" />
                               <span>Approve</span>
@@ -1112,7 +1112,7 @@ function PermissionRow({
                 locked ? "cursor-not-allowed opacity-70" : "cursor-pointer"
               } ${
                 checked
-                  ? isLight ? "bg-[#34c759]" : "bg-[#30d158]"
+                  ? isLight ? "bg-[#10B981]" : "bg-[#10B981]"
                   : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"
               }`}
             >

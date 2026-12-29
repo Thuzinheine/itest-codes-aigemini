@@ -717,10 +717,10 @@ export function Mix555TeamsPanel({
                     : `Matched LiveScores name: ${linkStatus.matchedName}`
                 }
                 className={`inline-flex items-center gap-1 text-[11.5px] font-medium leading-[1.4] ${
-                  isLight ? "text-[#176e2d]" : "text-[#6ce88a]"
+                  isLight ? "text-[#047857]" : "text-[#6ee7b7]"
                 }`}
               >
-                <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${isLight ? "bg-[#34c759]" : "bg-[#30d158]"}`} aria-hidden="true" />
+                <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${isLight ? "bg-[#10B981]" : "bg-[#10B981]"}`} aria-hidden="true" />
                 <span>{language === "mm" ? "ချိတ်မိပြီး" : "Linked"}</span>
               </span>
             ) : (

@@ -14355,7 +14355,7 @@ export default function App() {
                     isLight ? "bg-black/[0.045] text-[#1c1c1e]" : "bg-white/[0.07] text-[#e5e5ea]"
                   }`}
                 >
-                  <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${isLight ? "bg-[#34c759]" : "bg-[#30d158]"}`} aria-hidden="true" />
+                  <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${isLight ? "bg-[#10B981]" : "bg-[#10B981]"}`} aria-hidden="true" />
                   <span>{language === "mm" ? "ကြေးတူ" : "Matched"}</span>
                 </span>
               );
@@ -14374,8 +14374,8 @@ export default function App() {
                           : "bg-[#ff453a]/[0.16] text-[#ff6961]"
                         : badge.tone === "local"
                         ? isLight
-                          ? "bg-[#34c759]/[0.12] text-[#166534]"
-                          : "bg-[#30d158]/[0.15] text-[#6ee7b7]"
+                          ? "bg-[#10B981]/[0.12] text-[#065f46]"
+                          : "bg-[#10B981]/[0.15] text-[#6ee7b7]"
                         : isLight
                         ? "bg-black/[0.05] text-[#1c1c1e]"
                         : "bg-white/[0.09] text-[#e5e5ea]";
@@ -14508,7 +14508,7 @@ export default function App() {
                           className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition active:scale-[0.98] ${tonalPill}`}
                         >
                           {copiedSummary ? (
-                            <Check className="h-3.5 w-3.5 text-[#30d158] shrink-0" />
+                            <Check className="h-3.5 w-3.5 text-[#10B981] shrink-0" />
                           ) : (
                             <Copy className="h-3.5 w-3.5 opacity-80 shrink-0" />
                           )}
@@ -14621,7 +14621,7 @@ export default function App() {
                       >
                         <span className={`inline-flex items-center gap-1.5 text-[12px] font-medium leading-[1.45] ${inkMuted}`}>
                           <span
-                            className={`h-1.5 w-1.5 rounded-full shrink-0 ${isLight ? "bg-[#34c759]" : "bg-[#30d158]"}`}
+                            className={`h-1.5 w-1.5 rounded-full shrink-0 ${isLight ? "bg-[#10B981]" : "bg-[#10B981]"}`}
                             aria-hidden="true"
                           />
                           <span>{language === "mm" ? "ကြေးတူ" : "Matched"}</span>
@@ -15316,8 +15316,8 @@ export default function App() {
                     <div
                       className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-[1.6] ${
                         isLight
-                          ? "bg-[#34c759]/[0.1] text-[#176e2d]"
-                          : "bg-[#30d158]/[0.14] text-[#6ce88a]"
+                          ? "bg-[#10B981]/[0.1] text-[#047857]"
+                          : "bg-[#10B981]/[0.14] text-[#6ee7b7]"
                       }`}
                     >
                       <span>{teamSaveMessage}</span>
@@ -15739,7 +15739,7 @@ export default function App() {
                           registryMeta.stale || registryError
                             ? "bg-[#ff9f0a]"
                             : registryMeta.sha
-                            ? isLight ? "bg-[#34c759]" : "bg-[#30d158]"
+                            ? isLight ? "bg-[#10B981]" : "bg-[#10B981]"
                             : isLight ? "bg-black/25" : "bg-white/25"
                         }`}
                         aria-hidden="true"
@@ -17856,13 +17856,13 @@ export default function App() {
                       {renderMarketSection(
                         "body",
                         "Body",
-                        language === "mm" ? "ဘော်ဒီ" : "Handicap",
+                        language === "mm" ? "ဘော်ဒီ · Body ကြေး" : "Handicap · Body odds",
                         bodyChanges
                       )}
                       {renderMarketSection(
                         "goal",
                         "Goal",
-                        language === "mm" ? "ဂိုးပေါင်း" : "Total",
+                        language === "mm" ? "ဂိုးပေါင်း · Goal ကြေး" : "Total · Goal odds",
                         goalChanges
                       )}
                     </div>

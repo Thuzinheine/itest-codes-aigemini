@@ -179,13 +179,13 @@
   --ai-tonal-bg: rgba(255, 255, 255, 0.08);
   --ai-tonal-hover: rgba(255, 255, 255, 0.14);
 
-  --tone-good: #30d158;
+  --tone-good: #10B981;
   --tone-info: #d1d1d6;
   --tone-warn: #ffd60a;
   --tone-bad: #ff453a;
   --tone-fill: #f5f5f7;
   --tone-on-fill: #09090b;
-  --tone-good-ink: #8ef0a4;
+  --tone-good-ink: #6ee7b7;
   --tone-info-ink: #f5f5f7;
   --tone-info-fill: rgba(255, 255, 255, 0.16);
   --tone-on-info-fill: #ffffff;
@@ -208,33 +208,33 @@
   --color-slate-950: #09090b;
 
   /* Option A: ONE unified Good green ramp (emerald + green + teal). */
-  --color-emerald-50: #e8faec;
-  --color-emerald-100: #c6f3d0;
-  --color-emerald-200: #93e8a8;
-  --color-emerald-300: #5ce07f;
-  --color-emerald-400: #30d158;
-  --color-emerald-500: #30d158;
-  --color-emerald-600: #28bd4e;
-  --color-emerald-700: #1f9d3f;
-  --color-emerald-800: #177830;
-  --color-emerald-900: #0d4a1e;
+  --color-emerald-50: #ecfdf5;
+  --color-emerald-100: #d1fae5;
+  --color-emerald-200: #a7f3d0;
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-400: #34d399;
+  --color-emerald-500: #10B981;
+  --color-emerald-600: #059669;
+  --color-emerald-700: #047857;
+  --color-emerald-800: #065f46;
+  --color-emerald-900: #064e3b;
 
-  --color-green-50: #e8faec;
-  --color-green-100: #c6f3d0;
-  --color-green-200: #93e8a8;
-  --color-green-300: #5ce07f;
-  --color-green-400: #30d158;
-  --color-green-500: #30d158;
-  --color-green-600: #28bd4e;
-  --color-green-700: #1f9d3f;
-  --color-green-800: #177830;
-  --color-green-900: #0d4a1e;
+  --color-green-50: #ecfdf5;
+  --color-green-100: #d1fae5;
+  --color-green-200: #a7f3d0;
+  --color-green-300: #6ee7b7;
+  --color-green-400: #34d399;
+  --color-green-500: #10B981;
+  --color-green-600: #059669;
+  --color-green-700: #047857;
+  --color-green-800: #065f46;
+  --color-green-900: #064e3b;
 
-  --color-teal-200: #93e8a8;
-  --color-teal-300: #5ce07f;
-  --color-teal-400: #30d158;
-  --color-teal-500: #30d158;
-  --color-teal-600: #28bd4e;
+  --color-teal-200: #a7f3d0;
+  --color-teal-300: #6ee7b7;
+  --color-teal-400: #34d399;
+  --color-teal-500: #10B981;
+  --color-teal-600: #059669;
 
   /* Option A: Collapse sky / blue / violet / indigo to neutral graphite glass. */
   --color-sky-50: #f5f5f7;
@@ -305,13 +305,13 @@
   --ai-tonal-bg: rgba(118, 118, 128, 0.12);
   --ai-tonal-hover: rgba(118, 118, 128, 0.18);
 
-  --tone-good: #248a3d;
+  --tone-good: #10B981;
   --tone-info: #3a3a3c;
   --tone-warn: #b25000;
   --tone-bad: #d70015;
   --tone-fill: #111113;
   --tone-on-fill: #ffffff;
-  --tone-good-ink: #1a6e2f;
+  --tone-good-ink: #047857;
   --tone-info-ink: #111113;
   --tone-info-fill: #111113;
   --tone-on-info-fill: #ffffff;
@@ -334,33 +334,33 @@
   --color-slate-950: #09090b;
 
   /* Option A: ONE unified Good green ramp (emerald + green + teal). */
-  --color-emerald-50: #e8f8ed;
-  --color-emerald-100: #cef0d8;
-  --color-emerald-200: #9ee0b2;
-  --color-emerald-300: #66cc86;
-  --color-emerald-400: #34c759;
-  --color-emerald-500: #248a3d;
-  --color-emerald-600: #248a3d;
-  --color-emerald-700: #1c6e30;
-  --color-emerald-800: #155224;
-  --color-emerald-900: #0e3818;
+  --color-emerald-50: #ecfdf5;
+  --color-emerald-100: #d1fae5;
+  --color-emerald-200: #a7f3d0;
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-400: #34d399;
+  --color-emerald-500: #10B981;
+  --color-emerald-600: #059669;
+  --color-emerald-700: #047857;
+  --color-emerald-800: #065f46;
+  --color-emerald-900: #064e3b;
 
-  --color-green-50: #e8f8ed;
-  --color-green-100: #cef0d8;
-  --color-green-200: #9ee0b2;
-  --color-green-300: #66cc86;
-  --color-green-400: #34c759;
-  --color-green-500: #248a3d;
-  --color-green-600: #248a3d;
-  --color-green-700: #1c6e30;
-  --color-green-800: #155224;
-  --color-green-900: #0e3818;
+  --color-green-50: #ecfdf5;
+  --color-green-100: #d1fae5;
+  --color-green-200: #a7f3d0;
+  --color-green-300: #6ee7b7;
+  --color-green-400: #34d399;
+  --color-green-500: #10B981;
+  --color-green-600: #059669;
+  --color-green-700: #047857;
+  --color-green-800: #065f46;
+  --color-green-900: #064e3b;
 
-  --color-teal-200: #9ee0b2;
-  --color-teal-300: #66cc86;
-  --color-teal-400: #34c759;
-  --color-teal-500: #248a3d;
-  --color-teal-600: #1c6e30;
+  --color-teal-200: #a7f3d0;
+  --color-teal-300: #6ee7b7;
+  --color-teal-400: #34d399;
+  --color-teal-500: #10B981;
+  --color-teal-600: #059669;
 
   /* Option A: Collapse sky / blue / violet / indigo to neutral graphite glass. */
   --color-sky-50: #f2f2f7;
@@ -1676,7 +1676,7 @@ body {
   flex-shrink: 0;
   border-radius: 9999px;
   vertical-align: middle;
-  background-color: #16a34a;
+  background-color: #10B981;
   will-change: opacity;
   animation: live-dot-glow 1.7s ease-in-out infinite;
 }
@@ -1688,20 +1688,20 @@ body {
   pointer-events: none;
   background: radial-gradient(
     circle,
-    rgba(22, 163, 74, 0.5) 0%,
-    rgba(34, 197, 94, 0.2) 48%,
-    rgba(34, 197, 94, 0) 74%
+    rgba(16, 185, 129, 0.5) 0%,
+    rgba(16, 185, 129, 0.2) 48%,
+    rgba(16, 185, 129, 0) 74%
   );
 }
 .live-blink-dot-dark {
-  background-color: #30d158;
+  background-color: #10B981;
 }
 .live-blink-dot-dark::before {
   background: radial-gradient(
     circle,
-    rgba(48, 209, 88, 0.55) 0%,
-    rgba(48, 209, 88, 0.22) 48%,
-    rgba(48, 209, 88, 0) 74%
+    rgba(16, 185, 129, 0.55) 0%,
+    rgba(16, 185, 129, 0.22) 48%,
+    rgba(16, 185, 129, 0) 74%
   );
 }
 @media (prefers-reduced-motion: reduce) {

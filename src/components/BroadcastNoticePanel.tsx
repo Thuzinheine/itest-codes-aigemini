@@ -749,7 +749,7 @@ export function BroadcastNoticePanel({
     icon: IconType;
     dot: string;
   }> = [
-    { id: "active", label: mm ? "ပြနေဆဲ" : "Live", value: counts.active, icon: Radio, dot: isLight ? "bg-[#34c759]" : "bg-[#30d158]" },
+    { id: "active", label: mm ? "ပြနေဆဲ" : "Live", value: counts.active, icon: Radio, dot: isLight ? "bg-[#10B981]" : "bg-[#10B981]" },
     { id: "pinned", label: mm ? "Pin" : "Pinned", value: counts.pinned, icon: Pin, dot: "bg-[#ff9f0a]" },
     { id: "hidden", label: mm ? "ဖျောက်" : "Hidden", value: counts.hidden, icon: EyeOff, dot: isLight ? "bg-black/25" : "bg-white/30" },
     { id: "all", label: mm ? "စုစုပေါင်း" : "Total", value: counts.total, icon: Inbox, dot: isLight ? "bg-[#111113]" : "bg-[#f5f5f7]" },
@@ -1169,7 +1169,7 @@ export function BroadcastNoticePanel({
                           aria-checked={showSenderName}
                           aria-label={mm ? "From ပြမည်" : "Show sender name"}
                           onClick={() => setShowSenderName((prev) => !prev)}
-                          className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${showSenderName ? (isLight ? "bg-[#34c759]" : "bg-[#30d158]") : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"}`}
+                          className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${showSenderName ? (isLight ? "bg-[#10B981]" : "bg-[#10B981]") : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"}`}
                         >
                           <span className="liquid-switch-thumb" />
                         </button>
@@ -1259,7 +1259,7 @@ export function BroadcastNoticePanel({
                         aria-checked={pinned}
                         aria-label={mm ? "Pin ထိုးရန်" : "Pin notice"}
                         onClick={() => setPinned((prev) => !prev)}
-                        className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${pinned ? (isLight ? "bg-[#34c759]" : "bg-[#30d158]") : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"}`}
+                        className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${pinned ? (isLight ? "bg-[#10B981]" : "bg-[#10B981]") : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"}`}
                       >
                         <span className="liquid-switch-thumb" />
                       </button>
@@ -1281,7 +1281,7 @@ export function BroadcastNoticePanel({
                         aria-checked={sendWebPush}
                         aria-label={mm ? "Closed-app Push ပို့ရန်" : "Send Web Push"}
                         onClick={() => setSendWebPush((prev) => !prev)}
-                        className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${sendWebPush ? (isLight ? "bg-[#34c759]" : "bg-[#30d158]") : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"}`}
+                        className={`liquid-switch focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${sendWebPush ? (isLight ? "bg-[#10B981]" : "bg-[#10B981]") : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"}`}
                       >
                         <span className="liquid-switch-thumb" />
                       </button>

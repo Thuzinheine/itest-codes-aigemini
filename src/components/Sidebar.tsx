@@ -394,8 +394,8 @@ export function Sidebar({
                 } ${
                   keyActive
                     ? isLight
-                      ? "bg-[#248a3d]"
-                      : "bg-[#30d158]"
+                      ? "bg-[#10B981]"
+                      : "bg-[#10B981]"
                     : isLight
                     ? "bg-[#c7c7cc]"
                     : "bg-[#48484a]"

@@ -1203,7 +1203,7 @@ export function UserAppPreview({
                   onClick={onToggleOddsAlerts}
                   className={`liquid-switch ${
                     oddsAlertsEnabled
-                      ? isLight ? "bg-[#34c759]" : "bg-[#30d158]"
+                      ? isLight ? "bg-[#10B981]" : "bg-[#10B981]"
                       : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"
                   }`}
                 >
@@ -1228,7 +1228,7 @@ export function UserAppPreview({
                       onClick={() => onToggleMatchAlert(row.key)}
                       className={`liquid-switch ${
                         on
-                          ? isLight ? "bg-[#34c759]" : "bg-[#30d158]"
+                          ? isLight ? "bg-[#10B981]" : "bg-[#10B981]"
                           : isLight ? "bg-black/[0.16]" : "bg-white/[0.2]"
                       }`}
                     >
@@ -1426,7 +1426,7 @@ export function UserAppPreview({
                 {typeof nt.badge === "number" && (
                   <span
                     className={`absolute -right-2.5 -top-1 rounded-full px-1 font-mono text-[9px] font-bold leading-tight ${
-                      nt.live ? "bg-[#30d158] text-[#05240e]" : "bg-[#ffd60a] text-[#261f00]"
+                      nt.live ? "bg-[#10B981] text-[#064e3b]" : "bg-[#ffd60a] text-[#261f00]"
                     }`}
                   >
                     {nt.badge > 99 ? "99" : nt.badge}
