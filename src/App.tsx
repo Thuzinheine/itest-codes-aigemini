@@ -14555,6 +14555,12 @@ export default function App() {
                           onClick={() => {
                             setResult(null);
                             safeRemoveLocalStorage("odds_compare_result");
+                            const pending = appDataTimersRef.current.history;
+                            if (pending) {
+                              window.clearTimeout(pending);
+                              delete appDataTimersRef.current.history;
+                            }
+                            void pushAppDataSlot("history", false);
                           }}
                           className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition active:scale-[0.98] ${
                             isLight
