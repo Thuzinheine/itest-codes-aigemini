@@ -1171,8 +1171,10 @@ export function UserAppPreview({
             <div className={`rounded-2xl border p-5 ${cardBg}`}>
               <div className="flex items-center gap-3.5">
                 <div
-                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500/20 to-sky-500/20 ring-1 ${
-                    isLight ? "ring-emerald-200 text-emerald-700" : "ring-emerald-500/30 text-emerald-300"
+                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ring-1 ${
+                    isLight
+                      ? "from-[#10B981]/18 via-[#34d399]/10 to-white/80 ring-[#10B981]/25 text-[#047857]"
+                      : "from-[#10B981]/24 via-[#34d399]/10 to-white/[0.04] ring-[#10B981]/30 text-[#6ee7b7]"
                   }`}
                 >
                   <User className="h-5 w-5" />

@@ -31,19 +31,21 @@ export function MobileSplashScreen({
       role="status"
       aria-live="polite"
       aria-label={language === "mm" ? "စတင်ဖွင့်နေသည်" : "Loading application"}
-      className={`splash-screen xl:hidden fixed inset-0 z-[100] flex flex-col items-center justify-center px-6 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] select-none transition-all duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`splash-screen liquid-canvas xl:hidden fixed inset-0 z-[100] flex flex-col items-center justify-center px-6 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] select-none transition-all duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
         exiting ? "opacity-0 scale-[1.03] pointer-events-none" : "opacity-100 scale-100"
       } ${
         isLight
-          ? "bg-[#f2f2f7] text-[#111113]"
-          : "bg-[#09090b] text-[#f5f5f7]"
+          ? "text-[#111113]"
+          : "text-[#f5f5f7]"
       }`}
     >
-      {/* Subtle ambient glow behind the centered logo */}
+      {/* Smooth ambient emerald-silver halo behind the centered logo */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute h-64 w-64 rounded-full blur-3xl ${
-          isLight ? "bg-fill/5" : "bg-white/6"
+        className={`pointer-events-none absolute h-72 w-72 rounded-full ${
+          isLight
+            ? "bg-[radial-gradient(circle,rgba(16,185,129,0.14)_0%,rgba(255,255,255,0.28)_42%,transparent_72%)]"
+            : "bg-[radial-gradient(circle,rgba(16,185,129,0.18)_0%,rgba(255,255,255,0.05)_44%,transparent_72%)]"
         }`}
       />
 

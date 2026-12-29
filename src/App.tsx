@@ -10846,8 +10846,8 @@ export default function App() {
           aria-hidden="true"
           className={`pointer-events-none absolute inset-0 ${
             isLight
-              ? "bg-[radial-gradient(ellipse_70%_50%_at_20%_40%,_rgba(15,23,42,0.05),_transparent_70%),radial-gradient(ellipse_45%_35%_at_80%_20%,_rgba(15,23,42,0.03),_transparent_70%)]"
-              : "bg-[radial-gradient(ellipse_60%_55%_at_22%_45%,_rgba(16,185,129,0.10),_transparent_72%),radial-gradient(ellipse_45%_35%_at_78%_18%,_rgba(148,163,184,0.06),_transparent_70%)]"
+              ? "bg-[radial-gradient(ellipse_68%_50%_at_18%_38%,_rgba(16,185,129,0.085),_transparent_70%),radial-gradient(ellipse_50%_40%_at_84%_16%,_rgba(15,23,42,0.045),_transparent_70%),radial-gradient(ellipse_52%_42%_at_76%_88%,_rgba(16,185,129,0.045),_transparent_68%)]"
+              : "bg-[radial-gradient(ellipse_62%_56%_at_20%_42%,_rgba(16,185,129,0.135),_transparent_70%),radial-gradient(ellipse_48%_38%_at_82%_14%,_rgba(255,255,255,0.06),_transparent_68%),radial-gradient(ellipse_46%_40%_at_78%_88%,_rgba(16,185,129,0.055),_transparent_68%)]"
           }`}
         />
         <div
@@ -10980,8 +10980,7 @@ export default function App() {
                     : "bg-white/[0.06] border-white/[0.10] shadow-black/40"
                 }`}
               >
-                <div className={`pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full blur-3xl ${isLight ? "bg-emerald-400/20" : "bg-emerald-400/10"}`} />
-                <div className={`pointer-events-none absolute -left-8 -bottom-8 h-28 w-28 rounded-full blur-3xl ${isLight ? "bg-sky-400/15" : "bg-sky-400/10"}`} />
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 glass-tint-auth" />
 
                 <div className="relative space-y-6">
                   <div className="space-y-2">
@@ -11504,8 +11503,7 @@ export default function App() {
                     isLight ? "hover:bg-white/90" : "hover:bg-white/[0.08]"
                   }`}
                 >
-                  <div className={`pointer-events-none absolute inset-0 ${isLight ? "bg-gradient-to-br from-sky-500/[0.07] via-transparent to-transparent" : "bg-gradient-to-br from-sky-400/[0.10] via-transparent to-transparent"}`} />
-                  <div className={`pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full blur-2xl ${isLight ? "bg-sky-400/20" : "bg-sky-400/10"}`} />
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-0 glass-tint-silver" />
                   <div className="relative flex items-center justify-between gap-2">
                     <span className={`min-w-0 truncate text-[12px] sm:text-[13px] font-semibold tracking-[-0.01em] ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
                       Local
@@ -11544,8 +11542,7 @@ export default function App() {
                     isLight ? "hover:bg-white/90" : "hover:bg-white/[0.08]"
                   }`}
                 >
-                  <div className={`pointer-events-none absolute inset-0 ${isLight ? "bg-gradient-to-br from-amber-500/[0.08] via-transparent to-transparent" : "bg-gradient-to-br from-amber-400/[0.10] via-transparent to-transparent"}`} />
-                  <div className={`pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full blur-2xl ${isLight ? "bg-amber-400/25" : "bg-amber-400/10"}`} />
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-0 glass-tint-amber" />
                   <div className="relative flex items-center justify-between gap-2">
                     <span className={`min-w-0 truncate text-[12px] sm:text-[13px] font-semibold tracking-[-0.01em] ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
                       555mix
@@ -11585,16 +11582,12 @@ export default function App() {
                       : (isLight ? "hover:bg-white/90" : "hover:bg-white/[0.08]")
                   }`}
                 >
-                  <div className={`pointer-events-none absolute inset-0 ${
-                    homeLocalMix555LiveCount > 0
-                      ? (isLight ? "bg-gradient-to-br from-emerald-500/[0.08] via-transparent to-transparent" : "bg-gradient-to-br from-emerald-400/[0.12] via-transparent to-transparent")
-                      : (isLight ? "bg-gradient-to-br from-emerald-500/[0.04] via-transparent to-transparent" : "bg-gradient-to-br from-emerald-400/[0.06] via-transparent to-transparent")
-                  }`} />
-                  <div className={`pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full blur-2xl ${
-                    homeLocalMix555LiveCount > 0
-                      ? (isLight ? "bg-emerald-400/25" : "bg-emerald-400/15")
-                      : (isLight ? "bg-emerald-400/10" : "bg-emerald-400/5")
-                  }`} />
+                  <div
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-0 ${
+                      homeLocalMix555LiveCount > 0 ? "glass-tint-emerald" : "glass-tint-emerald-idle"
+                    }`}
+                  />
                   <div className="relative flex items-center justify-between gap-2">
                     <span className={`min-w-0 inline-flex items-center gap-1.5 text-[12px] sm:text-[13px] font-semibold tracking-[-0.01em] ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
                       {homeLocalMix555LiveCount > 0 && (
@@ -11635,16 +11628,12 @@ export default function App() {
                     isLight ? "hover:bg-white/90" : "hover:bg-white/[0.08]"
                   }`}
                 >
-                  <div className={`pointer-events-none absolute inset-0 ${
-                    hasResult && compareDiffCount > 0
-                      ? (isLight ? "bg-gradient-to-br from-rose-500/[0.07] via-transparent to-transparent" : "bg-gradient-to-br from-rose-400/[0.10] via-transparent to-transparent")
-                      : (isLight ? "bg-gradient-to-br from-violet-500/[0.06] via-transparent to-transparent" : "bg-gradient-to-br from-violet-400/[0.08] via-transparent to-transparent")
-                  }`} />
-                  <div className={`pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full blur-2xl ${
-                    hasResult && compareDiffCount > 0
-                      ? (isLight ? "bg-rose-400/20" : "bg-rose-400/10")
-                      : (isLight ? "bg-violet-400/15" : "bg-violet-400/8")
-                  }`} />
+                  <div
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-0 ${
+                      hasResult && compareDiffCount > 0 ? "glass-tint-crimson" : "glass-tint-graphite"
+                    }`}
+                  />
                   <div className="relative flex items-center justify-between gap-2">
                     <span className={`min-w-0 truncate text-[12px] sm:text-[13px] font-semibold tracking-[-0.01em] ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
                       {language === "mm" ? "ကွာခြား" : "Diff"}
@@ -11652,8 +11641,8 @@ export default function App() {
                     <span
                       className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ring-1 ${
                         hasResult && compareDiffCount > 0
-                          ? (isLight ? "bg-rose-500/10 text-rose-700 ring-rose-500/15" : "bg-rose-400/12 text-rose-300 ring-rose-300/15")
-                          : (isLight ? "bg-violet-500/10 text-violet-700 ring-violet-500/15" : "bg-violet-400/12 text-violet-300 ring-violet-300/15")
+                          ? (isLight ? "bg-red-500/10 text-red-700 ring-red-500/18" : "bg-red-400/14 text-red-300 ring-red-400/22")
+                          : (isLight ? "bg-black/[0.045] text-[#3a3a3c] ring-black/[0.07]" : "bg-white/[0.07] text-[#d1d1d6] ring-white/[0.09]")
                       }`}
                     >
                       <Scale className="h-4 w-4" strokeWidth={2.1} />
