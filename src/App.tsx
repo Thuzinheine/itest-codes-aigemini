@@ -16490,26 +16490,7 @@ export default function App() {
               marketRows.push({ ...row, homeTeam: home, awayTeam: away });
             };
 
-            (result?.matches || []).forEach((m, idx) => {
-              const k = `${String(m.homeTeam || "").trim().toLowerCase()}__${String(m.awayTeam || "").trim().toLowerCase()}`;
-              const alias = aliasByKey.get(k);
-              pushRow({
-                id: `cmp-${m.id || idx}`,
-                league: alias?.league,
-                leagueEn: alias?.leagueEn,
-                homeTeam: String(m.homeTeam || ""),
-                awayTeam: String(m.awayTeam || ""),
-                homeTeamEn: alias?.homeTeamEn,
-                awayTeamEn: alias?.awayTeamEn,
-                time: m.time,
-                handicap: m.local?.handicap || m.online?.handicap,
-                awayOdds: m.local?.awayOdds || m.online?.awayOdds,
-                overOdds: m.local?.overOdds || m.online?.overOdds,
-                underOdds: m.local?.underOdds || m.online?.underOdds,
-                source: "compare",
-              });
-            });
-
+            // Prefer fresh scan rows over saved compare snapshots (compare can be stale).
             mix555Scanned.forEach((m, idx) => {
               pushRow({
                 id: `mix-${m.mix555Id ?? idx}`,
@@ -16543,6 +16524,26 @@ export default function App() {
                 overOdds: m.overOdds,
                 underOdds: m.underOdds,
                 source: "local",
+              });
+            });
+
+            (result?.matches || []).forEach((m, idx) => {
+              const k = `${String(m.homeTeam || "").trim().toLowerCase()}__${String(m.awayTeam || "").trim().toLowerCase()}`;
+              const alias = aliasByKey.get(k);
+              pushRow({
+                id: `cmp-${m.id || idx}`,
+                league: alias?.league,
+                leagueEn: alias?.leagueEn,
+                homeTeam: String(m.homeTeam || ""),
+                awayTeam: String(m.awayTeam || ""),
+                homeTeamEn: alias?.homeTeamEn,
+                awayTeamEn: alias?.awayTeamEn,
+                time: m.time,
+                handicap: m.local?.handicap || m.online?.handicap,
+                awayOdds: m.local?.awayOdds || m.online?.awayOdds,
+                overOdds: m.local?.overOdds || m.online?.overOdds,
+                underOdds: m.local?.underOdds || m.online?.underOdds,
+                source: "compare",
               });
             });
 
