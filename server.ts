@@ -1731,8 +1731,8 @@ export async function createApp(
   // The responses are small immutable PNGs, so a high ceiling is safe.
   const teamLogoLimiter = createRateLimiter("team logo", 60_000, 600);
 
-  /** Today's live scores refresh every 15s for fast goal/kick-off/FT alerts; past/future days stay cached for 60s. */
-  const LIVE_SCORES_TODAY_TTL_MS = 15_000;
+  /** Today's live scores refresh every 10s for fast goal/kick-off/FT alerts; past/future days stay cached for 60s. */
+  const LIVE_SCORES_TODAY_TTL_MS = 10_000;
   const LIVE_SCORES_ARCHIVE_TTL_MS = 60_000;
   /** How long a failed refresh may still answer from memory. */
   const LIVE_SCORES_STALE_MS = 10 * 60_000;
@@ -1753,7 +1753,7 @@ export async function createApp(
   // Shared read-only 555mix snapshot backed by Cloudflare D1 REST API.
   // Bypasses *.workers.dev routing issues while the Worker's 1-minute Cron
   // continues writing locked opening odds and moves into D1.
-  const MIX555_SNAPSHOT_TTL_MS = 15_000;
+  const MIX555_SNAPSHOT_TTL_MS = 10_000;
   const mix555SnapshotCache = new Map<string, { fetchedAt: number; payload: Mix555SnapshotPayload }>();
   const MIX555_TEAMS_TTL_MS = 60_000;
   let mix555TeamsCache: { fetchedAt: number; payload: Mix555CatalogPayload } | null = null;

@@ -117,7 +117,7 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
   const inkSecondary = isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]";
   const inkMuted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
   const hairline = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
-  const crimsonText = isLight ? "text-[#d70015]" : "text-[#ff6961]";
+  const crimsonText = isLight ? "text-[#EF4444]" : "text-[#EF4444]";
 
   const inputClass = `w-full rounded-2xl px-3.5 py-2.5 text-[13px] border border-transparent focus:outline-none focus:ring-2 focus:ring-focus/40 disabled:opacity-60 transition ${
     isLight
@@ -342,7 +342,7 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
                         overrideId: draft.overrideId,
                       })
                     }
-                    className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#d70015] px-4 text-[12.5px] font-semibold text-white hover:bg-[#b80012] transition active:scale-[0.98] disabled:opacity-60"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#EF4444] px-4 text-[12.5px] font-semibold text-white hover:bg-[#EF4444]/90 transition active:scale-[0.98] disabled:opacity-60"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     {language === "mm" ? "အတည်ပြု ဖျက်မည်" : "Confirm delete"}
@@ -354,8 +354,8 @@ export function TeamEditorModal(props: TeamEditorModalProps) {
                     onClick={() => setConfirmDelete(true)}
                     className={`inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold transition active:scale-[0.98] ${crimsonText} ${
                       isLight
-                        ? "bg-[#d70015]/[0.08] hover:bg-[#d70015]/[0.14]"
-                        : "bg-[#ff453a]/[0.14] hover:bg-[#ff453a]/[0.2]"
+                        ? "bg-[#EF4444]/[0.08] hover:bg-[#EF4444]/[0.14]"
+                        : "bg-[#EF4444]/[0.14] hover:bg-[#EF4444]/[0.2]"
                     }`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />

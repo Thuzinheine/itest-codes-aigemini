@@ -1235,7 +1235,7 @@ export function BroadcastNoticePanel({
                       )}
                     </div>
                     {!urlCheck.valid && (
-                      <p className={`mt-1.5 flex items-start gap-1.5 text-[12px] leading-[1.5] ${isLight ? "text-[#DC2626]" : "text-[#FF453A]"}`}>
+                      <p className={`mt-1.5 flex items-start gap-1.5 text-[12px] leading-[1.5] ${isLight ? "text-[#EF4444]" : "text-[#EF4444]"}`}>
                         <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                         <span>{mm ? "https:// ဖြင့် စတင်သော မှန်ကန်သည့် URL သာ လက်ခံပါသည်။" : "Enter a valid https:// URL without spaces."}</span>
                       </p>
@@ -1350,8 +1350,8 @@ export function BroadcastNoticePanel({
                           ? "bg-emerald-500/[0.1] text-emerald-800"
                           : "bg-emerald-500/[0.14] text-good"
                         : isLight
-                        ? "bg-red-500/[0.1] text-[#DC2626]"
-                        : "bg-[#FF453A]/[0.14] text-[#FF453A]"
+                        ? "bg-red-500/[0.1] text-[#EF4444]"
+                        : "bg-[#EF4444]/[0.14] text-[#EF4444]"
                     }`}
                   >
                     {feedback.kind === "ok" ? (
@@ -1576,8 +1576,8 @@ export function BroadcastNoticePanel({
                                     aria-label={mm ? "ဖျက်" : "Delete"}
                                     className={`inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full transition disabled:opacity-40 ${
                                       isLight
-                                        ? "bg-black/[0.04] text-[#DC2626] hover:bg-red-500/[0.12]"
-                                        : "bg-white/[0.06] text-[#FF453A] hover:bg-[#FF453A]/[0.18]"
+                                        ? "bg-black/[0.04] text-[#EF4444] hover:bg-red-500/[0.12]"
+                                        : "bg-white/[0.06] text-[#EF4444] hover:bg-[#EF4444]/[0.18]"
                                     }`}
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />

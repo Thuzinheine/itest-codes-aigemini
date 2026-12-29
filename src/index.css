@@ -182,7 +182,7 @@
   --tone-good: #10B981;
   --tone-info: #d1d1d6;
   --tone-warn: #ffd60a;
-  --tone-bad: #ff453a;
+  --tone-bad: #EF4444;
   --tone-fill: #f5f5f7;
   --tone-on-fill: #09090b;
   --tone-good-ink: #6ee7b7;
@@ -273,12 +273,12 @@
   --color-amber-600: #f5b400;
   --color-amber-950: #292108;
 
-  /* Option A: ONE unified Bad red ramp (preserves vivid odds-change red). */
-  --color-red-300: #ff8a82;
-  --color-red-400: #ff6961;
-  --color-red-500: #ff453a;
-  --color-red-600: #ff453a;
-  --color-red-700: #d70015;
+  /* Option A: ONE unified Bad red ramp (#EF4444 — zero pale/coral red). */
+  --color-red-300: #EF4444;
+  --color-red-400: #EF4444;
+  --color-red-500: #EF4444;
+  --color-red-600: #EF4444;
+  --color-red-700: #EF4444;
 }
 
 /* ------------------------------------------------------------------ *
@@ -308,7 +308,7 @@
   --tone-good: #10B981;
   --tone-info: #3a3a3c;
   --tone-warn: #b25000;
-  --tone-bad: #d70015;
+  --tone-bad: #EF4444;
   --tone-fill: #111113;
   --tone-on-fill: #ffffff;
   --tone-good-ink: #047857;
@@ -404,17 +404,17 @@
   --color-amber-800: #8a3e00;
   --color-amber-900: #5c2900;
 
-  /* Option A: ONE unified Bad red ramp (preserves vivid odds-change red). */
-  --color-red-50: #ffecea;
-  --color-red-100: #ffd6d2;
-  --color-red-200: #ffb0a8;
-  --color-red-300: #ff8278;
-  --color-red-400: #ff453a;
-  --color-red-500: #d70015;
-  --color-red-600: #d70015;
-  --color-red-700: #b80012;
-  --color-red-800: #8f000e;
-  --color-red-900: #66000a;
+  /* Option A: ONE unified Bad red ramp (#EF4444 — zero pale/pink red). */
+  --color-red-50: rgba(239, 68, 68, 0.08);
+  --color-red-100: rgba(239, 68, 68, 0.14);
+  --color-red-200: rgba(239, 68, 68, 0.28);
+  --color-red-300: #EF4444;
+  --color-red-400: #EF4444;
+  --color-red-500: #EF4444;
+  --color-red-600: #EF4444;
+  --color-red-700: #EF4444;
+  --color-red-800: #EF4444;
+  --color-red-900: #EF4444;
 }
 
 :root {
@@ -734,13 +734,13 @@ body {
 
 .glass-tint-crimson {
   background:
-    radial-gradient(88% 78% at 100% 0%, rgba(255, 69, 58, 0.19) 0%, transparent 64%),
-    linear-gradient(145deg, rgba(255, 69, 58, 0.09) 0%, transparent 58%);
+    radial-gradient(88% 78% at 100% 0%, rgba(239, 68, 68, 0.22) 0%, transparent 64%),
+    linear-gradient(145deg, rgba(239, 68, 68, 0.11) 0%, transparent 58%);
 }
 :root[data-theme="light"] .glass-tint-crimson {
   background:
-    radial-gradient(88% 78% at 100% 0%, rgba(215, 0, 21, 0.12) 0%, transparent 64%),
-    linear-gradient(145deg, rgba(215, 0, 21, 0.065) 0%, transparent 58%);
+    radial-gradient(88% 78% at 100% 0%, rgba(239, 68, 68, 0.15) 0%, transparent 64%),
+    linear-gradient(145deg, rgba(239, 68, 68, 0.08) 0%, transparent 58%);
 }
 
 .glass-tint-graphite {

@@ -766,7 +766,7 @@ function PriceChange({
       <span
         className={`${
           stacked ? "text-[13px] sm:text-[13.5px]" : "text-[13px] sm:text-[13.5px]"
-        } leading-none ${isLight ? "text-[#d70015]" : "text-[#ff6961]"} ${
+        } leading-none ${isLight ? "text-[#EF4444]" : "text-[#EF4444]"} ${
           bold ? "font-bold" : "font-semibold"
         }`}
       >
@@ -4207,7 +4207,7 @@ export default function App() {
    * matched together, which is also why the matching never relies on the clock —
    * a row links to whichever fixture carries its two clubs.
    *
-   * Refreshed on a 15s beat while on Home or Scan (or whenever Match Alerts
+   * Refreshed on a 10s beat while on Home or Scan (or whenever Match Alerts
    * are enabled), and only while the tab is visible: a phone in a pocket should
    * not keep polling a score nobody reads.
    */
@@ -4230,7 +4230,7 @@ export default function App() {
 
     const dayCache = liveDayCacheRef.current;
     const ARCHIVE_REFRESH_MS = 3 * 60_000;
-    const TODAY_POLL_MS = 15_000;
+    const TODAY_POLL_MS = 10_000;
 
     const commitMerged = (todayKey: string, days: string[]) => {
       const matches: any[] = [];
@@ -8933,7 +8933,7 @@ export default function App() {
                   : ""}
               </span>
             ) : (
-              <span>25s auto</span>
+              <span>15s auto</span>
             )}
           </span>
         </div>
@@ -9027,7 +9027,7 @@ export default function App() {
           >
             <Bell className="h-4 w-4 shrink-0 opacity-85" />
             {mix555UnreadCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[#ff453a] px-1 font-mono text-[11px] font-bold leading-none text-white shadow-sm">
+              <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[#EF4444] px-1 font-mono text-[11px] font-bold leading-none text-white shadow-sm">
                 {mix555UnreadCount > 99 ? "99+" : mix555UnreadCount}
               </span>
             )}
@@ -9288,8 +9288,8 @@ export default function App() {
         : "text-[#10B981]"
       : dir === "down"
       ? isLight
-        ? "text-[#d70015]"
-        : "text-[#ff6961]"
+        ? "text-[#EF4444]"
+        : "text-[#EF4444]"
       : "text-warn";
 
   const mix555MoveArrow = (dir: Mix555MoveDirection): string =>
@@ -9383,8 +9383,8 @@ export default function App() {
         ? "hover:bg-[#10B981]/[0.12]"
         : move.direction === "down"
         ? isLight
-          ? "hover:bg-[#d70015]/[0.1]"
-          : "hover:bg-[#ff453a]/[0.14]"
+          ? "hover:bg-[#EF4444]/[0.1]"
+          : "hover:bg-[#EF4444]/[0.14]"
         : "hover:bg-[#ffd60a]/[0.12]";
     return (
       <button
@@ -11141,7 +11141,7 @@ export default function App() {
             >
               <Bell className="h-[18px] w-[18px]" strokeWidth={2} />
               {mix555UnreadCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[#ff453a] px-1 font-mono text-[10.5px] font-bold leading-none text-white tabular-nums shadow-sm">
+                <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[#EF4444] px-1 font-mono text-[10.5px] font-bold leading-none text-white tabular-nums shadow-sm">
                   {mix555UnreadCount > 99 ? "99+" : mix555UnreadCount}
                 </span>
               )}
@@ -11319,7 +11319,7 @@ export default function App() {
                       openRouterConnections[0]?.model || DEFAULT_OPENROUTER_MODEL
                     );
                     return label ? (
-                      <p className={`text-[11px] ${isLight ? "text-bad/80" : "text-bad/70"}`}>
+                      <p className="text-[11px] text-bad">
                         {label}
                       </p>
                     ) : null;
@@ -11407,7 +11407,7 @@ export default function App() {
                       >
                         <Bell className="h-[18px] w-[18px]" strokeWidth={2} />
                         {mix555UnreadCount > 0 && (
-                          <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[#ff453a] px-1 font-mono text-[10.5px] font-bold leading-none text-white tabular-nums shadow-sm">
+                          <span className="absolute -top-0.5 -right-0.5 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[#EF4444] px-1 font-mono text-[10.5px] font-bold leading-none text-white tabular-nums shadow-sm">
                             {mix555UnreadCount > 99 ? "99+" : mix555UnreadCount}
                           </span>
                         )}
@@ -11564,7 +11564,7 @@ export default function App() {
                     <div className={`mt-1.5 text-[11px] sm:text-[11.5px] font-medium truncate ${isLight ? "text-[#6e6e73]" : "text-[#a1a1aa]"}`}>
                       {mix555UpdatedAt
                         ? formatMix555ClockFromMs(mix555UpdatedAt)
-                        : "Auto · 25s"}
+                        : "Auto · 15s"}
                     </div>
                   </div>
                 </button>
@@ -11804,7 +11804,7 @@ export default function App() {
                                     e.stopPropagation();
                                     setLocalImages((prev) => prev.filter((_, i) => i !== idx));
                                   }}
-                                  className="absolute top-1 right-1 inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-[#ff453a]"
+                                  className="absolute top-1 right-1 inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-[#EF4444]"
                                   title={language === "mm" ? "ဖယ်ရှားရန်" : "Remove"}
                                 >
                                   <X className="w-3 h-3" />
@@ -11852,8 +11852,8 @@ export default function App() {
                             }}
                             className={`inline-flex h-8 items-center justify-center px-3 rounded-full text-xs font-medium transition ${
                               isLight
-                                ? "bg-black/[0.04] text-[#d70015] hover:bg-[#d70015]/[0.08]"
-                                : "bg-white/[0.06] text-[#ff453a] hover:bg-[#ff453a]/[0.14]"
+                                ? "bg-black/[0.04] text-[#EF4444] hover:bg-[#EF4444]/[0.08]"
+                                : "bg-white/[0.06] text-[#EF4444] hover:bg-[#EF4444]/[0.14]"
                             }`}
                           >
                             {localImages.length > 1
@@ -11949,7 +11949,7 @@ export default function App() {
                             <span>
                               {homeMix555Highlights.source === "local"
                                 ? "Local Scan"
-                                : "Auto-sync · 25s"}
+                                : "Auto-sync · 15s"}
                             </span>
                           </span>
                         </div>
@@ -12226,7 +12226,7 @@ export default function App() {
                                       e.stopPropagation();
                                       setOnlineImages((prev) => prev.filter((_, i) => i !== idx));
                                     }}
-                                    className="absolute top-1 right-1 inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-[#ff453a]"
+                                    className="absolute top-1 right-1 inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white hover:bg-[#EF4444]"
                                     title={language === "mm" ? "ဖယ်ရှားရန်" : "Remove"}
                                   >
                                     <X className="w-3 h-3" />
@@ -12274,8 +12274,8 @@ export default function App() {
                               }}
                               className={`inline-flex h-8 items-center justify-center px-3 rounded-full text-xs font-medium transition ${
                                 isLight
-                                  ? "bg-black/[0.04] text-[#d70015] hover:bg-[#d70015]/[0.08]"
-                                  : "bg-white/[0.06] text-[#ff453a] hover:bg-[#ff453a]/[0.14]"
+                                  ? "bg-black/[0.04] text-[#EF4444] hover:bg-[#EF4444]/[0.08]"
+                                  : "bg-white/[0.06] text-[#EF4444] hover:bg-[#EF4444]/[0.14]"
                               }`}
                             >
                               {onlineImages.length > 1
@@ -12618,8 +12618,8 @@ export default function App() {
                         }
                         className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-[12.5px] font-medium transition disabled:opacity-35 disabled:cursor-not-allowed ${
                           isLight
-                            ? "bg-black/[0.04] text-[#d70015] hover:bg-[#d70015]/[0.08]"
-                            : "bg-white/[0.06] text-[#ff6961] hover:bg-[#ff453a]/[0.14]"
+                            ? "bg-black/[0.04] text-[#EF4444] hover:bg-[#EF4444]/[0.08]"
+                            : "bg-white/[0.06] text-[#EF4444] hover:bg-[#EF4444]/[0.14]"
                         }`}
                       >
                         <Trash2 className="w-3.5 h-3.5 shrink-0" />
@@ -12825,7 +12825,7 @@ export default function App() {
                               isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"
                             }`}
                           >
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#ff453a] shrink-0" aria-hidden="true" />
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#EF4444] shrink-0" aria-hidden="true" />
                             <span>
                               {currentChangedCount} {t("changedRows")}
                             </span>
@@ -13373,7 +13373,7 @@ export default function App() {
                                         <button
                                           type="button"
                                           onClick={() => handleDeleteMatchRow(scanSubTab, globalIndex)}
-                                          className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-bad hover:bg-[#ff453a]/[0.12] transition"
+                                          className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-bad hover:bg-[#EF4444]/[0.12] transition"
                                           title="Delete row"
                                           aria-label="Delete row"
                                         >
@@ -13788,7 +13788,7 @@ export default function App() {
                                                     onClick={() => handleDeleteMatchRow(scanSubTab, globalIndex)}
                                                     title="Delete row"
                                                     aria-label="Delete row"
-                                                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-bad hover:bg-[#ff453a]/[0.12] transition -mr-1"
+                                                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-bad hover:bg-[#EF4444]/[0.12] transition -mr-1"
                                                   >
                                                     <Trash2 className="w-4 h-4" />
                                                   </button>
@@ -14536,8 +14536,8 @@ export default function App() {
                     const cls =
                       badge.tone === "flip"
                         ? isLight
-                          ? "bg-[#ff453a]/[0.12] text-[#c41e16]"
-                          : "bg-[#ff453a]/[0.16] text-[#ff6961]"
+                          ? "bg-[#EF4444]/[0.12] text-[#EF4444]"
+                          : "bg-[#EF4444]/[0.16] text-[#EF4444]"
                         : badge.tone === "local"
                         ? isLight
                           ? "bg-[#10B981]/[0.12] text-[#065f46]"
@@ -14698,8 +14698,8 @@ export default function App() {
                           }}
                           className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition active:scale-[0.98] ${
                             isLight
-                              ? "bg-[#FF3B30]/[0.08] text-[#c9342b] hover:bg-[#FF3B30]/[0.14]"
-                              : "bg-[#FF453A]/[0.12] text-[#ff8a80] hover:bg-[#FF453A]/[0.18]"
+                              ? "bg-[#EF4444]/[0.08] text-[#EF4444] hover:bg-[#EF4444]/[0.14]"
+                              : "bg-[#EF4444]/[0.12] text-[#EF4444] hover:bg-[#EF4444]/[0.18]"
                           }`}
                         >
                           <Trash2 className="h-3.5 w-3.5 shrink-0" />
@@ -15124,8 +15124,8 @@ export default function App() {
                         onClick={clearHistory}
                         className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium leading-[1.45] whitespace-nowrap transition-colors duration-150 ${
                           isLight
-                            ? "bg-[#ff3b30]/[0.09] text-[#c0261d] hover:bg-[#ff3b30]/[0.16]"
-                            : "bg-[#ff453a]/[0.14] text-[#ff6961] hover:bg-[#ff453a]/[0.22]"
+                            ? "bg-[#EF4444]/[0.09] text-[#EF4444] hover:bg-[#EF4444]/[0.16]"
+                            : "bg-[#EF4444]/[0.14] text-[#EF4444] hover:bg-[#EF4444]/[0.22]"
                         }`}
                       >
                         <Trash2 className="w-3.5 h-3.5 shrink-0" />
@@ -15481,7 +15481,7 @@ export default function App() {
                   </div>
 
                   {teamGenerationError && (
-                    <div className={`rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-[1.6] ${isLight ? "bg-[#ff3b30]/[0.07] text-[#c0261d]" : "bg-[#ff453a]/[0.12] text-[#ff6961]"}`}>
+                    <div className={`rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-[1.6] ${isLight ? "bg-[#EF4444]/[0.07] text-[#EF4444]" : "bg-[#EF4444]/[0.12] text-[#EF4444]"}`}>
                       <p>{teamGenerationError}</p>
                       {teamProviderInfo?.serverOpenRouterConfigured && (
                         <button
@@ -15495,7 +15495,7 @@ export default function App() {
                     </div>
                   )}
                   {teamSaveError && !teamSaveDialogOpen && (
-                    <p className={`rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-[1.6] ${isLight ? "bg-[#ff3b30]/[0.07] text-[#c0261d]" : "bg-[#ff453a]/[0.12] text-[#ff6961]"}`}>
+                    <p className={`rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-[1.6] ${isLight ? "bg-[#EF4444]/[0.07] text-[#EF4444]" : "bg-[#EF4444]/[0.12] text-[#EF4444]"}`}>
                       {teamSaveError}
                     </p>
                   )}
@@ -15586,7 +15586,7 @@ export default function App() {
                                   onClick={() => { setTeamSaveMessage(null); setTeamSuggestions((current) => current.filter((_, itemIndex) => itemIndex !== index)); }}
                                   aria-label={language === "mm" ? "အသင်းကို ဖယ်ရှားရန်" : "Remove team"}
                                   className={`mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full opacity-55 transition md:h-8 md:w-8 hover:opacity-100 group-hover:opacity-100 ${
-                                    isLight ? "text-[#6e6e73] hover:bg-[#ff3b30]/[0.09] hover:text-[#c0261d]" : "text-[#8e8e93] hover:bg-[#ff453a]/[0.15] hover:text-[#ff6961]"
+                                    isLight ? "text-[#6e6e73] hover:bg-[#EF4444]/[0.09] hover:text-[#EF4444]" : "text-[#8e8e93] hover:bg-[#EF4444]/[0.15] hover:text-[#EF4444]"
                                   }`}
                                 >
                                   <X className="w-3.5 h-3.5" />
@@ -15877,7 +15877,7 @@ export default function App() {
                       )}
 
                       {teamSaveError && (
-                        <p className={`rounded-2xl px-3.5 py-2.5 text-[12px] leading-[1.6] ${isLight ? "bg-[#ff3b30]/[0.07] text-[#c0261d]" : "bg-[#ff453a]/[0.12] text-[#ff6961]"}`}>
+                        <p className={`rounded-2xl px-3.5 py-2.5 text-[12px] leading-[1.6] ${isLight ? "bg-[#EF4444]/[0.07] text-[#EF4444]" : "bg-[#EF4444]/[0.12] text-[#EF4444]"}`}>
                           {teamSaveError}
                         </p>
                       )}
@@ -15988,7 +15988,7 @@ export default function App() {
                   )}
 
                   {(registryError || registryMeta.errors.length > 0) && (
-                    <div className={`rounded-2xl p-3 text-[12px] leading-[1.6] space-y-1 ${isLight ? "bg-[#ff3b30]/[0.07] text-[#c0261d]" : "bg-[#ff453a]/[0.12] text-[#ff6961]"}`}>
+                    <div className={`rounded-2xl p-3 text-[12px] leading-[1.6] space-y-1 ${isLight ? "bg-[#EF4444]/[0.07] text-[#EF4444]" : "bg-[#EF4444]/[0.12] text-[#EF4444]"}`}>
                       <p className="font-semibold">
                         {language === "mm"
                           ? "Registry ကို မဖတ်နိုင်ပါ — အောက်က error ကို ပြင်ပါ"
@@ -16211,8 +16211,8 @@ export default function App() {
                                       aria-label={language === "mm" ? `${team.name} ဖယ်ထားရန်` : `Dismiss ${team.name}`}
                                       className={`inline-flex w-8 items-center justify-center transition-colors ${
                                         isLight
-                                          ? "text-[#8e8e93] hover:bg-[#ff3b30]/[0.09] hover:text-[#c0261d]"
-                                          : "text-[#6e6e73] hover:bg-[#ff453a]/[0.15] hover:text-[#ff6961]"
+                                          ? "text-[#8e8e93] hover:bg-[#EF4444]/[0.09] hover:text-[#EF4444]"
+                                          : "text-[#6e6e73] hover:bg-[#EF4444]/[0.15] hover:text-[#EF4444]"
                                       }`}
                                     >
                                       <X className="w-3.5 h-3.5" />
@@ -17197,8 +17197,8 @@ export default function App() {
                                       aria-label={language === "mm" ? "ဖျက်ရန်" : "Remove connection"}
                                       className={`inline-flex h-10 w-10 md:h-8 md:w-8 items-center justify-center rounded-full border transition active:scale-95 ${
                                         isLight
-                                          ? "border-black/[0.08] bg-white/85 text-[#d70015] hover:bg-[#d70015]/[0.08]"
-                                          : "border-white/[0.1] bg-white/[0.06] text-[#ff453a] hover:bg-[#ff453a]/[0.14]"
+                                          ? "border-black/[0.08] bg-white/85 text-[#EF4444] hover:bg-[#EF4444]/[0.08]"
+                                          : "border-white/[0.1] bg-white/[0.06] text-[#EF4444] hover:bg-[#EF4444]/[0.14]"
                                       }`}
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
@@ -17621,8 +17621,8 @@ export default function App() {
                             ? "bg-[#10B981]/10 text-[#047857] border-[#10B981]/30"
                             : "bg-[#10B981]/14 text-[#6ee7b7] border-[#10B981]/35"
                           : isLight
-                          ? "bg-[#d70015]/[0.08] text-[#d70015] border-[#d70015]/25"
-                          : "bg-[#ff453a]/[0.14] text-[#ff6961] border-[#ff453a]/30"
+                          ? "bg-[#EF4444]/[0.08] text-[#EF4444] border-[#EF4444]/25"
+                          : "bg-[#EF4444]/[0.14] text-[#EF4444] border-[#EF4444]/30"
                       }`}
                     >
                       <div>
@@ -17640,8 +17640,8 @@ export default function App() {
                                       ? "text-[#047857]"
                                       : "text-[#6ee7b7]"
                                     : isLight
-                                    ? "text-[#d70015]"
-                                    : "text-[#ff6961]"
+                                    ? "text-[#EF4444]"
+                                    : "text-[#EF4444]"
                                 }
                               >
                                 {key.ok ? "✓" : "✕"}
@@ -17943,8 +17943,8 @@ export default function App() {
               : "bg-green-500"
             : dir === "down"
             ? isLight
-              ? "bg-[#d70015]"
-              : "bg-[#ff453a]"
+              ? "bg-[#EF4444]"
+              : "bg-[#EF4444]"
             : isLight
             ? "bg-slate-400"
             : "bg-slate-500";
@@ -18432,7 +18432,7 @@ export default function App() {
         const count = mix555NoticeToast.items.length;
         const firstIsMatch = isMatchNoticeItem(first);
         const greenText = isLight ? "text-[#047857]" : "text-[#6ee7b7]";
-        const crimsonText = isLight ? "text-[#d70015]" : "text-[#ff6961]";
+        const crimsonText = isLight ? "text-[#EF4444]" : "text-[#EF4444]";
         const warnText = isLight ? "text-[#9a5200]" : "text-[#ffd60a]";
         const dirColor = firstIsMatch
           ? first.kind === "score" || first.kind === "kickoff"
@@ -18459,8 +18459,8 @@ export default function App() {
           ? "bg-[#10B981]"
           : first.direction === "down"
           ? isLight
-            ? "bg-[#d70015]"
-            : "bg-[#ff453a]"
+            ? "bg-[#EF4444]"
+            : "bg-[#EF4444]"
           : "bg-[#ff9f0a]";
         return (
           <div
@@ -18608,7 +18608,7 @@ export default function App() {
             <Megaphone
               className={`mt-0.5 h-4 w-4 shrink-0 ${
                 liveBroadcastToast.tone === "alert"
-                  ? isLight ? "text-[#d70015]" : "text-[#ff6961]"
+                  ? isLight ? "text-[#EF4444]" : "text-[#EF4444]"
                   : liveBroadcastToast.tone === "important"
                   ? isLight ? "text-[#9a5200]" : "text-[#ffd60a]"
                   : liveBroadcastToast.tone === "promo"

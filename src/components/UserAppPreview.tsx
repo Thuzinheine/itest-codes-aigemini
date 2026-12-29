@@ -126,13 +126,13 @@ function rowGoalCompact(row: PreviewMatchRow | null): string {
 
 function moveColorClass(dir: Mix555MoveDirection, isLight: boolean): string {
   if (dir === "up") return isLight ? "text-emerald-700" : "text-emerald-400";
-  if (dir === "down") return isLight ? "text-[#DC2626]" : "text-[#EF4444]";
+  if (dir === "down") return isLight ? "text-[#EF4444]" : "text-[#EF4444]";
   return isLight ? "text-slate-600" : "text-slate-300";
 }
 
 function movePillClass(dir: Mix555MoveDirection, isLight: boolean): string {
   if (dir === "up") return isLight ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70" : "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/25";
-  if (dir === "down") return isLight ? "bg-red-50 text-[#DC2626] ring-1 ring-red-200/70" : "bg-[#EF4444]/15 text-[#EF4444] ring-1 ring-[#EF4444]/25";
+  if (dir === "down") return isLight ? "bg-red-50 text-[#EF4444] ring-1 ring-red-200/70" : "bg-[#EF4444]/15 text-[#EF4444] ring-1 ring-[#EF4444]/25";
   return isLight ? "bg-slate-100 text-slate-700" : "bg-slate-800 text-slate-200";
 }
 
@@ -183,7 +183,7 @@ function LocalOddsCell({
         className={`mt-1 inline-flex items-center gap-0.5 font-mono text-[12px] font-bold tabular-nums leading-none whitespace-nowrap ${
           changed
             ? isLight
-              ? "text-[#DC2626]"
+              ? "text-[#EF4444]"
               : "text-[#EF4444]"
             : isLight
             ? "text-slate-900"

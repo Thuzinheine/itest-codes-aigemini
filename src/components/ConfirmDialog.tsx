@@ -108,8 +108,8 @@ export function ConfirmDialog({
   const isDanger = tone === "danger";
   const iconTone = isDanger
     ? isLight
-      ? "bg-[#ffecea] text-[#d70015]"
-      : "bg-[#ff453a]/18 text-[#ff6961]"
+      ? "bg-[#EF4444]/12 text-[#EF4444]"
+      : "bg-[#EF4444]/18 text-[#EF4444]"
     : isLight
     ? "bg-black/[0.06] text-[#111113]"
     : "bg-white/[0.12] text-white";
@@ -171,7 +171,7 @@ export function ConfirmDialog({
               onClick={onConfirm}
               className={`inline-flex min-h-10 flex-1 items-center justify-center rounded-full px-5 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:scale-[0.98] ${
                 isDanger
-                  ? `bg-[#d70015] text-white hover:bg-[#b80012] focus-visible:ring-[#ff6961] ${
+                  ? `bg-[#EF4444] text-white hover:bg-[#EF4444]/90 focus-visible:ring-[#EF4444] ${
                       isLight ? "focus-visible:ring-offset-white" : "focus-visible:ring-offset-[#1c1c1e]"
                     }`
                   : `bg-fill text-on-fill hover:opacity-90 focus-visible:ring-focus ${

@@ -53,7 +53,7 @@ export function NotificationSettingsCard({
   const mutedText = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
   const subtleBorder = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
   const greenText = isLight ? "text-[#047857]" : "text-[#6ee7b7]";
-  const crimsonText = isLight ? "text-[#d70015]" : "text-[#ff6961]";
+  const crimsonText = isLight ? "text-[#EF4444]" : "text-[#EF4444]";
   const trackBg = isLight ? "bg-black/[0.05]" : "bg-white/[0.07]";
   const switchOff = isLight ? "bg-black/[0.16]" : "bg-white/[0.2]";
 
@@ -100,8 +100,8 @@ export function NotificationSettingsCard({
           </p>
           <p className={`text-[12px] mt-0.5 leading-snug ${mutedText}`}>
             {mm
-              ? "ကြေးပြောင်းတိုင်း Toast နှင့် ခေါင်းလောင်းစာရင်းတွင် ပြမည် (၂၅ စက္ကန့်တစ်ခါစစ်)"
-              : "Live toast and bell alerts on odds changes (checks every 25s while open)"}
+              ? "ကြေးပြောင်းတိုင်း Toast နှင့် ခေါင်းလောင်းစာရင်းတွင် ပြမည် (၁၅ စက္ကန့်တစ်ခါစစ်)"
+              : "Live toast and bell alerts on odds changes (checks every 15s while open)"}
           </p>
         </div>
         <button
@@ -328,7 +328,7 @@ export function NotificationSettingsCard({
                 onClearAll();
                 setConfirmClear(false);
               }}
-              className="inline-flex h-11 sm:h-10 flex-1 items-center justify-center gap-1 rounded-full bg-[#d70015] px-4 text-[12.5px] font-semibold text-white hover:bg-[#b80012] transition active:scale-[0.98]"
+              className="inline-flex h-11 sm:h-10 flex-1 items-center justify-center gap-1 rounded-full bg-[#EF4444] px-4 text-[12.5px] font-semibold text-white hover:bg-[#EF4444]/90 transition active:scale-[0.98]"
             >
               <Trash2 className="h-4 w-4 shrink-0" />
               <span>{mm ? "အတည်ပြု ဖျက်" : "Confirm"}</span>
@@ -352,8 +352,8 @@ export function NotificationSettingsCard({
             onClick={() => setConfirmClear(true)}
             className={`inline-flex h-11 sm:h-10 flex-1 min-w-[130px] items-center justify-center gap-1.5 rounded-full px-4 text-[12.5px] font-semibold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed ${crimsonText} ${
               isLight
-                ? "bg-[#d70015]/[0.08] hover:bg-[#d70015]/[0.14]"
-                : "bg-[#ff453a]/[0.12] hover:bg-[#ff453a]/[0.2]"
+                ? "bg-[#EF4444]/[0.08] hover:bg-[#EF4444]/[0.14]"
+                : "bg-[#EF4444]/[0.12] hover:bg-[#EF4444]/[0.2]"
             }`}
           >
             <Trash2 className="h-4 w-4 shrink-0" />

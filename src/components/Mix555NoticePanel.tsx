@@ -135,7 +135,7 @@ export function Mix555NoticePanel({
   const inkMuted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
   const hairline = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
   const greenText = isLight ? "text-[#047857]" : "text-[#6ee7b7]";
-  const crimsonText = isLight ? "text-[#d70015]" : "text-[#ff6961]";
+  const crimsonText = isLight ? "text-[#EF4444]" : "text-[#EF4444]";
   const warnText = isLight ? "text-[#9a5200]" : "text-[#ffd60a]";
 
   const iconBtnClass = isLight
@@ -161,7 +161,7 @@ export function Mix555NoticePanel({
   const dotColorClass = (item: Mix555NoticeItem) => {
     if (item.kind === "side") return "bg-[#ff9f0a]";
     if (item.direction === "up") return "bg-[#10B981]";
-    if (item.direction === "down") return isLight ? "bg-[#d70015]" : "bg-[#ff453a]";
+    if (item.direction === "down") return isLight ? "bg-[#EF4444]" : "bg-[#EF4444]";
     return "bg-[#ff9f0a]";
   };
 
@@ -195,7 +195,7 @@ export function Mix555NoticePanel({
   };
 
   const broadcastDotClass = (tone: BroadcastNotice["tone"]) => {
-    if (tone === "alert") return isLight ? "bg-[#d70015]" : "bg-[#ff453a]";
+    if (tone === "alert") return isLight ? "bg-[#EF4444]" : "bg-[#EF4444]";
     if (tone === "important") return "bg-[#ff9f0a]";
     if (tone === "promo") return "bg-[#10B981]";
     return isLight ? "bg-[#111113]" : "bg-[#f5f5f7]";
@@ -203,7 +203,9 @@ export function Mix555NoticePanel({
 
   const broadcastTagClass = (tone: BroadcastNotice["tone"]) => {
     if (tone === "alert") {
-      return isLight ? "bg-[#d70015]/10 text-[#d70015]" : "bg-[#ff453a]/18 text-[#ff6961]";
+      return isLight
+        ? "border border-[#EF4444]/30 bg-[#EF4444]/12 text-[#EF4444]"
+        : "border border-[#EF4444]/35 bg-[#EF4444]/18 text-[#EF4444]";
     }
     if (tone === "important") {
       return isLight ? "bg-[#ff9f0a]/15 text-[#9a5200]" : "bg-[#ff9f0a]/18 text-[#ffd60a]";
@@ -411,8 +413,10 @@ export function Mix555NoticePanel({
                       >
                         <span
                           aria-hidden="true"
-                          className={`mt-2 h-2 w-2 shrink-0 rounded-full ${broadcastDotClass(bc.tone)} ${
-                            bc.read ? "opacity-40" : ""
+                          className={`mt-2 h-2 w-2 shrink-0 rounded-full ${
+                            bc.read
+                              ? isLight ? "bg-black/20" : "bg-white/25"
+                              : broadcastDotClass(bc.tone)
                           }`}
                         />
                         <div className="min-w-0 flex-1">
@@ -546,8 +550,10 @@ export function Mix555NoticePanel({
                     >
                       <span
                         aria-hidden="true"
-                        className={`mt-2 h-2 w-2 shrink-0 rounded-full ${dotColorClass(item)} ${
-                          item.read ? "opacity-40" : ""
+                        className={`mt-2 h-2 w-2 shrink-0 rounded-full ${
+                          item.read
+                            ? isLight ? "bg-black/20" : "bg-white/25"
+                            : dotColorClass(item)
                         }`}
                       />
                       <div className="min-w-0 flex-1">

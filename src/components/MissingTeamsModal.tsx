@@ -189,8 +189,8 @@ export function MissingTeamsModal(props: MissingTeamsModalProps) {
             <div
               className={`rounded-2xl p-4 space-y-3 text-[12.5px] ${
                 isLight
-                  ? "bg-[#d70015]/[0.08] text-[#a50010]"
-                  : "bg-[#ff453a]/[0.14] text-[#ff6961]"
+                  ? "bg-[#EF4444]/[0.08] text-[#EF4444]"
+                  : "bg-[#EF4444]/[0.14] text-[#EF4444]"
               }`}
             >
               <p className="break-words">{error}</p>

@@ -138,7 +138,7 @@ export default function PredictionScreen({
   const awayBar = isLight ? "bg-[#2c2c2e]" : "bg-[#e5e5ea]";
   const underTone = isLight ? "text-[#6e6e73]" : "text-[#aeaeb2]";
   const underBar = isLight ? "bg-[#a1a1aa]" : "bg-[#636366]";
-  const badTone = isLight ? "text-[#b80012]" : "text-[#ff6961]";
+  const badTone = isLight ? "text-[#EF4444]" : "text-[#EF4444]";
   const barTrack = isLight ? "bg-black/[0.06]" : "bg-white/[0.08]";
 
   const vigTone = (vig: number) => {

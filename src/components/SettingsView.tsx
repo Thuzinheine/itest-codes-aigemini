@@ -1071,8 +1071,8 @@ export function SettingsView({
                         pushBusy || pushMessage === "Disabled" || pushMessage === "ပိတ်ပြီးပါပြီ"
                           ? mutedText
                           : isLight
-                            ? "text-[#d70015]"
-                            : "text-[#ff6961]"
+                            ? "text-[#EF4444]"
+                            : "text-[#EF4444]"
                       }`}
                     >
                       {pushMessage}
@@ -1506,11 +1506,11 @@ export function SettingsView({
           </button>
 
           {confirmClear ? (
-            <div className={`space-y-3 px-4 py-3.5 ${isLight ? "bg-[#d70015]/[0.05]" : "bg-[#ff453a]/[0.08]"}`}>
+            <div className={`space-y-3 px-4 py-3.5 ${isLight ? "bg-[#EF4444]/[0.05]" : "bg-[#EF4444]/[0.08]"}`}>
               <div className="flex items-start gap-2.5">
                 <span
                   className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
-                    isLight ? "bg-[#d70015]/12 text-[#d70015]" : "bg-[#ff453a]/18 text-[#ff6961]"
+                    isLight ? "bg-[#EF4444]/12 text-[#EF4444]" : "bg-[#EF4444]/18 text-[#EF4444]"
                   }`}
                 >
                   <Trash2 className="w-4 h-4" />
@@ -1544,7 +1544,7 @@ export function SettingsView({
                     onClearAll();
                     setConfirmClear(false);
                   }}
-                  className="h-10 rounded-full bg-[#d70015] px-4 text-[12.5px] font-semibold text-white hover:bg-[#b80012] transition"
+                  className="h-10 rounded-full bg-[#EF4444] px-4 text-[12.5px] font-semibold text-white hover:bg-[#EF4444]/90 transition"
                 >
                   {mm ? "ဖျက်မည်" : "Delete"}
                 </button>
@@ -1556,14 +1556,14 @@ export function SettingsView({
               disabled={totalNoticesCount === 0}
               onClick={() => setConfirmClear(true)}
               className={`flex min-h-[54px] w-full items-center gap-3 px-4 py-3 text-left text-[14px] font-medium transition disabled:opacity-40 disabled:cursor-not-allowed ${
-                isLight ? "text-[#d70015] hover:bg-[#d70015]/[0.05]" : "text-[#ff6961] hover:bg-[#ff453a]/[0.08]"
+                isLight ? "text-[#EF4444] hover:bg-[#EF4444]/[0.05]" : "text-[#EF4444] hover:bg-[#EF4444]/[0.08]"
               }`}
             >
               <span
                 className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
                   isLight
-                    ? "bg-[#d70015]/10 text-[#d70015]"
-                    : "bg-[#ff453a]/16 text-[#ff6961]"
+                    ? "bg-[#EF4444]/10 text-[#EF4444]"
+                    : "bg-[#EF4444]/16 text-[#EF4444]"
                 }`}
               >
                 <Trash2 className="w-4 h-4" />

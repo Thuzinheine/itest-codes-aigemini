@@ -71,7 +71,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         }`}
       >
         <div className="flex items-start gap-3">
-          <ShieldAlert className={`mt-0.5 h-5 w-5 shrink-0 ${isLight ? "text-[#d70015]" : "text-[#ff6961]"}`} />
+          <ShieldAlert className={`mt-0.5 h-5 w-5 shrink-0 ${isLight ? "text-[#EF4444]" : "text-[#EF4444]"}`} />
           <div className="min-w-0 space-y-1">
             <h2 className="font-bold text-[15.5px]">
               {mm ? `${label} ကို ပြသနိုင်မနေပါ` : `Could not display ${label}`}

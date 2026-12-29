@@ -16,8 +16,8 @@ import { parseOddsLine } from "./odds-math.ts";
 /** Single source of truth for the feed address. */
 export const MIX555_ENDPOINT = "https://api.555mix.com/api/collections/last/all";
 
-/** Poll every 25s while the tab is visible so odds-move alerts arrive quickly (server caches for 15s). */
-export const MIX555_POLL_INTERVAL_MS = 25_000;
+/** Poll every 15s while the tab is visible so odds-move alerts arrive quickly (server caches for 10s). */
+export const MIX555_POLL_INTERVAL_MS = 15_000;
 
 /** Changes kept per fixture. Older ones are dropped so local storage stays small. */
 export const MIX555_MAX_CHANGES_PER_MATCH = 20;

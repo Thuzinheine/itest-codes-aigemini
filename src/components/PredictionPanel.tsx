@@ -339,7 +339,7 @@ export default function PredictionPanel({
   const goodTone = isLight ? "text-[#047857]" : "text-[#10B981]";
   const drawTone = isLight ? "text-[#6e6e73]" : "text-[#aeaeb2]";
   const awayTone = isLight ? "text-[#1c1c1e]" : "text-[#e5e5ea]";
-  const badTone = isLight ? "text-[#b80012]" : "text-[#ff6961]";
+  const badTone = isLight ? "text-[#EF4444]" : "text-[#EF4444]";
 
   const homeBar = isLight ? "bg-[#10B981]" : "bg-[#10B981]";
   const drawBar = isLight ? "bg-[#c7c7cc]" : "bg-[#636366]";
@@ -521,7 +521,7 @@ export default function PredictionPanel({
             {autoError && (
               <div
                 className={`rounded-2xl px-3.5 py-2.5 flex items-start gap-2.5 text-[13px] leading-[1.55] ${
-                  isLight ? "bg-[#d70015]/[0.06] text-[#b80012]" : "bg-[#ff453a]/[0.11] text-[#ff6961]"
+                  isLight ? "bg-[#EF4444]/[0.06] text-[#EF4444]" : "bg-[#EF4444]/[0.11] text-[#EF4444]"
                 }`}
               >
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />

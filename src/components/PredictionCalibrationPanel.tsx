@@ -252,7 +252,7 @@ export default function PredictionCalibrationPanel({
   const forecastBar = isLight ? "bg-[#3a3a3c]" : "bg-[#d1d1d6]";
   const drawTone = isLight ? "text-[#6e6e73]" : "text-[#aeaeb2]";
   const awayTone = isLight ? "text-[#1c1c1e]" : "text-[#e5e5ea]";
-  const badTone = isLight ? "text-[#b80012]" : "text-[#ff6961]";
+  const badTone = isLight ? "text-[#EF4444]" : "text-[#EF4444]";
   const barTrack = isLight ? "bg-black/[0.06]" : "bg-white/[0.08]";
 
   const labelCls = `block text-[12.5px] font-medium leading-[1.45] mb-1.5 ${inkMuted}`;
@@ -271,7 +271,7 @@ export default function PredictionCalibrationPanel({
     }
     if (level === "bad") {
       return {
-        bg: isLight ? "bg-[#d70015]/[0.06]" : "bg-[#ff453a]/[0.095]",
+        bg: isLight ? "bg-[#EF4444]/[0.06]" : "bg-[#EF4444]/[0.095]",
         text: badTone,
       };
     }
@@ -436,7 +436,7 @@ export default function PredictionCalibrationPanel({
                       <button
                         type="button"
                         onClick={handleClearAll}
-                        className="inline-flex h-11 sm:h-10 items-center rounded-full bg-[#b80012] px-4 text-[13px] font-semibold text-white transition hover:bg-[#96000f]"
+                        className="inline-flex h-11 sm:h-10 items-center rounded-full bg-[#EF4444] px-4 text-[13px] font-semibold text-white transition hover:bg-[#EF4444]/90"
                       >
                         {mm ? "အားလုံး ဖျက်မည်" : "Confirm clear"}
                       </button>
@@ -454,8 +454,8 @@ export default function PredictionCalibrationPanel({
                       onClick={() => setConfirmClear(true)}
                       className={`inline-flex h-11 sm:h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition ${
                         isLight
-                          ? "bg-[#d70015]/[0.07] text-[#b80012] hover:bg-[#d70015]/[0.13]"
-                          : "bg-[#ff453a]/[0.13] text-[#ff6961] hover:bg-[#ff453a]/[0.2]"
+                          ? "bg-[#EF4444]/[0.07] text-[#EF4444] hover:bg-[#EF4444]/[0.13]"
+                          : "bg-[#EF4444]/[0.13] text-[#EF4444] hover:bg-[#EF4444]/[0.2]"
                       }`}
                     >
                       <Trash2 className="h-4 w-4" />
@@ -716,8 +716,8 @@ export default function PredictionCalibrationPanel({
                           aria-label={mm ? "Snapshot ဖျက်ရန်" : "Delete snapshot"}
                           className={`inline-flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-full transition ${
                             isLight
-                              ? "text-[#6e6e73] hover:bg-[#d70015]/[0.09] hover:text-[#b80012]"
-                              : "text-[#8e8e93] hover:bg-[#ff453a]/[0.15] hover:text-[#ff6961]"
+                              ? "text-[#6e6e73] hover:bg-[#EF4444]/[0.09] hover:text-[#EF4444]"
+                              : "text-[#8e8e93] hover:bg-[#EF4444]/[0.15] hover:text-[#EF4444]"
                           }`}
                         >
                           <Trash2 className="h-4 w-4" />

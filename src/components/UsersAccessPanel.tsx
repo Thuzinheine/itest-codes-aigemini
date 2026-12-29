@@ -236,7 +236,7 @@ export function UsersAccessPanel({
 
   const statusTextClass = (member: ManagedMember) => {
     if (member.status === "suspended" || isMemberExpired(member)) {
-      return isLight ? "text-[#DC2626]" : "text-[#FF453A]";
+      return isLight ? "text-[#EF4444]" : "text-[#EF4444]";
     }
     if (member.status === "pending") return "text-warn";
     return isLight ? "text-[#10B981]" : "text-[#10B981]";
@@ -244,7 +244,7 @@ export function UsersAccessPanel({
 
   const statusDotClass = (member: ManagedMember) => {
     if (member.status === "suspended" || isMemberExpired(member)) {
-      return isLight ? "bg-[#DC2626]" : "bg-[#FF453A]";
+      return isLight ? "bg-[#EF4444]" : "bg-[#EF4444]";
     }
     if (member.status === "pending") return "bg-[#ff9f0a]";
     return isLight ? "bg-[#10B981]" : "bg-[#10B981]";
@@ -380,7 +380,7 @@ export function UsersAccessPanel({
               { id: "all" as const, label: mm ? "စုစုပေါင်း" : "Total", value: counts.total, dot: isLight ? "bg-black/25" : "bg-white/30", valCls: inkPrimary },
               { id: "pending" as const, label: mm ? "စောင့်ဆိုင်း" : "Pending", value: counts.pending, dot: "bg-[#ff9f0a]", valCls: counts.pending > 0 ? "text-warn" : inkPrimary },
               { id: "active" as const, label: mm ? "ဖွင့်ထား" : "Active", value: counts.active, dot: isLight ? "bg-[#10B981]" : "bg-[#10B981]", valCls: inkPrimary },
-              { id: "suspended" as const, label: mm ? "ပိတ်ထား" : "Suspended", value: counts.suspended, dot: isLight ? "bg-[#DC2626]" : "bg-[#FF453A]", valCls: counts.suspended > 0 ? (isLight ? "text-[#DC2626]" : "text-[#FF453A]") : inkPrimary },
+              { id: "suspended" as const, label: mm ? "ပိတ်ထား" : "Suspended", value: counts.suspended, dot: isLight ? "bg-[#EF4444]" : "bg-[#EF4444]", valCls: counts.suspended > 0 ? (isLight ? "text-[#EF4444]" : "text-[#EF4444]") : inkPrimary },
             ]).map((card) => {
               const active = statusFilter === card.id;
               return (
@@ -581,8 +581,8 @@ export function UsersAccessPanel({
                               className={`py-3.5 px-3 whitespace-nowrap font-mono text-[12px] tabular-nums leading-[1.45] ${
                                 expired
                                   ? isLight
-                                    ? "text-[#DC2626] font-semibold"
-                                    : "text-[#FF453A] font-semibold"
+                                    ? "text-[#EF4444] font-semibold"
+                                    : "text-[#EF4444] font-semibold"
                                   : inkMuted
                               }`}
                             >
@@ -612,8 +612,8 @@ export function UsersAccessPanel({
                                       aria-label={mm ? "ယာယီပိတ်ရန်" : "Suspend"}
                                       className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition ${
                                         isLight
-                                          ? "bg-black/[0.045] text-[#6e6e73] hover:bg-red-500/[0.12] hover:text-[#DC2626]"
-                                          : "bg-white/[0.06] text-[#8e8e93] hover:bg-[#FF453A]/[0.18] hover:text-[#FF453A]"
+                                          ? "bg-black/[0.045] text-[#6e6e73] hover:bg-red-500/[0.12] hover:text-[#EF4444]"
+                                          : "bg-white/[0.06] text-[#8e8e93] hover:bg-[#EF4444]/[0.18] hover:text-[#EF4444]"
                                       }`}
                                     >
                                       <Ban className="h-3.5 w-3.5" />
@@ -678,8 +678,8 @@ export function UsersAccessPanel({
                                 className={`font-mono tabular-nums ${
                                   expired
                                     ? isLight
-                                      ? "text-[#DC2626]"
-                                      : "text-[#FF453A]"
+                                      ? "text-[#EF4444]"
+                                      : "text-[#EF4444]"
                                     : inkMuted
                                 }`}
                               >
@@ -855,8 +855,8 @@ export function UsersAccessPanel({
                 <p
                   className={`rounded-2xl px-3.5 py-2.5 text-[12px] font-medium leading-[1.55] ${
                     isLight
-                      ? "bg-red-500/[0.1] text-[#DC2626]"
-                      : "bg-[#FF453A]/[0.14] text-[#FF453A]"
+                      ? "bg-red-500/[0.1] text-[#EF4444]"
+                      : "bg-[#EF4444]/[0.14] text-[#EF4444]"
                   }`}
                 >
                   {formError}
@@ -1009,7 +1009,7 @@ export function UsersAccessPanel({
                       <button
                         type="button"
                         onClick={handleDeleteMember}
-                        className="inline-flex h-9 items-center gap-1 rounded-full bg-[#DC2626] px-3.5 text-[12px] font-semibold text-white transition hover:bg-red-700"
+                        className="inline-flex h-9 items-center gap-1 rounded-full bg-[#EF4444] px-3.5 text-[12px] font-semibold text-white transition hover:bg-red-700"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         <span>{mm ? "အတည်ပြု ဖျက်မည်" : "Confirm Delete"}</span>
@@ -1028,8 +1028,8 @@ export function UsersAccessPanel({
                       onClick={() => setConfirmDelete(true)}
                       className={`inline-flex h-9 items-center gap-1 rounded-full px-3 text-[12px] font-semibold transition ${
                         isLight
-                          ? "text-[#DC2626] hover:bg-red-500/[0.08]"
-                          : "text-[#FF453A] hover:bg-[#FF453A]/[0.14]"
+                          ? "text-[#EF4444] hover:bg-red-500/[0.08]"
+                          : "text-[#EF4444] hover:bg-[#EF4444]/[0.14]"
                       }`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
