@@ -17,6 +17,8 @@ import {
   parseJsonStrict as parseJsonStrictCore,
   parseOcrPipeText,
   teamNameKey,
+  validateScannedRow,
+  type ScannedMatchRow,
 } from "./lib/scan-utils.ts";
 import { callCloudVisionOcr } from "./lib/vision-ocr.ts";
 import { applyRegistryAutoCorrection } from "./lib/myanmar-ocr-fix.ts";
@@ -3352,6 +3354,27 @@ Return JSON only with this exact shape:
         teamOverrides?: unknown;
         vocabulary?: unknown;
       };
+      const rawHints = (req.body as any)?.qualityHints;
+      const qualityHints =
+        rawHints && typeof rawHints === "object"
+          ? {
+              expectedRows: Number.isFinite(Number(rawHints.expectedRows))
+                ? Math.max(0, Math.min(500, Math.round(Number(rawHints.expectedRows))))
+                : undefined,
+              rowPitchPx: Number.isFinite(Number(rawHints.rowPitchPx))
+                ? Math.round(Number(rawHints.rowPitchPx))
+                : undefined,
+              blur: Number.isFinite(Number(rawHints.blur)) ? Math.round(Number(rawHints.blur)) : undefined,
+              issues: Array.isArray(rawHints.issues)
+                ? rawHints.issues.map((item: unknown) => String(item).slice(0, 40)).slice(0, 12)
+                : [],
+              upscaled: rawHints.upscaled === true,
+              tiled: rawHints.tiled === true,
+              tileCount: Number.isFinite(Number(rawHints.tileCount))
+                ? Math.max(1, Math.min(12, Math.round(Number(rawHints.tileCount))))
+                : undefined,
+            }
+          : null;
       const scanVocabulary = normalizeScanVocabulary(vocabulary);
 
       const scanStartedAt = Date.now();
@@ -3455,6 +3478,11 @@ READING THE PRICE-UPDATE MARKUP (very important):
   (~~strikethrough~~) next to it is the ORIGINAL price.
   Put the NEW (red) value in handicap/awayOdds/goalLine/goalDown and the OLD (struck-through)
   value in the matching prev* field.
+- The strikethrough line is the reliable signal, not the ink colour: a crossed-out value is ALWAYS
+  the OLD price even on a black-and-white photocopy or a blurry photo where red looks dark. Use
+  colour only as a secondary hint.
+- When a cell shows two prices with no visible strike (e.g. "2 +60 2 +80"), the LEFT value is the
+  OLD price and the RIGHT value is the NEW one: current = right, prev* = left.
 - A value with no strikethrough and no red colour did NOT change: leave the prev* field empty ("").
 - Never mix up the two: red → current field, struck-through → prev* field.
 
@@ -3674,6 +3702,9 @@ Preserve zero-water values verbatim (e.g. "= =", "= -", "4 -", "3 -", "1 =", "3 
 UPDATED PRICES — when a cell holds TWO prices:
 - The sheet is updated after ~5:30pm by crossing out the old price and writing the new one beside it
   (the new price is printed in RED, the crossed-out one in BLACK).
+- The crossing-out (strikethrough) is the reliable signal even in a blurry photo where the red ink
+  looks dark/black. Two prices side by side with no visible strike: the LEFT one is old, the RIGHT
+  one is new.
 - Copy BOTH values in the order printed, wrapped as: ~~old price~~ new price
   For example a Body cell printed as a struck "2 +60" with a red "2 +80" beside it becomes:
   ~~2 +60~~ 2 +80
@@ -3710,6 +3741,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
       let parallelNameCheckPromise: Promise<
         Map<number, { homeTeam: string; awayTeam: string; homeShort: string; awayShort: string }> | null
       > | null = null;
+      let consensusPromise: Promise<{ rows: ScannedMatchRow[] } | null> | null = null;
 
       const totalScanBudgetMs = Number(
         process.env.SCAN_TIMEOUT_MS || (process.env.VERCEL ? 45000 : 50000)
@@ -3720,6 +3752,126 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
         mode === "accurate"
           ? Math.min(Math.floor(totalScanBudgetMs * 0.72), 34_000)
           : Math.min(Math.floor(totalScanBudgetMs * 0.58), 26_000);
+      const fastTextModels = getTeamNameModelChain();
+      type NameAlt = { homeTeam: string; awayTeam: string; homeShort: string; awayShort: string };
+      const parseNameAltMap = (nameRaw: string, label: string): Map<number, NameAlt> | null => {
+        try {
+          const nameParsed = parseJsonStrict(nameRaw, label);
+          const alt = new Map<number, NameAlt>();
+          if (Array.isArray(nameParsed?.names)) {
+            nameParsed.names.forEach((entry: any) => {
+              const idx = Number(entry?.index);
+              if (Number.isInteger(idx) && idx >= 0) {
+                alt.set(idx, {
+                  homeTeam: String(entry?.homeTeam ?? "").trim(),
+                  awayTeam: String(entry?.awayTeam ?? "").trim(),
+                  homeShort: String(entry?.homeShort ?? "").trim(),
+                  awayShort: String(entry?.awayShort ?? "").trim(),
+                });
+              }
+            });
+          }
+          return alt.size > 0 ? alt : null;
+        } catch (parseErr: any) {
+          console.warn(`[scan] ${label} parse skipped:`, String(parseErr?.message || parseErr).slice(0, 160));
+          return null;
+        }
+      };
+
+      // Low-quality input (tiny rows, blur, bad contrast) asks the pipeline for
+      // an independent second read; accurate mode always takes one.
+      const qualityIssueCount = qualityHints?.issues?.length ?? 0;
+      const expectedRows =
+        qualityHints && qualityHints.expectedRows && qualityHints.expectedRows > 0
+          ? qualityHints.expectedRows
+          : undefined;
+      const tinyRowPitch = Boolean(qualityHints?.rowPitchPx && qualityHints.rowPitchPx < 22);
+      const lowQualityHint = qualityIssueCount > 0 || tinyRowPitch;
+      const consensusRequested = Boolean(image) && (mode === "accurate" || lowQualityHint);
+
+      const startParallelNameCheck = () => {
+        if (!shouldRunNameCheck || !image || parallelNameCheckPromise) return;
+        const namesBudgetMs = Math.min(nameCheckMs + 2000, 18_000);
+        if (apiProvider === "openrouter") {
+          const connections = resolveOpenRouterConnections(req.body);
+          if (connections.length === 0) return;
+          if (!connections.some((connection) => !isFreeOpenRouterModel(connection.model))) return;
+          parallelNameCheckPromise = callOpenRouter(
+            connections,
+            [
+              {
+                role: "system",
+                content: "You read team-name cells from a Burmese football odds sheet. Output ONLY valid JSON.",
+              },
+              {
+                role: "user",
+                content: [
+                  {
+                    type: "text",
+                    text: vocabularyPrompt
+                      ? `${localNamesPrompt}\n\n${vocabularyPrompt}`
+                      : localNamesPrompt,
+                  },
+                  { type: "image_url", image_url: { url: image } },
+                ],
+              },
+            ],
+            "low",
+            { timeoutMs: Math.min(nameCheckMs, 16_000), totalBudgetMs: Math.min(namesBudgetMs + 4000, 22_000), maxTokens: 4096 }
+          )
+            .then((nameRaw) => parseNameAltMap(String(nameRaw || ""), "local name check"))
+            .catch((nameErr: any) => {
+              console.warn("[scan/openrouter] parallel name check skipped:", String(nameErr?.message || nameErr).slice(0, 200));
+              return null;
+            });
+          return;
+        }
+        const keys = resolveGeminiKeys(customApiKey);
+        if (keys.length === 0) return;
+        const mimeMatch = image.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
+        const nameContents: any[] = [
+          {
+            text: vocabularyPrompt
+              ? `${localNamesPrompt}\n\n${vocabularyPrompt}`
+              : localNamesPrompt,
+          },
+          {
+            inlineData: {
+              mimeType: mimeMatch ? mimeMatch[1] : "image/png",
+              data: image.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, ""),
+            },
+          },
+          { text: "[Above is LOCAL ODDS SHEET]" },
+        ];
+        parallelNameCheckPromise = callGeminiWithKeys(
+          keys,
+          {
+            contents: { parts: nameContents },
+            config: {
+              responseMimeType: "application/json",
+              responseSchema: namesResponseSchema,
+              maxOutputTokens: 8192,
+              systemInstruction:
+                "You read team-name cells from a Burmese football odds sheet. Output ONLY valid JSON.",
+            },
+          },
+          {
+            models: fastTextModels,
+            thinkingLevel: "minimal",
+            maxRetries: 1,
+            hedgeMs: mode === "accurate" ? undefined : 4000,
+            totalBudgetMs: namesBudgetMs,
+          }
+        )
+          .then((nameResponse) => parseNameAltMap(String(nameResponse.text || ""), "local name check"))
+          .catch((nameErr: any) => {
+            console.warn("[scan] parallel name check skipped:", String(nameErr?.message || nameErr).slice(0, 200));
+            return null;
+          });
+      };
+      // Start the independent team-name read right away so it overlaps the
+      // Cloud Vision / 2-step OCR work instead of only the single-pass fallback.
+      startParallelNameCheck();
 
       // Dedicated OCR Engine (Google Cloud Vision DOCUMENT_TEXT_DETECTION):
       // When GOOGLE_CLOUD_VISION_API_KEY is configured on the server, run exact
@@ -3897,57 +4049,6 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
             contentParts.push({ type: "text", text: `${sheetType.toUpperCase()} text notes:\n${text}` });
           }
 
-          if (shouldRunNameCheck && image && hasMeteredConnection && !extractedOcrText) {
-            parallelNameCheckPromise = callOpenRouter(
-              scannableConnections,
-              [
-                {
-                  role: "system",
-                  content: "You read team-name cells from a Burmese football odds sheet. Output ONLY valid JSON.",
-                },
-                {
-                  role: "user",
-                  content: [
-                    {
-                      type: "text",
-                      text: vocabularyPrompt
-                        ? `${localNamesPrompt}\n\n${vocabularyPrompt}`
-                        : localNamesPrompt,
-                    },
-                    { type: "image_url", image_url: { url: image } },
-                  ],
-                },
-              ],
-              "low",
-              { timeoutMs: Math.min(nameCheckMs, 16_000), totalBudgetMs: Math.min(nameCheckMs + 4000, 22_000), maxTokens: 4096 }
-            )
-              .then((nameRaw) => {
-                const nameParsed = parseJsonStrict(nameRaw, "local name check");
-                const alt = new Map<
-                  number,
-                  { homeTeam: string; awayTeam: string; homeShort: string; awayShort: string }
-                >();
-                if (Array.isArray(nameParsed?.names)) {
-                  nameParsed.names.forEach((entry: any) => {
-                    const idx = Number(entry?.index);
-                    if (Number.isInteger(idx) && idx >= 0) {
-                      alt.set(idx, {
-                        homeTeam: String(entry?.homeTeam ?? "").trim(),
-                        awayTeam: String(entry?.awayTeam ?? "").trim(),
-                        homeShort: String(entry?.homeShort ?? "").trim(),
-                        awayShort: String(entry?.awayShort ?? "").trim(),
-                      });
-                    }
-                  });
-                }
-                return alt.size > 0 ? alt : null;
-              })
-              .catch((nameErr: any) => {
-                console.warn("[scan/openrouter] parallel name check skipped:", String(nameErr?.message || nameErr).slice(0, 200));
-                return null;
-              });
-          }
-
           rawResponseText = await callOpenRouter(
             scannableConnections,
             [
@@ -3977,14 +4078,70 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
         // Per-sheet preset chain first, then whatever else the key can reach.
         const availableModels = getGeminiModelChain();
         const geminiModelChain = scanModelChain(mode, availableModels);
-        const fastTextModels = getTeamNameModelChain();
-        // Fast mode proved the lite model is reachable on every key; lead the
-        // OCR/final chain with that same proven order in Balanced and Accurate
-        // too, keeping the stronger preset models as fallbacks behind it.
-        const safeGeminiChain = [
-          ...fastTextModels,
-          ...geminiModelChain.filter((model) => !fastTextModels.includes(model)),
-        ];
+        // Fast/Balanced keep the proven lite model first; Accurate must lead
+        // with its stronger preset models instead of silently dropping to lite.
+        const safeGeminiChain =
+          mode === "accurate"
+            ? geminiModelChain
+            : [...fastTextModels, ...geminiModelChain.filter((model) => !fastTextModels.includes(model))];
+
+        const singlePassParts: any[] = [{ text: prompt }];
+        if (image) {
+          const mimeMatch = image.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
+          singlePassParts.push({
+            inlineData: {
+              mimeType: mimeMatch ? mimeMatch[1] : "image/png",
+              data: image.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, ""),
+            },
+          });
+          singlePassParts.push({ text: `[Above is ${sheetType.toUpperCase()} ODDS SHEET]` });
+        }
+        if (text && text.trim()) {
+          singlePassParts.push({ text: `${sheetType.toUpperCase()} text notes:\n${text}` });
+        }
+
+        // Independent second read for accurate mode / low-quality hints. Runs
+        // concurrently with the primary read so wall-clock time stays bounded.
+        if (consensusRequested) {
+          const consensusBudgetMs = totalScanBudgetMs - (Date.now() - scanStartedAt);
+          if (consensusBudgetMs >= 12_000) {
+            const consensusModels =
+              mode === "accurate" && geminiModelChain.length > 1
+                ? [...geminiModelChain.slice(1), geminiModelChain[0]]
+                : fastTextModels;
+            consensusPromise = callGeminiWithKeys(
+              geminiKeys,
+              {
+                contents: { parts: singlePassParts },
+                config: {
+                  responseMimeType: "application/json",
+                  responseSchema: scanResponseSchema,
+                  maxOutputTokens: 16384,
+                  systemInstruction:
+                    "You are a second independent OCR reader for football odds sheets. Re-read every row from the image and output strict JSON.",
+                },
+              },
+              {
+                models: consensusModels,
+                thinkingLevel: mode === "accurate" ? geminiThinkingLevel : "minimal",
+                maxRetries: 1,
+                hedgeMs: 9000,
+                totalBudgetMs: consensusBudgetMs,
+              }
+            )
+              .then((resp) => {
+                const txt = String(resp.text || "").trim();
+                if (!txt) return null;
+                const obj = parseJsonStrict(txt, `${sheetType} consensus read`);
+                const rows = normalizeScannedMatches(obj?.scannedMatches, sheetType);
+                return rows.length > 0 ? { rows } : null;
+              })
+              .catch((err: any) => {
+                console.warn("[scan] consensus read skipped:", String(err?.message || err).slice(0, 200));
+                return null;
+              });
+          }
+        }
 
         // 2-Step OCR -> Table Parse on Gemini image scans:
         // Step 1 extracts crisp plain text (no JSON schema / minimal thinking).
@@ -3999,7 +4156,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
             },
           };
           const ocrModels = safeGeminiChain;
-          const ocrThinkingLevel = "minimal";
+          const ocrThinkingLevel = mode === "accurate" ? geminiThinkingLevel : "minimal";
 
           try {
             const step1StartedAt = Date.now();
@@ -4057,8 +4214,8 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
                       },
                     },
                     {
-                      models: fastTextModels,
-                      thinkingLevel: "minimal",
+                      models: mode === "accurate" ? geminiModelChain : fastTextModels,
+                      thinkingLevel: mode === "accurate" ? geminiThinkingLevel : "minimal",
                       maxRetries: 1,
                       hedgeMs: 4500,
                       totalBudgetMs: remainingForStep2,
@@ -4105,90 +4262,10 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
             throw timeoutErr;
           }
 
-          const contents: any[] = [{ text: prompt }];
-          if (image) {
-            const mimeMatch = image.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
-            const base64Data = image.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "");
-            contents.push({
-              inlineData: {
-                mimeType: mimeMatch ? mimeMatch[1] : "image/png",
-                data: base64Data,
-              },
-            });
-            contents.push({ text: `[Above is ${sheetType.toUpperCase()} ODDS SHEET]` });
-          }
-          if (text && text.trim()) {
-            contents.push({ text: `${sheetType.toUpperCase()} text notes:\n${text}` });
-          }
-
-          // Only run the extra name check on single-pass fallback (2-step already did a clean read).
-          if (shouldRunNameCheck && image && !extractedOcrText) {
-            const mimeMatch = image.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
-            const nameContents: any[] = [
-              {
-                text: vocabularyPrompt
-                  ? `${localNamesPrompt}\n\n${vocabularyPrompt}`
-                  : localNamesPrompt,
-              },
-              {
-                inlineData: {
-                  mimeType: mimeMatch ? mimeMatch[1] : "image/png",
-                  data: image.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, ""),
-                },
-              },
-              { text: "[Above is LOCAL ODDS SHEET]" },
-            ];
-            parallelNameCheckPromise = callGeminiWithKeys(
-              geminiKeys,
-              {
-                contents: { parts: nameContents },
-                config: {
-                  responseMimeType: "application/json",
-                  responseSchema: namesResponseSchema,
-                  maxOutputTokens: 8192,
-                  systemInstruction:
-                    "You read team-name cells from a Burmese football odds sheet. Output ONLY valid JSON.",
-                },
-              },
-              {
-                models: fastTextModels,
-                thinkingLevel: "minimal",
-                maxRetries: 1,
-                hedgeMs: mode === "accurate" ? undefined : 4000,
-                totalBudgetMs: Math.min(nameCheckMs + 2000, 18_000, remainingBudget),
-              }
-            )
-              .then((nameResponse) => {
-                const nameParsed = parseJsonStrict(nameResponse.text || "", "local name check");
-                const alt = new Map<
-                  number,
-                  { homeTeam: string; awayTeam: string; homeShort: string; awayShort: string }
-                >();
-                if (Array.isArray(nameParsed?.names)) {
-                  nameParsed.names.forEach((entry: any) => {
-                    const idx = Number(entry?.index);
-                    if (Number.isInteger(idx) && idx >= 0) {
-                      alt.set(idx, {
-                        homeTeam: String(entry?.homeTeam ?? "").trim(),
-                        awayTeam: String(entry?.awayTeam ?? "").trim(),
-                        homeShort: String(entry?.homeShort ?? "").trim(),
-                        awayShort: String(entry?.awayShort ?? "").trim(),
-                      });
-                    }
-                  });
-                }
-                return alt.size > 0 ? alt : null;
-              })
-              .catch((nameErr: any) => {
-                console.warn("[scan] parallel name check skipped:", String(nameErr?.message || nameErr).slice(0, 200));
-                return null;
-              });
-          }
-
           const response = await callGeminiWithKeys(
             geminiKeys,
             {
-              contents: { parts: contents },
+              contents: { parts: singlePassParts },
               config: {
                 responseMimeType: "application/json",
                 responseSchema: scanResponseSchema,
@@ -4199,7 +4276,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
             },
             {
               models: safeGeminiChain,
-              thinkingLevel: "minimal",
+              thinkingLevel: geminiThinkingLevel,
               hedgeMs: preset.fastFallback ? preset.hedgeMs : undefined,
               totalBudgetMs: remainingBudget,
             }
@@ -4227,12 +4304,13 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
 
       // Wait briefly for the parallel team-name second read (already running concurrently).
       let nameCheckRan = false;
-      if (parallelNameCheckPromise && parsed.scannedMatches.length > 0) {
+      const nameCheckPromise = parallelNameCheckPromise as Promise<Map<number, NameAlt> | null> | null;
+      if (nameCheckPromise && parsed.scannedMatches.length > 0) {
         try {
           const remaining = totalScanBudgetMs - (Date.now() - scanStartedAt);
           if (remaining > 2000) {
             const alt = await Promise.race([
-              parallelNameCheckPromise,
+              nameCheckPromise,
               new Promise<null>((resolve) => setTimeout(() => resolve(null), Math.min(remaining, 6000))),
             ]);
             if (alt && alt.size > 0) {
@@ -4295,6 +4373,123 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
       } catch (fixErr: any) {
         console.warn("[scan] registry auto-correction skipped:", String(fixErr?.message || fixErr).slice(0, 120));
       }
+
+      // Join the independent second read (accurate / low-quality scans) and
+      // diff it field-by-field against the primary read.
+      let consensusSummary: {
+        ran: boolean;
+        requested: boolean;
+        rows: number;
+        agreeRows: number;
+        differRows: number;
+        rowCountMismatch: boolean;
+        rowDiffs: Array<{ rowIndex: number; fields: string[] }>;
+      } = {
+        ran: false,
+        requested: consensusRequested,
+        rows: 0,
+        agreeRows: 0,
+        differRows: 0,
+        rowCountMismatch: false,
+        rowDiffs: [],
+      };
+      if (consensusPromise && parsed.scannedMatches.length > 0) {
+        try {
+          const remaining = totalScanBudgetMs - (Date.now() - scanStartedAt);
+          if (remaining > 1500) {
+            const alt = await Promise.race([
+              consensusPromise,
+              new Promise<null>((resolve) => setTimeout(() => resolve(null), Math.min(remaining, 8000))),
+            ]);
+            if (alt && alt.rows.length > 0) {
+              const primaryRows = parsed.scannedMatches as ScannedMatchRow[];
+              const altRows = alt.rows;
+              const limit = Math.min(primaryRows.length, altRows.length);
+              const rowDiffs: Array<{ rowIndex: number; fields: string[] }> = [];
+              const consensusByIndex = new Map<number, { check: "ok" | "diff"; fields: string[] }>();
+              let agreeRows = 0;
+              let differRows = 0;
+              for (let i = 0; i < limit; i += 1) {
+                const a = primaryRows[i];
+                const b = altRows[i];
+                const fields: string[] = [];
+                if (teamNameKey(a.homeTeam) !== teamNameKey(b.homeTeam)) fields.push("homeTeam");
+                if (teamNameKey(a.awayTeam) !== teamNameKey(b.awayTeam)) fields.push("awayTeam");
+                for (const field of ["handicap", "awayOdds", "goalLine", "goalDown"] as const) {
+                  const av = String(a[field] ?? "").trim();
+                  const bv = String(b[field] ?? "").trim();
+                  if (av !== bv && (av || bv)) fields.push(field);
+                }
+                if (fields.length === 0) {
+                  agreeRows += 1;
+                  consensusByIndex.set(i, { check: "ok", fields: [] });
+                } else {
+                  differRows += 1;
+                  consensusByIndex.set(i, { check: "diff", fields });
+                  rowDiffs.push({ rowIndex: i, fields });
+                }
+              }
+              parsed.scannedMatches = primaryRows.map((row, idx) => {
+                const hit = consensusByIndex.get(idx);
+                if (!hit) return { ...row, consensusCheck: "unchecked" };
+                return { ...row, consensusCheck: hit.check, consensusDiffFields: hit.fields };
+              });
+              consensusSummary = {
+                ran: true,
+                requested: true,
+                rows: altRows.length,
+                agreeRows,
+                differRows,
+                rowCountMismatch: primaryRows.length !== altRows.length,
+                rowDiffs,
+              };
+              console.log(
+                `[scan ${sheetType}/${mode}] consensus read: ${agreeRows} agree, ${differRows} differ` +
+                  (primaryRows.length !== altRows.length
+                    ? `, rows ${primaryRows.length} vs ${altRows.length}`
+                    : "")
+              );
+            }
+          }
+        } catch (consensusErr: any) {
+          console.warn("[scan] consensus join skipped:", String(consensusErr?.message || consensusErr).slice(0, 200));
+        }
+      }
+      if (!consensusSummary.ran) {
+        parsed.scannedMatches = parsed.scannedMatches.map((row: any) => ({
+          ...row,
+          consensusCheck: row.consensusCheck ?? "unchecked",
+        }));
+      }
+
+      // Re-validate after post-OCR corrections so review badges reflect the
+      // final row values.
+      let rowsWithIssues = 0;
+      const issueCounts: Record<string, number> = {};
+      parsed.scannedMatches = parsed.scannedMatches.map((row: any) => {
+        const issues = validateScannedRow(row, sheetType);
+        for (const issue of issues) {
+          issueCounts[issue.code] = (issueCounts[issue.code] ?? 0) + 1;
+        }
+        if (issues.length > 0) rowsWithIssues += 1;
+        const next = { ...row };
+        if (issues.length > 0) next.scanIssues = issues;
+        else delete next.scanIssues;
+        return next;
+      });
+
+      const rowCountDelta =
+        expectedRows !== undefined ? parsed.scannedMatches.length - expectedRows : null;
+      if (
+        expectedRows !== undefined &&
+        rowCountDelta !== null &&
+        Math.abs(rowCountDelta) > Math.max(1, Math.round(expectedRows * 0.15))
+      ) {
+        console.warn(
+          `[scan ${sheetType}/${mode}] row count hint mismatch: expected ~${expectedRows}, got ${parsed.scannedMatches.length}`
+        );
+      }
+
       parsed.scanDebug = {
         pipeline: usedPipeline,
         modelRemap: modelRemapNotes,
@@ -4307,6 +4502,14 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
         nameCheckRan,
         nameCheckAgree: parsed.scannedMatches.filter((r: any) => r.nameCheck === "ok").length,
         nameCheckDiffer: parsed.scannedMatches.filter((r: any) => r.nameCheck === "diff").length,
+        mode,
+        thinkingLevel: geminiThinkingLevel,
+        qualityHints: qualityHints ?? undefined,
+        expectedRows: expectedRows ?? null,
+        rowCountDelta,
+        rowsWithIssues,
+        issueCounts,
+        consensus: consensusSummary,
       };
       // Local dev only: keep the last scan result on disk so it can be
       // inspected without opening the browser's localStorage.

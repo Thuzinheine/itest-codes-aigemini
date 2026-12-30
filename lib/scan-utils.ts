@@ -4,6 +4,29 @@
  */
 import { normalizeMyanmarDigits, normalizeMyanmarText } from "./myanmar-ocr-fix.ts";
 
+export type ScanIssueCode =
+  | "missing-team"
+  | "missing-time"
+  | "missing-body-line"
+  | "invalid-price"
+  | "invalid-prev-price"
+  | "base-mismatch"
+  | "price-gap";
+
+export interface ScanRowIssue {
+  code: ScanIssueCode;
+  /** Which cell(s) the issue belongs to, e.g. "handicap/awayOdds". */
+  field: string;
+  detail: string;
+}
+
+/**
+ * Per-row validation flags produced by `validateScannedRow`. They never mutate
+ * a row; they are surfaced in `scanDebug` and as review-UI badges so a human
+ * can see which cells deserve a second look.
+ */
+export interface ScannedRowIssue extends ScanRowIssue {}
+
 export interface ScannedMatchRow {
   league: string;
   time: string;
@@ -26,6 +49,13 @@ export interface ScannedMatchRow {
   prevAwayOdds: string;
   prevGoalLine: string;
   prevGoalDown: string;
+  /** Validation flags for cells that look missing or internally inconsistent. */
+  scanIssues?: ScanRowIssue[];
+  nameCheck?: "ok" | "diff" | "unchecked";
+  nameAltHome?: string;
+  nameAltAway?: string;
+  consensusCheck?: "ok" | "diff" | "unchecked";
+  consensusDiffFields?: string[];
 }
 
 export function parseApiKeys(input?: string | string[]): string[] {
@@ -320,6 +350,123 @@ function parsedOddsBase(token: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
+const ASIAN_DECIMAL_RE = /^[+-]?\d+(?:\.\d+)?(?:\s*\/\s*[+-]?\d+(?:\.\d+)?)?$/;
+
+/** True when a normalized price cell holds a readable sheet or Asian token. */
+export function isValidOddsToken(raw: string): boolean {
+  const value = normalizeOddsToken(String(raw ?? "").trim());
+  if (!value) return false;
+  if (/^(?:=|\d{1,2}) [+\-=]\d{0,3}$/.test(value)) return true;
+  return ASIAN_DECIMAL_RE.test(value);
+}
+
+/**
+ * 200-point score for a price cell, matching `lib/odds-math.ts`:
+ * upper-side tokens (Body 1 / G ↑) are `base*200 - water`, lower-side tokens
+ * (Body 2 / G ↓) are `base*200 + water`. Returns null for non-sheet formats.
+ */
+function oddsTokenScore(raw: string, side: "upper" | "lower"): number | null {
+  const value = normalizeOddsToken(raw);
+  if (!value) return null;
+  const mm = value.match(/^(=|\d{1,2})\s+([+\-=])\s*(\d{0,3})$/);
+  if (mm) {
+    const base = mm[1] === "=" ? 0 : Number(mm[1]);
+    const pts = mm[3] ? Number(mm[3]) : 0;
+    const water = mm[2] === "+" ? pts : mm[2] === "-" ? -pts : 0;
+    return side === "upper" ? base * 200 - water : base * 200 + water;
+  }
+  const asian = value.match(/^([+-]?\d+(?:\.\d+)?)(?:\s*\/\s*([+-]?\d+(?:\.\d+)?))?$/);
+  if (asian) {
+    const a = Math.abs(Number(asian[1]));
+    const b = asian[2] ? Math.abs(Number(asian[2])) : a;
+    if (Number.isFinite(a) && Number.isFinite(b)) return Math.round(((a + b) / 2) * 200);
+  }
+  return null;
+}
+
+function oddsTokenBase(raw: string): number | null {
+  const value = normalizeOddsToken(raw);
+  const mm = value.match(/^(=|\d{1,2})\s/);
+  if (!mm) return null;
+  return mm[1] === "=" ? 0 : Number(mm[1]);
+}
+
+/**
+ * Flags missing or internally inconsistent cells on a normalized row. Purely
+ * advisory: it never changes a price, it only tells a human (or the review UI)
+ * which cells are worth a second look.
+ */
+export function validateScannedRow(
+  row: Partial<ScannedMatchRow>,
+  sheetType: "local" | "online"
+): ScanRowIssue[] {
+  const issues: ScanRowIssue[] = [];
+  const home = String(row.homeTeam ?? "").trim();
+  const away = String(row.awayTeam ?? "").trim();
+  if (!home || !away) {
+    issues.push({
+      code: "missing-team",
+      field: !home && !away ? "team" : !home ? "homeTeam" : "awayTeam",
+      detail: `missing ${!home && !away ? "team names" : !home ? "home team" : "away team"}`,
+    });
+  }
+  if (!String(row.time ?? "").trim()) {
+    issues.push({ code: "missing-time", field: "time", detail: "missing match time" });
+  }
+
+  const priceFields: PriceField[] =
+    sheetType === "local" ? [...PRICE_FIELDS] : ["handicap", "awayOdds", "goalLine"];
+  for (const field of priceFields) {
+    const current = String((row as Partial<ScannedMatchRow>)[field] ?? "").trim();
+    const prev = String((row as Partial<ScannedMatchRow>)[PREV_PRICE_FIELD[field]] ?? "").trim();
+    if (current && !isValidOddsToken(current)) {
+      issues.push({ code: "invalid-price", field, detail: `unreadable price "${current}"` });
+    }
+    if (prev && !isValidOddsToken(prev)) {
+      issues.push({ code: "invalid-prev-price", field: PREV_PRICE_FIELD[field], detail: `unreadable old price "${prev}"` });
+    }
+  }
+
+  if (sheetType === "local") {
+    for (const field of ["handicap", "awayOdds"] as const) {
+      if (!String(row[field] ?? "").trim()) {
+        issues.push({ code: "missing-body-line", field, detail: `${field} cell is empty` });
+      }
+    }
+
+    const pairs: Array<{ upper: PriceField; lower: PriceField; label: string }> = [
+      { upper: "handicap", lower: "awayOdds", label: "body" },
+      { upper: "goalLine", lower: "goalDown", label: "goal" },
+    ];
+    for (const pair of pairs) {
+      const up = String(row[pair.upper] ?? "").trim();
+      const down = String(row[pair.lower] ?? "").trim();
+      if (!up || !down) continue;
+      const upBase = oddsTokenBase(up);
+      const downBase = oddsTokenBase(down);
+      if (upBase !== null && downBase !== null && Math.abs(upBase - downBase) >= 2) {
+        issues.push({
+          code: "base-mismatch",
+          field: `${pair.upper}/${pair.lower}`,
+          detail: `${pair.label} bases differ (${upBase} vs ${downBase})`,
+        });
+        continue;
+      }
+      const upScore = oddsTokenScore(up, "upper");
+      const downScore = oddsTokenScore(down, "lower");
+      if (upScore !== null && downScore !== null && Math.abs(upScore - downScore) > 150) {
+        issues.push({
+          code: "price-gap",
+          field: `${pair.upper}/${pair.lower}`,
+          detail: `${pair.label} prices are ${Math.abs(upScore - downScore)} points apart`,
+        });
+      }
+    }
+  }
+
+  return issues;
+}
+
 /**
  * When OCR drops one cell of a local row, the neighbouring value slides into
  * the wrong column (G ↑ into Body 1, or G ↓ into Body 2). The base-goal number
@@ -331,8 +478,22 @@ function repairLocalOddsColumns(cells: {
   awayOdds: string;
   goalLine: string;
   goalDown: string;
-}): { handicap: string; awayOdds: string; goalLine: string; goalDown: string } {
+  prevHandicap: string;
+  prevAwayOdds: string;
+  prevGoalLine: string;
+  prevGoalDown: string;
+}): {
+  handicap: string;
+  awayOdds: string;
+  goalLine: string;
+  goalDown: string;
+  prevHandicap: string;
+  prevAwayOdds: string;
+  prevGoalLine: string;
+  prevGoalDown: string;
+} {
   let { handicap, awayOdds, goalLine, goalDown } = cells;
+  let { prevHandicap, prevAwayOdds, prevGoalLine, prevGoalDown } = cells;
 
   // Body 1 dropped → G ↑ slid into handicap.
   if (!goalLine && handicap && awayOdds && goalDown) {
@@ -347,7 +508,9 @@ function repairLocalOddsColumns(cells: {
       Math.abs(hBase - gdBase) <= 1
     ) {
       goalLine = handicap;
+      prevGoalLine = prevHandicap;
       handicap = "";
+      prevHandicap = "";
     }
   }
 
@@ -366,11 +529,33 @@ function repairLocalOddsColumns(cells: {
       Math.abs(hBase - aBase) >= 2
     ) {
       goalDown = awayOdds;
+      prevGoalDown = prevAwayOdds;
       awayOdds = "";
+      prevAwayOdds = "";
     }
   }
 
-  return { handicap, awayOdds, goalLine, goalDown };
+  return { handicap, awayOdds, goalLine, goalDown, prevHandicap, prevAwayOdds, prevGoalLine, prevGoalDown };
+}
+
+/**
+ * Splits one model-reported price cell into current + struck-through old price.
+ * Explicit `prev*` output wins; otherwise a combined cell ("~~2 -90~~ 3 -70",
+ * "2 -90 3 -70") is split left(old)-to-right(new) by `splitPricePair`.
+ */
+function splitLocalPrice(
+  raw: string,
+  explicitPrev: unknown
+): { current: string; prev: string } {
+  const value = String(raw ?? "").trim();
+  const explicit = normalizeOddsToken(String(explicitPrev ?? "").replace(/~~/g, " ").trim());
+  if (!value) return { current: "", prev: explicit };
+  const pair = splitPricePair(value);
+  const cleaned = cleanPipeCell(value);
+  // Keep an unreadable cell verbatim so `validateScannedRow` can flag it for
+  // review instead of silently dropping what the model reported.
+  const current = pair.current || cleaned;
+  return { current, prev: explicit || pair.prev };
 }
 
 /**
@@ -391,6 +576,10 @@ export function normalizeScannedMatches(
     let goalDown = String(r?.goalDown ?? "").trim();
     let overOdds = String(r?.overOdds ?? "").trim();
     let underOdds = String(r?.underOdds ?? "").trim();
+    let prevHandicap = "";
+    let prevAwayOdds = "";
+    let prevGoalLine = "";
+    let prevGoalDown = "";
     let homeHasArrow = r?.homeHasArrow === true || r?.homeHasArrow === "true";
     let awayHasArrow = r?.awayHasArrow === true || r?.awayHasArrow === "true";
     const rawTime = normalizeMyanmarDigits(r?.time);
@@ -428,22 +617,39 @@ export function normalizeScannedMatches(
       if (awayHasArrow) {
         homeHasArrow = false;
       }
-      handicap = normalizeOddsToken(handicap);
-      awayOdds = normalizeOddsToken(awayOdds);
-      goalLine = normalizeOddsToken(goalLine);
-      goalDown = normalizeOddsToken(goalDown);
-      const repaired = repairLocalOddsColumns({ handicap, awayOdds, goalLine, goalDown });
+      const body = splitLocalPrice(handicap, r?.prevHandicap);
+      const awayBody = splitLocalPrice(awayOdds, r?.prevAwayOdds);
+      const goal = splitLocalPrice(goalLine, r?.prevGoalLine);
+      const awayGoal = splitLocalPrice(goalDown, r?.prevGoalDown);
+      handicap = body.current;
+      awayOdds = awayBody.current;
+      goalLine = goal.current;
+      goalDown = awayGoal.current;
+      const repaired = repairLocalOddsColumns({
+        handicap,
+        awayOdds,
+        goalLine,
+        goalDown,
+        prevHandicap: body.prev,
+        prevAwayOdds: awayBody.prev,
+        prevGoalLine: goal.prev,
+        prevGoalDown: awayGoal.prev,
+      });
       handicap = repaired.handicap;
       awayOdds = repaired.awayOdds;
       goalLine = repaired.goalLine;
       goalDown = repaired.goalDown;
+      prevHandicap = repaired.prevHandicap;
+      prevAwayOdds = repaired.prevAwayOdds;
+      prevGoalLine = repaired.prevGoalLine;
+      prevGoalDown = repaired.prevGoalDown;
     }
 
     const arrowPicked = homeHasArrow || awayHasArrow;
     const rowLeague = normalizeMyanmarText(r?.league);
     if (rowLeague) lastLeague = rowLeague;
 
-    return {
+    const row: ScannedMatchRow = {
       league: rowLeague || lastLeague,
       time,
       homeTeam: normalizeMyanmarText(stripStrayWeekday(String(r?.homeTeam ?? "").trim())),
@@ -460,11 +666,14 @@ export function normalizeScannedMatches(
       goalDown,
       overOdds,
       underOdds,
-      prevHandicap: String(r?.prevHandicap ?? "").trim(),
-      prevAwayOdds: String(r?.prevAwayOdds ?? "").trim(),
-      prevGoalLine: String(r?.prevGoalLine ?? "").trim(),
-      prevGoalDown: String(r?.prevGoalDown ?? "").trim(),
+      prevHandicap: sheetType === "local" ? prevHandicap : String(r?.prevHandicap ?? "").trim(),
+      prevAwayOdds: sheetType === "local" ? prevAwayOdds : String(r?.prevAwayOdds ?? "").trim(),
+      prevGoalLine: sheetType === "local" ? prevGoalLine : String(r?.prevGoalLine ?? "").trim(),
+      prevGoalDown: sheetType === "local" ? prevGoalDown : String(r?.prevGoalDown ?? "").trim(),
     };
+    const issues = validateScannedRow(row, sheetType);
+    if (issues.length) row.scanIssues = issues;
+    return row;
   });
 }
 

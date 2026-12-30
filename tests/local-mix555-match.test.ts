@@ -291,3 +291,67 @@ test("applyApprovedLocalMix555Matches updates names and English fields without m
   assert.equal(applied[0].homeTeamEn, "Liverpool");
   assert.equal(applied[0].leagueEn, "England Premier League");
 });
+
+test("odds conflict flag covers all four price cells (Body 2 and G↓ too)", () => {
+  const fixture: LocalMix555RowLike = {
+    league: "England Premier League",
+    leagueEn: "England Premier League",
+    time: "9:30 PM",
+    homeTeam: "လီဗာပူး",
+    homeTeamEn: "Liverpool",
+    awayTeam: "အာဆင်နယ်",
+    awayTeamEn: "Arsenal",
+    handicap: "1 -70",
+    awayOdds: "1 +50",
+    goalLine: "3 -20",
+    goalDown: "3 +10",
+  };
+  const awayBodyRow: LocalMix555RowLike = {
+    league: "England Premier League",
+    time: "9:30 PM",
+    homeTeam: "လီဗာပူး",
+    awayTeam: "အာဆင်နယ်",
+    handicap: "1 -70",
+    awayOdds: "1 +30",
+    goalLine: "3 -20",
+    goalDown: "3 +10",
+  };
+  const bodyResult = enrichLocalScanWithMix555({
+    rows: [awayBodyRow],
+    mix555Rows: [fixture],
+    mix555Catalog: [],
+    localRegistry: emptyRegistry,
+    userOverrides: [],
+  });
+  assert.equal(bodyResult.rowChecks[0].status, "conflict");
+  assert.equal(bodyResult.rowChecks[0].conflictReason, "awayOdds");
+
+  const goalDownRow: LocalMix555RowLike = {
+    ...awayBodyRow,
+    awayOdds: "1 +50",
+    goalDown: "3 -30",
+  };
+  const goalResult = enrichLocalScanWithMix555({
+    rows: [goalDownRow],
+    mix555Rows: [fixture],
+    mix555Catalog: [],
+    localRegistry: emptyRegistry,
+    userOverrides: [],
+  });
+  assert.equal(goalResult.rowChecks[0].status, "conflict");
+  assert.equal(goalResult.rowChecks[0].conflictReason, "goalDown");
+
+  const cleanRow: LocalMix555RowLike = {
+    ...awayBodyRow,
+    awayOdds: "1 +50",
+  };
+  const cleanResult = enrichLocalScanWithMix555({
+    rows: [cleanRow],
+    mix555Rows: [fixture],
+    mix555Catalog: [],
+    localRegistry: emptyRegistry,
+    userOverrides: [],
+  });
+  assert.equal(cleanResult.rowChecks[0].status, "auto");
+  assert.equal(cleanResult.rowChecks[0].conflictReason, null);
+});

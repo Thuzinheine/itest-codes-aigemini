@@ -39,7 +39,32 @@ export interface LocalScanRowFix {
   awayOdds?: string;
   goalLine?: string;
   goalDown?: string;
+  prevHandicap?: string;
+  prevAwayOdds?: string;
+  prevGoalLine?: string;
+  prevGoalDown?: string;
 }
+
+type PriceEditField =
+  | "handicap"
+  | "awayOdds"
+  | "goalLine"
+  | "goalDown"
+  | "prevHandicap"
+  | "prevAwayOdds"
+  | "prevGoalLine"
+  | "prevGoalDown";
+
+const PRICE_EDIT_FIELDS: Array<{ key: PriceEditField; label: string }> = [
+  { key: "handicap", label: "Body 1" },
+  { key: "awayOdds", label: "Body 2" },
+  { key: "goalLine", label: "G ↑" },
+  { key: "goalDown", label: "G ↓" },
+  { key: "prevHandicap", label: "Old Body 1" },
+  { key: "prevAwayOdds", label: "Old Body 2" },
+  { key: "prevGoalLine", label: "Old G ↑" },
+  { key: "prevGoalDown", label: "Old G ↓" },
+];
 
 export interface LocalScanReviewModalProps {
   open: boolean;
@@ -99,6 +124,8 @@ export function LocalScanReviewModal({
   const [resolvedRows, setResolvedRows] = useState<Set<number>>(new Set());
   const [pickedOptions, setPickedOptions] = useState<Map<number, LocalScanMix555Option>>(new Map());
   const [adoptedOddsRows, setAdoptedOddsRows] = useState<Set<number>>(new Set());
+  const [priceEdits, setPriceEdits] = useState<Map<number, Partial<Record<PriceEditField, string>>>>(new Map());
+  const [openPriceEditors, setOpenPriceEditors] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     if (!open) return;
@@ -107,6 +134,8 @@ export function LocalScanReviewModal({
     setResolvedRows(new Set());
     setPickedOptions(new Map());
     setAdoptedOddsRows(new Set());
+    setPriceEdits(new Map());
+    setOpenPriceEditors(new Set());
   }, [open, items, rowChecks]);
 
   const counts = useMemo(() => {
@@ -235,9 +264,42 @@ export function LocalScanReviewModal({
         awayOdds: check.match.awayOdds,
         goalLine: check.match.goalLine,
         goalDown: check.match.goalDown,
+        prevHandicap: "",
+        prevAwayOdds: "",
+        prevGoalLine: "",
+        prevGoalDown: "",
       });
     }
+    for (const [rowIndex, edits] of priceEdits.entries()) {
+      if (!edits || Object.keys(edits).length === 0) continue;
+      fixes.push({ rowIndex, ...edits });
+    }
     return fixes;
+  };
+
+  const priceValueFor = (check: LocalMix555RowCheck, field: PriceEditField): string => {
+    const edits = priceEdits.get(check.rowIndex);
+    if (edits && edits[field] !== undefined) return edits[field] as string;
+    return String((check.scanned as any)[field] ?? "");
+  };
+
+  const updatePriceEdit = (rowIndex: number, field: PriceEditField, value: string) => {
+    setPriceEdits((prev) => {
+      const next = new Map(prev);
+      const current = { ...(next.get(rowIndex) ?? {}) };
+      current[field] = value;
+      next.set(rowIndex, current);
+      return next;
+    });
+  };
+
+  const togglePriceEditor = (rowIndex: number) => {
+    setOpenPriceEditors((prev) => {
+      const next = new Set(prev);
+      if (next.has(rowIndex)) next.delete(rowIndex);
+      else next.add(rowIndex);
+      return next;
+    });
   };
 
   const noMatchRows = stats?.noMatchRows ?? 0;
@@ -276,6 +338,37 @@ export function LocalScanReviewModal({
         ? "bg-[#10B981]/12 text-[#10B981]"
         : "bg-[#10B981]/18 text-[#6ee7b7]",
     };
+  };
+
+  const issueLabel = (code: string): string => {
+    const map: Record<string, { mm: string; en: string }> = {
+      "missing-team": { mm: "အသင်းနာမည် ပျောက်", en: "Missing team" },
+      "missing-time": { mm: "အချိန် ပျောက်", en: "Missing time" },
+      "missing-body-line": { mm: "Body ကြေး ပျောက်", en: "Missing Body line" },
+      "invalid-price": { mm: "ကြေး ဖတ်မရ", en: "Unreadable price" },
+      "invalid-prev-price": { mm: "ကြေးဟောင်း ဖတ်မရ", en: "Unreadable old price" },
+      "base-mismatch": { mm: "လိုင်း မကိုက်", en: "Line mismatch" },
+      "price-gap": { mm: "ကြေး ကွာလွန်း", en: "Price gap" },
+      "consensus-diff": { mm: "နှစ်ခါဖတ် မတူ", en: "Second read differs" },
+      "name-diff": { mm: "နာမည် နှစ်ခါ မတူ", en: "Name differs" },
+    };
+    const entry = map[code];
+    if (!entry) return code;
+    return language === "mm" ? entry.mm : entry.en;
+  };
+
+  const conflictLabel = (reason: LocalMix555RowCheck["conflictReason"]): string => {
+    const labels: Record<string, { mm: string; en: string }> = {
+      handicap: { mm: "Body 1 (အိမ်) မကိုက်ပါ", en: "Body 1 (home) differs" },
+      awayOdds: { mm: "Body 2 (ဧည့်) မကိုက်ပါ", en: "Body 2 (away) differs" },
+      goal: { mm: "Goal line (G↑) မကိုက်ပါ", en: "Goal line (G↑) differs" },
+      goalDown: { mm: "Goal line (G↓) မကိုက်ပါ", en: "Goal line (G↓) differs" },
+    };
+    const entry = labels[String(reason || "")];
+    if (!entry) {
+      return language === "mm" ? "ကြေး မကိုက်ပါ" : "Odds differ";
+    }
+    return language === "mm" ? entry.mm : entry.en;
   };
 
   return (
@@ -442,6 +535,55 @@ export function LocalScanReviewModal({
                       </span>
                     </div>
 
+                    {(check.scanIssues?.length ||
+                      check.consensusCheck === "diff" ||
+                      check.nameCheck === "diff") && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {(check.scanIssues ?? []).map((issue, issueIdx) => (
+                          <span
+                            key={`${issue.code}-${issue.field}-${issueIdx}`}
+                            title={`${issue.field}: ${issue.detail}`}
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
+                              isLight
+                                ? "bg-[#ff453a]/10 text-[#b42318]"
+                                : "bg-[#ff453a]/18 text-[#ff8a80]"
+                            }`}
+                          >
+                            <AlertTriangle className="w-3 h-3" />
+                            {issueLabel(issue.code)}
+                            {issue.field ? ` · ${issue.field}` : ""}
+                          </span>
+                        ))}
+                        {check.consensusCheck === "diff" && (
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
+                              isLight
+                                ? "bg-[#ff9f0a]/15 text-[#9a5200]"
+                                : "bg-[#ff9f0a]/18 text-[#ffd60a]"
+                            }`}
+                          >
+                            <Sparkles className="w-3 h-3" />
+                            {issueLabel("consensus-diff")}
+                            {check.consensusDiffFields?.length
+                              ? ` · ${check.consensusDiffFields.join(", ")}`
+                              : ""}
+                          </span>
+                        )}
+                        {check.nameCheck === "diff" && (
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
+                              isLight
+                                ? "bg-[#ff9f0a]/15 text-[#9a5200]"
+                                : "bg-[#ff9f0a]/18 text-[#ffd60a]"
+                            }`}
+                          >
+                            <ScanSearch className="w-3 h-3" />
+                            {issueLabel("name-diff")}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
                     {/* Scanned row */}
                     <div className="space-y-0.5">
                       <div className={`text-[11px] font-semibold uppercase tracking-wide ${inkMuted}`}>
@@ -457,6 +599,45 @@ export function LocalScanReviewModal({
                       {showOdds && (
                         <div className={`font-mono text-[11.5px] tabular-nums ${inkSecondary}`}>
                           {formatOddsLine(check.scanned)}
+                        </div>
+                      )}
+                      {(check.nameAltHome || check.nameAltAway) && check.nameCheck === "diff" && (
+                        <div className={`text-[11px] ${inkMuted}`}>
+                          {language === "mm" ? "နှစ်ခါဖတ်ရလဒ် — " : "Second read — "}
+                          {check.nameAltHome || "-"} <span>vs</span> {check.nameAltAway || "-"}
+                        </div>
+                      )}
+                      <div className="pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => togglePriceEditor(check.rowIndex)}
+                          className={`text-[11px] font-semibold underline decoration-dotted underline-offset-2 ${
+                            isLight ? "text-[#0a66c2]" : "text-[#7ab8ff]"
+                          }`}
+                        >
+                          {openPriceEditors.has(check.rowIndex)
+                            ? language === "mm"
+                              ? "ကြေး ပြင်ခြင်း ပိတ်"
+                              : "Close price editor"
+                            : language === "mm"
+                            ? "ကြေး လက်ဖြင့် ပြင်မည်"
+                            : "Edit prices"}
+                        </button>
+                      </div>
+                      {openPriceEditors.has(check.rowIndex) && (
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1">
+                          {PRICE_EDIT_FIELDS.map(({ key, label }) => (
+                            <label key={key} className="flex flex-col gap-0.5">
+                              <span className={`text-[10px] font-semibold ${inkMuted}`}>{label}</span>
+                              <input
+                                type="text"
+                                value={priceValueFor(check, key)}
+                                disabled={saving}
+                                onChange={(e) => updatePriceEdit(check.rowIndex, key, e.target.value)}
+                                className={`h-8 rounded-lg border px-2 font-mono text-[11.5px] tabular-nums focus:outline-none focus:ring-2 ${inputBg}`}
+                              />
+                            </label>
+                          ))}
                         </div>
                       )}
                     </div>
@@ -488,13 +669,7 @@ export function LocalScanReviewModal({
                         </div>
                         {check.status === "conflict" && (
                           <div className={`text-[11.5px] font-semibold ${isLight ? "text-[#b42318]" : "text-[#ff8a80]"}`}>
-                            {check.conflictReason === "goal"
-                              ? language === "mm"
-                                ? "Goal line မကိုက်ပါ"
-                                : "Goal line differs"
-                              : language === "mm"
-                              ? "Handicap line မကိုက်ပါ"
-                              : "Handicap line differs"}
+                            {conflictLabel(check.conflictReason)}
                           </div>
                         )}
                       </div>

@@ -63,7 +63,11 @@ interface BoxToken {
 }
 
 interface OddsChunk {
+  /** Current price (same as `current`; kept for existing call sites). */
   text: string;
+  current: string;
+  /** Struck-through / old price when the cell holds two prices. */
+  prev: string;
   x0: number;
   x1: number;
   cx: number;
@@ -232,6 +236,40 @@ function mergeTimeTokens(row: BoxToken[]): Array<{ token: BoxToken; text: string
   return results;
 }
 
+/**
+ * Parses every complete price inside one joined odds group. A cell that was
+ * updated after ~5:30pm prints two prices side by side (struck-through old on
+ * the left, new on the right), so a single group can legitimately hold two
+ * prices such as "2 -90 3 -70".
+ */
+function pricesInOddsText(text: string): string[] {
+  const joined = text.replace(/\s*([+\-=])\s*/g, " $1").replace(/\s+/g, " ").trim();
+  const pieces = joined.split(" ").filter(Boolean);
+  const prices: string[] = [];
+  let i = 0;
+  while (i < pieces.length) {
+    const baseOnly = pieces[i].match(/^(=|\d{1,2})$/);
+    if (baseOnly) {
+      const signOnly = pieces[i + 1]?.match(/^([+\-=])(\d{1,3})?$/);
+      if (signOnly) {
+        const candidate = `${baseOnly[1]} ${signOnly[1]}${signOnly[2] ?? ""}`;
+        if (ODDS_FULL_RE.test(candidate)) prices.push(candidate);
+        i += 2;
+        continue;
+      }
+      i += 1;
+      continue;
+    }
+    const glued = pieces[i].match(/^(=|\d{1,2})([+\-=])(\d{1,3}|=)?$/);
+    if (glued) {
+      const candidate = `${glued[1]} ${glued[2]}${glued[3] ?? ""}`;
+      if (ODDS_FULL_RE.test(candidate)) prices.push(candidate);
+    }
+    i += 1;
+  }
+  return prices;
+}
+
 function groupOddsChunks(tokens: BoxToken[], gapLimit: number): OddsChunk[] {
   const oddsTokens = tokens.filter((t) => ODDS_PART_RE.test(t.text) && !HAS_LETTER_RE.test(t.text));
   if (oddsTokens.length === 0) return [];
@@ -250,19 +288,34 @@ function groupOddsChunks(tokens: BoxToken[], gapLimit: number): OddsChunk[] {
   }
 
   const chunks: OddsChunk[] = [];
-  for (const group of groups) {
-    const joined = group.map((g) => g.text).join(" ").replace(/\s*([+\-=])\s*/g, " $1").trim();
-    const cleaned = joined.replace(/\s+/g, " ");
-    // Normalize forms like "3 + 70" -> "3 +70", "= - 60" -> "= -60", "= =" -> "= ="
-    const canonical = cleaned
-      .replace(/^(=|\d{1,2})\s*([+\-=])\s*(\d{1,3})$/, "$1 $2$3")
-      .replace(/^(=|\d{1,2})\s*([+\-=])$/, "$1 $2");
-    if (ODDS_FULL_RE.test(canonical)) {
-      const x0 = Math.min(...group.map((g) => g.x0));
-      const x1 = Math.max(...group.map((g) => g.x1));
-      chunks.push({ text: canonical, x0, x1, cx: (x0 + x1) / 2 });
+  const emitChunk = (group: BoxToken[]) => {
+    const joined = group.map((g) => g.text).join(" ");
+    const prices = pricesInOddsText(joined);
+    if (prices.length > 2 && group.length > 1) {
+      // A group spanning more than one cell (two pairs) — split at its widest gap.
+      let splitIdx = -1;
+      let maxGap = -Infinity;
+      for (let i = 1; i < group.length; i += 1) {
+        const gap = group[i].x0 - group[i - 1].x1;
+        if (gap > maxGap) {
+          maxGap = gap;
+          splitIdx = i;
+        }
+      }
+      if (splitIdx > 0) {
+        emitChunk(group.slice(0, splitIdx));
+        emitChunk(group.slice(splitIdx));
+        return;
+      }
     }
-  }
+    if (prices.length === 0) return;
+    const current = prices[prices.length - 1];
+    const prev = prices.length >= 2 ? prices[prices.length - 2] : "";
+    const x0 = Math.min(...group.map((g) => g.x0));
+    const x1 = Math.max(...group.map((g) => g.x1));
+    chunks.push({ text: current, current, prev, x0, x1, cx: (x0 + x1) / 2 });
+  };
+  for (const group of groups) emitChunk(group);
   return chunks;
 }
 
@@ -443,26 +496,44 @@ function parseLocalVisionRows(
     let handicap = "";
     let awayOdds = "";
     let goalDown = "";
+    let prevGoalLine = "";
+    let prevHandicap = "";
+    let prevAwayOdds = "";
+    let prevGoalDown = "";
 
     if (entry.leftOdds.length >= 2) {
-      goalLine = entry.leftOdds[0].text;
-      handicap = entry.leftOdds[entry.leftOdds.length - 1].text;
+      const goalChunk = entry.leftOdds[0];
+      const bodyChunk = entry.leftOdds[entry.leftOdds.length - 1];
+      goalLine = goalChunk.current;
+      prevGoalLine = goalChunk.prev;
+      handicap = bodyChunk.current;
+      prevHandicap = bodyChunk.prev;
     } else if (entry.leftOdds.length === 1) {
-      if (entry.leftOdds[0].cx < leftSplitX) {
-        goalLine = entry.leftOdds[0].text;
+      const only = entry.leftOdds[0];
+      if (only.cx < leftSplitX) {
+        goalLine = only.current;
+        prevGoalLine = only.prev;
       } else {
-        handicap = entry.leftOdds[0].text;
+        handicap = only.current;
+        prevHandicap = only.prev;
       }
     }
 
     if (entry.rightOdds.length >= 2) {
-      awayOdds = entry.rightOdds[0].text;
-      goalDown = entry.rightOdds[entry.rightOdds.length - 1].text;
+      const bodyChunk = entry.rightOdds[0];
+      const goalChunk = entry.rightOdds[entry.rightOdds.length - 1];
+      awayOdds = bodyChunk.current;
+      prevAwayOdds = bodyChunk.prev;
+      goalDown = goalChunk.current;
+      prevGoalDown = goalChunk.prev;
     } else if (entry.rightOdds.length === 1) {
-      if (entry.rightOdds[0].cx >= rightSplitX) {
-        goalDown = entry.rightOdds[0].text;
+      const only = entry.rightOdds[0];
+      if (only.cx >= rightSplitX) {
+        goalDown = only.current;
+        prevGoalDown = only.prev;
       } else {
-        awayOdds = entry.rightOdds[0].text;
+        awayOdds = only.current;
+        prevAwayOdds = only.prev;
       }
     }
 
@@ -479,7 +550,9 @@ function parseLocalVisionRows(
         Math.abs(hBase - gdBase) <= 1
       ) {
         goalLine = handicap;
+        prevGoalLine = prevHandicap;
         handicap = "";
+        prevHandicap = "";
       }
     }
 
@@ -494,6 +567,10 @@ function parseLocalVisionRows(
       awayHasArrow: entry.awayHasArrow,
       goalLine,
       goalDown,
+      prevHandicap,
+      prevAwayOdds,
+      prevGoalLine,
+      prevGoalDown,
     });
   }
 

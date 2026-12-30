@@ -172,4 +172,40 @@ describe("parseCloudVisionAnnotation", () => {
     assert.equal(result.rows[1].homeHasArrow, true);
     assert.equal(result.rows[1].goalLine, "3 -55");
   });
+
+  it("keeps both prices of an updated cell and splits old (left) from new (right)", () => {
+    const words: VisionWord[] = [
+      word("Body", 120, 50, 175, 68),
+      word("Body", 790, 50, 845, 68),
+      word("အင်္ဂလန်", 390, 80, 465, 98),
+      // Row 1: G↑ single, Body1 updated (old 2 +60 crossed out, new 2 +80),
+      // Body2 single, G↓ updated (old 3 -90 crossed out, new 3 -70).
+      word("3", 20, 115, 32, 133),
+      word("+70", 36, 115, 72, 133),
+      word("2", 115, 115, 128, 133),
+      word("+60", 132, 115, 166, 133),
+      word("2", 170, 115, 183, 133),
+      word("+80", 187, 115, 221, 133),
+      word("ဖူဟမ်", 240, 115, 305, 133),
+      word("9:30", 470, 115, 515, 133),
+      word("ဘရင်းဖို့ဒ်", 590, 115, 685, 133),
+      word("=", 790, 115, 802, 133),
+      word("-60", 806, 115, 844, 133),
+      word("3", 892, 115, 904, 133),
+      word("-90", 908, 115, 942, 133),
+      word("3", 946, 115, 958, 133),
+      word("-70", 962, 115, 996, 133),
+    ];
+
+    const result = parseCloudVisionAnnotation(makePage(1040, 400, words), "local");
+    assert.equal(result.rows.length, 1);
+    assert.equal(result.rows[0].goalLine, "3 +70");
+    assert.equal(result.rows[0].prevGoalLine, "");
+    assert.equal(result.rows[0].handicap, "2 +80");
+    assert.equal(result.rows[0].prevHandicap, "2 +60");
+    assert.equal(result.rows[0].awayOdds, "= -60");
+    assert.equal(result.rows[0].prevAwayOdds, "");
+    assert.equal(result.rows[0].goalDown, "3 -70");
+    assert.equal(result.rows[0].prevGoalDown, "3 -90");
+  });
 });

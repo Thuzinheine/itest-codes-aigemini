@@ -247,6 +247,7 @@ import {
 import {
   applyBaselineToScan,
   snapshotBaselineRows,
+  type ScanRowIssue,
 } from "../lib/scan-utils";
 import {
   applyApprovedLocalMix555Matches,
@@ -378,6 +379,11 @@ interface ScannedMatch {
   /** What the second read saw, kept only when it disagreed. */
   nameAltHome?: string;
   nameAltAway?: string;
+  /** Validation flags from the scan pipeline (invalid price, base mismatch…). */
+  scanIssues?: ScanRowIssue[];
+  /** Field-level comparison against the independent second read. */
+  consensusCheck?: "ok" | "diff" | "unchecked";
+  consensusDiffFields?: string[];
   /**
    * Set only on rows pulled from the public 555mix feed. The numeric feed id is
    * the key its change history is stored under; the English pair is what the
@@ -600,6 +606,22 @@ function normalizeRows(rows: any): ScannedMatch[] {
     nameCheck: r?.nameCheck === "ok" || r?.nameCheck === "diff" ? r.nameCheck : "unchecked",
     nameAltHome: r?.nameAltHome || "",
     nameAltAway: r?.nameAltAway || "",
+    ...(Array.isArray(r?.scanIssues) && r.scanIssues.length > 0
+      ? {
+          scanIssues: r.scanIssues
+            .map((issue: any) => ({
+              code: String(issue?.code || ""),
+              field: String(issue?.field || ""),
+              detail: String(issue?.detail || ""),
+            }))
+            .filter((issue: any) => issue.code),
+        }
+      : {}),
+    consensusCheck:
+      r?.consensusCheck === "ok" || r?.consensusCheck === "diff" ? r.consensusCheck : "unchecked",
+    consensusDiffFields: Array.isArray(r?.consensusDiffFields)
+      ? r.consensusDiffFields.map((field: unknown) => String(field))
+      : [],
     // Present only on rows pulled from the 555mix feed. Kept undefined for
     // scanned rows so their JSON stays exactly as it was.
     ...(Number.isFinite(r?.mix555Id) ? { mix555Id: Number(r.mix555Id) } : {}),
@@ -640,6 +662,21 @@ function localTimeOnly(raw?: string): string {
 }
 
 const MAX_BATCH_IMAGES = 5;
+
+/** Geometry/quality hints measured on the uploaded sheet, sent to /api/scan-sheet. */
+interface ScanImageHints {
+  expectedRows: number;
+  rowPitchPx: number;
+  sourceRowPitchPx: number;
+  issues: string[];
+  upscaled: boolean;
+  tiled?: boolean;
+  tileCount?: number;
+}
+
+function scanImageHintKey(dataUrl: string): string {
+  return `${dataUrl.length}:${dataUrl.slice(22, 86)}`;
+}
 
 function rowCompletenessScore(r: ScannedMatch): number {
   return [
@@ -5264,6 +5301,96 @@ export default function App() {
   // 1290x7000+ and trigger Vercel 413 payload errors or vision timeouts.
   const MAX_SCAN_CANVAS_SIDE = 4096;
 
+  const scanImageHintsRef = useRef<Record<string, ScanImageHints>>({});
+  const scanQualityIssuesRef = useRef<string[]>([]);
+  const rememberScanHints = (dataUrl: string, hints: ScanImageHints) => {
+    if (!dataUrl) return;
+    scanImageHintsRef.current[scanImageHintKey(dataUrl)] = hints;
+  };
+  const getScanHints = (dataUrl: string | null | undefined): ScanImageHints | null => {
+    if (!dataUrl) return null;
+    return scanImageHintsRef.current[scanImageHintKey(dataUrl)] ?? null;
+  };
+
+  /**
+   * Estimates how many printed text rows a sheet has and the pixel pitch
+   * between them by projecting dark pixels onto the vertical axis. Vertical
+   * table rules are ignored so they cannot glue every row into one band.
+   */
+  const estimateRowGeometry = (
+    source: CanvasImageSource,
+    sx: number,
+    sy: number,
+    sw: number,
+    sh: number
+  ): { expectedRows: number; rowPitchPx: number } => {
+    try {
+      if (sw < 16 || sh < 16) return { expectedRows: 0, rowPitchPx: 0 };
+      const probeW = Math.min(420, Math.max(120, Math.round(sw)));
+      const scale = probeW / sw;
+      const probeH = Math.max(8, Math.round(sh * scale));
+      const probe = document.createElement("canvas");
+      probe.width = probeW;
+      probe.height = probeH;
+      const pctx = probe.getContext("2d", { willReadFrequently: true });
+      if (!pctx) return { expectedRows: 0, rowPitchPx: 0 };
+      pctx.drawImage(source, sx, sy, sw, sh, 0, 0, probeW, probeH);
+      const pixels = pctx.getImageData(0, 0, probeW, probeH).data;
+      const gray = new Float32Array(probeW * probeH);
+      let sum = 0;
+      for (let i = 0, j = 0; i < pixels.length; i += 4, j += 1) {
+        const g = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
+        gray[j] = g;
+        sum += g;
+      }
+      const mean = sum / Math.max(1, gray.length);
+      const threshold = Math.min(170, mean - 28);
+      const colDark = new Uint16Array(probeW);
+      for (let y = 0; y < probeH; y += 1) {
+        for (let x = 0; x < probeW; x += 1) {
+          if (gray[y * probeW + x] < threshold) colDark[x] += 1;
+        }
+      }
+      const ruleCol = new Uint8Array(probeW);
+      for (let x = 0; x < probeW; x += 1) {
+        ruleCol[x] = colDark[x] / probeH > 0.5 ? 1 : 0;
+      }
+      const rowFrac = new Float32Array(probeH);
+      let contentCols = 0;
+      for (let x = 0; x < probeW; x += 1) if (!ruleCol[x]) contentCols += 1;
+      const denom = Math.max(1, contentCols);
+      for (let y = 0; y < probeH; y += 1) {
+        let dark = 0;
+        for (let x = 0; x < probeW; x += 1) {
+          if (!ruleCol[x] && gray[y * probeW + x] < threshold) dark += 1;
+        }
+        rowFrac[y] = dark / denom;
+      }
+      const bands: Array<{ start: number; end: number }> = [];
+      let start = -1;
+      for (let y = 0; y < probeH; y += 1) {
+        const isText = rowFrac[y] > 0.08 && rowFrac[y] < 0.85;
+        if (isText && start === -1) start = y;
+        const atEnd = y === probeH - 1;
+        if (start !== -1 && (!isText || atEnd)) {
+          const end = isText && atEnd ? y : y - 1;
+          if (end >= start) bands.push({ start, end });
+          start = -1;
+        }
+      }
+      const centers = bands.map((band) => (band.start + band.end) / 2);
+      const rowPitchProbe =
+        centers.length > 1 ? (centers[centers.length - 1] - centers[0]) / (centers.length - 1) : 0;
+      const rowPitchPx = rowPitchProbe / scale;
+      return {
+        expectedRows: bands.length,
+        rowPitchPx: Math.round(rowPitchPx * 10) / 10,
+      };
+    } catch {
+      return { expectedRows: 0, rowPitchPx: 0 };
+    }
+  };
+
   const analyzeScanImageQuality = (
     dataUrl: string
   ): Promise<{ ok: boolean; blur: number; brightness: number; contrast: number; issues: string[] }> =>
@@ -5448,6 +5575,8 @@ export default function App() {
         const crop = detectSheetCrop(img);
         const w = crop.w;
         const h = crop.h;
+        const sourceGeometry =
+          sheetType === "local" ? estimateRowGeometry(img, crop.x, crop.y, crop.w, crop.h) : { expectedRows: 0, rowPitchPx: 0 };
         const longestSide = Math.max(w, h);
         const needsResize = longestSide > maxSide;
         const needsReencode = needsResize || file.size > (mode === "fast" ? 900_000 : 1_500_000);
@@ -5460,11 +5589,16 @@ export default function App() {
           return;
         }
         let scale = needsResize ? maxSide / longestSide : 1;
-        // Never let a tall sheet narrow below the readable width, while keeping
-        // the longest side capped at MAX_SCAN_CANVAS_SIDE for mobile uploads.
+        // Small local sheets used to be left at their tiny native size because
+        // this cap never upscaled. Allow upscaling so narrow columns become
+        // readable, and boost further when the estimated row height is small.
         if (w * scale < minWidth) {
-          scale = Math.min(1, minWidth / w);
+          scale = Math.min(sheetType === "local" ? 3 : 1, minWidth / w);
         }
+        if (sheetType === "local" && sourceGeometry.rowPitchPx > 0 && sourceGeometry.rowPitchPx < 26) {
+          scale = Math.max(scale, Math.min(2.5, 26 / sourceGeometry.rowPitchPx));
+        }
+        // Keep the longest side capped at MAX_SCAN_CANVAS_SIDE for mobile uploads.
         if (longestSide * scale > MAX_SCAN_CANVAS_SIDE) {
           scale = MAX_SCAN_CANVAS_SIDE / longestSide;
         }
@@ -5488,6 +5622,23 @@ export default function App() {
             : "contrast(1.12) saturate(0.9) brightness(1.02)";
         ctx.drawImage(img, crop.x, crop.y, crop.w, crop.h, 0, 0, canvas.width, canvas.height);
         ctx.filter = "none";
+        const finalGeometry =
+          sheetType === "local"
+            ? estimateRowGeometry(canvas, 0, 0, canvas.width, canvas.height)
+            : { expectedRows: 0, rowPitchPx: 0 };
+        const geometryIssues: string[] = [];
+        if (sheetType === "local") {
+          if (sourceGeometry.rowPitchPx > 0 && sourceGeometry.rowPitchPx < 14) geometryIssues.push("tiny-rows");
+          else if (finalGeometry.rowPitchPx > 0 && finalGeometry.rowPitchPx < 20) geometryIssues.push("small-text");
+          if (Math.min(w, h) < 600 || w < 800) geometryIssues.push("low-res");
+        }
+        const imageHints: ScanImageHints = {
+          expectedRows: sourceGeometry.expectedRows || finalGeometry.expectedRows,
+          rowPitchPx: finalGeometry.rowPitchPx || sourceGeometry.rowPitchPx,
+          sourceRowPitchPx: sourceGeometry.rowPitchPx,
+          issues: geometryIssues,
+          upscaled: scale > 1.05,
+        };
         if (sheetType === "local") {
           try {
             sharpenCanvas(canvas);
@@ -5523,6 +5674,7 @@ export default function App() {
               dataUrl = await encode(q);
             }
             if (!dataUrl) throw new Error("Empty image");
+            rememberScanHints(dataUrl, imageHints);
             resolve(dataUrl);
           } catch {
             fallbackToOriginal();
@@ -5550,8 +5702,14 @@ export default function App() {
         const reports = await Promise.all(dataUrls.map((url) => analyzeScanImageQuality(url)));
         const merged = new Set<string>();
         for (const report of reports) for (const issue of report.issues) merged.add(issue);
+        for (const url of dataUrls) {
+          const hints = getScanHints(url);
+          if (hints) for (const issue of hints.issues) merged.add(issue);
+        }
+        scanQualityIssuesRef.current = Array.from(merged);
         setScanQualityIssues(Array.from(merged));
       } catch {
+        scanQualityIssuesRef.current = [];
         setScanQualityIssues([]);
       }
     }
@@ -5748,6 +5906,91 @@ export default function App() {
     });
   };
 
+  const encodeCanvasJpeg = (canvas: HTMLCanvasElement, quality: number): Promise<string> =>
+    new Promise((resolve) => {
+      try {
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) {
+              resolve("");
+              return;
+            }
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(String(reader.result || ""));
+            reader.onerror = () => resolve("");
+            reader.readAsDataURL(blob);
+          },
+          "image/jpeg",
+          quality
+        );
+      } catch {
+        resolve("");
+      }
+    });
+
+  /**
+   * Dense tall local sheets are split into overlapping horizontal strips so
+   * each API call only has to read ~30 rows, which sharpens tiny rows. Overlap
+   * rows are deduplicated later by mergeScannedBatches.
+   */
+  const buildLocalScanTiles = async (
+    dataUrl: string,
+    hints: ScanImageHints | null,
+    mode: "fast" | "balanced" | "accurate"
+  ): Promise<string[]> => {
+    if (!hints || !hints.expectedRows) return [dataUrl];
+    const dense = hints.expectedRows >= 34;
+    const tiny = hints.sourceRowPitchPx > 0 && hints.sourceRowPitchPx < 15;
+    const lowQuality = hints.issues.length > 0;
+    if (!dense) return [dataUrl];
+    if (mode === "fast" && !lowQuality) return [dataUrl];
+    if (!tiny && mode !== "accurate" && !lowQuality) return [dataUrl];
+    const img = await new Promise<HTMLImageElement | null>((resolve) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => resolve(null);
+      el.src = dataUrl;
+    });
+    if (!img) return [dataUrl];
+    const tileCount = Math.max(2, Math.min(3, Math.ceil(hints.expectedRows / 26)));
+    const totalHeight = img.naturalHeight;
+    if (totalHeight < tileCount * 260) return [dataUrl];
+    const overlapPx = Math.max(28, Math.round((hints.rowPitchPx || 26) * 2));
+    const tiles: string[] = [];
+    for (let i = 0; i < tileCount; i += 1) {
+      const rawStart = Math.round((totalHeight * i) / tileCount);
+      const rawEnd = Math.round((totalHeight * (i + 1)) / tileCount);
+      const y0 = Math.max(0, rawStart - (i > 0 ? overlapPx : 0));
+      const y1 = Math.min(totalHeight, rawEnd + (i < tileCount - 1 ? overlapPx : 0));
+      const tileH = y1 - y0;
+      const scale = Math.min(1, MAX_SCAN_IMAGE_SIDE / Math.max(img.naturalWidth, tileH));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(tileH * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return [dataUrl];
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, 0, y0, img.naturalWidth, tileH, 0, 0, canvas.width, canvas.height);
+      let url = await encodeCanvasJpeg(canvas, 0.86);
+      if (!url) return [dataUrl];
+      if (url.length > MAX_SCAN_IMAGE_BYTES) {
+        url = await encodeCanvasJpeg(canvas, 0.7);
+      }
+      if (!url) return [dataUrl];
+      rememberScanHints(url, {
+        expectedRows: Math.max(1, Math.round((hints.expectedRows * tileH) / totalHeight)),
+        rowPitchPx: hints.rowPitchPx,
+        sourceRowPitchPx: hints.sourceRowPitchPx,
+        issues: hints.issues,
+        upscaled: hints.upscaled,
+        tiled: true,
+        tileCount,
+      });
+      tiles.push(url);
+    }
+    return tiles.length >= 2 ? tiles : [dataUrl];
+  };
+
   /** Closed vocabulary for the scanner: Local registry (555mix-enriched) + today's 555mix clubs. */
   const buildScanVocabulary = (): Array<{ league: string; name: string; engName: string }> => {
     const out: Array<{ league: string; name: string; engName: string }> = [];
@@ -5775,6 +6018,21 @@ export default function App() {
   };
 
   const executeScan = async (image: string | null, text: string, type: "local" | "online") => {
+    const imageHints = getScanHints(image);
+    const mergedQualityIssues = Array.from(
+      new Set([...(imageHints?.issues ?? []), ...scanQualityIssuesRef.current])
+    );
+    const qualityHints =
+      type === "local" && (imageHints || mergedQualityIssues.length > 0)
+        ? {
+            expectedRows: imageHints?.expectedRows || undefined,
+            rowPitchPx: imageHints ? Math.round(imageHints.rowPitchPx) : undefined,
+            issues: mergedQualityIssues,
+            upscaled: imageHints?.upscaled === true,
+            tiled: imageHints?.tiled === true,
+            tileCount: imageHints?.tileCount,
+          }
+        : undefined;
     const sendScanRequest = async (preparedImage: string | null, effectiveMode: "fast" | "balanced" | "accurate") => {
       const controller = new AbortController();
       const timeout = window.setTimeout(() => controller.abort(), 58_000);
@@ -5793,6 +6051,7 @@ export default function App() {
               : {}),
             scanMode: effectiveMode,
             vocabulary: buildScanVocabulary(),
+            ...(qualityHints ? { qualityHints } : {}),
             teamOverrides: teamOverridesRef.current.slice(0, 500).map((ov) => ({
               action: ov.action,
               league: ov.league,
@@ -5908,7 +6167,21 @@ export default function App() {
     setLocalBatchStatus(localImages.length > 1 ? { current: 1, total: localImages.length } : null);
     setError(null);
     try {
-      const matches = await executeBatchScan(localImages, "", "local", (current, total) => {
+      // Very dense sheets are split into overlapping strips so each request
+      // reads fewer rows at full resolution (upscaled earlier in optimize).
+      let scanInputs = localImages;
+      if (localImages.length === 1) {
+        const baseHints = getScanHints(localImages[0]);
+        const mergedHints = baseHints
+          ? {
+              ...baseHints,
+              issues: Array.from(new Set([...baseHints.issues, ...scanQualityIssuesRef.current])),
+            }
+          : null;
+        scanInputs = await buildLocalScanTiles(localImages[0], mergedHints, scanMode);
+        if (scanInputs.length > 1) setLocalBatchStatus({ current: 1, total: scanInputs.length });
+      }
+      const matches = await executeBatchScan(scanInputs, "", "local", (current, total) => {
         if (total > 1) setLocalBatchStatus({ current, total });
       });
       const enriched = enrichLocalScanWithMix555({
@@ -5997,6 +6270,10 @@ export default function App() {
         if (fix.awayOdds !== undefined) target.awayOdds = fix.awayOdds;
         if (fix.goalLine !== undefined) target.goalLine = fix.goalLine;
         if (fix.goalDown !== undefined) target.goalDown = fix.goalDown;
+        if (fix.prevHandicap !== undefined) target.prevHandicap = fix.prevHandicap;
+        if (fix.prevAwayOdds !== undefined) target.prevAwayOdds = fix.prevAwayOdds;
+        if (fix.prevGoalLine !== undefined) target.prevGoalLine = fix.prevGoalLine;
+        if (fix.prevGoalDown !== undefined) target.prevGoalDown = fix.prevGoalDown;
       }
       updated = patched;
     }
@@ -12318,10 +12595,18 @@ export default function App() {
                                 ? "အလင်းနည်းသည်"
                                 : issue === "bright"
                                 ? "အလင်းလွန်ကဲသည်"
-                                : "အရောင်ကွာခြားမှုနည်းသည်"
+                                : issue === "low-contrast"
+                                ? "အရောင်ကွာခြားမှုနည်းသည်"
+                                : issue === "tiny-rows"
+                                ? "စာလုံးအလွန်သေးသည်"
+                                : issue === "small-text"
+                                ? "စာလုံးသေးသည်"
+                                : issue === "low-res"
+                                ? "ပုံပြတ်သားမှုနည်းသည်"
+                                : issue
                             )
-                            .join(" · ")} — ထပ်ရိုက်သင့်နိုင်သည်။ မဖြစ်မနေ စစ်ပြီးမှ သိမ်းပါ။`
-                        : `${scanQualityIssues.join(", ")} — consider retaking for a cleaner scan.`}
+                            .join(" · ")} — ထပ်ရိုက်သင့်နိုင်သည်။ စနစ်က အလိုအလျောက် ချဲ့/အပိုင်းခွဲပြီး နှစ်ခါဖတ်စစ်ပေးပါမည်။ မဖြစ်မနေ စစ်ပြီးမှ သိမ်းပါ။`
+                        : `${scanQualityIssues.join(", ")} — consider retaking; the scanner will upscale/split and double-check automatically.`}
                     </div>
                   )}
 

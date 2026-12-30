@@ -20,6 +20,7 @@ import {
 import type { Mix555CatalogLeague } from "./mix555.ts";
 import type { TeamNamesRegistry } from "./team-names-types.ts";
 import type { TeamOverride } from "./team-overrides.ts";
+import type { ScanRowIssue } from "./scan-utils.ts";
 
 export interface LocalMix555RowLike {
   league?: string;
@@ -40,7 +41,14 @@ export interface LocalMix555RowLike {
 export interface LocalMix555RowCheck {
   rowIndex: number;
   status: LocalMix555RowStatus;
-  conflictReason: "handicap" | "goal" | null;
+  conflictReason: LocalMix555ConflictReason | null;
+  /** Per-cell validation flags carried over from the scan pipeline. */
+  scanIssues?: ScanRowIssue[];
+  nameCheck?: "ok" | "diff" | "unchecked";
+  nameAltHome?: string;
+  nameAltAway?: string;
+  consensusCheck?: "ok" | "diff" | "unchecked";
+  consensusDiffFields?: string[];
   scanned: {
     league: string;
     time: string;
@@ -50,6 +58,10 @@ export interface LocalMix555RowCheck {
     awayOdds: string;
     goalLine: string;
     goalDown: string;
+    prevHandicap?: string;
+    prevAwayOdds?: string;
+    prevGoalLine?: string;
+    prevGoalDown?: string;
   };
   match: {
     league: string;
@@ -83,6 +95,7 @@ export interface LocalMix555ReviewItem {
 }
 
 export type LocalMix555RowStatus = "auto" | "review" | "no-match" | "conflict";
+export type LocalMix555ConflictReason = "handicap" | "awayOdds" | "goal" | "goalDown";
 
 export interface LocalMix555MatchResult<T extends LocalMix555RowLike> {
   rows: T[];
@@ -146,13 +159,19 @@ function normalizeOddsLine(value: string | undefined): string {
 function oddsConflictReason(
   row: LocalMix555RowLike,
   fixture: LocalMix555RowLike
-): string | null {
+): LocalMix555ConflictReason | null {
   const rh = normalizeOddsLine(row.handicap);
   const fh = normalizeOddsLine(fixture.handicap);
   if (rh && fh && rh !== fh) return "handicap";
+  const ra = normalizeOddsLine(row.awayOdds);
+  const fa = normalizeOddsLine(fixture.awayOdds);
+  if (ra && fa && ra !== fa) return "awayOdds";
   const rg = normalizeOddsLine(row.goalLine ?? row.overUnder);
   const fg = normalizeOddsLine(fixture.goalLine ?? fixture.overUnder);
   if (rg && fg && rg !== fg) return "goal";
+  const rd = normalizeOddsLine(row.goalDown);
+  const fd = normalizeOddsLine(fixture.goalDown);
+  if (rd && fd && rd !== fd) return "goalDown";
   return null;
 }
 
@@ -379,7 +398,7 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
   const rowStatuses: LocalMix555RowStatus[] = updatedRows.map(() => "no-match");
   const rowMatched: boolean[] = updatedRows.map(() => false);
   const rowConflict: boolean[] = updatedRows.map(() => false);
-  const rowConflictReasons: Array<"handicap" | "goal" | null> = updatedRows.map(() => null);
+  const rowConflictReasons: Array<LocalMix555ConflictReason | null> = updatedRows.map(() => null);
   const rowMatchInfo: Array<LocalMix555RowCheck["match"] | null> = updatedRows.map(() => null);
   const rowFixtureIndex: Array<number | null> = updatedRows.map(() => null);
 
@@ -497,7 +516,7 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
         const conflict = oddsConflictReason(row, fx);
         if (conflict) {
           rowConflict[rowIndex] = true;
-          rowConflictReasons[rowIndex] = conflict as "handicap" | "goal";
+          rowConflictReasons[rowIndex] = conflict;
         }
         rowMatchInfo[rowIndex] = {
           league: String(fx.league ?? ""),
@@ -726,6 +745,21 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
     rowIndex,
     status: rowStatuses[rowIndex],
     conflictReason: rowConflictReasons[rowIndex],
+    ...(Array.isArray((row as any).scanIssues) && (row as any).scanIssues.length > 0
+      ? { scanIssues: (row as any).scanIssues as ScanRowIssue[] }
+      : {}),
+    ...((row as any).nameCheck
+      ? { nameCheck: (row as any).nameCheck as "ok" | "diff" | "unchecked" }
+      : {}),
+    ...((row as any).nameAltHome ? { nameAltHome: String((row as any).nameAltHome) } : {}),
+    ...((row as any).nameAltAway ? { nameAltAway: String((row as any).nameAltAway) } : {}),
+    ...((row as any).consensusCheck
+      ? { consensusCheck: (row as any).consensusCheck as "ok" | "diff" | "unchecked" }
+      : {}),
+    ...(Array.isArray((row as any).consensusDiffFields) &&
+    (row as any).consensusDiffFields.length > 0
+      ? { consensusDiffFields: ((row as any).consensusDiffFields as unknown[]).map(String) }
+      : {}),
     scanned: {
       league: String(row.league ?? ""),
       time: String(row.time ?? ""),
@@ -735,6 +769,10 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
       awayOdds: String(row.awayOdds ?? ""),
       goalLine: String(row.goalLine ?? ""),
       goalDown: String(row.goalDown ?? ""),
+      prevHandicap: String((row as any).prevHandicap ?? ""),
+      prevAwayOdds: String((row as any).prevAwayOdds ?? ""),
+      prevGoalLine: String((row as any).prevGoalLine ?? ""),
+      prevGoalDown: String((row as any).prevGoalDown ?? ""),
     },
     match: rowMatchInfo[rowIndex],
     fixtureRowIndex: rowFixtureIndex[rowIndex],

@@ -13,6 +13,7 @@ import {
   snapshotBaselineRows,
   stripStrayWeekday,
   teamNameKey,
+  validateScannedRow,
 } from "../lib/scan-utils.ts";
 import type { ScannedMatchRow } from "../lib/scan-utils.ts";
 
@@ -515,6 +516,140 @@ describe("baseline price comparison", () => {
     const rows = [row()];
     assert.deepEqual(applyBaselineToScan(null, rows), rows);
     assert.deepEqual(applyBaselineToScan([], rows), rows);
+  });
+});
+
+describe("dual-price cells and row validation", () => {
+  it("splits combined old/new price strings into current + prev fields", () => {
+    const rows = normalizeScannedMatches(
+      [
+        {
+          league: "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+          time: "12:15",
+          homeTeam: "ဖူဟမ်",
+          awayTeam: "ဘရင်းဖို့ဒ်",
+          handicap: "~~2 -60~~ 2 +80",
+          awayOdds: "2 -80",
+          goalLine: "3 -30 3 -20",
+          goalDown: "3 +10",
+          homeHasArrow: true,
+          awayHasArrow: false,
+        },
+      ],
+      "local"
+    );
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].handicap, "2 +80");
+    assert.equal(rows[0].prevHandicap, "2 -60");
+    assert.equal(rows[0].awayOdds, "2 -80");
+    assert.equal(rows[0].prevAwayOdds, "");
+    assert.equal(rows[0].goalLine, "3 -20");
+    assert.equal(rows[0].prevGoalLine, "3 -30");
+  });
+
+  it("keeps an explicit prev field over the left side of a pair", () => {
+    const rows = normalizeScannedMatches(
+      [
+        {
+          league: "L",
+          time: "12:15",
+          homeTeam: "အေ",
+          awayTeam: "ဘီ",
+          handicap: "2 +80",
+          prevHandicap: "2 -60",
+          awayOdds: "2 -80",
+          goalLine: "3 -20",
+          goalDown: "3 +10",
+        },
+      ],
+      "local"
+    );
+    assert.equal(rows[0].handicap, "2 +80");
+    assert.equal(rows[0].prevHandicap, "2 -60");
+  });
+
+  it("flags readable rows as clean and reports broken cells", () => {
+    const clean = validateScannedRow(
+      {
+        league: "L",
+        time: "12:15",
+        homeTeam: "ဖူဟမ်",
+        awayTeam: "ဘရင်းဖို့ဒ်",
+        handicap: "1 -70",
+        awayOdds: "1 +50",
+        goalLine: "3 -20",
+        goalDown: "3 +10",
+      },
+      "local"
+    );
+    assert.deepEqual(clean, []);
+
+    const broken = validateScannedRow(
+      {
+        league: "L",
+        time: "12:15",
+        homeTeam: "ဖူဟမ်",
+        awayTeam: "ဘရင်းဖို့ဒ်",
+        handicap: "abc",
+        awayOdds: "3 +30",
+        goalLine: "3 -20",
+        goalDown: "",
+      },
+      "local"
+    );
+    const codes = broken.map((issue) => `${issue.code}:${issue.field}`);
+    assert.ok(codes.includes("invalid-price:handicap"));
+    assert.ok(!codes.includes("base-mismatch:handicap/awayOdds"));
+
+    const mismatched = validateScannedRow(
+      {
+        league: "L",
+        time: "12:15",
+        homeTeam: "ဖူဟမ်",
+        awayTeam: "ဘရင်းဖို့ဒ်",
+        handicap: "1 -70",
+        awayOdds: "3 +30",
+        goalLine: "3 -20",
+        goalDown: "3 +10",
+      },
+      "local"
+    );
+    assert.ok(mismatched.some((issue) => issue.code === "base-mismatch"));
+
+    const missingBody = validateScannedRow(
+      {
+        league: "L",
+        time: "12:15",
+        homeTeam: "ဖူဟမ်",
+        awayTeam: "ဘရင်းဖို့ဒ်",
+        handicap: "1 -70",
+        awayOdds: "",
+        goalLine: "3 -20",
+        goalDown: "3 +10",
+      },
+      "local"
+    );
+    assert.ok(missingBody.some((issue) => issue.code === "missing-body-line" && issue.field === "awayOdds"));
+  });
+
+  it("attaches scanIssues on rows normalized with an unreadable token", () => {
+    const rows = normalizeScannedMatches(
+      [
+        {
+          league: "L",
+          time: "12:15",
+          homeTeam: "ဖူဟမ်",
+          awayTeam: "ဘရင်းဖို့ဒ်",
+          handicap: "abc",
+          awayOdds: "1 +50",
+          goalLine: "3 -20",
+          goalDown: "3 +10",
+        },
+      ],
+      "local"
+    );
+    assert.ok(Array.isArray(rows[0].scanIssues));
+    assert.ok(rows[0].scanIssues!.some((issue) => issue.code === "invalid-price"));
   });
 });
 
