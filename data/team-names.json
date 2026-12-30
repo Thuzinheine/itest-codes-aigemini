@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-20",
+  "updatedAt": "2026-12-30",
   "leagues": [
     {
       "league": "England Premier League",
@@ -73,14 +73,6 @@
           ]
         },
         {
-          "name": "ကိုဗင်ထရီ စီးတီး",
-          "aliases": [
-            "Coventry City",
-            "Coventry",
-            "ကိုဗင်ထရီ"
-          ]
-        },
-        {
           "name": "ခရစ္စတယ် ပဲလေ့စ်",
           "aliases": [
             "Crystal Palace",
@@ -107,22 +99,6 @@
             "Cottagers",
             "ဖူလ်ဟမ် FC",
             "ဖူဟမ်"
-          ]
-        },
-        {
-          "name": "ဟားလ်စီးတီး",
-          "aliases": [
-            "Hull City",
-            "Hull",
-            "ဟားလ်"
-          ]
-        },
-        {
-          "name": "အစ်ပွစ်ချ်",
-          "aliases": [
-            "Ipswich Town",
-            "Ipswich",
-            "အစ်ပွစ်"
           ]
         },
         {
@@ -215,6 +191,30 @@
             "စပါး",
             "တော့တင်ဟမ်"
           ]
+        },
+        {
+          "name": "ဘန်လေ",
+          "aliases": [
+            "Burnley",
+            "Burnley FC",
+            "ဘာန်လေ"
+          ]
+        },
+        {
+          "name": "ဝက်စ်ဟမ်း",
+          "aliases": [
+            "West Ham United",
+            "West Ham",
+            "ဝက်ဟမ်း"
+          ]
+        },
+        {
+          "name": "ဝူဗာဟမ်တန်",
+          "aliases": [
+            "Wolverhampton Wanderers",
+            "Wolves",
+            "ဝုဗ်ဗာဟမ်တန်"
+          ]
         }
       ]
     },
@@ -244,35 +244,11 @@
           ]
         },
         {
-          "name": "ဘော်လ်တန်",
-          "aliases": [
-            "Bolton Wanderers",
-            "Bolton",
-            "ဘော်တန်"
-          ]
-        },
-        {
           "name": "ဘရစ္စတိုး စီးတီး",
           "aliases": [
             "Bristol City",
             "Bristol",
             "ဘရစ္စတိုးစီးတီး"
-          ]
-        },
-        {
-          "name": "ဘန်လေ",
-          "aliases": [
-            "Burnley",
-            "Burnley FC",
-            "ဘာန်လေ"
-          ]
-        },
-        {
-          "name": "ကာဒစ်ဖ် စီးတီး",
-          "aliases": [
-            "Cardiff City",
-            "Cardiff",
-            "ကာဒစ်"
           ]
         },
         {
@@ -288,14 +264,6 @@
             "Derby County",
             "Derby",
             "ဒါဘီ"
-          ]
-        },
-        {
-          "name": "လင်ကွန်း စီးတီး",
-          "aliases": [
-            "Lincoln City",
-            "Lincoln",
-            "လင်ကွန်းစီးတီး"
           ]
         },
         {
@@ -392,27 +360,66 @@
           ]
         },
         {
-          "name": "ဝက်စ်ဟမ်း",
-          "aliases": [
-            "West Ham United",
-            "West Ham",
-            "ဝက်ဟမ်း"
-          ]
-        },
-        {
-          "name": "ဝူဗာဟမ်တန်",
-          "aliases": [
-            "Wolverhampton Wanderers",
-            "Wolves",
-            "ဝုဗ်ဗာဟမ်တန်"
-          ]
-        },
-        {
           "name": "ရက်ဇ်ဟမ်း",
           "aliases": [
             "Wrexham",
             "Wrexham AFC",
             "ဝရက်ဇ်ဟမ်း"
+          ]
+        },
+        {
+          "name": "ကိုဗင်ထရီ စီးတီး",
+          "aliases": [
+            "Coventry City",
+            "Coventry",
+            "ကိုဗင်ထရီ"
+          ]
+        },
+        {
+          "name": "ဟားလ်စီးတီး",
+          "aliases": [
+            "Hull City",
+            "Hull",
+            "ဟားလ်"
+          ]
+        },
+        {
+          "name": "အစ်ပွစ်ချ်",
+          "aliases": [
+            "Ipswich Town",
+            "Ipswich",
+            "အစ်ပွစ်"
+          ]
+        },
+        {
+          "name": "လက်စတာ စီးတီး",
+          "aliases": [
+            "Leicester City",
+            "Leicester",
+            "Leicester City FC",
+            "Foxes",
+            "လက်စတာ"
+          ]
+        },
+        {
+          "name": "အောက်စ်ဖိုဒ် ယူနိုက်တက်",
+          "aliases": [
+            "Oxford United",
+            "Oxford United FC",
+            "Oxford",
+            "Oxford Utd",
+            "အောက်စ်ဖိုဒ်"
+          ]
+        },
+        {
+          "name": "ရှက်ဖီး ဝက်စ်ဒေး",
+          "aliases": [
+            "Sheffield Wednesday",
+            "Sheffield Wednesday FC",
+            "Sheffield Wed",
+            "Sheff Wed",
+            "Owls",
+            "ရှက်ဖီးလ် ဝမ်စဒေး"
           ]
         }
       ]
@@ -469,13 +476,6 @@
           ]
         },
         {
-          "name": "ဖရိုဆီနိုနီ",
-          "aliases": [
-            "Frosinone",
-            "Frosinone Calcio"
-          ]
-        },
-        {
           "name": "ဂျီနိုအာ",
           "aliases": [
             "Genoa",
@@ -511,13 +511,6 @@
             "Lecce",
             "US Lecce",
             "လက်ချေ"
-          ]
-        },
-        {
-          "name": "မွန်ဇာ",
-          "aliases": [
-            "Monza",
-            "AC Monza"
           ]
         },
         {
@@ -565,10 +558,32 @@
           ]
         },
         {
-          "name": "ဗီနီဇီယာ",
+          "name": "ခရီမိုနီးဆေး",
           "aliases": [
-            "Venezia",
-            "Venezia FC"
+            "Cremonese",
+            "US Cremonese",
+            "Cremonese FC",
+            "ခရီမိုနီဆေး",
+            "ခရီမိုနီစ်"
+          ]
+        },
+        {
+          "name": "ဗီရိုနာ",
+          "aliases": [
+            "Hellas Verona",
+            "Verona",
+            "Hellas Verona FC",
+            "Verona FC",
+            "ဟဲလာ့စ် ဗီရိုနာ"
+          ]
+        },
+        {
+          "name": "ပီစာ",
+          "aliases": [
+            "Pisa",
+            "Pisa SC",
+            "AC Pisa",
+            "Pisa Sporting Club"
           ]
         }
       ]
@@ -631,25 +646,10 @@
           ]
         },
         {
-          "name": "ခရီမိုနီစ်",
-          "aliases": [
-            "Cremonese",
-            "US Cremonese"
-          ]
-        },
-        {
           "name": "အမ်ပိုလီ",
           "aliases": [
             "Empoli",
             "Empoli FC"
-          ]
-        },
-        {
-          "name": "ဗီရိုနာ",
-          "aliases": [
-            "Hellas Verona",
-            "Verona",
-            "ဟယ်လပ်စ်ဗီရိုနာ"
           ]
         },
         {
@@ -688,13 +688,6 @@
           ]
         },
         {
-          "name": "ပီဆာ",
-          "aliases": [
-            "Pisa",
-            "Pisa SC"
-          ]
-        },
-        {
           "name": "ဆမ်ဒိုးရီးယား",
           "aliases": [
             "Sampdoria",
@@ -721,6 +714,28 @@
           "aliases": [
             "Virtus Entella",
             "Entella"
+          ]
+        },
+        {
+          "name": "ဖရိုဆီနိုနီ",
+          "aliases": [
+            "Frosinone",
+            "Frosinone Calcio"
+          ]
+        },
+        {
+          "name": "မွန်ဇာ",
+          "aliases": [
+            "Monza",
+            "AC Monza",
+            "Monza FC"
+          ]
+        },
+        {
+          "name": "ဗီနီဇီယာ",
+          "aliases": [
+            "Venezia",
+            "Venezia FC"
           ]
         }
       ]
@@ -781,15 +796,6 @@
           ]
         },
         {
-          "name": "ဒီပို့တီဗို",
-          "aliases": [
-            "Deportivo La Coruna",
-            "Deportivo A Coruña",
-            "Deportivo",
-            "ဒီပို့တီဗို လာကိုရူညာ"
-          ]
-        },
-        {
           "name": "အယ်လ်ချီ",
           "aliases": [
             "Elche",
@@ -819,26 +825,10 @@
           ]
         },
         {
-          "name": "မာလာဂါ",
-          "aliases": [
-            "Malaga",
-            "Málaga",
-            "Málaga CF"
-          ]
-        },
-        {
           "name": "အိုဆာဆူနာ",
           "aliases": [
             "Osasuna",
             "CA Osasuna"
-          ]
-        },
-        {
-          "name": "ရေဆင်း ဆန်တန်ဒါ",
-          "aliases": [
-            "Racing Santander",
-            "Racing",
-            "ရေဆင်း"
           ]
         },
         {
@@ -894,6 +884,32 @@
             "Villarreal",
             "Villarreal CF",
             "ဗီလာရီးရဲလ်"
+          ]
+        },
+        {
+          "name": "ဂျီရိုနာ",
+          "aliases": [
+            "Girona",
+            "Girona FC",
+            "ဂျီရိုနာ FC"
+          ]
+        },
+        {
+          "name": "မာယောကာ",
+          "aliases": [
+            "Mallorca",
+            "RCD Mallorca",
+            "Real Mallorca",
+            "မာယော့ကာ"
+          ]
+        },
+        {
+          "name": "ရီးရဲလ် အိုဗီယဲဒို",
+          "aliases": [
+            "Real Oviedo",
+            "Oviedo",
+            "Real Oviedo CF",
+            "အိုဗီဒို"
           ]
         }
       ]
@@ -988,14 +1004,6 @@
           ]
         },
         {
-          "name": "ဂျီရိုနာ",
-          "aliases": [
-            "Girona",
-            "Girona FC",
-            "ဂျီရိုနာ FC"
-          ]
-        },
-        {
           "name": "ဂရာနာဒါ",
           "aliases": [
             "Granada",
@@ -1017,20 +1025,6 @@
             "Leganés",
             "CD Leganés",
             "လီဂါနက်စ်"
-          ]
-        },
-        {
-          "name": "မာယော့ကာ",
-          "aliases": [
-            "Mallorca",
-            "RCD Mallorca"
-          ]
-        },
-        {
-          "name": "အိုဗီဒို",
-          "aliases": [
-            "Real Oviedo",
-            "Oviedo"
           ]
         },
         {
@@ -1074,6 +1068,31 @@
           "aliases": [
             "Real Valladolid",
             "Valladolid"
+          ]
+        },
+        {
+          "name": "ဒီပို့တီဗို လာကိုရူညာ",
+          "aliases": [
+            "Deportivo La Coruna",
+            "Deportivo La Coruña",
+            "RC Deportivo",
+            "Deportivo"
+          ]
+        },
+        {
+          "name": "မာလာဂါ",
+          "aliases": [
+            "Malaga",
+            "Málaga",
+            "Malaga CF"
+          ]
+        },
+        {
+          "name": "ရေဆင်း ဆန်တန်ဒါ",
+          "aliases": [
+            "Racing Santander",
+            "Real Racing Club",
+            "Racing de Santander"
           ]
         }
       ]
@@ -1140,14 +1159,6 @@
           ]
         },
         {
-          "name": "အဲဗားဘတ်",
-          "aliases": [
-            "SV Elversberg",
-            "Elversberg",
-            "အဲဗားစ်ဘတ်"
-          ]
-        },
-        {
           "name": "ဖရိုင်းဘတ်",
           "aliases": [
             "SC Freiburg",
@@ -1189,27 +1200,11 @@
           ]
         },
         {
-          "name": "ပီတာဘွန်း",
-          "aliases": [
-            "SC Paderborn 07",
-            "Paderborn",
-            "ပါဒါဘွန်း"
-          ]
-        },
-        {
           "name": "RB လစ်ဇီ",
           "aliases": [
             "RB Leipzig",
             "Leipzig",
             "RB လိပ်ဇစ်"
-          ]
-        },
-        {
-          "name": "ရှော်လ်ကေး",
-          "aliases": [
-            "FC Schalke 04",
-            "Schalke",
-            "ရှော်ကေး"
           ]
         },
         {
@@ -1233,6 +1228,27 @@
             "Werder Bremen",
             "Bremen",
             "ဘရီမင်"
+          ]
+        },
+        {
+          "name": "ဟိုင်ဒင်ဟိမ်း",
+          "aliases": [
+            "1. FC Heidenheim",
+            "Heidenheim"
+          ]
+        },
+        {
+          "name": "စိန့်ပေါ်လီ",
+          "aliases": [
+            "FC St. Pauli",
+            "St. Pauli"
+          ]
+        },
+        {
+          "name": "ဝုဖ်ဘတ်",
+          "aliases": [
+            "VfL Wolfsburg",
+            "Wolfsburg"
           ]
         }
       ]
@@ -1288,14 +1304,6 @@
           ]
         },
         {
-          "name": "ကော့ဘတ်",
-          "aliases": [
-            "Energie Cottbus",
-            "Cottbus",
-            "ကောဘတ်"
-          ]
-        },
-        {
           "name": "ဂရူသာဖတ်",
           "aliases": [
             "Greuther Furth",
@@ -1309,13 +1317,6 @@
             "Hannover 96",
             "Hannover",
             "ဟမ်နိုဗာ"
-          ]
-        },
-        {
-          "name": "ဟိုင်ဒင်ဟိမ်း",
-          "aliases": [
-            "1. FC Heidenheim",
-            "Heidenheim"
           ]
         },
         {
@@ -1366,25 +1367,47 @@
           ]
         },
         {
-          "name": "အော့စ်နာဘရွတ်",
+          "name": "ပီတာဘွန်း",
           "aliases": [
-            "VfL Osnabruck",
-            "Osnabrück",
-            "Osnabruck"
+            "SC Paderborn 07",
+            "Paderborn",
+            "ပါဒါဘွန်း"
           ]
         },
         {
-          "name": "စိန့်ပေါ်လီ",
+          "name": "ရှော်လ်ကေး",
           "aliases": [
-            "FC St. Pauli",
-            "St. Pauli"
+            "FC Schalke 04",
+            "Schalke",
+            "ရှော်ကေး"
           ]
         },
         {
-          "name": "ဝုဖ်ဘတ်",
+          "name": "အဲလ်ဗာစ်ဘတ်",
           "aliases": [
-            "VfL Wolfsburg",
-            "Wolfsburg"
+            "SV Elversberg",
+            "Elversberg",
+            "အဲဗားစ်ဘတ်",
+            "အဲဗားဘတ်"
+          ]
+        },
+        {
+          "name": "ဒူဆယ်ဒေါ့ဖ်",
+          "aliases": [
+            "Fortuna Dusseldorf",
+            "Fortuna Düsseldorf",
+            "Dusseldorf",
+            "Düsseldorf"
+          ]
+        },
+        {
+          "name": "ပရော့ဆင် မွန်စတာ",
+          "aliases": [
+            "Preußen Münster",
+            "Preussen Munster",
+            "SC Preußen Münster",
+            "Munster",
+            "Münster"
           ]
         }
       ]
