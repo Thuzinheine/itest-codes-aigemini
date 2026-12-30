@@ -2140,6 +2140,7 @@ export default function App() {
   const [localScanDraftRows, setLocalScanDraftRows] = useState<ScannedMatch[] | null>(null);
   const [localScanRowChecks, setLocalScanRowChecks] = useState<LocalMix555RowCheck[]>([]);
   const [localScanMix555Options, setLocalScanMix555Options] = useState<LocalScanMix555Option[]>([]);
+  const [unmatchedMix555PickRow, setUnmatchedMix555PickRow] = useState<number | null>(null);
   const [localScanDraftStats, setLocalScanDraftStats] = useState<{
     totalRows: number;
     autoLinkedPairs: number;
@@ -10691,6 +10692,150 @@ export default function App() {
     });
   }, [scanSubTab, liveHits, liveSettledList]);
 
+  const unmatchedMix555Pool = useMemo(() => {
+    const seen = new Set<string>();
+    const combined: ScannedMatch[] = [];
+    for (const row of [...mix555Scanned, ...mix555ArchiveRows]) {
+      const home = String(row.homeTeamEn || row.homeTeam || "").trim();
+      const away = String(row.awayTeamEn || row.awayTeam || "").trim();
+      if (!home || !away) continue;
+      const key = `${liveNameKey(home)}::${liveNameKey(away)}::${String(row.time || "").trim()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      combined.push(row);
+    }
+    return combined;
+  }, [mix555Scanned, mix555ArchiveRows]);
+
+  const handleLinkUnmatchedLocalRowToMix555 = (rowIndex: number, mixRow: ScannedMatch) => {
+    const current = localScanned[rowIndex];
+    if (!current) return;
+    const mixHomeEn = String(mixRow.homeTeamEn || mixRow.homeTeam || "").trim();
+    const mixAwayEn = String(mixRow.awayTeamEn || mixRow.awayTeam || "").trim();
+    const mixLeagueEn = String(mixRow.leagueEn || mixRow.league || "").trim();
+    const updated = localScanned.map((r, i) =>
+      i !== rowIndex
+        ? r
+        : {
+            ...r,
+            homeTeamEn: mixHomeEn || r.homeTeamEn,
+            awayTeamEn: mixAwayEn || r.awayTeamEn,
+            leagueEn: mixLeagueEn || r.leagueEn,
+            startTime: mixRow.startTime || r.startTime,
+          }
+    );
+    setLocalScanned(updated);
+    safeSetLocalStorage("odds_local_scanned", JSON.stringify(updated));
+    safeSetLocalStorage("odds_local_scanned_at", String(Date.now()));
+
+    const mmHome = String(current.homeTeam ?? "").trim();
+    const mmAway = String(current.awayTeam ?? "").trim();
+    if ((mmHome && mixHomeEn) || (mmAway && mixAwayEn)) {
+      setLocalTeamAliases((prev) => {
+        const next = { ...prev };
+        if (mmHome && mixHomeEn && /[\u1000-\u109F]/.test(mmHome)) next[mmHome] = mixHomeEn;
+        if (mmAway && mixAwayEn && /[\u1000-\u109F]/.test(mmAway)) next[mmAway] = mixAwayEn;
+        const capped = Object.fromEntries(Object.entries(next).slice(-800));
+        safeSetLocalStorage(LOCAL_TEAM_ALIASES_KEY, JSON.stringify(capped));
+        return capped;
+      });
+    }
+    setUnmatchedMix555PickRow(null);
+    flashToast(
+      language === "mm"
+        ? `555mix ပွဲ (${mixRow.homeTeam} vs ${mixRow.awayTeam}) နဲ့ ချိတ်ပြီးပါပြီ`
+        : `Linked with 555mix (${mixRow.homeTeam} vs ${mixRow.awayTeam})`,
+      3200
+    );
+  };
+
+  const handleRecheckUnmatchedWithMix555 = () => {
+    if (unmatchedMix555Pool.length === 0) {
+      flashToast(
+        language === "mm"
+          ? "555mix ပွဲစာရင်း မရှိသေးပါ — အရင်ဆုံး 555mix ကို ဖတ်ပေးပါ"
+          : "No 555mix fixtures loaded yet — load 555mix first.",
+        3500
+      );
+      return;
+    }
+    const targetIndices = Array.from(liveHits.reasons.keys());
+    if (targetIndices.length === 0) return;
+    const enriched = enrichLocalScanWithMix555({
+      rows: localScanned,
+      mix555Rows: unmatchedMix555Pool,
+      mix555Catalog: mix555CatalogLeaguesRef.current,
+      localRegistry: { schemaVersion: 1, updatedAt: "", leagues: leagueTeamsRef.current },
+      userOverrides: teamOverridesRef.current,
+    });
+    const matchedByRow = new Map<number, LocalMix555RowCheck>();
+    for (const check of enriched.rowChecks ?? []) {
+      if (check.match && liveHits.reasons.has(check.rowIndex)) {
+        matchedByRow.set(check.rowIndex, check);
+      }
+    }
+    if (matchedByRow.size === 0) {
+      flashToast(
+        language === "mm"
+          ? "အလိုအလျောက် တူညီသော 555mix ပွဲ မတွေ့ပါ — row တစ်ခုချင်းစီက '555mix ချိတ်' ကို နှိပ်ပြီး ရွေးနိုင်ပါတယ်"
+          : "No automatic 555mix match found — use 'Link 555mix' on each row to pick manually.",
+        4200
+      );
+      return;
+    }
+    const nextRows = localScanned.map((r, i) => {
+      const check = matchedByRow.get(i);
+      if (!check?.match) return r;
+      const m = check.match;
+      const matchedPool = unmatchedMix555Pool.find(
+        (p) =>
+          liveNameKey(p.homeTeamEn || p.homeTeam) === liveNameKey(m.homeTeamEn || m.homeTeam) &&
+          liveNameKey(p.awayTeamEn || p.awayTeam) === liveNameKey(m.awayTeamEn || m.awayTeam)
+      );
+      return {
+        ...r,
+        homeTeamEn: String(m.homeTeamEn || m.homeTeam || r.homeTeamEn || "").trim(),
+        awayTeamEn: String(m.awayTeamEn || m.awayTeam || r.awayTeamEn || "").trim(),
+        leagueEn: String(m.leagueEn || m.league || r.leagueEn || "").trim(),
+        startTime: matchedPool?.startTime || r.startTime,
+      };
+    });
+    setLocalScanned(nextRows);
+    safeSetLocalStorage("odds_local_scanned", JSON.stringify(nextRows));
+    safeSetLocalStorage("odds_local_scanned_at", String(Date.now()));
+    setLocalTeamAliases((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const [idx, check] of matchedByRow.entries()) {
+        const orig = localScanned[idx];
+        const m = check.match;
+        if (!orig || !m) continue;
+        const mmHome = String(orig.homeTeam ?? "").trim();
+        const mmAway = String(orig.awayTeam ?? "").trim();
+        const enHome = String(m.homeTeamEn || m.homeTeam || "").trim();
+        const enAway = String(m.awayTeamEn || m.awayTeam || "").trim();
+        if (mmHome && enHome && /[\u1000-\u109F]/.test(mmHome) && next[mmHome] !== enHome) {
+          next[mmHome] = enHome;
+          changed = true;
+        }
+        if (mmAway && enAway && /[\u1000-\u109F]/.test(mmAway) && next[mmAway] !== enAway) {
+          next[mmAway] = enAway;
+          changed = true;
+        }
+      }
+      if (!changed) return prev;
+      const capped = Object.fromEntries(Object.entries(next).slice(-800));
+      safeSetLocalStorage(LOCAL_TEAM_ALIASES_KEY, JSON.stringify(capped));
+      return capped;
+    });
+    flashToast(
+      language === "mm"
+        ? `555mix နှင့် တိုက်စစ်ပြီး ${matchedByRow.size} ပွဲ ချိတ်ပေးပြီးပါပြီ`
+        : `Cross-checked with 555mix and linked ${matchedByRow.size} row${matchedByRow.size === 1 ? "" : "s"}`,
+      3800
+    );
+  };
+
   /**
    * Scan-time English fill: once a Local/Online row links to a fixture, a
    * missing English club name is copied from that fixture so the stored sheet
@@ -15230,7 +15375,25 @@ export default function App() {
                             ? `ရလဒ် မရသေးသော ပွဲ ${liveHits.reasons.size} ပွဲ`
                             : `${liveHits.reasons.size} rows without a result`}
                         </span>
-                        <div className="flex flex-wrap items-center justify-end gap-2.5">
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          {scanSubTab === "local" && unmatchedMix555Pool.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={handleRecheckUnmatchedWithMix555}
+                              className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus ${
+                                isLight
+                                  ? "bg-[#10B981]/12 text-[#0d8a61] hover:bg-[#10B981]/20"
+                                  : "bg-[#10B981]/18 text-[#6ee7b7] hover:bg-[#10B981]/26"
+                              }`}
+                            >
+                              <Link2 className="w-3.5 h-3.5" />
+                              <span>
+                                {language === "mm"
+                                  ? "555mix နှင့် တိုက်စစ်မည်"
+                                  : "Check with 555mix"}
+                              </span>
+                            </button>
+                          )}
                           {missingRegistryEntries.length > 0 && (
                             <button
                               type="button"
@@ -15376,7 +15539,59 @@ export default function App() {
                                           </button>
                                         );
                                       })}
+                                {scanSubTab === "local" && unmatchedMix555Pool.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setUnmatchedMix555PickRow((cur) => (cur === index ? null : index))
+                                    }
+                                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus ${
+                                      unmatchedMix555PickRow === index
+                                        ? isLight
+                                          ? "bg-[#10B981]/18 text-[#0d8a61]"
+                                          : "bg-[#10B981]/24 text-[#6ee7b7]"
+                                        : isLight
+                                        ? "bg-[#10B981]/10 text-[#0d8a61] hover:bg-[#10B981]/18"
+                                        : "bg-[#10B981]/14 text-[#6ee7b7] hover:bg-[#10B981]/22"
+                                    }`}
+                                  >
+                                    <Link2 className="w-3 h-3 shrink-0" />
+                                    <span>{language === "mm" ? "555mix ချိတ်" : "Link 555mix"}</span>
+                                  </button>
+                                )}
                               </div>
+                              {scanSubTab === "local" &&
+                                unmatchedMix555Pool.length > 0 &&
+                                unmatchedMix555PickRow === index && (
+                                  <div className="w-full pt-1">
+                                    <select
+                                      defaultValue=""
+                                      onChange={(e) => {
+                                        const pickedIdx = Number(e.target.value);
+                                        if (!Number.isInteger(pickedIdx) || pickedIdx < 0) return;
+                                        const mixRow = unmatchedMix555Pool[pickedIdx];
+                                        if (mixRow) handleLinkUnmatchedLocalRowToMix555(index, mixRow);
+                                      }}
+                                      className={`w-full h-9 rounded-full border px-3 text-[12px] focus:outline-none focus:ring-2 focus:ring-focus ${
+                                        isLight
+                                          ? "bg-white border-black/[0.12] text-[#111113]"
+                                          : "bg-black/30 border-white/[0.14] text-[#f5f5f7]"
+                                      }`}
+                                    >
+                                      <option value="">
+                                        {language === "mm"
+                                          ? "— 555mix ပွဲစာရင်းထဲမှ ရွေးချိတ်ပါ —"
+                                          : "— Select matching 555mix fixture —"}
+                                      </option>
+                                      {unmatchedMix555Pool.map((mRow, mIdx) => (
+                                        <option key={`mix-pick-${index}-${mIdx}`} value={mIdx}>
+                                          {mRow.league || mRow.leagueEn || "-"} · {mRow.homeTeam} vs {mRow.awayTeam}
+                                          {mRow.time ? ` · ${mRow.time}` : ""}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                )}
                             </li>
                           );
                         })}

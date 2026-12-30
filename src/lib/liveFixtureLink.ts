@@ -182,21 +182,29 @@ function parseKickoffMs(raw: string | null | undefined): number {
  * without AM/PM ("9:30", "2:15"), so hours 6–11 are read as evening; rows with
  * a full timestamp use the absolute time instead.
  */
+function parseExplicitClockPeriod(raw: string): "AM" | "PM" | null {
+  const s = String(raw ?? "").trim();
+  if (/\bPM\b/i.test(s) || /(?:ညနေ|နေ့လည်|နေ့လယ်|ည)/.test(s)) return "PM";
+  if (/\bAM\b/i.test(s) || /(?:မနက်|နံနက်)/.test(s)) return "AM";
+  return null;
+}
+
 function rowClockMinutes(row: ScannedFixtureLike): number | null {
   const startMs = parseKickoffMs(row.startTime);
   if (Number.isFinite(startMs)) {
     const myanmar = new Date(startMs + 6.5 * 60 * 60_000);
     return myanmar.getUTCHours() * 60 + myanmar.getUTCMinutes();
   }
-  const match = /^(\d{1,2}):(\d{2})\s*(AM|PM)?/i.exec(String(row.time ?? "").trim());
+  const rawTime = String(row.time ?? "").trim();
+  const match = /^(\d{1,2}):(\d{2})/.exec(rawTime);
   if (!match) return null;
   let hour = Number(match[1]);
   const minute = Number(match[2]);
   if (!Number.isFinite(hour) || !Number.isFinite(minute) || minute > 59 || hour > 23) return null;
-  const suffix = (match[3] || "").toUpperCase();
-  if (suffix === "AM") {
+  const period = parseExplicitClockPeriod(rawTime);
+  if (period === "AM") {
     if (hour === 12) hour = 0;
-  } else if (suffix === "PM") {
+  } else if (period === "PM") {
     if (hour !== 12) hour += 12;
   } else if (hour >= 6 && hour < 12) {
     hour += 12;
@@ -1573,14 +1581,26 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
         return;
       }
       const clock = rowClockMinutes(row);
+      const rowHasExplicitPeriod =
+        Number.isFinite(parseKickoffMs(row.startTime)) ||
+        parseExplicitClockPeriod(String(row.time ?? "")) !== null;
       const rowResolved = resolveRowLeagueBest(row);
       let best: { row: ScannedFixtureLike; total: number; sameClock: boolean } | null = null;
       let runnerUp = 0;
 
       for (const entry of companionMeta) {
         const rawDiff = clock === null ? 999 : Math.abs(entry.clock - clock);
-        const clockDiff = clock === null ? 999 : Math.min(rawDiff, 1440 - rawDiff);
-        if (clock !== null && clockDiff > COMPANION_CLOCK_TOLERANCE_MIN) continue;
+        const dayWrapDiff = clock === null ? 999 : Math.min(rawDiff, 1440 - rawDiff);
+        // Local sheets often print "12:30" (meaning 00:30) or "5:30" without
+        // AM/PM, so allow a 12-hour flip when the Local row has no explicit period.
+        const clockDiff =
+          clock === null
+            ? 999
+            : rowHasExplicitPeriod
+            ? dayWrapDiff
+            : Math.min(dayWrapDiff, Math.abs(rawDiff - 720), Math.abs(1440 - rawDiff - 720));
+        const withinClockWindow = clock !== null && clockDiff <= COMPANION_CLOCK_TOLERANCE_MIN;
+        if (clock !== null && !withinClockWindow) continue;
         const sameClock = clock !== null && clockDiff === 0;
         const companion = entry.row;
         const homeSim = Math.max(
@@ -1626,35 +1646,57 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
           accepted = strongerNames || leagueBacked;
         }
         if (!accepted) continue;
-        if (!best || total > best.total) {
+        // Prefer same-clock matches slightly when names tie across fixtures.
+        const rankScore = total + (sameClock ? 0.12 : withinClockWindow ? 0.06 : 0) + (leagueAgrees ? 0.08 : 0);
+        if (!best || rankScore > best.total) {
           runnerUp = best ? best.total : 0;
-          best = { row: companion, total, sameClock };
-        } else if (total > runnerUp) {
-          runnerUp = total;
+          best = { row: companion, total: rankScore, sameClock };
+        } else if (rankScore > runnerUp) {
+          runnerUp = rankScore;
         }
       }
       if (!best || best.total - runnerUp < 0.15) return;
       const companion = best.row;
-      const companionHomeEn = companion.homeTeamEn || companion.homeTeam;
-      const companionAwayEn = companion.awayTeamEn || companion.awayTeam;
-      const enriched: ScannedFixtureLike = {
-        ...row,
-        homeTeamEn: row.homeTeamEn || companionHomeEn,
-        awayTeamEn: row.awayTeamEn || companionAwayEn,
-        startTime: row.startTime || companion.startTime,
-      };
-      const retry = linkScannedFixtures<T>({
-        rows: [enriched],
-        registry,
-        fixtures,
-        leagues: options.leagues,
-      });
-      const hit = retry.hits.get(0);
+      const companionHomeEn = String(companion.homeTeamEn || companion.homeTeam || "").trim();
+      const companionAwayEn = String(companion.awayTeamEn || companion.awayTeam || "").trim();
+      const attempts: ScannedFixtureLike[] = [
+        {
+          ...row,
+          homeTeamEn: row.homeTeamEn || companionHomeEn,
+          awayTeamEn: row.awayTeamEn || companionAwayEn,
+          leagueEn: row.leagueEn || companion.leagueEn,
+          startTime: row.startTime || companion.startTime,
+        },
+      ];
+      if (
+        (row.homeTeamEn && companionHomeEn && liveNameKey(row.homeTeamEn) !== liveNameKey(companionHomeEn)) ||
+        (row.awayTeamEn && companionAwayEn && liveNameKey(row.awayTeamEn) !== liveNameKey(companionAwayEn)) ||
+        (row.startTime && companion.startTime && row.startTime !== companion.startTime)
+      ) {
+        attempts.push({
+          ...row,
+          homeTeamEn: companionHomeEn || row.homeTeamEn,
+          awayTeamEn: companionAwayEn || row.awayTeamEn,
+          leagueEn: companion.leagueEn || row.leagueEn,
+          startTime: companion.startTime || row.startTime,
+        });
+      }
+      let hit: LiveFixtureHit<T> | undefined;
+      for (const enriched of attempts) {
+        const retry = linkScannedFixtures<T>({
+          rows: [enriched],
+          registry,
+          fixtures,
+          leagues: options.leagues,
+        });
+        hit = retry.hits.get(0);
+        if (hit) break;
+      }
       if (!hit) return;
       hits.set(index, hit);
       bridged.set(index, {
-        homeTeamEn: String(companionHomeEn ?? "").trim(),
-        awayTeamEn: String(companionAwayEn ?? "").trim(),
+        homeTeamEn: companionHomeEn,
+        awayTeamEn: companionAwayEn,
       });
       reasons.delete(index);
       const at = unresolved.indexOf(index);

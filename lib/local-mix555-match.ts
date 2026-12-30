@@ -135,13 +135,14 @@ function normKey(value: string | undefined): string {
 
 function clockKey(value: string | undefined): string {
   const raw = String(value ?? "").trim().toUpperCase().replace(/\s+/g, " ");
-  const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/.exec(raw);
+  const m = /^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?/.exec(raw);
   if (!m) return "";
   let hour = Number(m[1]);
   const minute = m[2];
-  const ampm = m[3];
-  if (ampm === "PM" && hour < 12) hour += 12;
-  if (ampm === "AM" && hour === 12) hour = 0;
+  const isPm = m[3] === "PM" || /(?:ညနေ|နေ့လည်|နေ့လယ်|ည)/.test(raw);
+  const isAm = m[3] === "AM" || /(?:မနက်|နံနက်)/.test(raw);
+  if (isPm && hour < 12) hour += 12;
+  if (isAm && hour === 12) hour = 0;
   return `${String(hour).padStart(2, "0")}:${minute}`;
 }
 
