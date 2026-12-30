@@ -1978,7 +1978,7 @@ Greeting ကို 60s တစ်ခါ + `visibilitychange`/`focus` မှာ �
    - တွက်ချက်ထွက်လာသော ကြေးအဟဒေတာကို user-facing Web / APK ဘက်သို့ သီးသန့် ယူထုတ် (extract / API / feed) သုံးနိုင်အောင် ပြင်ဆင်မည်။
 2. **User-facing Web / APK App**
    - Admin / Scan tool များ မပါဝင်ဘဲ **Live Score၊ Result၊ ကြေးအဟ (Odds Gap)** တို့ကိုသာ ပြသမည်။
-   - UI concept mockups saved at `/src/assets/images/user_app_mobile_v2_1798190812242.jpg` (Mobile/APK) and `/src/assets/images/user_app_web_mockup_1798190797571.jpg` (Web/Tablet 2-pane layout).
+   - UI concept mockups are not stored in this public repository (unused image assets were removed).
 
 ---
 
