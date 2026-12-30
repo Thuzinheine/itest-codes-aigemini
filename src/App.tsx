@@ -10955,6 +10955,11 @@ export default function App() {
         localRegistry: { schemaVersion: 1, updatedAt: "", leagues: leagueTeamsRef.current },
         userOverrides: teamOverridesRef.current,
       });
+      const targetIdxs = Array.from(liveHits.reasons.keys()).sort((a, b) => a - b);
+      const sampleChecks = (enriched.rowChecks ?? [])
+        .filter((c) => liveHits.reasons.has(c.rowIndex))
+        .slice(0, 8)
+        .map((c) => ({ rowIndex: c.rowIndex, status: c.status, match: c.match ? { h: c.match.homeTeam, a: c.match.awayTeam } : null }));
       const matchedByRow = new Map<number, LocalMix555RowCheck>();
       for (const check of enriched.rowChecks ?? []) {
         if (!check.match) continue;
@@ -10962,6 +10967,13 @@ export default function App() {
         if (check.status !== "auto" && check.status !== "conflict" && check.status !== "review") continue;
         matchedByRow.set(check.rowIndex, check);
       }
+      console.warn("[auto-mix555-debug]", {
+        targetIdxs,
+        poolCount: unmatchedMix555Pool.length,
+        samplePool: unmatchedMix555Pool.slice(0, 6).map((r) => ({ h: r.homeTeam, a: r.awayTeam, t: r.time })),
+        sampleChecks,
+        matchedCount: matchedByRow.size,
+      });
       if (matchedByRow.size === 0) return;
       const { linkedCount } = mergeMix555LinksIntoLocalRows(localScanned, matchedByRow);
       if (linkedCount === 0) return;
