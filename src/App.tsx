@@ -254,7 +254,9 @@ import {
 } from "../lib/myanmar-ocr-fix";
 import {
   applyBaselineToScan,
+  isValidOddsToken,
   snapshotBaselineRows,
+  validateScannedRow,
   type ScanRowIssue,
 } from "../lib/scan-utils";
 import {
@@ -2212,6 +2214,7 @@ export default function App() {
   const [mix555SlatesLoading, setMix555SlatesLoading] = useState(false);
   const [mix555SelectedSlateId, setMix555SelectedSlateId] = useState<number | null>(null);
   const [mix555ArchiveRows, setMix555ArchiveRows] = useState<ScannedMatch[]>([]);
+  const mix555ArchiveRowsRef = useRef<ScannedMatch[]>([]);
   const [mix555ArchiveHistory, setMix555ArchiveHistory] = useState<Mix555History>({});
   const [mix555ArchiveDate, setMix555ArchiveDate] = useState<string>("");
   const [mix555ArchiveLoading, setMix555ArchiveLoading] = useState(false);
@@ -2832,6 +2835,9 @@ export default function App() {
   /** Latest values the poll timer needs, so it never restarts to see them. */
   const mix555HistoryRef = useRef<Mix555History>({});
   const mix555ScannedRef = useRef<ScannedMatch[]>([]);
+  useEffect(() => {
+    mix555ArchiveRowsRef.current = mix555ArchiveRows;
+  }, [mix555ArchiveRows]);
   const mix555BaselineRef = useRef<ScannedMatch[] | null>(null);
   /** Guards against a slow reply overlapping the next minute's request. */
   const mix555InFlightRef = useRef(false);
@@ -6287,7 +6293,7 @@ export default function App() {
       });
       const enriched = enrichLocalScanWithMix555({
         rows: matches,
-        mix555Rows: mix555ScannedRef.current,
+        mix555Rows: [...mix555ScannedRef.current, ...mix555ArchiveRowsRef.current],
         mix555Catalog: mix555CatalogLeaguesRef.current,
         localRegistry: { schemaVersion: 1, updatedAt: "", leagues: leagueTeamsRef.current },
         userOverrides: teamOverridesRef.current,
@@ -10365,7 +10371,7 @@ export default function App() {
         timeMatched: new Set<number>(),
         bridged: new Map<number, { homeTeamEn: string; awayTeamEn: string }>(),
       };
-    return linkScannedFixtures({
+    const result = linkScannedFixtures({
       rows: liveSettledList,
       registry: activeLiveRegistry,
       fixtures: activeLiveDay.matches,
@@ -10373,6 +10379,29 @@ export default function App() {
       companions:
         scanSubTab === "local" ? [...mix555Scanned, ...mix555ArchiveRows] : undefined,
     });
+    if (scanSubTab === "local") {
+      const companions = [...mix555Scanned, ...mix555ArchiveRows];
+      const companionHits = linkScannedFixtures({
+        rows: companions,
+        registry: activeLiveRegistry,
+        fixtures: activeLiveDay.matches,
+        leagues: activeLiveDay.leagues,
+      }).hits;
+      for (const [index, row] of liveSettledList.entries()) {
+        if (!Number.isFinite(row.mix555Id)) continue;
+        const companionIndex = companions.findIndex(
+          (companion) => companion.mix555Id === row.mix555Id
+        );
+        if (companionIndex < 0) continue;
+        const hit = companionHits.get(companionIndex);
+        if (!hit) continue;
+        result.hits.set(index, hit);
+        result.reasons.delete(index);
+        const unresolvedAt = result.unresolved.indexOf(index);
+        if (unresolvedAt >= 0) result.unresolved.splice(unresolvedAt, 1);
+      }
+    }
+    return result;
   }, [
     activeLiveDay,
     liveSettledList,
@@ -10758,26 +10787,49 @@ export default function App() {
       const check = matchedByRow.get(i);
       if (!check?.match) return r;
       const m = check.match;
-      const matchedPool = unmatchedMix555Pool.find(
-        (p) =>
-          liveNameKey(p.homeTeamEn || p.homeTeam) === liveNameKey(m.homeTeamEn || m.homeTeam) &&
-          liveNameKey(p.awayTeamEn || p.awayTeam) === liveNameKey(m.awayTeamEn || m.awayTeam)
-      );
-      const next = {
+      const source =
+        check.fixtureRowIndex === null ? undefined : unmatchedMix555Pool[check.fixtureRowIndex];
+      const next: ScannedMatch = {
         ...r,
+        homeTeam: String(m.homeTeam || r.homeTeam || "").trim(),
+        awayTeam: String(m.awayTeam || r.awayTeam || "").trim(),
         homeTeamEn: String(m.homeTeamEn || m.homeTeam || r.homeTeamEn || "").trim(),
         awayTeamEn: String(m.awayTeamEn || m.awayTeam || r.awayTeamEn || "").trim(),
+        league: String(m.league || r.league || "").trim(),
         leagueEn: String(m.leagueEn || m.league || r.leagueEn || "").trim(),
-        startTime: matchedPool?.startTime || r.startTime,
+        startTime: source?.startTime || r.startTime,
+        ...(source && Number.isFinite(source.mix555Id) ? { mix555Id: source.mix555Id } : {}),
       };
-      if (
-        next.homeTeamEn === (r.homeTeamEn ?? "") &&
-        next.awayTeamEn === (r.awayTeamEn ?? "") &&
-        next.leagueEn === (r.leagueEn ?? "") &&
-        next.startTime === r.startTime
-      ) {
-        return r;
+      let repairedOdds = false;
+      if (source) {
+        const swapped =
+          Boolean(m.homeTeamEn) &&
+          Boolean(source.homeTeamEn) &&
+          liveNameKey(m.homeTeamEn) !== liveNameKey(source.homeTeamEn);
+        const sourceHomeUpper = Boolean(source.homeHasArrow);
+        const localHomeUpper = swapped ? !sourceHomeUpper : sourceHomeUpper;
+        const body = String((sourceHomeUpper ? source.handicap : source.awayOdds) ?? "").trim();
+        if (localHomeUpper && !isValidOddsToken(next.handicap) && isValidOddsToken(body)) {
+          next.handicap = body;
+          repairedOdds = true;
+        }
+        if (!localHomeUpper && !isValidOddsToken(next.awayOdds) && isValidOddsToken(body)) {
+          next.awayOdds = body;
+          repairedOdds = true;
+        }
+        if (!isValidOddsToken(next.goalLine) && isValidOddsToken(String(source.goalLine ?? ""))) {
+          next.goalLine = String(source.goalLine ?? "").trim();
+          repairedOdds = true;
+        }
       }
+      if (repairedOdds || r.scanIssues?.length) {
+        const issues = validateScannedRow(next, "local").filter(
+          (issue) =>
+            issue.code !== "missing-body-line" || (!next.handicap && !next.awayOdds)
+        );
+        next.scanIssues = issues.length > 0 ? issues : undefined;
+      }
+      if (JSON.stringify(next) === JSON.stringify(r)) return r;
       linkedCount += 1;
       return next;
     });
@@ -10859,9 +10911,9 @@ export default function App() {
   /**
    * Automatic 555mix reconciliation: the 555mix sheet is API-fed, so whenever
    * its data arrives/changes (or a local scan lands in the sheet) any row still
-   * without a result is checked against the same matching engine. Only
-   * unambiguous matches are applied here; rows that need a spelling decision
-   * stay for the review/manual link controls.
+   * without a result is checked against the same matching engine. A pair match
+   * is emitted only after the engine has rejected ambiguous alternatives, so a
+   * spelling review must not block automatic identity/result linking.
    */
   const autoMix555RunSigRef = useRef<string>("");
   useEffect(() => {
@@ -10881,16 +10933,14 @@ export default function App() {
           row?.startTime ?? ""
         }`;
       });
-    const firstPool = unmatchedMix555Pool[0];
     const sig = JSON.stringify({
       reasonRows,
       rows: localScanned.length,
       poolCount: unmatchedMix555Pool.length,
-      poolHead: firstPool
-        ? `${firstPool.mix555Id ?? ""}:${firstPool.homeTeam}:${firstPool.awayTeam}:${firstPool.time}:${
-            firstPool.startTime ?? ""
-          }`
-        : "",
+      pool: unmatchedMix555Pool.map(
+        (row) =>
+          `${row.mix555Id ?? ""}:${row.homeTeam}:${row.awayTeam}:${row.time}:${row.startTime ?? ""}`
+      ),
       catalogCount: mix555CatalogLeaguesRef.current.length,
       catalogAt: mix555CatalogUpdatedAt,
     });
@@ -10908,8 +10958,8 @@ export default function App() {
       const matchedByRow = new Map<number, LocalMix555RowCheck>();
       for (const check of enriched.rowChecks ?? []) {
         if (!check.match) continue;
-        if (check.status !== "auto" && check.status !== "conflict") continue;
         if (!liveHits.reasons.has(check.rowIndex)) continue;
+        if (check.status !== "auto" && check.status !== "conflict" && check.status !== "review") continue;
         matchedByRow.set(check.rowIndex, check);
       }
       if (matchedByRow.size === 0) return;
@@ -14221,8 +14271,8 @@ export default function App() {
                                 const goalDownChanged = hasChange(m.goalDown, m.prevGoalDown);
                                 const rowWarnings: string[] = [];
                                 if (scanSubTab === "local") {
-                                  if (!m.handicap) rowWarnings.push(language === "mm" ? "Body 1 ဗလာ" : "Body 1 blank");
-                                  if (!m.awayOdds) rowWarnings.push(language === "mm" ? "Body 2 ဗလာ" : "Body 2 blank");
+                                  if (!m.handicap && !m.awayOdds)
+                                    rowWarnings.push(language === "mm" ? "Body 1/2 ဗလာ" : "Body 1/2 blank");
                                   if (!m.homeHasArrow && !m.awayHasArrow)
                                     rowWarnings.push(language === "mm" ? "↑ မပါ" : "no ↑");
                                   if (!m.goalLine && !m.goalDown)
@@ -14851,8 +14901,8 @@ export default function App() {
                                       }`;
                                       const rowWarnings: string[] = [];
                                       if (scanSubTab === "local") {
-                                        if (!m.handicap) rowWarnings.push(language === "mm" ? "B1 ဗလာ" : "B1 blank");
-                                        if (!m.awayOdds) rowWarnings.push(language === "mm" ? "B2 ဗလာ" : "B2 blank");
+                                        if (!m.handicap && !m.awayOdds)
+                                          rowWarnings.push(language === "mm" ? "B1/B2 ဗလာ" : "B1/B2 blank");
                                         if (!m.homeHasArrow && !m.awayHasArrow)
                                           rowWarnings.push(language === "mm" ? "↑ မပါ" : "no ↑");
                                         if (!m.goalLine && !m.goalDown)
