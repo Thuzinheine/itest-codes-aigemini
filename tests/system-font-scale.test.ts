@@ -13,6 +13,8 @@ import {
 import {
   TEXT_SCALE_BASELINE_DESKTOP,
   TEXT_SCALE_BASELINE_MOBILE,
+  migrateLegacyScaleToPercent,
+  resolveFontScaleFromPercent,
   TEXT_SCALE_MAX,
   TEXT_SCALE_MIN,
   fontScaleToPercent,
@@ -190,6 +192,12 @@ test("platform baseline: desktop uses 105% as 100%, phone/tablet uses 110% as 10
     assert.equal(fontScaleToPercent(1.05), 100);
     assert.equal(fontScaleToPercent(1.1), 105);
     assert.equal(systemFontRatioToScale(1), 1.05);
+
+    // Cross-device 100% must stay 100% (never drift to 110%)
+    g.window = { matchMedia: (q: string) => ({ matches: q.includes("pointer: fine") }) };
+    assert.equal(migrateLegacyScaleToPercent(1.05), 100);
+    assert.equal(resolveFontScaleFromPercent(100), TEXT_SCALE_BASELINE_DESKTOP);
+    assert.equal(fontScaleToPercent(resolveFontScaleFromPercent(100)), 100);
   } finally {
     if (prev === undefined) delete g.window;
     else g.window = prev;

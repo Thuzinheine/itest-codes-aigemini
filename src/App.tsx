@@ -798,6 +798,7 @@ function PriceChange({
   isLight,
   bold = false,
   stacked = false,
+  showPrevious = true,
   className = "",
 }: {
   previous: string;
@@ -805,6 +806,7 @@ function PriceChange({
   isLight: boolean;
   bold?: boolean;
   stacked?: boolean;
+  showPrevious?: boolean;
   className?: string;
 }) {
   return (
@@ -813,17 +815,19 @@ function PriceChange({
         stacked ? "flex-col items-center justify-center gap-0.5 leading-tight" : "items-baseline gap-1.5"
       } ${className}`}
     >
-      <span
-        className={`relative inline-block ${
-          isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
-        } ${stacked ? "text-[11px]" : "text-[12px]"}`}
-      >
-        {previous}
+      {showPrevious && previous && (
         <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -left-0.5 -right-0.5 top-1/2 h-px -rotate-[8deg] bg-current opacity-80"
-        />
-      </span>
+          className={`relative inline-block ${
+            isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
+          } ${stacked ? "text-[11px]" : "text-[12px]"}`}
+        >
+          {previous}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -left-0.5 -right-0.5 top-1/2 h-px -rotate-[8deg] bg-current opacity-80"
+          />
+        </span>
+      )}
       <span
         className={`${
           stacked ? "text-[13px] sm:text-[13.5px]" : "text-[13px] sm:text-[13.5px]"
@@ -2644,14 +2648,14 @@ export default function App() {
   const pendingSettingsSectionRef = useRef<SettingsSectionId | null>(null);
   const openSettingsSection = useCallback(
     (section: SettingsSectionId | null) => {
-      if (activeTab === "settings") {
-        pendingSettingsSectionRef.current = null;
-        setSettingsSection(section);
-        return;
-      }
-      pendingSettingsSectionRef.current = section;
       setSettingsSection(section);
-      startTransition(() => setActiveTab("settings"));
+      if (activeTab !== "settings") {
+        pendingSettingsSectionRef.current = section;
+        setActiveTab("settings");
+      } else {
+        pendingSettingsSectionRef.current = null;
+      }
+      scrollRef.current?.scrollTo({ top: 0, behavior: "auto" });
     },
     [activeTab]
   );
@@ -3977,6 +3981,20 @@ export default function App() {
   const showOnlineTab = onlineScanned.length > 0;
   const [homeOnlineExpanded, setHomeOnlineExpanded] = useState(false);
   const [scanLiveOnly, setScanLiveOnly] = useState(false);
+  const [showLocalOldOdds, setShowLocalOldOdds] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("odds_show_local_old_odds_v1") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  const toggleShowLocalOldOdds = useCallback(() => {
+    setShowLocalOldOdds((prev) => {
+      const next = !prev;
+      safeSetLocalStorage("odds_show_local_old_odds_v1", next ? "1" : "0");
+      return next;
+    });
+  }, []);
   const [compareTargetChoice, setCompareTargetChoice] = useState<"mix555" | "online">("mix555");
   const effectiveCompareTarget: "online" | "mix555" | null =
     onlineScanned.length > 0 && mix555Scanned.length > 0
@@ -7494,6 +7512,7 @@ export default function App() {
       "language",
       "theme",
       "fontScale",
+      "fontScalePercent",
       "followSystemFontSize",
       "scanMode",
       "rememberApiKey",
@@ -7511,6 +7530,12 @@ export default function App() {
     const picked: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(parsed)) {
       if (allowed.has(key)) picked[key] = value;
+    }
+    if (
+      typeof picked.fontScalePercent !== "number" ||
+      !Number.isFinite(picked.fontScalePercent)
+    ) {
+      picked.fontScalePercent = fontScaleToPercent(fontScale);
     }
     return picked && Object.keys(picked).length > 0
       ? { [APP_SETTINGS_SYNC_KEY]: JSON.stringify(picked) }
@@ -11872,6 +11897,10 @@ export default function App() {
         collapsed={sidebarCollapsed}
         onSelect={(tab) => {
           setMobileMenuOpen(false);
+          if (tab === "settings") {
+            pendingSettingsSectionRef.current = null;
+            setSettingsSection(null);
+          }
           startTransition(() => setActiveTab(tab));
         }}
         t={t}
@@ -11885,6 +11914,7 @@ export default function App() {
         apiProvider={apiProvider}
         keyActive={keyActive}
         maskedKey={maskedKey}
+        apiSettingsActive={activeTab === "settings" && settingsSection === "api"}
         onOpenApiSettings={() => {
           setMobileMenuOpen(false);
           openSettingsSection("api");
@@ -13345,34 +13375,65 @@ export default function App() {
 
                   {/* Live Only filter bar for Local (555mix places Live Only inside its toolbar row) */}
                   {scanSubTab === "local" && currentScannedList.length > 0 && (
-                    <div className="flex items-center justify-between gap-2 px-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setScanLiveOnly((on) => !on)}
-                        aria-pressed={scanLiveOnly}
-                        className={`inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[12.5px] font-semibold transition active:scale-[0.98] ${
-                          scanLiveOnly
-                            ? "liquid-active-item"
-                            : isLight
-                            ? "bg-black/[0.045] text-[#1c1c1e] hover:bg-black/[0.08]"
-                            : "bg-white/[0.06] text-[#e5e5ea] hover:bg-white/[0.11]"
-                        }`}
-                      >
-                        <span
-                          className={
-                            currentLiveIndexes.size > 0
-                              ? `live-blink-dot ${!isLight ? "live-blink-dot-dark" : ""}`
-                              : `h-1.5 w-1.5 rounded-full shrink-0 ${
-                                  isLight ? "bg-black/25" : "bg-white/25"
-                                }`
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setScanLiveOnly((on) => !on)}
+                          aria-pressed={scanLiveOnly}
+                          className={`inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[12.5px] font-semibold transition active:scale-[0.98] ${
+                            scanLiveOnly
+                              ? "liquid-active-item"
+                              : isLight
+                              ? "bg-black/[0.045] text-[#1c1c1e] hover:bg-black/[0.08]"
+                              : "bg-white/[0.06] text-[#e5e5ea] hover:bg-white/[0.11]"
+                          }`}
+                        >
+                          <span
+                            className={
+                              currentLiveIndexes.size > 0
+                                ? `live-blink-dot ${!isLight ? "live-blink-dot-dark" : ""}`
+                                : `h-1.5 w-1.5 rounded-full shrink-0 ${
+                                    isLight ? "bg-black/25" : "bg-white/25"
+                                  }`
+                            }
+                            aria-hidden="true"
+                          />
+                          <span>Live</span>
+                          <span className="font-mono text-[12px] font-medium tabular-nums opacity-70">
+                            {currentLiveIndexes.size}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={toggleShowLocalOldOdds}
+                          aria-pressed={showLocalOldOdds}
+                          title={
+                            language === "mm"
+                              ? showLocalOldOdds
+                                ? "ကြေးဟောင်း အနက်ရောင်နှင့် ခြစ်ထားတာကို ပိတ်ရန်"
+                                : "ကြေးဟောင်း အနက်ရောင်နှင့် ခြစ်ထားတာကို ပြရန်"
+                              : showLocalOldOdds
+                              ? "Hide struck-through old odds"
+                              : "Show struck-through old odds"
                           }
-                          aria-hidden="true"
-                        />
-                        <span>Live</span>
-                        <span className="font-mono text-[12px] font-medium tabular-nums opacity-70">
-                          {currentLiveIndexes.size}
-                        </span>
-                      </button>
+                          className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold transition active:scale-[0.98] ${
+                            showLocalOldOdds
+                              ? "liquid-active-item"
+                              : isLight
+                              ? "bg-black/[0.045] text-[#6e6e73] hover:bg-black/[0.08] hover:text-[#111113]"
+                              : "bg-white/[0.06] text-[#8e8e93] hover:bg-white/[0.11] hover:text-[#f5f5f7]"
+                          }`}
+                        >
+                          {showLocalOldOdds ? (
+                            <Eye className="w-3.5 h-3.5 shrink-0 opacity-80" strokeWidth={2.1} />
+                          ) : (
+                            <EyeOff className="w-3.5 h-3.5 shrink-0 opacity-75" strokeWidth={2.1} />
+                          )}
+                          <span>{language === "mm" ? "ကြေးဟောင်း" : "Old Odds"}</span>
+                        </button>
+                      </div>
 
                       <span className={`text-[12px] font-medium font-mono tabular-nums ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                         {liveOnlyActive
@@ -14100,6 +14161,7 @@ export default function App() {
                                           previous={m.prevHandicap || ""}
                                           current={m.handicap || ""}
                                           isLight={isLight}
+                                          showPrevious={scanSubTab !== "local" || showLocalOldOdds}
                                         />
                                       ) : scanSubTab === "mix555" && m.handicap ? (
                                         renderMix555CellValue(
@@ -14131,6 +14193,7 @@ export default function App() {
                                           previous={m.prevAwayOdds || ""}
                                           current={m.awayOdds || ""}
                                           isLight={isLight}
+                                          showPrevious={scanSubTab !== "local" || showLocalOldOdds}
                                         />
                                       ) : scanSubTab === "mix555" && m.awayOdds ? (
                                         renderMix555CellValue(
@@ -14162,6 +14225,7 @@ export default function App() {
                                           previous={m.prevGoalLine || ""}
                                           current={m.goalLine || ""}
                                           isLight={isLight}
+                                          showPrevious={scanSubTab !== "local" || showLocalOldOdds}
                                         />
                                       ) : scanSubTab === "mix555" && m.goalLine ? (
                                         renderMix555CellValue(
@@ -14193,6 +14257,7 @@ export default function App() {
                                           previous={m.prevGoalDown || ""}
                                           current={m.goalDown || ""}
                                           isLight={isLight}
+                                          showPrevious={scanSubTab !== "local" || showLocalOldOdds}
                                         />
                                       ) : (
                                         <span>{m.goalDown || <span className="opacity-35">-</span>}</span>
@@ -14994,6 +15059,7 @@ export default function App() {
                                                           isLight={isLight}
                                                           bold
                                                           stacked
+                                                          showPrevious={scanSubTab !== "local" || showLocalOldOdds}
                                                         />
                                                       ) : scanSubTab === "mix555" &&
                                                       val &&

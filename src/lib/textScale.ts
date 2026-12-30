@@ -97,6 +97,7 @@ export function migrateLegacyScaleToPercent(raw: number): number {
   if (Math.abs(raw - LEGACY_TEXT_SCALE_BASELINE) < 0.001) return 100; // old global 0.9
   if (Math.abs(raw - TEXT_SCALE_BASELINE_DESKTOP) < 0.001) return 100; // desktop default 0.95
   if (Math.abs(raw - 1.0) < 0.001) return 100; // old mobile default 1.0
+  if (Math.abs(raw - TEXT_SCALE_BASELINE_MOBILE) < 0.001) return 100; // mobile default 1.05
   // Explicit custom choice: preserve its desktop-relative meaning.
   return fontScaleToPercent(raw, TEXT_SCALE_BASELINE_DESKTOP);
 }

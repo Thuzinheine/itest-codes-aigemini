@@ -92,6 +92,7 @@ export interface SidebarProps {
   keyActive: boolean;
   maskedKey: string;
   onOpenApiSettings?: () => void;
+  apiSettingsActive?: boolean;
 }
 
 /** Apple Liquid Glass active lens — pure translucent glass, zero blue slab. */
@@ -133,6 +134,7 @@ export function Sidebar({
   keyActive,
   maskedKey,
   onOpenApiSettings,
+  apiSettingsActive = false,
 }: SidebarProps) {
   const items: NavItem[] = [
     { id: "dashboard", icon: LayoutDashboard, labelKey: "dash", chevron: true },
@@ -306,7 +308,10 @@ export function Sidebar({
       >
         {items.map((item) => {
           const Icon = item.icon;
-          const active = activeTab === item.id;
+          const active =
+            item.id === "settings"
+              ? activeTab === "settings" && !apiSettingsActive
+              : activeTab === item.id;
           const tone = BADGE_TONE[item.tone || "neutral"];
           return (
             <button
@@ -378,16 +383,21 @@ export function Sidebar({
             <button
               type="button"
               onClick={onOpenApiSettings}
+              aria-current={apiSettingsActive ? "page" : undefined}
               title={providerAria}
               aria-label={providerAria}
-              className={`group relative w-full flex items-center text-left liquid-glass-card transition-[background-color,color,transform,box-shadow] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
+              className={`group relative w-full flex items-center text-left transition-[background-color,color,transform,box-shadow] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/50 ${
                 collapsed
                   ? "min-h-[54px] rounded-2xl px-2.5 py-2 md:w-11 md:h-11 md:min-h-0 md:p-0 md:rounded-full md:justify-center md:mx-auto"
                   : "min-h-[54px] rounded-2xl px-2.5 py-2"
               } ${
-                isLight
-                  ? "text-[#3a3a3c] hover:bg-black/[0.04]"
-                  : "text-[#d1d1d6] hover:bg-white/[0.08]"
+                apiSettingsActive
+                  ? "liquid-active-item"
+                  : `liquid-glass-card ${
+                      isLight
+                        ? "text-[#3a3a3c] hover:bg-black/[0.04]"
+                        : "text-[#d1d1d6] hover:bg-white/[0.08]"
+                    }`
               }`}
             >
               <span
@@ -421,7 +431,13 @@ export function Sidebar({
               >
                 <span
                   className={`block text-[13px] font-semibold leading-[1.3] truncate ${
-                    isLight ? "text-[#111113]" : "text-[#f5f5f7]"
+                    apiSettingsActive
+                      ? isLight
+                        ? "text-[#111113]"
+                        : "text-white"
+                      : isLight
+                      ? "text-[#111113]"
+                      : "text-[#f5f5f7]"
                   }`}
                 >
                   {providerLabel}
@@ -429,7 +445,11 @@ export function Sidebar({
                 <span
                   className={`block mt-0.5 text-[11px] leading-[1.35] truncate ${
                     keyActive
-                      ? isLight
+                      ? apiSettingsActive
+                        ? isLight
+                          ? "text-[#3a3a3c] font-mono tabular-nums"
+                          : "text-white/75 font-mono tabular-nums"
+                        : isLight
                         ? "text-[#6e6e73] font-mono tabular-nums"
                         : "text-[#a1a1aa] font-mono tabular-nums"
                       : isLight
