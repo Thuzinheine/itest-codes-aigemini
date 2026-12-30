@@ -1567,22 +1567,21 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
       const currentReason = reasons.get(index);
       const missingEnglish =
         !String(row.homeTeamEn ?? "").trim() || !String(row.awayTeamEn ?? "").trim();
-      // Registry failures are the usual case; a no-fixture row that is still
-      // missing one English side can also be a spelling the companion knows.
-      if (currentReason !== "registry" && !(currentReason === "no-fixture" && missingEnglish)) {
+      // Registry failures are the usual case. A no-fixture row can also be
+      // rescued when the companion carries a better canonical English spelling.
+      if (currentReason !== "registry" && currentReason !== "no-fixture") {
         return;
       }
       const clock = rowClockMinutes(row);
-      if (clock === null) return;
       const rowResolved = resolveRowLeagueBest(row);
       let best: { row: ScannedFixtureLike; total: number; sameClock: boolean } | null = null;
       let runnerUp = 0;
 
       for (const entry of companionMeta) {
-        const rawDiff = Math.abs(entry.clock - clock);
-        const clockDiff = Math.min(rawDiff, 1440 - rawDiff);
-        if (clockDiff > COMPANION_CLOCK_TOLERANCE_MIN) continue;
-        const sameClock = clockDiff === 0;
+        const rawDiff = clock === null ? 999 : Math.abs(entry.clock - clock);
+        const clockDiff = clock === null ? 999 : Math.min(rawDiff, 1440 - rawDiff);
+        if (clock !== null && clockDiff > COMPANION_CLOCK_TOLERANCE_MIN) continue;
+        const sameClock = clock !== null && clockDiff === 0;
         const companion = entry.row;
         const homeSim = Math.max(
           myanmarSimilarity(String(row.homeTeam ?? ""), String(companion.homeTeam ?? "")),
@@ -1612,6 +1611,12 @@ export function linkScannedFixtures<T extends LiveFixtureLike>(
             Math.max(homeSim, awaySim) >= 0.6 &&
             Math.min(homeSim, awaySim) >= 0.15;
           accepted = bothSimilar || leagueBacked;
+        } else if (clock === null) {
+          // No local clock: require a strong name pair (or strong pair + league).
+          const strongerNames = total >= 1.2 && Math.min(homeSim, awaySim) >= 0.55;
+          const leagueBacked =
+            leagueAgrees && total >= 1.0 && Math.min(homeSim, awaySim) >= 0.4;
+          accepted = strongerNames || leagueBacked;
         } else {
           // A clock that differs slightly needs both a strong name pair (or
           // an agreeing league) before the companion can lend its English.

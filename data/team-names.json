@@ -3747,6 +3747,432 @@
           ]
         }
       ]
+    },
+    {
+      "league": "Israel Premier League",
+      "leagueAliases": [
+        "Israeli Premier League",
+        "Ligat HaAl",
+        "Israel Ligat Ha'Al",
+        "အစ္စရေး ပရီးမီးယားလိဂ်"
+      ],
+      "teams": [
+        {
+          "name": "မက်ကာဘီ တဲလ်အာဗစ်",
+          "aliases": [
+            "Maccabi Tel Aviv",
+            "Maccabi Tel Aviv FC",
+            "မက်ကာဘီ တဲလ်အာဗီ",
+            "Maccabi Tel-Aviv"
+          ]
+        },
+        {
+          "name": "ဟက်ပိုအယ် တဲလ်အာဗစ်",
+          "aliases": [
+            "Hapoel Tel Aviv",
+            "Hapoel Tel Aviv FC",
+            "ဟက်ပိုအယ်လ် တဲလ်အာဗီ",
+            "Hapoel Tel-Aviv"
+          ]
+        },
+        {
+          "name": "မက်ကာဘီ ဟိုင်ဖာ",
+          "aliases": [
+            "Maccabi Haifa",
+            "Maccabi Haifa FC"
+          ]
+        },
+        {
+          "name": "ဟက်ပိုအယ် ဘီယာရှီဗာ",
+          "aliases": [
+            "Hapoel Beer Sheva",
+            "Hapoel Be'er Sheva",
+            "Hapoel Beer-Sheva",
+            "Hapoel Be'er Sheva FC",
+            "ဟာပိုအယ် ဘီယာရှီဗာ"
+          ]
+        },
+        {
+          "name": "ဘီတာ ဂျေရုဆလမ်",
+          "aliases": [
+            "Beitar Jerusalem",
+            "Beitar Jerusalem FC",
+            "ဘီတာဂျေရုဆလမ်"
+          ]
+        },
+        {
+          "name": "မက်ကာဘီ နက်တန်ညာ",
+          "aliases": [
+            "Maccabi Netanya",
+            "Maccabi Netanya FC"
+          ]
+        },
+        {
+          "name": "ဟက်ပိုအယ် ဟိုင်ဖာ",
+          "aliases": [
+            "Hapoel Haifa",
+            "Hapoel Haifa FC"
+          ]
+        },
+        {
+          "name": "ဟက်ပိုအယ် ရမတ်ဂန်",
+          "aliases": [
+            "Hapoel Ramat Gan",
+            "Hapoel Ramat Gan Givatayim"
+          ]
+        },
+        {
+          "name": "မက်ကာဘီ ပီတาห์ တစ်ဗာ",
+          "aliases": [
+            "Maccabi Petah Tikva",
+            "Maccabi Petah Tikva FC",
+            "မက္ကဘ်ပါ့ဘ်"
+          ]
+        },
+        {
+          "name": "ဘနေနီ ဆက်နင်",
+          "aliases": [
+            "Bnei Sakhnin",
+            "Ihud Bnei Sakhnin"
+          ]
+        },
+        {
+          "name": "အရှ်ဒေါ့",
+          "aliases": [
+            "FC Ashdod",
+            "Ashdod",
+            "MS Ashdod"
+          ]
+        },
+        {
+          "name": "ဟက်ပိုအယ် ဂျေရုဆလမ်",
+          "aliases": [
+            "Hapoel Jerusalem",
+            "Hapoel Jerusalem FC"
+          ]
+        },
+        {
+          "name": "အီရိုနီ ကီရယတ် ရှမိုနာ",
+          "aliases": [
+            "Ironi Kiryat Shmona",
+            "Hapoel Ironi Kiryat Shmona"
+          ]
+        },
+        {
+          "name": "မက်ကာဘီ ဘနေး ရိုင်နာ",
+          "aliases": [
+            "Maccabi Bnei Reineh",
+            "Maccabi Bnei Raina"
+          ]
+        }
+      ]
+    },
+    {
+      "league": "UAE Pro League",
+      "leagueAliases": [
+        "United Arab Emirates Pro League",
+        "UAE League",
+        "Arabian Gulf League",
+        "ယူအေအီး ပရိုလိဂ်"
+      ],
+      "teams": [
+        {
+          "name": "အယ်လ် အိမ်း",
+          "aliases": [
+            "Al Ain",
+            "Al-Ain FC",
+            "Al Ain FC",
+            "အယ်လ်အိမ်း",
+            "Al-Ain"
+          ]
+        },
+        {
+          "name": "အယ်လ် ဂျာဇီရာ",
+          "aliases": [
+            "Al-Jazira",
+            "Al Jazira",
+            "Al Jazira Club",
+            "အယ်လ်ဂျာဇီရာ"
+          ]
+        },
+        {
+          "name": "ရှာဘတ် အယ်လ်အာလီ ဒူဘိုင်း",
+          "aliases": [
+            "Shabab Al-Ahli Dubai FC",
+            "Shabab Al Ahli",
+            "Al Ahli Dubai",
+            "Shabab Al Ahli Dubai",
+            "Shabab Al-Ahli"
+          ]
+        },
+        {
+          "name": "အယ်လ် ဝါဒါ",
+          "aliases": [
+            "Al-Wahda",
+            "Al Wahda",
+            "Al Wahda FC"
+          ]
+        },
+        {
+          "name": "ရှားဂျာ",
+          "aliases": [
+            "Sharjah",
+            "Sharjah FC",
+            "Al Sharjah",
+            "ရှားဂျား"
+          ]
+        },
+        {
+          "name": "ဘာနီယာစ်",
+          "aliases": [
+            "Baniyas",
+            "Baniyas Club",
+            "Baniyas SC"
+          ]
+        },
+        {
+          "name": "အယ်လ် အစ်တီဟတ် ကာလ်ဘာ",
+          "aliases": [
+            "Al Ittihad Kalba",
+            "Ittihad Kalba",
+            "Kalba FC"
+          ]
+        },
+        {
+          "name": "ဟတ်တာ",
+          "aliases": [
+            "Hatta",
+            "Hatta Club"
+          ]
+        },
+        {
+          "name": "အယ်လ် နာဆာ",
+          "aliases": [
+            "Al Nasr",
+            "Al-Nasr SC",
+            "Al Nasr Dubai"
+          ]
+        },
+        {
+          "name": "အယ်လ် ဝါဆယ်",
+          "aliases": [
+            "Al Wasl",
+            "Al-Wasl FC"
+          ]
+        },
+        {
+          "name": "အာဂျ်မန်",
+          "aliases": [
+            "Ajman",
+            "Ajman Club"
+          ]
+        },
+        {
+          "name": "ဒီဘာ အယ်လ် ဟစ်စင်",
+          "aliases": [
+            "Dibba Al-Hisn",
+            "Dibba Al Hisn"
+          ]
+        },
+        {
+          "name": "အယ်လ် ဘာတာအဲ",
+          "aliases": [
+            "Al Bataeh",
+            "Al-Bataeh Club"
+          ]
+        },
+        {
+          "name": "ခိုရ် ဖက်ကန်",
+          "aliases": [
+            "Khor Fakkan",
+            "Khorfakkan",
+            "Khor Fakkan Club"
+          ]
+        }
+      ]
+    },
+    {
+      "league": "England National League",
+      "leagueAliases": [
+        "National League",
+        "English National League",
+        "Vanarama National League",
+        "အင်္ဂလန် နယ်ရှင်နယ်လိဂ်"
+      ],
+      "teams": [
+        {
+          "name": "စကန်းသေါ့ပ် ယူနိုက်တက်",
+          "aliases": [
+            "Scunthorpe United",
+            "Scunthorpe",
+            "Scunthorpe Utd",
+            "စစ်စတုဇ်း"
+          ]
+        },
+        {
+          "name": "အိစ်တ်လိ",
+          "aliases": [
+            "Eastleigh",
+            "Eastleigh FC",
+            "အိမ်စဲလတ်"
+          ]
+        },
+        {
+          "name": "ချက်စတာဖီးလ်",
+          "aliases": [
+            "Chesterfield",
+            "Chesterfield FC"
+          ]
+        },
+        {
+          "name": "ဘာနက်",
+          "aliases": [
+            "Barnet",
+            "Barnet FC"
+          ]
+        },
+        {
+          "name": "ရော့ခ်ဒေးလ်",
+          "aliases": [
+            "Rochdale",
+            "Rochdale AFC"
+          ]
+        },
+        {
+          "name": "ဖောရက်စ် ဂရင်း",
+          "aliases": [
+            "Forest Green Rovers",
+            "Forest Green"
+          ]
+        },
+        {
+          "name": "ဆောက်သန်း့",
+          "aliases": [
+            "Southend United",
+            "Southend"
+          ]
+        },
+        {
+          "name": "ယောဗစ် တောင်း",
+          "aliases": [
+            "Yeovil Town",
+            "Yeovil"
+          ]
+        },
+        {
+          "name": "အော်ဒါရှော့",
+          "aliases": [
+            "Aldershot Town",
+            "Aldershot"
+          ]
+        },
+        {
+          "name": "ဝိုကင်း",
+          "aliases": [
+            "Woking",
+            "Woking FC"
+          ]
+        },
+        {
+          "name": "ဟာလီဖက်စ်",
+          "aliases": [
+            "FC Halifax Town",
+            "Halifax Town",
+            "Halifax"
+          ]
+        },
+        {
+          "name": "အော့တ်ရင်ဟမ်",
+          "aliases": [
+            "Altrincham",
+            "Altrincham FC"
+          ]
+        },
+        {
+          "name": "ဂိတ်စ်ဟက်",
+          "aliases": [
+            "Gateshead",
+            "Gateshead FC"
+          ]
+        },
+        {
+          "name": "ဘော်ရမ်ဝုဒ်",
+          "aliases": [
+            "Boreham Wood",
+            "Boreham Wood FC"
+          ]
+        },
+        {
+          "name": "တမ်ဝေါ့သ်",
+          "aliases": [
+            "Tamworth",
+            "Tamworth FC"
+          ]
+        },
+        {
+          "name": "ဆိုလီဟူး မိုး",
+          "aliases": [
+            "Solihull Moors",
+            "Solihull"
+          ]
+        },
+        {
+          "name": "ဒါဂန်ဟမ် နှင့် ရက်ဘရစ်ချ်",
+          "aliases": [
+            "Dagenham & Redbridge",
+            "Dagenham and Redbridge"
+          ]
+        },
+        {
+          "name": "ဘရိန်ထရီ တောင်း",
+          "aliases": [
+            "Braintree Town",
+            "Braintree"
+          ]
+        },
+        {
+          "name": "အက်ဖ်လေ တောင်း",
+          "aliases": [
+            "AFC Fylde",
+            "Fylde"
+          ]
+        },
+        {
+          "name": "မေဒန်ဟက်",
+          "aliases": [
+            "Maidenhead United",
+            "Maidenhead"
+          ]
+        },
+        {
+          "name": "ဘော့စတွန် ယူနိုက်တက်",
+          "aliases": [
+            "Boston United",
+            "Boston"
+          ]
+        },
+        {
+          "name": "ဆွင်ဒန်",
+          "aliases": [
+            "Sutton United",
+            "Sutton"
+          ]
+        },
+        {
+          "name": "ဝီးလ်စတုန်း",
+          "aliases": [
+            "Wealdstone",
+            "Wealdstone FC"
+          ]
+        },
+        {
+          "name": "ဟာ့တ်လ်ပူး",
+          "aliases": [
+            "Hartlepool United",
+            "Hartlepool"
+          ]
+        }
+      ]
     }
   ]
 }
