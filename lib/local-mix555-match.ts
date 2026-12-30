@@ -30,6 +30,9 @@ export interface LocalMix555RowLike {
   homeTeamEn?: string;
   awayTeamEn?: string;
   leagueEn?: string;
+  handicap?: string;
+  overUnder?: string;
+  goalLine?: string;
 }
 
 export interface LocalMix555ReviewItem {
@@ -47,15 +50,20 @@ export interface LocalMix555ReviewItem {
   selected: boolean;
 }
 
+export type LocalMix555RowStatus = "auto" | "review" | "no-match" | "conflict";
+
 export interface LocalMix555MatchResult<T extends LocalMix555RowLike> {
   rows: T[];
   suggestions: LocalMix555ReviewItem[];
+  rowStatuses: LocalMix555RowStatus[];
   stats: {
     totalRows: number;
     autoLinkedPairs: number;
     autoLinkedTeams: number;
     pendingReviews: number;
     keptLocalOverrides: number;
+    noMatchRows: number;
+    oddsConflicts: number;
   };
 }
 
@@ -89,6 +97,30 @@ function clockKey(value: string | undefined): string {
   if (ampm === "PM" && hour < 12) hour += 12;
   if (ampm === "AM" && hour === 12) hour = 0;
   return `${String(hour).padStart(2, "0")}:${minute}`;
+}
+
+function normalizeOddsLine(value: string | undefined): string {
+  const raw = String(value ?? "").trim().toLowerCase();
+  if (!raw) return "";
+  return raw
+    .replace(/[()]/g, "")
+    .replace(/\s+/g, "")
+    .replace(/[−–—]/g, "-")
+    .replace(/ေ/g, ".")
+    .replace(/\+$/g, "");
+}
+
+function oddsConflictReason(
+  row: LocalMix555RowLike,
+  fixture: LocalMix555RowLike
+): string | null {
+  const rh = normalizeOddsLine(row.handicap);
+  const fh = normalizeOddsLine(fixture.handicap);
+  if (rh && fh && rh !== fh) return "handicap";
+  const rg = normalizeOddsLine(row.goalLine ?? row.overUnder);
+  const fg = normalizeOddsLine(fixture.goalLine ?? fixture.overUnder);
+  if (rg && fg && rg !== fg) return "goal";
+  return null;
 }
 
 function nameMatchScore(scanned: string, candidateMm: string, candidateEn: string): number {
@@ -263,6 +295,10 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
     teams: lg.teams ?? [],
   }));
 
+  const rowStatuses: LocalMix555RowStatus[] = updatedRows.map(() => "no-match");
+  const rowMatched: boolean[] = updatedRows.map(() => false);
+  const rowConflict: boolean[] = updatedRows.map(() => false);
+
   updatedRows.forEach((row, rowIndex) => {
     const scannedLeague = normalizeMyanmarText(row.league);
     const scannedHome = normalizeMyanmarText(row.homeTeam);
@@ -273,12 +309,14 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
     const awayOverride = findUserOverride(overrideIndex, scannedAway);
     if (homeOverride) {
       keptLocalOverrides += 1;
+      rowMatched[rowIndex] = true;
       if (!row.homeTeamEn && homeOverride.englishAlias) {
         row.homeTeamEn = homeOverride.englishAlias;
       }
     }
     if (awayOverride) {
       keptLocalOverrides += 1;
+      rowMatched[rowIndex] = true;
       if (!row.awayTeamEn && awayOverride.englishAlias) {
         row.awayTeamEn = awayOverride.englishAlias;
       }
@@ -287,7 +325,7 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
     let homeDone = Boolean(homeOverride);
     let awayDone = Boolean(awayOverride);
 
-    // ── Step 2: Today's 555mix live fixtures (Match-Pair linking) ──────────
+    // ?? Step 2: Today's 555mix live fixtures (Match-Pair linking) ??????????
     if (mix555Rows.length > 0 && (scannedHome || scannedAway)) {
       type Candidate = {
         fixture: LocalMix555RowLike;
@@ -341,8 +379,6 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
         });
       }
 
-      // Filter anchor-only candidates so they only fire when the anchored club
-      // appears once in today's 555mix slate (never guesses between two fixtures).
       const valid = candidates.filter((c) => {
         if (c.pairType === "both") return true;
         if (c.pairType === "anchor-home") return homeAnchorCount === 1;
@@ -359,14 +395,19 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
       if (best && unambiguous) {
         const fx = best.fixture;
         autoLinkedPairs += 1;
+        rowMatched[rowIndex] = true;
 
         const leagueInLocal = Boolean(
           findMatchingLeague(fx.league || fx.leagueEn || scannedLeague, localLeagues)
         );
         const fxLeagueEn = String(fx.leagueEn ?? "").trim();
+        const fxLeagueMm = String(fx.league ?? "").trim();
         if (fxLeagueEn && !row.leagueEn) row.leagueEn = fxLeagueEn;
+        if (fxLeagueMm) row.league = fxLeagueMm;
 
-        // Home side
+        const conflict = oddsConflictReason(row, fx);
+        if (conflict) rowConflict[rowIndex] = true;
+
         if (!homeDone) {
           const homeEn = String(fx.homeTeamEn ?? "").trim();
           const homeExact = isExactOrSkeleton(scannedHome, [fx.homeTeam, homeEn]);
@@ -375,6 +416,9 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
           if (homeExact || localHit.known) {
             homeDone = true;
             autoLinkedTeams += 1;
+            if (fx.homeTeam && (homeExact || isExactOrSkeleton(scannedHome, [fx.homeTeam, homeEn]))) {
+              row.homeTeam = fx.homeTeam;
+            }
             if (!row.homeTeamEn && localHit.englishAlias) row.homeTeamEn = localHit.englishAlias;
           } else if (scannedHome && fx.homeTeam) {
             homeDone = true;
@@ -390,12 +434,11 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
               source: "mix555-pair",
               confidence: best.homeScore,
               leagueInLocal,
-              autoSelect: best.pairType === "both" || best.clockMatch,
+              autoSelect: (best.pairType === "both" || best.clockMatch) && !conflict,
             });
           }
         }
 
-        // Away side
         if (!awayDone) {
           const awayEn = String(fx.awayTeamEn ?? "").trim();
           const awayExact = isExactOrSkeleton(scannedAway, [fx.awayTeam, awayEn]);
@@ -404,6 +447,9 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
           if (awayExact || localHit.known) {
             awayDone = true;
             autoLinkedTeams += 1;
+            if (fx.awayTeam && (awayExact || isExactOrSkeleton(scannedAway, [fx.awayTeam, awayEn]))) {
+              row.awayTeam = fx.awayTeam;
+            }
             if (!row.awayTeamEn && localHit.englishAlias) row.awayTeamEn = localHit.englishAlias;
           } else if (scannedAway && fx.awayTeam) {
             awayDone = true;
@@ -419,18 +465,18 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
               source: "mix555-pair",
               confidence: best.awayScore,
               leagueInLocal,
-              autoSelect: best.pairType === "both" || best.clockMatch,
+              autoSelect: (best.pairType === "both" || best.clockMatch) && !conflict,
             });
           }
         }
       }
     }
 
-    // ── Step 3: Multi-day 555mix catalog fallback for unresolved sides ─────
     const checkCatalogSide = (side: "home" | "away", scanned: string) => {
       if (!scanned || catalogEntries.length === 0) return;
       const localHit = isKnownInLocalRegistry(localRegistry, scannedLeague, scanned);
       if (localHit.known) {
+        rowMatched[rowIndex] = true;
         if (side === "home" && !row.homeTeamEn && localHit.englishAlias) {
           row.homeTeamEn = localHit.englishAlias;
         }
@@ -484,19 +530,24 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
 
       if (exactOrSkel) {
         autoLinkedTeams += 1;
-        if (side === "home" && bestTeam.engName && !row.homeTeamEn) {
-          row.homeTeamEn = bestTeam.engName;
+        rowMatched[rowIndex] = true;
+        if (side === "home") {
+          if (bestTeam.name) row.homeTeam = bestTeam.name;
+          if (bestTeam.engName && !row.homeTeamEn) row.homeTeamEn = bestTeam.engName;
         }
-        if (side === "away" && bestTeam.engName && !row.awayTeamEn) {
-          row.awayTeamEn = bestTeam.engName;
+        if (side === "away") {
+          if (bestTeam.name) row.awayTeam = bestTeam.name;
+          if (bestTeam.engName && !row.awayTeamEn) row.awayTeamEn = bestTeam.engName;
         }
         if (bestTeam.leagueEn && !row.leagueEn) row.leagueEn = bestTeam.leagueEn;
+        if (bestTeam.league && matchedLeague) row.league = bestTeam.league;
         return;
       }
 
       const minThreshold = matchedLeague ? 0.68 : 0.85;
       const minMargin = matchedLeague ? 0.12 : 0.15;
       if (bestTeam.score >= minThreshold && bestTeam.score - runnerUpScore >= minMargin) {
+        rowMatched[rowIndex] = true;
         const leagueInLocal = Boolean(
           findMatchingLeague(bestTeam.league || bestTeam.leagueEn || scannedLeague, localLeagues)
         );
@@ -526,15 +577,31 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
     return b.confidence - a.confidence;
   });
 
+  const rowHasSuggestion = new Set<number>();
+  for (const s of suggestions) {
+    for (const ref of s.rowIndices) rowHasSuggestion.add(ref.rowIndex);
+  }
+  for (let i = 0; i < updatedRows.length; i++) {
+    if (rowConflict[i]) rowStatuses[i] = "conflict";
+    else if (rowHasSuggestion.has(i)) rowStatuses[i] = "review";
+    else if (rowMatched[i]) rowStatuses[i] = "auto";
+    else rowStatuses[i] = "no-match";
+  }
+  const oddsConflicts = rowConflict.filter(Boolean).length;
+  const noMatchRows = rowStatuses.filter((s) => s === "no-match").length;
+
   return {
     rows: updatedRows,
     suggestions,
+    rowStatuses,
     stats: {
       totalRows: updatedRows.length,
       autoLinkedPairs,
       autoLinkedTeams,
       pendingReviews: suggestions.length,
       keptLocalOverrides,
+      noMatchRows,
+      oddsConflicts,
     },
   };
 }
@@ -561,6 +628,7 @@ export function applyApprovedLocalMix555Matches<T extends LocalMix555RowLike>(
         if (item.canonicalTeam) target.awayTeam = item.canonicalTeam;
         if (item.engName) target.awayTeamEn = item.engName;
       }
+      if (item.canonicalLeague) target.league = item.canonicalLeague;
       if (item.leagueEn && !target.leagueEn) target.leagueEn = item.leagueEn;
     }
   }

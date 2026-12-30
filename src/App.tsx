@@ -2068,6 +2068,16 @@ export default function App() {
   const [localScanReviewItems, setLocalScanReviewItems] = useState<LocalMix555ReviewItem[]>([]);
   const [localScanReviewAutoPairs, setLocalScanReviewAutoPairs] = useState(0);
   const [localScanReviewSaving, setLocalScanReviewSaving] = useState(false);
+  const [localScanDraftRows, setLocalScanDraftRows] = useState<ScannedMatch[] | null>(null);
+  const [localScanDraftStats, setLocalScanDraftStats] = useState<{
+    totalRows: number;
+    autoLinkedPairs: number;
+    autoLinkedTeams: number;
+    pendingReviews: number;
+    keptLocalOverrides: number;
+    noMatchRows: number;
+    oddsConflicts: number;
+  } | null>(null);
   const mix555CatalogLeaguesRef = useRef<Mix555CatalogLeague[]>([]);
   const [mix555CustomAliases, setMix555CustomAliases] = useState<Mix555CustomAliasMap>(() => {
     try {
@@ -5283,7 +5293,10 @@ export default function App() {
           return;
         }
         ctx.imageSmoothingQuality = "high";
+        // Mild enhancement helps blurry/low-contrast phone photos OCR better.
+        ctx.filter = mode === "fast" ? "contrast(1.08) brightness(1.01)" : "contrast(1.18) saturate(0.85) brightness(1.02)";
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        ctx.filter = "none";
         URL.revokeObjectURL(objectUrl);
         // toDataURL encodes synchronously on the main thread (100–200ms of
         // frozen UI for a 3072px sheet). toBlob encodes off-thread, and the
@@ -5671,25 +5684,23 @@ export default function App() {
       // Compare with the sheet that was on screen before this scan so changed
       // prices keep the old struck-through value and the new red one.
       const comparedLocal = applyBaselineToScan(localScanned, enriched.rows);
-      setLocalScanned(comparedLocal);
-      safeSetLocalStorage("odds_local_scanned", JSON.stringify(comparedLocal));
-      safeSetLocalStorage("odds_local_scanned_at", String(Date.now()));
+      if (comparedLocal.length === 0) {
+        setError(
+          language === "mm"
+            ? "Scan ရလဒ် မတွေ့ပါ — ပုံကို ပိုကြည်လင်အောင် ပြန်စစ်ပြီး ထပ် Scan လုပ်ပါ။"
+            : "No rows were detected. Try a clearer image and scan again."
+        );
+        return;
+      }
+      // Draft gate: do NOT commit to Local Odds Sheet until Arzin confirms.
+      setLocalScanDraftRows(comparedLocal);
+      setLocalScanDraftStats(enriched.stats);
+      setLocalScanReviewItems(enriched.suggestions);
+      setLocalScanReviewAutoPairs(enriched.stats.autoLinkedPairs);
+      setLocalScanReviewOpen(true);
       setScanSubTab("local");
       setRefImageIdx(0);
       setActiveTab("scan");
-      if (enriched.stats.autoLinkedPairs > 0) {
-        flashToast(
-          language === "mm"
-            ? `555mix နှင့် ${enriched.stats.autoLinkedPairs} ပွဲ အလိုအလျောက် ချိတ်ပြီးပါပြီ`
-            : `Auto-linked ${enriched.stats.autoLinkedPairs} match${enriched.stats.autoLinkedPairs === 1 ? "" : "es"} with 555mix`,
-          4000
-        );
-      }
-      if (enriched.suggestions.length > 0) {
-        setLocalScanReviewItems(enriched.suggestions);
-        setLocalScanReviewAutoPairs(enriched.stats.autoLinkedPairs);
-        setLocalScanReviewOpen(true);
-      }
     } catch (err: any) {
       setError(err.message || "Local Scan error");
     } finally {
@@ -5699,25 +5710,46 @@ export default function App() {
   };
 
   const handleApproveLocalScanReview = async (selectedItems: LocalMix555ReviewItem[]) => {
-    if (selectedItems.length === 0) {
+    const draft = localScanDraftRows;
+    if (!draft) {
       setLocalScanReviewOpen(false);
+      setLocalScanReviewItems([]);
       return;
     }
 
-    const updated = applyApprovedLocalMix555Matches(localScanned, selectedItems);
+    // Apply selected alias/name corrections to the draft, then commit draft to Local sheet.
+    const updated = selectedItems.length > 0
+      ? applyApprovedLocalMix555Matches(draft, selectedItems)
+      : draft;
     const compared = applyBaselineToScan(localScanned, updated);
     setLocalScanned(compared);
     safeSetLocalStorage("odds_local_scanned", JSON.stringify(compared));
     safeSetLocalStorage("odds_local_scanned_at", String(Date.now()));
 
-    if (!firebaseUid) {
+    const closeDraft = (msg: string, ms = 4000) => {
       setLocalScanReviewOpen(false);
       setLocalScanReviewItems([]);
-      flashToast(
+      setLocalScanDraftRows(null);
+      setLocalScanDraftStats(null);
+      flashToast(msg, ms);
+    };
+
+    if (selectedItems.length === 0) {
+      closeDraft(
         language === "mm"
-          ? `${selectedItems.length} ခုကို ဒီ Scan Result ထဲ ပြောင်းပြီးပါပြီ (Alias သိမ်းရန် Sign-in ဝင်ပါ)`
-          : `Applied ${selectedItems.length} match${selectedItems.length === 1 ? "" : "es"} locally (sign in to save aliases)`,
-        4200
+          ? `Local Odds Sheet ထဲ ${compared.length} ပွဲ ထည့်ပြီးပါပြီ`
+          : `Added ${compared.length} row${compared.length === 1 ? "" : "s"} to Local Odds Sheet`,
+        3500
+      );
+      return;
+    }
+
+    if (!firebaseUid) {
+      closeDraft(
+        language === "mm"
+          ? `Local ထဲ ${compared.length} ပွဲ ထည့်ပြီးပါပြီ (Alias ${selectedItems.length} ခုက ဒီစက်ထဲပဲ ပြောင်းထားသည် — Sign-in ဝင်ရင် သိမ်းမယ်)`
+          : `Added ${compared.length} rows to Local (${selectedItems.length} alias fix${selectedItems.length === 1 ? "" : "es"} applied locally; sign in to save aliases)`,
+        4500
       );
       return;
     }
@@ -5801,19 +5833,21 @@ export default function App() {
 
       setLocalScanReviewOpen(false);
       setLocalScanReviewItems([]);
+      setLocalScanDraftRows(null);
+      setLocalScanDraftStats(null);
 
       if (failedCount > 0) {
         flashToast(
           language === "mm"
-            ? `Local ထဲ ${savedOverrides.length} ခု သိမ်းပြီး ${failedCount} ခု မအောင်မြင်ပါ`
-            : `Saved ${savedOverrides.length} to Local; ${failedCount} failed`,
+            ? `Local ထဲ ${compared.length} ပွဲ ထည့်ပြီး၊ Alias ${savedOverrides.length} ခု သိမ်းပြီး ${failedCount} ခု မအောင်မြင်ပါ`
+            : `Added ${compared.length} rows; saved ${savedOverrides.length} alias${savedOverrides.length === 1 ? "" : "es"}, ${failedCount} failed`,
           4500
         );
       } else {
         flashToast(
           language === "mm"
-            ? `Team Names → Local ထဲ Alias ${savedOverrides.length} ခု သိမ်းပြီး ချိတ်ပြီးပါပြီ`
-            : `Saved ${savedOverrides.length} alias${savedOverrides.length === 1 ? "" : "es"} to Team Names → Local`,
+            ? `Local ထဲ ${compared.length} ပွဲ ထည့်ပြီး၊ Alias ${savedOverrides.length} ခု သိမ်းပြီးပါပြီ`
+            : `Added ${compared.length} rows and saved ${savedOverrides.length} alias${savedOverrides.length === 1 ? "" : "es"}`,
           4000
         );
       }
@@ -17905,6 +17939,8 @@ export default function App() {
         open={localScanReviewOpen}
         items={localScanReviewItems}
         autoLinkedPairs={localScanReviewAutoPairs}
+        draftRowCount={localScanDraftRows?.length ?? 0}
+        stats={localScanDraftStats}
         saving={localScanReviewSaving}
         signedIn={Boolean(firebaseUid)}
         isLight={isLight}
@@ -17913,6 +17949,8 @@ export default function App() {
           if (!localScanReviewSaving) {
             setLocalScanReviewOpen(false);
             setLocalScanReviewItems([]);
+            setLocalScanDraftRows(null);
+            setLocalScanDraftStats(null);
           }
         }}
         onApprove={(selected) => void handleApproveLocalScanReview(selected)}
