@@ -128,5 +128,32 @@ describe("correctTeamNameWithRegistry", () => {
     const watford = correctTeamNameWithRegistry("ဝဖ", "England Championship", registry);
     assert.equal(watford.name, "ဝတ်ဖို့ဒ်");
     assert.equal(watford.corrected, true);
+
+    // A separately read short key rescues a garbled full name …
+    const rescued = correctTeamNameWithRegistry("ဘရန်း", "England Premier League", registry, "ဘရဖ");
+    assert.equal(rescued.name, "ဘရန့်ဖို့ဒ်");
+    assert.equal(rescued.corrected, true);
+
+    // … and overrides a lookalike full name that resolved to another club.
+    const lookalike = correctTeamNameWithRegistry("အာဆင်နယ်", "England Premier League", registry, "ဘရဖ");
+    assert.equal(lookalike.name, "ဘရန့်ဖို့ဒ်");
+    assert.equal(lookalike.corrected, true);
+  });
+
+  it("prefers the separately read short key through applyRegistryAutoCorrection", () => {
+    const fixed = applyRegistryAutoCorrection(
+      [
+        {
+          league: "England Premier League",
+          homeTeam: "ဘရန်း",
+          awayTeam: "ချယ်လ်ဆီး",
+          homeShort: "ဘရဖ",
+          awayShort: "",
+        },
+      ],
+      registry
+    );
+    assert.equal(fixed.rows[0].homeTeam, "ဘရန့်ဖို့ဒ်");
+    assert.equal(fixed.rows[0].awayTeam, "ချဲလ်ဆီး");
   });
 });

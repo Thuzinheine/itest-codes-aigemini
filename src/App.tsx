@@ -5967,7 +5967,8 @@ export default function App() {
 
   const handleApproveLocalScanReview = async (
     selectedItems: LocalMix555ReviewItem[],
-    rowFixes: LocalScanRowFix[] = []
+    rowFixes: LocalScanRowFix[] = [],
+    excludedRowIndices: number[] = []
   ) => {
     const draft = localScanDraftRows;
     if (!draft) {
@@ -5998,6 +5999,13 @@ export default function App() {
         if (fix.goalDown !== undefined) target.goalDown = fix.goalDown;
       }
       updated = patched;
+    }
+    // Unresolved 555mix unmatched/conflict rows are left out instead of
+    // blocking the whole sheet from being saved.
+    const skippedRows = excludedRowIndices.length;
+    if (skippedRows > 0) {
+      const excluded = new Set(excludedRowIndices);
+      updated = updated.filter((_, idx) => !excluded.has(idx));
     }
     const compared = applyBaselineToScan(localScanned, updated);
     setLocalScanned(compared);
@@ -6049,11 +6057,14 @@ export default function App() {
     }
     const approvalItems = [...selectedItems, ...syntheticItems];
 
+    const skippedNoteMm = skippedRows > 0 ? ` (555mix မကိုက်/မတွေ့ ${skippedRows} ပွဲ ချန်ထားသည်)` : "";
+    const skippedNoteEn = skippedRows > 0 ? ` (${skippedRows} unresolved row${skippedRows === 1 ? "" : "s"} skipped)` : "";
+
     if (approvalItems.length === 0) {
       closeDraft(
         language === "mm"
-          ? `Local Odds Sheet ထဲ ${compared.length} ပွဲ ထည့်ပြီးပါပြီ`
-          : `Added ${compared.length} row${compared.length === 1 ? "" : "s"} to Local Odds Sheet`,
+          ? `Local Odds Sheet ထဲ ${compared.length} ပွဲ ထည့်ပြီးပါပြီ${skippedNoteMm}`
+          : `Added ${compared.length} row${compared.length === 1 ? "" : "s"} to Local Odds Sheet${skippedNoteEn}`,
         3500
       );
       return;
@@ -6062,8 +6073,8 @@ export default function App() {
     if (!firebaseUid) {
       closeDraft(
         language === "mm"
-          ? `Local ထဲ ${compared.length} ပွဲ ထည့်ပြီးပါပြီ (Alias ${approvalItems.length} ခုက ဒီစက်ထဲပဲ ပြောင်းထားသည် — Sign-in ဝင်ရင် သိမ်းမယ်)`
-          : `Added ${compared.length} rows to Local (${approvalItems.length} alias fix${approvalItems.length === 1 ? "" : "es"} applied locally; sign in to save aliases)`,
+          ? `Local ထဲ ${compared.length} ပွဲ ထည့်ပြီးပါပြီ${skippedNoteMm} (Alias ${approvalItems.length} ခုက ဒီစက်ထဲပဲ ပြောင်းထားသည် — Sign-in ဝင်ရင် သိမ်းမယ်)`
+          : `Added ${compared.length} rows to Local${skippedNoteEn} (${approvalItems.length} alias fix${approvalItems.length === 1 ? "" : "es"} applied locally; sign in to save aliases)`,
         4500
       );
       return;
@@ -6193,15 +6204,15 @@ export default function App() {
       if (failedCount > 0) {
         flashToast(
           language === "mm"
-            ? `Local ထဲ ${compared.length} ပွဲ ထည့်ပြီး၊ Alias ${savedOverrides.length} ခု သိမ်းပြီး ${failedCount} ခု မအောင်မြင်ပါ`
-            : `Added ${compared.length} rows; saved ${savedOverrides.length} alias${savedOverrides.length === 1 ? "" : "es"}, ${failedCount} failed`,
+            ? `Local ထဲ ${compared.length} ပွဲ ထည့်ပြီး${skippedNoteMm}၊ Alias ${savedOverrides.length} ခု သိမ်းပြီး ${failedCount} ခု မအောင်မြင်ပါ`
+            : `Added ${compared.length} rows${skippedNoteEn}; saved ${savedOverrides.length} alias${savedOverrides.length === 1 ? "" : "es"}, ${failedCount} failed`,
           4500
         );
       } else {
         flashToast(
           language === "mm"
-            ? `Local ထဲ ${compared.length} ပွဲ ထည့်ပြီး၊ Alias ${savedOverrides.length} ခု သိမ်းပြီးပါပြီ`
-            : `Added ${compared.length} rows and saved ${savedOverrides.length} alias${savedOverrides.length === 1 ? "" : "es"}`,
+            ? `Local ထဲ ${compared.length} ပွဲ ထည့်ပြီး${skippedNoteMm}၊ Alias ${savedOverrides.length} ခု သိမ်းပြီးပါပြီ`
+            : `Added ${compared.length} rows${skippedNoteEn} and saved ${savedOverrides.length} alias${savedOverrides.length === 1 ? "" : "es"}`,
           4000
         );
       }
@@ -18374,7 +18385,9 @@ export default function App() {
             setLocalScanMix555Options([]);
           }
         }}
-        onApprove={(selected, fixes) => void handleApproveLocalScanReview(selected, fixes)}
+        onApprove={(selected, fixes, excluded) =>
+          void handleApproveLocalScanReview(selected, fixes, excluded)
+        }
       />
 
       {mix555MoveTarget && (() => {

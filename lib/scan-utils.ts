@@ -19,6 +19,9 @@ export interface ScannedMatchRow {
   goalDown: string;
   overOdds: string;
   underOdds: string;
+  /** Short OCR keys read independently from the two team-name cells. */
+  homeShort?: string;
+  awayShort?: string;
   prevHandicap: string;
   prevAwayOdds: string;
   prevGoalLine: string;
@@ -445,6 +448,8 @@ export function normalizeScannedMatches(
       time,
       homeTeam: normalizeMyanmarText(stripStrayWeekday(String(r?.homeTeam ?? "").trim())),
       awayTeam: normalizeMyanmarText(stripStrayWeekday(String(r?.awayTeam ?? "").trim())),
+      homeShort: normalizeMyanmarText(String(r?.homeShort ?? "").trim()),
+      awayShort: normalizeMyanmarText(String(r?.awayShort ?? "").trim()),
       handicap,
       homeOdds: String(r?.homeOdds ?? "").trim(),
       awayOdds,

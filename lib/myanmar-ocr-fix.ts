@@ -183,7 +183,7 @@ const KNOWN_LEAGUE_HINTS: Array<{ pattern: RegExp; canonical: string }> = [
 
 const MYANMAR_BASE_RE = /[\u1000-\u1021\u1023-\u102A]/;
 const SHORT_CODE_SKIP_WORDS = new Set([
-  "fc", "afc", "sc", "cf", "ac", "bk", "fk", "sk", "rb", "rc", "club", "united", "city",
+  "fc", "afc", "sc", "cf", "ac", "bk", "fk", "sk", "rb", "rc", "club",
 ]);
 
 /**
@@ -308,31 +308,67 @@ export interface AutoCorrectionResult {
 export function correctTeamNameWithRegistry(
   rawName: string,
   rowLeague: string,
-  registry: TeamNamesRegistry | null | undefined
+  registry: TeamNamesRegistry | null | undefined,
+  shortKey?: string
 ): AutoCorrectionResult {
   const normalized = normalizeMyanmarText(rawName);
-  if (!normalized || !registry || registry.leagues.length === 0) {
+  if (!registry || registry.leagues.length === 0) {
     return { name: normalized, corrected: false, confidence: 0 };
+  }
+
+  const leagueMatch = findMatchingLeague(rowLeague, registry.leagues);
+  const scopedLeagues = leagueMatch ? [leagueMatch] : registry.leagues;
+
+  // Resolve a separately read short key ("အဆန", "ဘရဖ", "ဝဖ") when it maps to
+  // exactly one club in this scope.
+  const resolveShortKey = (key: string | undefined): string | null => {
+    const normKey = normalizeMyanmarText(key).toLowerCase();
+    if (!normKey) return null;
+    const scopeCandidates = buildCandidates(scopedLeagues);
+    const hits = scopeCandidates.filter(
+      (c) => c.shortCode && c.spelling.toLowerCase() === normKey
+    );
+    if (hits.length === 0) return null;
+    const canonicals = new Set(hits.map((c) => c.canonical));
+    return canonicals.size === 1 ? hits[0].canonical : null;
+  };
+  const shortCanonical = resolveShortKey(shortKey);
+
+  if (!normalized) {
+    return shortCanonical
+      ? { name: shortCanonical, corrected: true, confidence: 0.95 }
+      : { name: "", corrected: false, confidence: 0 };
   }
 
   const inputSkel = comparisonSkeleton(normalized);
   if (inputSkel.length < 2) {
-    return { name: normalized, corrected: false, confidence: 0 };
+    return shortCanonical
+      ? { name: shortCanonical, corrected: true, confidence: 0.95 }
+      : { name: normalized, corrected: false, confidence: 0 };
   }
 
   const inputIsMyanmar = HAS_MYANMAR_RE.test(normalized);
-  const leagueMatch = findMatchingLeague(rowLeague, registry.leagues);
-  const scopedLeagues = leagueMatch ? [leagueMatch] : registry.leagues;
   const candidates = buildCandidates(scopedLeagues).filter(
     (c) => c.hasMyanmar === inputIsMyanmar
   );
 
-  // 1. Exact match after Myanmar Unicode normalization: keep concise sheet spellings untouched.
+  // 1. Exact match after Myanmar Unicode normalization: keep concise sheet
+  // spellings untouched — unless the independently read short key names a
+  // different club, which means the full name was a lookalike misread
+  // (e.g. ဘရင်းဖို့ဒ် read as ဝက်ဖို့ဒ် while the short key says ဘရဖ).
   const normLower = normalized.toLowerCase();
-  for (const c of candidates) {
-    if (!c.shortCode && c.spelling.toLowerCase() === normLower) {
-      return { name: normalized, corrected: false, confidence: 1 };
+  const exactFull = candidates.filter(
+    (c) => !c.shortCode && c.spelling.toLowerCase() === normLower
+  );
+  if (exactFull.length > 0) {
+    if (shortCanonical && !exactFull.some((c) => c.canonical === shortCanonical)) {
+      return { name: shortCanonical, corrected: true, confidence: 0.95 };
     }
+    return { name: normalized, corrected: false, confidence: 1 };
+  }
+
+  if (shortCanonical) {
+    return { name: shortCanonical, corrected: true, confidence: 0.95 };
   }
 
   // 1b. Short OCR key ("အဆန", "ဘရဖ", "ဝဖ") resolves to the club's canonical
@@ -393,7 +429,13 @@ export function correctTeamNameWithRegistry(
  * auto-correction across all scanned rows in place (returning new row objects).
  */
 export function applyRegistryAutoCorrection<
-  T extends { league: string; homeTeam: string; awayTeam: string }
+  T extends {
+    league: string;
+    homeTeam: string;
+    awayTeam: string;
+    homeShort?: string;
+    awayShort?: string;
+  }
 >(
   rows: T[],
   registry: TeamNamesRegistry | null | undefined
@@ -401,8 +443,18 @@ export function applyRegistryAutoCorrection<
   let correctedCount = 0;
   const updated = rows.map((row) => {
     const league = normalizeMyanmarText(row.league);
-    const homeFix = correctTeamNameWithRegistry(row.homeTeam, league, registry);
-    const awayFix = correctTeamNameWithRegistry(row.awayTeam, league, registry);
+    const homeFix = correctTeamNameWithRegistry(
+      row.homeTeam,
+      league,
+      registry,
+      row.homeShort
+    );
+    const awayFix = correctTeamNameWithRegistry(
+      row.awayTeam,
+      league,
+      registry,
+      row.awayShort
+    );
     if (homeFix.corrected) correctedCount += 1;
     if (awayFix.corrected) correctedCount += 1;
     return {

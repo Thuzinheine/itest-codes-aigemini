@@ -1475,6 +1475,8 @@ const scanResponseSchema = {
           time: { type: Type.STRING },
           homeTeam: { type: Type.STRING },
           awayTeam: { type: Type.STRING },
+          homeShort: { type: Type.STRING },
+          awayShort: { type: Type.STRING },
           handicap: { type: Type.STRING },
           awayOdds: { type: Type.STRING },
           homeHasArrow: { type: Type.BOOLEAN },
@@ -1498,6 +1500,8 @@ const scanResponseSchema = {
           "time",
           "homeTeam",
           "awayTeam",
+          "homeShort",
+          "awayShort",
           "handicap",
           "goalLine",
           "goalDown",
@@ -1539,8 +1543,10 @@ const namesResponseSchema = {
           index: { type: Type.NUMBER },
           homeTeam: { type: Type.STRING },
           awayTeam: { type: Type.STRING },
+          homeShort: { type: Type.STRING },
+          awayShort: { type: Type.STRING },
         },
-        required: ["index", "homeTeam", "awayTeam"],
+        required: ["index", "homeTeam", "awayTeam", "homeShort", "awayShort"],
       },
     },
   },
@@ -1558,10 +1564,15 @@ For every match row return:
   index     the 0-based row number
   homeTeam  the LEFT team cell, exactly as printed
   awayTeam  the RIGHT team cell, exactly as printed
+  homeShort the HOME club's short key — first consonant of up to 3 Burmese syllables
+            (အာဆင်နယ် -> အဆန, ဘရင်းဖို့ဒ် -> ဘရဖ, ဝက်ဖို့ဒ် -> ဝဖ); read it independently
+  awayShort the AWAY club's short key, same rule
 
 Copy the Burmese spelling character by character. Do not translate, do not romanise, do not add or
 drop letters, and never append an English word (such as a weekday) that is not printed in that cell.
 If a cell is hard to read, return the closest exact glyphs you can see — never leave it blank.
+Always fill homeShort and awayShort when the cells are readable; they are used to separate
+lookalike clubs (e.g. ဘရင်းဖို့ဒ် vs ဝက်ဖို့ဒ်).
 Return ONLY valid JSON with key "names".`;
 
 const teamListResponseSchema = {
@@ -3489,13 +3500,17 @@ TEAM NAME READING — the four mistakes this sheet actually produces:
   of the week, you have slipped a column.
 - The league header names a competition, never a team. Do not leak a country word into a team cell.
 
-SHORT-CODE READING — read the short key first to avoid confusing lookalike clubs:
+SHORT-CODE READING — the short key is read FIRST and must be returned on EVERY row:
 - A club's short key is the first consonant of up to three Burmese syllables:
   အာဆင်နယ် -> အဆန, ဘရင်းဖို့ဒ် -> ဘရဖ, ဝက်ဖို့ဒ် -> ဝဖ.
+- ALWAYS return homeShort and awayShort with that short key, read independently from the
+  team cell (prefer the key printed in KNOWN VOCABULARY parentheses). Never leave them empty
+  when the cell is readable.
 - When a printed team cell is unclear, blurry, or its glyphs resemble another club
-  (e.g. ဘရင်းဖို့ဒ် vs ဝက်ဖို့ဒ်), DO NOT guess the full name — write the club's short key
-  from the KNOWN VOCABULARY list into homeTeam/awayTeam. The registry expands it to the full club.
-- When the printed name is clear, use the exact spelling from the KNOWN VOCABULARY list.
+  (e.g. ဘရင်းဖို့ဒ် vs ဝက်ဖို့ဒ်), DO NOT guess the full name — put the club's short key
+  into homeTeam/awayTeam as well. The registry expands it to the full club.
+- When the printed name is clear, use the exact spelling from the KNOWN VOCABULARY list
+  for homeTeam/awayTeam.
 
 Worked examples (exact column order: G ↑ | Body 1 | Home | time | Away | Body 2 | G ↓):
   "3 -50 | 1 -70 | ↑အယ်ခမာ | 12:15 | စတမ်းဂရုပ် | 1 +50 | 3 +30"
@@ -3561,6 +3576,7 @@ Field mapping:
 - time: Clock ONLY, extracted from "ပွဲချိန် : DD-MM-YYYY H:MM PM" → return ONLY "6:00 PM", "7:30 PM", "8:30 PM". DROP "ပွဲချိန် :" and DROP the date.
 - homeTeam: Exact LEFT team name (Burmese/English as written, e.g. "လာဇီယို", "အက်သလက်တီကို", "ဆန်းဒါးလန်း", "AFC ဘုန်းမောက်").
 - awayTeam: Exact RIGHT team name (e.g. "ရိုးမား", "ဗလန်စီယာ", "နော်တင်ဟမ်ဖောရက်", "တိုရီနို").
+- homeShort / awayShort: short OCR keys for the two clubs (first letter of each word, or the printed abbreviation like "MU"/"MC"/"QPR"). Always return a string; use "" only when the name is completely unreadable.
 - handicap (Body 1): Filled ONLY when the Body price is printed BETWEEN Home and Away (Home is upper team). Otherwise "".
 - awayOdds (Body 2): Filled ONLY when the Body price is printed on the FAR RIGHT after Away (Away is upper team). Keep "=" verbatim (e.g. "= -65", "= -30"). Otherwise "".
 - homeHasArrow: true when Body 1 (handicap) has the price; false otherwise.
@@ -3691,7 +3707,9 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
       let extractedOcrText = "";
       let usedPipeline: "cloud-vision" | "two-step-fast" | "two-step" | "single-pass" = "single-pass";
       let modelRemapNotes: string[] = [];
-      let parallelNameCheckPromise: Promise<Map<number, { homeTeam: string; awayTeam: string }> | null> | null = null;
+      let parallelNameCheckPromise: Promise<
+        Map<number, { homeTeam: string; awayTeam: string; homeShort: string; awayShort: string }> | null
+      > | null = null;
 
       const totalScanBudgetMs = Number(
         process.env.SCAN_TIMEOUT_MS || (process.env.VERCEL ? 45000 : 50000)
@@ -3905,7 +3923,10 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
             )
               .then((nameRaw) => {
                 const nameParsed = parseJsonStrict(nameRaw, "local name check");
-                const alt = new Map<number, { homeTeam: string; awayTeam: string }>();
+                const alt = new Map<
+                  number,
+                  { homeTeam: string; awayTeam: string; homeShort: string; awayShort: string }
+                >();
                 if (Array.isArray(nameParsed?.names)) {
                   nameParsed.names.forEach((entry: any) => {
                     const idx = Number(entry?.index);
@@ -3913,6 +3934,8 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
                       alt.set(idx, {
                         homeTeam: String(entry?.homeTeam ?? "").trim(),
                         awayTeam: String(entry?.awayTeam ?? "").trim(),
+                        homeShort: String(entry?.homeShort ?? "").trim(),
+                        awayShort: String(entry?.awayShort ?? "").trim(),
                       });
                     }
                   });
@@ -4137,7 +4160,10 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
             )
               .then((nameResponse) => {
                 const nameParsed = parseJsonStrict(nameResponse.text || "", "local name check");
-                const alt = new Map<number, { homeTeam: string; awayTeam: string }>();
+                const alt = new Map<
+                  number,
+                  { homeTeam: string; awayTeam: string; homeShort: string; awayShort: string }
+                >();
                 if (Array.isArray(nameParsed?.names)) {
                   nameParsed.names.forEach((entry: any) => {
                     const idx = Number(entry?.index);
@@ -4145,6 +4171,8 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
                       alt.set(idx, {
                         homeTeam: String(entry?.homeTeam ?? "").trim(),
                         awayTeam: String(entry?.awayTeam ?? "").trim(),
+                        homeShort: String(entry?.homeShort ?? "").trim(),
+                        awayShort: String(entry?.awayShort ?? "").trim(),
                       });
                     }
                   });
@@ -4224,6 +4252,8 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
                   nameCheck: same ? "ok" : "diff",
                   nameAltHome: same ? "" : second.homeTeam,
                   nameAltAway: same ? "" : second.awayTeam,
+                  homeShort: String(row.homeShort || second.homeShort || "").trim(),
+                  awayShort: String(row.awayShort || second.awayShort || "").trim(),
                 };
               });
               console.log(

@@ -62,7 +62,11 @@ export interface LocalScanReviewModalProps {
   isLight: boolean;
   language: "mm" | "en";
   onSkip: () => void;
-  onApprove: (selectedItems: LocalMix555ReviewItem[], rowFixes: LocalScanRowFix[]) => void;
+  onApprove: (
+    selectedItems: LocalMix555ReviewItem[],
+    rowFixes: LocalScanRowFix[],
+    excludedRowIndices: number[]
+  ) => void;
 }
 
 function formatOddsLine(check: LocalMix555RowCheck["scanned"]): string {
@@ -129,6 +133,13 @@ export function LocalScanReviewModal({
       ),
     [riskyRows, pickedOptions, resolvedRows, adoptedOddsRows]
   );
+  // Unmatched/conflict rows the user has not resolved are left out of the saved
+  // sheet instead of blocking Confirm for the correct rows around them.
+  const excludedRowIndices = useMemo(
+    () => unresolvedRisky.map((c) => c.rowIndex),
+    [unresolvedRisky]
+  );
+  const saveRowCount = Math.max(0, draftRowCount - excludedRowIndices.length);
 
   const hasDraft = draftRowCount > 0;
   if (!open || (!hasDraft && items.length === 0)) return null;
@@ -232,7 +243,7 @@ export function LocalScanReviewModal({
   const noMatchRows = stats?.noMatchRows ?? 0;
   const oddsConflicts = stats?.oddsConflicts ?? 0;
   const autoLinkedTeams = stats?.autoLinkedTeams ?? 0;
-  const canConfirm = hasDraft && !saving && unresolvedRisky.length === 0;
+  const canConfirm = hasDraft && !saving;
 
   const statusChip = (status: LocalMix555RowCheck["status"]) => {
     if (status === "conflict") {
@@ -301,8 +312,8 @@ export function LocalScanReviewModal({
             </h3>
             <p className={`text-[12px] leading-relaxed ${inkSecondary}`}>
               {language === "mm"
-                ? "Scan ရလဒ်ကို Local Odds Sheet ထဲ ချက်ချင်းမသိမ်းသေးပါ။ 555mix ပွဲ/ကြေးနဲ့ တိုက်စစ်ပြီး မကိုက်တာ မရှင်းမချင်း Confirm မပေးနိုင်ပါ။"
-                : "Scanned rows are not saved yet. Match against 555mix fixtures/odds; any conflict or unmatched row must be resolved before you can confirm."}
+                ? "Scan ရလဒ်ကို Local Odds Sheet ထဲ ချက်ချင်းမသိမ်းသေးပါ။ 555mix နဲ့ ကိုက်တဲ့/အတည်ပြုထားတဲ့ row တွေကို Confirm နှိပ်ပြီး သိမ်းနိုင်သည်။ မကိုက်/မတွေ့သေးတဲ့ row တွေက Confirm ရင် ချန်ထားမည်။"
+                : "Scanned rows are not saved yet. Confirm saves the matched/acknowledged rows; unmatched or conflict rows you leave unresolved are skipped."}
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11.5px]">
               <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${isLight ? "bg-black/[0.06] text-[#111113]" : "bg-white/[0.1] text-[#f5f5f7]"}`}>
@@ -490,10 +501,17 @@ export function LocalScanReviewModal({
                     ) : needsAttention ? (
                       <div className={`text-[11.5px] ${inkMuted}`}>
                         {language === "mm"
-                          ? "ဒီ row အတွက် 555mix ပွဲ မတွေ့ပါ — အောက်က 555mix ပွဲစာရင်းထဲက ရွေးပါ သို့မဟုတ် စာရွက်အတိုင်းမှန်ကြောင်း အတည်ပြုပါ။"
-                          : "No 555mix fixture matched this row — pick one from today's 555mix list or confirm the sheet reading is correct."}
+                          ? "ဒီ row အတွက် 555mix ပွဲ မတွေ့ပါ — 555mix ပွဲစာရင်းထဲက ရွေးပါ၊ စာရွက်အတိုင်းမှန်ကြောင်း အတည်ပြုပါ၊ ဒါမှမဟုတ် Confirm ရင် ဒီ row ကို ချန်ထားမည်။"
+                          : "No 555mix fixture matched this row — pick one from today's 555mix list, confirm the reading, or leave it to be skipped on Confirm."}
                       </div>
                     ) : null}
+                    {needsAttention && !settled && (
+                      <div className={`text-[11px] ${inkMuted}`}>
+                        {language === "mm"
+                          ? "Confirm ရင် ဒီ row ကို Local Odds Sheet ထဲ မထည့်ဘဲ ချန်ထားမည်။"
+                          : "On Confirm this row will be left out of Local Odds Sheet."}
+                      </div>
+                    )}
 
                     {/* Resolution controls for attention rows */}
                     {needsAttention && (
@@ -682,10 +700,10 @@ export function LocalScanReviewModal({
           className={`flex shrink-0 flex-wrap items-center justify-between gap-2.5 px-4 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-5 sm:pb-3.5 border-t ${hairline}`}
         >
           <span className={`text-[12px] ${inkMuted}`}>
-            {unresolvedRisky.length > 0
+            {excludedRowIndices.length > 0
               ? language === "mm"
-                ? `မကိုက်/မတွေ့ row ${unresolvedRisky.length} ခု အတည်ပြုပြီးမှ Confirm ပေးနိုင်မည်။`
-                : `Resolve ${unresolvedRisky.length} unmatched/conflict row${unresolvedRisky.length === 1 ? "" : "s"} before confirming.`
+                ? `Confirm ရင် 555mix မကိုက်/မတွေ့ row ${excludedRowIndices.length} ခု ချန်ပြီး ကျန် ${saveRowCount} ပွဲ သိမ်းမည်။`
+                : `Confirm saves ${saveRowCount} row${saveRowCount === 1 ? "" : "s"} and skips ${excludedRowIndices.length} unresolved row${excludedRowIndices.length === 1 ? "" : "s"}.`
               : language === "mm"
               ? "အားလုံးစစ်ပြီးပါပြီ။ Confirm နှိပ်မှ Local Odds Sheet ထဲ ဝင်ပါမည်။"
               : "Everything checked. Confirm to add rows to Local Odds Sheet."}
@@ -705,16 +723,9 @@ export function LocalScanReviewModal({
             </button>
             <button
               type="button"
-              onClick={() => onApprove(selectedItems, buildRowFixes())}
+              onClick={() => onApprove(selectedItems, buildRowFixes(), excludedRowIndices)}
               disabled={!canConfirm}
               className="liquid-active-item inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-5 text-[12.5px] font-semibold transition active:scale-[0.98] disabled:opacity-40"
-              title={
-                unresolvedRisky.length > 0
-                  ? language === "mm"
-                    ? "မကိုက်/မတွေ့ row များ အတည်ပြုပြီးမှ Confirm နိုင်သည်"
-                    : "Resolve unmatched/conflict rows first"
-                  : undefined
-              }
             >
               {saving ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -722,7 +733,11 @@ export function LocalScanReviewModal({
                 <Check className="w-3.5 h-3.5" />
               )}
               {language === "mm"
-                ? `Confirm & Local ထဲထည့် (${draftRowCount})`
+                ? excludedRowIndices.length > 0
+                  ? `Confirm & သိမ်းမည် (${saveRowCount}/${draftRowCount})`
+                  : `Confirm & Local ထဲထည့် (${draftRowCount})`
+                : excludedRowIndices.length > 0
+                ? `Confirm & save (${saveRowCount}/${draftRowCount})`
                 : `Confirm & add (${draftRowCount})`}
             </button>
           </div>
