@@ -1149,7 +1149,9 @@ strong {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 10px;
+  /* Follow the pill-shaped scan button (was a 10px rounded rectangle, which
+   * showed rectangular corners over the orbiting beam while loading). */
+  border-radius: 9999px;
   background: var(--scan-orbit-inner);
   padding: 0 0.875rem;
 }
