@@ -31,8 +31,40 @@ export interface LocalMix555RowLike {
   awayTeamEn?: string;
   leagueEn?: string;
   handicap?: string;
+  awayOdds?: string;
   overUnder?: string;
   goalLine?: string;
+  goalDown?: string;
+}
+
+export interface LocalMix555RowCheck {
+  rowIndex: number;
+  status: LocalMix555RowStatus;
+  conflictReason: "handicap" | "goal" | null;
+  scanned: {
+    league: string;
+    time: string;
+    homeTeam: string;
+    awayTeam: string;
+    handicap: string;
+    awayOdds: string;
+    goalLine: string;
+    goalDown: string;
+  };
+  match: {
+    league: string;
+    leagueEn: string;
+    time: string;
+    homeTeam: string;
+    homeTeamEn: string;
+    awayTeam: string;
+    awayTeamEn: string;
+    handicap: string;
+    awayOdds: string;
+    goalLine: string;
+    goalDown: string;
+  } | null;
+  fixtureRowIndex: number | null;
 }
 
 export interface LocalMix555ReviewItem {
@@ -56,6 +88,7 @@ export interface LocalMix555MatchResult<T extends LocalMix555RowLike> {
   rows: T[];
   suggestions: LocalMix555ReviewItem[];
   rowStatuses: LocalMix555RowStatus[];
+  rowChecks: LocalMix555RowCheck[];
   stats: {
     totalRows: number;
     autoLinkedPairs: number;
@@ -346,6 +379,9 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
   const rowStatuses: LocalMix555RowStatus[] = updatedRows.map(() => "no-match");
   const rowMatched: boolean[] = updatedRows.map(() => false);
   const rowConflict: boolean[] = updatedRows.map(() => false);
+  const rowConflictReasons: Array<"handicap" | "goal" | null> = updatedRows.map(() => null);
+  const rowMatchInfo: Array<LocalMix555RowCheck["match"] | null> = updatedRows.map(() => null);
+  const rowFixtureIndex: Array<number | null> = updatedRows.map(() => null);
 
   updatedRows.forEach((row, rowIndex) => {
     const scannedLeague = normalizeMyanmarText(row.league);
@@ -377,6 +413,7 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
     if (mix555Rows.length > 0 && (scannedHome || scannedAway)) {
       type Candidate = {
         fixture: LocalMix555RowLike;
+        fixtureIndex: number;
         homeScore: number;
         awayScore: number;
         totalScore: number;
@@ -389,7 +426,8 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
       let homeAnchorCount = 0;
       let awayAnchorCount = 0;
 
-      for (const fixture of mix555Rows) {
+      for (let fixtureIndex = 0; fixtureIndex < mix555Rows.length; fixtureIndex += 1) {
+        const fixture = mix555Rows[fixtureIndex];
         const hs = nameMatchScore(scannedHome, fixture.homeTeam, fixture.homeTeamEn ?? "");
         const as = nameMatchScore(scannedAway, fixture.awayTeam, fixture.awayTeamEn ?? "");
         if (hs >= 0.96) homeAnchorCount += 1;
@@ -418,6 +456,7 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
         const totalScore = hs + as + (clockMatch ? 0.15 : 0) + (leagueMatch ? 0.1 : 0);
         candidates.push({
           fixture,
+          fixtureIndex,
           homeScore: hs,
           awayScore: as,
           totalScore,
@@ -456,7 +495,24 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
         if (canonicalLeagueName) row.league = canonicalLeagueName;
 
         const conflict = oddsConflictReason(row, fx);
-        if (conflict) rowConflict[rowIndex] = true;
+        if (conflict) {
+          rowConflict[rowIndex] = true;
+          rowConflictReasons[rowIndex] = conflict as "handicap" | "goal";
+        }
+        rowMatchInfo[rowIndex] = {
+          league: String(fx.league ?? ""),
+          leagueEn: String(fx.leagueEn ?? ""),
+          time: String(fx.time ?? ""),
+          homeTeam: String(fx.homeTeam ?? ""),
+          homeTeamEn: String(fx.homeTeamEn ?? ""),
+          awayTeam: String(fx.awayTeam ?? ""),
+          awayTeamEn: String(fx.awayTeamEn ?? ""),
+          handicap: String(fx.handicap ?? ""),
+          awayOdds: String(fx.awayOdds ?? ""),
+          goalLine: String(fx.goalLine ?? ""),
+          goalDown: String(fx.goalDown ?? ""),
+        };
+        rowFixtureIndex[rowIndex] = best.fixtureIndex;
 
         if (!homeDone) {
           const homeEn = String(fx.homeTeamEn ?? "").trim();
@@ -666,11 +722,29 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
   }
   const oddsConflicts = rowConflict.filter(Boolean).length;
   const noMatchRows = rowStatuses.filter((s) => s === "no-match").length;
+  const rowChecks: LocalMix555RowCheck[] = updatedRows.map((row, rowIndex) => ({
+    rowIndex,
+    status: rowStatuses[rowIndex],
+    conflictReason: rowConflictReasons[rowIndex],
+    scanned: {
+      league: String(row.league ?? ""),
+      time: String(row.time ?? ""),
+      homeTeam: String(row.homeTeam ?? ""),
+      awayTeam: String(row.awayTeam ?? ""),
+      handicap: String(row.handicap ?? ""),
+      awayOdds: String(row.awayOdds ?? ""),
+      goalLine: String(row.goalLine ?? ""),
+      goalDown: String(row.goalDown ?? ""),
+    },
+    match: rowMatchInfo[rowIndex],
+    fixtureRowIndex: rowFixtureIndex[rowIndex],
+  }));
 
   return {
     rows: updatedRows,
     suggestions,
     rowStatuses,
+    rowChecks,
     stats: {
       totalRows: updatedRows.length,
       autoLinkedPairs,

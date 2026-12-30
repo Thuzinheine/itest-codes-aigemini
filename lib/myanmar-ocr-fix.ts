@@ -181,6 +181,56 @@ const KNOWN_LEAGUE_HINTS: Array<{ pattern: RegExp; canonical: string }> = [
   { pattern: /^(?:ချန်ပီယံရှစ်|championship)$/i, canonical: "england championship" },
 ];
 
+const MYANMAR_BASE_RE = /[\u1000-\u1021\u1023-\u102A]/;
+const SHORT_CODE_SKIP_WORDS = new Set([
+  "fc", "afc", "sc", "cf", "ac", "bk", "fk", "sk", "rb", "rc", "club", "united", "city",
+]);
+
+/**
+ * Short OCR key for a club: the first consonant of up to three Burmese
+ * syllables ("အာဆင်နယ်" -> "အဆန", "ဘရင်းဖို့ဒ်" -> "ဘရဖ", "ဝက်ဖို့ဒ်" -> "ဝဖ").
+ *
+ * Reading the short key first is far more robust than reading a full long name:
+ * a misread leading consonant is caught by the registry lookup instead of
+ * silently turning Brentford into Watford. English names fall back to initials.
+ */
+export function teamShortCode(raw: string): string {
+  const text = normalizeMyanmarText(raw);
+  if (!text) return "";
+  if (!HAS_MYANMAR_RE.test(text)) {
+    const words = text
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ")
+      .split(/\s+/)
+      .filter((w) => w && !SHORT_CODE_SKIP_WORDS.has(w));
+    if (words.length === 0) return "";
+    if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
+    return words.slice(0, 3).map((w) => w[0]).join("").toUpperCase();
+  }
+  const chars = [...text];
+  const isFinalConsonant = (index: number): boolean => {
+    // Skip tone marks between the consonant and its asat: "ဘရန့်" is
+    // န + ့ + ်, where န is the final of the "Brent" syllable.
+    for (let j = index + 1; j < chars.length; j += 1) {
+      const c = chars[j];
+      if (c === "\u1037" || c === "\u1038" || c === "\u1036" || c === "\u1032") continue;
+      return c === "\u103A";
+    }
+    return false;
+  };
+  const out: string[] = [];
+  for (let i = 0; i < chars.length && out.length < 3; i += 1) {
+    const ch = chars[i];
+    if (!MYANMAR_BASE_RE.test(ch)) continue;
+    if (isFinalConsonant(i)) continue;
+    // Pali/kinzi clusters joined by a virama belong to the same syllable.
+    const prev = i > 0 ? chars[i - 1] : "";
+    if (prev === "\u1039") continue;
+    out.push(ch);
+  }
+  return out.join("");
+}
+
 export function findMatchingLeague<T extends { league: string; leagueAliases?: string[] }>(
   rowLeague: string,
   leagues: T[]
@@ -214,6 +264,8 @@ interface CandidateEntry {
   /** Canonical team name for deduplicating margin checks across aliases of the same club. */
   canonical: string;
   hasMyanmar: boolean;
+  /** True for the short OCR key ("အဆန" for Arsenal) rather than a printed name. */
+  shortCode?: boolean;
 }
 
 function buildCandidates(leagues: LeagueTeamNames[]): CandidateEntry[] {
@@ -225,6 +277,15 @@ function buildCandidates(leagues: LeagueTeamNames[]): CandidateEntry[] {
       for (const alias of t.aliases) {
         const spelling = normalizeMyanmarText(alias);
         out.push({ spelling, canonical, hasMyanmar: HAS_MYANMAR_RE.test(spelling) });
+      }
+      const short = teamShortCode(canonical);
+      if (short.length >= 2 && short.toLowerCase() !== canonical.toLowerCase()) {
+        out.push({
+          spelling: short,
+          canonical,
+          hasMyanmar: HAS_MYANMAR_RE.test(short),
+          shortCode: true,
+        });
       }
     }
   }
@@ -269,15 +330,28 @@ export function correctTeamNameWithRegistry(
   // 1. Exact match after Myanmar Unicode normalization: keep concise sheet spellings untouched.
   const normLower = normalized.toLowerCase();
   for (const c of candidates) {
-    if (c.spelling.toLowerCase() === normLower) {
+    if (!c.shortCode && c.spelling.toLowerCase() === normLower) {
       return { name: normalized, corrected: false, confidence: 1 };
+    }
+  }
+
+  // 1b. Short OCR key ("အဆန", "ဘရဖ", "ဝဖ") resolves to the club's canonical
+  // full name when it maps to exactly one club in this scope.
+  const shortHits = candidates.filter(
+    (c) => c.shortCode && c.spelling.toLowerCase() === normLower
+  );
+  if (shortHits.length > 0) {
+    const canonicals = new Set(shortHits.map((c) => c.canonical));
+    if (canonicals.size === 1) {
+      const canonical = shortHits[0].canonical;
+      return { name: canonical, corrected: canonical.toLowerCase() !== normLower, confidence: 1 };
     }
   }
 
   // 2. Skeleton match (differs only by OCR-dropped/extra asat, dot-below, or tall AA):
   // snap to the registry spelling so strict downstream matching never flags it missing.
   for (const c of candidates) {
-    if (comparisonSkeleton(c.spelling) === inputSkel) {
+    if (!c.shortCode && comparisonSkeleton(c.spelling) === inputSkel) {
       return { name: c.spelling, corrected: true, confidence: 1 };
     }
   }
@@ -286,6 +360,7 @@ export function correctTeamNameWithRegistry(
   // don't artificially kill the margin between #1 and #2.
   const bestByClub = new Map<string, { spelling: string; score: number }>();
   for (const c of candidates) {
+    if (c.shortCode) continue;
     const score = myanmarSimilarity(normalized, c.spelling);
     const prev = bestByClub.get(c.canonical);
     if (!prev || score > prev.score) {

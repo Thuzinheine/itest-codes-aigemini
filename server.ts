@@ -21,6 +21,11 @@ import {
 import { callCloudVisionOcr } from "./lib/vision-ocr.ts";
 import { applyRegistryAutoCorrection } from "./lib/myanmar-ocr-fix.ts";
 import {
+  buildVocabularyPrompt,
+  mergeVocabularyIntoRegistry,
+  normalizeScanVocabulary,
+} from "./lib/scan-vocabulary.ts";
+import {
   buildDeterministicComparison,
   matchRowsDeterministically,
 } from "./lib/odds-math.ts";
@@ -3326,7 +3331,7 @@ Return JSON only with this exact shape:
   // API endpoint to scan individual sheet (Local or Online)
   app.post("/api/scan-sheet", scanLimiter, async (req, res) => {
     try {
-      const { image, text, type, customApiKey, apiProvider = "gemini", scanMode, teamOverrides } = req.body as {
+      const { image, text, type, customApiKey, apiProvider = "gemini", scanMode, teamOverrides, vocabulary } = req.body as {
         image?: string | null;
         text?: string;
         type?: string;
@@ -3334,7 +3339,9 @@ Return JSON only with this exact shape:
         apiProvider?: ApiProvider;
         scanMode?: string;
         teamOverrides?: unknown;
+        vocabulary?: unknown;
       };
+      const scanVocabulary = normalizeScanVocabulary(vocabulary);
 
       const scanStartedAt = Date.now();
       const mode = resolveScanMode(scanMode);
@@ -3482,6 +3489,14 @@ TEAM NAME READING — the four mistakes this sheet actually produces:
   of the week, you have slipped a column.
 - The league header names a competition, never a team. Do not leak a country word into a team cell.
 
+SHORT-CODE READING — read the short key first to avoid confusing lookalike clubs:
+- A club's short key is the first consonant of up to three Burmese syllables:
+  အာဆင်နယ် -> အဆန, ဘရင်းဖို့ဒ် -> ဘရဖ, ဝက်ဖို့ဒ် -> ဝဖ.
+- When a printed team cell is unclear, blurry, or its glyphs resemble another club
+  (e.g. ဘရင်းဖို့ဒ် vs ဝက်ဖို့ဒ်), DO NOT guess the full name — write the club's short key
+  from the KNOWN VOCABULARY list into homeTeam/awayTeam. The registry expands it to the full club.
+- When the printed name is clear, use the exact spelling from the KNOWN VOCABULARY list.
+
 Worked examples (exact column order: G ↑ | Body 1 | Home | time | Away | Body 2 | G ↓):
   "3 -50 | 1 -70 | ↑အယ်ခမာ | 12:15 | စတမ်းဂရုပ် | 1 +50 | 3 +30"
     → homeTeam="အယ်ခမာ", awayTeam="စတမ်းဂရုပ်",
@@ -3598,9 +3613,24 @@ CRITICAL ACCURACY RULES:
 - Read EVERY fixture in the screenshot from top to bottom; do not skip any row.
 - Return ONLY valid JSON with key "scannedMatches".`;
 
+      // Load the registry once: its teams (plus the client's 555mix vocabulary)
+      // form the closed vocabulary for the prompt and the post-OCR correction.
+      const scanRegistryLoad = loadRegistry();
+      const scanEffectiveRegistry =
+        scanRegistryLoad.ok && scanRegistryLoad.registry
+          ? buildEffectiveRegistry(scanRegistryLoad.registry, teamOverrides)
+          : null;
+      const scanCorrectionRegistry = scanEffectiveRegistry
+        ? mergeVocabularyIntoRegistry(scanEffectiveRegistry.registry, scanVocabulary)
+        : null;
+      const vocabularyPrompt = scanCorrectionRegistry
+        ? buildVocabularyPrompt(scanCorrectionRegistry.leagues)
+        : "";
+
       /** Printed sheets and betting-screen screenshots share only the league,
        *  time and team names, so each layout gets its own instructions. */
-      const prompt = sheetType === "online" ? onlinePrompt : localPrompt;
+      const basePrompt = sheetType === "online" ? onlinePrompt : localPrompt;
+      const prompt = vocabularyPrompt ? `${basePrompt}\n\n${vocabularyPrompt}` : basePrompt;
 
       // Step 1 ("စာကူးသမား"): dedicated verbatim plain-text transcription with NO
       // JSON schema overhead so the model focuses purely on reading glyphs, digits,
@@ -3860,7 +3890,12 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
                 {
                   role: "user",
                   content: [
-                    { type: "text", text: localNamesPrompt },
+                    {
+                      type: "text",
+                      text: vocabularyPrompt
+                        ? `${localNamesPrompt}\n\n${vocabularyPrompt}`
+                        : localNamesPrompt,
+                    },
                     { type: "image_url", image_url: { url: image } },
                   ],
                 },
@@ -4067,7 +4102,11 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
           if (shouldRunNameCheck && image && !extractedOcrText) {
             const mimeMatch = image.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
             const nameContents: any[] = [
-              { text: localNamesPrompt },
+              {
+                text: vocabularyPrompt
+                  ? `${localNamesPrompt}\n\n${vocabularyPrompt}`
+                  : localNamesPrompt,
+              },
               {
                 inlineData: {
                   mimeType: mimeMatch ? mimeMatch[1] : "image/png",
@@ -4217,11 +4256,9 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
       let autoCorrectedCount = 0;
       let customOverridesApplied = 0;
       try {
-        const reg = loadRegistry();
-        if (reg.ok && reg.registry) {
-          const merged = buildEffectiveRegistry(reg.registry, teamOverrides);
-          customOverridesApplied = merged.appliedOverrides;
-          const fixed = applyRegistryAutoCorrection(parsed.scannedMatches, merged.registry);
+        if (scanCorrectionRegistry) {
+          customOverridesApplied = scanEffectiveRegistry?.appliedOverrides ?? 0;
+          const fixed = applyRegistryAutoCorrection(parsed.scannedMatches, scanCorrectionRegistry);
           parsed.scannedMatches = fixed.rows;
           autoCorrectedCount = fixed.correctedCount;
         }

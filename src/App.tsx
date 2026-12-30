@@ -116,7 +116,11 @@ import {
 import { TeamEditorModal, type TeamEditorDraft } from "./components/TeamEditorModal";
 import { MissingTeamsModal, type MissingTeamReviewRow } from "./components/MissingTeamsModal";
 import { ScanAliasModal } from "./components/ScanAliasModal";
-import { LocalScanReviewModal } from "./components/LocalScanReviewModal";
+import {
+  LocalScanReviewModal,
+  type LocalScanMix555Option,
+  type LocalScanRowFix,
+} from "./components/LocalScanReviewModal";
 import { Mix555TeamsPanel } from "./components/Mix555TeamsPanel";
 import { TeamNameField } from "./components/TeamNameField";
 import { buildAliasSaveInput } from "../lib/team-name-suggest";
@@ -248,8 +252,10 @@ import {
   applyApprovedLocalMix555Matches,
   enrichLocalScanWithMix555,
   type LocalMix555ReviewItem,
+  type LocalMix555RowCheck,
 } from "../lib/local-mix555-match";
 import { impliedFromWaterPair, impliedFromOverUnder, formatPct } from "../lib/prediction";
+import { mergeLocalRegistryWithMix555 } from "../lib/local-registry-sync";
 import {
   MIX555_DEFAULT_ORDER,
   MIX555_ENDPOINT,
@@ -2018,6 +2024,7 @@ export default function App() {
 
   // Input state (images kept in memory only so localStorage never overflows)
   const [localImages, setLocalImages] = useState<string[]>([]);
+  const [scanQualityIssues, setScanQualityIssues] = useState<string[]>([]);
   const [onlineImages, setOnlineImages] = useState<string[]>([]);
   const localImage = localImages[0] ?? null;
   const onlineImage = onlineImages[0] ?? null;
@@ -2069,6 +2076,8 @@ export default function App() {
   const [localScanReviewAutoPairs, setLocalScanReviewAutoPairs] = useState(0);
   const [localScanReviewSaving, setLocalScanReviewSaving] = useState(false);
   const [localScanDraftRows, setLocalScanDraftRows] = useState<ScannedMatch[] | null>(null);
+  const [localScanRowChecks, setLocalScanRowChecks] = useState<LocalMix555RowCheck[]>([]);
+  const [localScanMix555Options, setLocalScanMix555Options] = useState<LocalScanMix555Option[]>([]);
   const [localScanDraftStats, setLocalScanDraftStats] = useState<{
     totalRows: number;
     autoLinkedPairs: number;
@@ -3640,11 +3649,21 @@ export default function App() {
   } | null>(null);
   /** Which team's alias save is in flight, so only that row's button spins. */
   const [aliasSavingKey, setAliasSavingKey] = useState<string | null>(null);
-  /** Effective team registry used everywhere (UI, missing report, scan matching). */
-  const leagueTeams = useMemo(
+  const baseMergedLeagueTeams = useMemo(
     () => mergeTeamRegistry(baseLeagueTeams, teamOverrides),
     [baseLeagueTeams, teamOverrides]
   );
+  /**
+   * 555mix catalog clubs/aliases are folded into the Local registry on every
+   * refresh, so Local team names stay aligned with 555mix without manual edits.
+   */
+  const localRegistrySync = useMemo(
+    () => mergeLocalRegistryWithMix555(baseMergedLeagueTeams, mix555CatalogLeagues),
+    [baseMergedLeagueTeams, mix555CatalogLeagues]
+  );
+  /** Effective team registry used everywhere (UI, missing report, scan matching). */
+  const leagueTeams = localRegistrySync.leagues;
+  const mix555SyncStats = localRegistrySync.stats;
   /** Mirror of `leagueTeams` for handlers that must compute the next list
    *  outside a state updater (updaters must stay pure). */
   const leagueTeamsRef = useRef<LeagueTeamNames[]>([]);
@@ -5245,7 +5264,169 @@ export default function App() {
   // 1290x7000+ and trigger Vercel 413 payload errors or vision timeouts.
   const MAX_SCAN_CANVAS_SIDE = 4096;
 
-  const optimizeScanImage = (file: File, mode: "fast" | "balanced" | "accurate" = scanMode): Promise<string> =>
+  const analyzeScanImageQuality = (
+    dataUrl: string
+  ): Promise<{ ok: boolean; blur: number; brightness: number; contrast: number; issues: string[] }> =>
+    new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const size = 260;
+          const scale = Math.min(1, size / Math.max(img.naturalWidth, img.naturalHeight));
+          const cw = Math.max(8, Math.round(img.naturalWidth * scale));
+          const ch = Math.max(8, Math.round(img.naturalHeight * scale));
+          const probe = document.createElement("canvas");
+          probe.width = cw;
+          probe.height = ch;
+          const pctx = probe.getContext("2d");
+          if (!pctx) {
+            resolve({ ok: true, blur: 0, brightness: 128, contrast: 0, issues: [] });
+            return;
+          }
+          pctx.drawImage(img, 0, 0, cw, ch);
+          const pixels = pctx.getImageData(0, 0, cw, ch).data;
+          const gray = new Float32Array(cw * ch);
+          let sum = 0;
+          for (let i = 0, j = 0; i < pixels.length; i += 4, j += 1) {
+            const g = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
+            gray[j] = g;
+            sum += g;
+          }
+          const mean = sum / Math.max(1, gray.length);
+          let varianceSum = 0;
+          for (let i = 0; i < gray.length; i += 1) {
+            const d = gray[i] - mean;
+            varianceSum += d * d;
+          }
+          const contrast = Math.sqrt(varianceSum / Math.max(1, gray.length));
+          let lapSum = 0;
+          let lapSqSum = 0;
+          let lapCount = 0;
+          for (let y = 1; y < ch - 1; y += 1) {
+            for (let x = 1; x < cw - 1; x += 1) {
+              const idx = y * cw + x;
+              const lap = 4 * gray[idx] - gray[idx - 1] - gray[idx + 1] - gray[idx - cw] - gray[idx + cw];
+              lapSum += lap;
+              lapSqSum += lap * lap;
+              lapCount += 1;
+            }
+          }
+          const lapMean = lapCount > 0 ? lapSum / lapCount : 0;
+          const blur = lapCount > 0 ? Math.max(0, lapSqSum / lapCount - lapMean * lapMean) : 0;
+          const issues: string[] = [];
+          if (blur < 80) issues.push("blurry");
+          if (mean < 55) issues.push("dark");
+          if (mean > 225) issues.push("bright");
+          if (contrast < 26) issues.push("low-contrast");
+          resolve({
+            ok: issues.length === 0,
+            blur: Math.round(blur),
+            brightness: Math.round(mean),
+            contrast: Math.round(contrast),
+            issues,
+          });
+        } catch {
+          resolve({ ok: true, blur: 0, brightness: 128, contrast: 0, issues: [] });
+        }
+      };
+      img.onerror = () => resolve({ ok: true, blur: 0, brightness: 128, contrast: 0, issues: [] });
+      img.src = dataUrl;
+    });
+
+  /** Light unsharp mask on the canvas so blurry phone photos OCR more cleanly. */
+  const sharpenCanvas = (canvas: HTMLCanvasElement) => {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const w = canvas.width;
+    const h = canvas.height;
+    if (w * h > 6_500_000) return;
+    const image = ctx.getImageData(0, 0, w, h);
+    const src = image.data;
+    const out = new Uint8ClampedArray(src);
+    const amount = 0.55;
+    const center = 1 + 4 * amount;
+    for (let y = 1; y < h - 1; y += 1) {
+      for (let x = 1; x < w - 1; x += 1) {
+        const i = (y * w + x) * 4;
+        for (let c = 0; c < 3; c += 1) {
+          const v =
+            src[i + c] * center -
+            amount * (src[i - 4 + c] + src[i + 4 + c] + src[i - w * 4 + c] + src[i + w * 4 + c]);
+          out[i + c] = v < 0 ? 0 : v > 255 ? 255 : v;
+        }
+      }
+    }
+    image.data.set(out);
+    ctx.putImageData(image, 0, 0);
+  };
+
+  /** Detects the printed-sheet area so empty desk/background around the paper is trimmed. */
+  const detectSheetCrop = (
+    img: HTMLImageElement
+  ): { x: number; y: number; w: number; h: number } => {
+    const full = { x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight };
+    try {
+      const size = 320;
+      const scale = Math.min(1, size / Math.max(img.naturalWidth, img.naturalHeight));
+      const cw = Math.max(8, Math.round(img.naturalWidth * scale));
+      const ch = Math.max(8, Math.round(img.naturalHeight * scale));
+      const probe = document.createElement("canvas");
+      probe.width = cw;
+      probe.height = ch;
+      const pctx = probe.getContext("2d");
+      if (!pctx) return full;
+      pctx.drawImage(img, 0, 0, cw, ch);
+      const data = pctx.getImageData(0, 0, cw, ch).data;
+      const corner = (x: number, y: number) => {
+        const i = (y * cw + x) * 4;
+        return [data[i], data[i + 1], data[i + 2]];
+      };
+      const samples = [corner(0, 0), corner(cw - 1, 0), corner(0, ch - 1), corner(cw - 1, ch - 1)];
+      const bg = [0, 1, 2].map((c) => {
+        const sorted = samples.map((s) => s[c]).sort((a, b) => a - b);
+        return (sorted[1] + sorted[2]) / 2;
+      });
+      let minX = cw;
+      let minY = ch;
+      let maxX = 0;
+      let maxY = 0;
+      let found = 0;
+      for (let y = 0; y < ch; y += 1) {
+        for (let x = 0; x < cw; x += 1) {
+          const i = (y * cw + x) * 4;
+          const diff =
+            Math.abs(data[i] - bg[0]) + Math.abs(data[i + 1] - bg[1]) + Math.abs(data[i + 2] - bg[2]);
+          if (diff > 42) {
+            found += 1;
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (found < cw * ch * 0.12) return full;
+      const bw = (maxX - minX + 1) / cw;
+      const bh = (maxY - minY + 1) / ch;
+      if (bw < 0.3 || bh < 0.3 || bw * bh > 0.96) return full;
+      const padX = Math.round((maxX - minX + 1) * 0.015);
+      const padY = Math.round((maxY - minY + 1) * 0.015);
+      const sx = Math.max(0, minX - padX) / scale;
+      const sy = Math.max(0, minY - padY) / scale;
+      const sw = Math.min(img.naturalWidth, (maxX + 1 + padX) / scale) - sx;
+      const sh = Math.min(img.naturalHeight, (maxY + 1 + padY) / scale) - sy;
+      if (sw < 64 || sh < 64) return full;
+      return { x: Math.round(sx), y: Math.round(sy), w: Math.round(sw), h: Math.round(sh) };
+    } catch {
+      return full;
+    }
+  };
+
+  const optimizeScanImage = (
+    file: File,
+    mode: "fast" | "balanced" | "accurate" = scanMode,
+    sheetType: "local" | "online" = "local"
+  ): Promise<string> =>
     new Promise((resolve) => {
       const maxSide = mode === "fast" ? 2200 : MAX_SCAN_IMAGE_SIDE;
       const minWidth = mode === "fast" ? 1280 : MIN_SCAN_IMAGE_WIDTH;
@@ -5264,12 +5445,16 @@ export default function App() {
       const objectUrl = URL.createObjectURL(file);
       const img = new Image();
       img.onload = () => {
-        const w = img.naturalWidth;
-        const h = img.naturalHeight;
+        const crop = detectSheetCrop(img);
+        const w = crop.w;
+        const h = crop.h;
         const longestSide = Math.max(w, h);
         const needsResize = longestSide > maxSide;
         const needsReencode = needsResize || file.size > (mode === "fast" ? 900_000 : 1_500_000);
-        if (!needsReencode) {
+        // Local sheets are printed Burmese tables: always trim + enhance them so a
+        // blurry phone photo has the best chance before OCR.
+        const shouldEnhance = sheetType === "local";
+        if (!needsReencode && !shouldEnhance) {
           URL.revokeObjectURL(objectUrl);
           fallbackToOriginal();
           return;
@@ -5293,10 +5478,21 @@ export default function App() {
           return;
         }
         ctx.imageSmoothingQuality = "high";
-        // Mild enhancement helps blurry/low-contrast phone photos OCR better.
-        ctx.filter = mode === "fast" ? "contrast(1.08) brightness(1.01)" : "contrast(1.18) saturate(0.85) brightness(1.02)";
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        ctx.filter =
+          sheetType === "local"
+            ? mode === "fast"
+              ? "contrast(1.14) brightness(1.02) saturate(0.9)"
+              : "contrast(1.22) brightness(1.03) saturate(0.85)"
+            : mode === "fast"
+            ? "contrast(1.08) brightness(1.01)"
+            : "contrast(1.12) saturate(0.9) brightness(1.02)";
+        ctx.drawImage(img, crop.x, crop.y, crop.w, crop.h, 0, 0, canvas.width, canvas.height);
         ctx.filter = "none";
+        if (sheetType === "local") {
+          try {
+            sharpenCanvas(canvas);
+          } catch {}
+        }
         URL.revokeObjectURL(objectUrl);
         // toDataURL encodes synchronously on the main thread (100–200ms of
         // frozen UI for a 3072px sheet). toBlob encodes off-thread, and the
@@ -5343,8 +5539,22 @@ export default function App() {
   const applyScanImages = async (files: File[], type: "local" | "online") => {
     const imageFiles = files.filter((f) => f.type.startsWith("image/"));
     if (imageFiles.length === 0) return;
-    const dataUrls = (await Promise.all(imageFiles.slice(0, MAX_BATCH_IMAGES).map((f) => optimizeScanImage(f)))).filter(Boolean);
+    const dataUrls = (
+      await Promise.all(
+        imageFiles.slice(0, MAX_BATCH_IMAGES).map((f) => optimizeScanImage(f, scanMode, type))
+      )
+    ).filter(Boolean);
     if (dataUrls.length === 0) return;
+    if (type === "local") {
+      try {
+        const reports = await Promise.all(dataUrls.map((url) => analyzeScanImageQuality(url)));
+        const merged = new Set<string>();
+        for (const report of reports) for (const issue of report.issues) merged.add(issue);
+        setScanQualityIssues(Array.from(merged));
+      } catch {
+        setScanQualityIssues([]);
+      }
+    }
     let clipped = imageFiles.length > MAX_BATCH_IMAGES;
     if (type === "local") {
       setLocalImages((prev) => {
@@ -5538,6 +5748,32 @@ export default function App() {
     });
   };
 
+  /** Closed vocabulary for the scanner: Local registry (555mix-enriched) + today's 555mix clubs. */
+  const buildScanVocabulary = (): Array<{ league: string; name: string; engName: string }> => {
+    const out: Array<{ league: string; name: string; engName: string }> = [];
+    const seen = new Set<string>();
+    const push = (league: string, name: string, engName: string) => {
+      if (!name || out.length >= 1400) return;
+      const key = `${teamKey(league)}::${teamKey(name)}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ league, name, engName });
+    };
+    for (const lg of leagueTeamsRef.current) {
+      for (const t of lg.teams) {
+        const eng =
+          t.aliases.find((a) => /[a-z]/i.test(a) && !/[\u1000-\u109F]/.test(a)) ?? "";
+        push(lg.league, t.name, eng);
+      }
+    }
+    for (const row of mix555ScannedRef.current ?? []) {
+      const lg = row.league || row.leagueEn || "";
+      push(lg, row.homeTeam || "", row.homeTeamEn || "");
+      push(lg, row.awayTeam || "", row.awayTeamEn || "");
+    }
+    return out;
+  };
+
   const executeScan = async (image: string | null, text: string, type: "local" | "online") => {
     const sendScanRequest = async (preparedImage: string | null, effectiveMode: "fast" | "balanced" | "accurate") => {
       const controller = new AbortController();
@@ -5556,6 +5792,7 @@ export default function App() {
               ? { openRouterEntries: serializeOpenRouterConnections(openRouterConnections) }
               : {}),
             scanMode: effectiveMode,
+            vocabulary: buildScanVocabulary(),
             teamOverrides: teamOverridesRef.current.slice(0, 500).map((ov) => ({
               action: ov.action,
               league: ov.league,
@@ -5693,8 +5930,27 @@ export default function App() {
         return;
       }
       // Draft gate: do NOT commit to Local Odds Sheet until Arzin confirms.
+      const mix555Options: LocalScanMix555Option[] = (mix555ScannedRef.current ?? [])
+        .map((row, idx) => {
+          const rawLeague = row.league || row.leagueEn || "";
+          const localLeague =
+            findMatchingLeague(rawLeague, leagueTeamsRef.current)?.league || rawLeague;
+          return {
+            id: String(idx),
+            league: localLeague,
+            leagueEn: row.leagueEn || rawLeague,
+            time: row.time || "",
+            homeTeam: row.homeTeam || "",
+            homeTeamEn: row.homeTeamEn || "",
+            awayTeam: row.awayTeam || "",
+            awayTeamEn: row.awayTeamEn || "",
+          };
+        })
+        .filter((o) => o.homeTeam && o.awayTeam);
       setLocalScanDraftRows(comparedLocal);
       setLocalScanDraftStats(enriched.stats);
+      setLocalScanRowChecks(enriched.rowChecks ?? []);
+      setLocalScanMix555Options(mix555Options);
       setLocalScanReviewItems(enriched.suggestions);
       setLocalScanReviewAutoPairs(enriched.stats.autoLinkedPairs);
       setLocalScanReviewOpen(true);
@@ -5709,7 +5965,10 @@ export default function App() {
     }
   };
 
-  const handleApproveLocalScanReview = async (selectedItems: LocalMix555ReviewItem[]) => {
+  const handleApproveLocalScanReview = async (
+    selectedItems: LocalMix555ReviewItem[],
+    rowFixes: LocalScanRowFix[] = []
+  ) => {
     const draft = localScanDraftRows;
     if (!draft) {
       setLocalScanReviewOpen(false);
@@ -5717,10 +5976,29 @@ export default function App() {
       return;
     }
 
-    // Apply selected alias/name corrections to the draft, then commit draft to Local sheet.
-    const updated = selectedItems.length > 0
+    // Apply selected alias/name corrections to the draft, then any explicit
+    // 555mix picks / adopted odds chosen in the verification tab.
+    let updated: ScannedMatch[] = selectedItems.length > 0
       ? applyApprovedLocalMix555Matches(draft, selectedItems)
       : draft;
+    if (rowFixes.length > 0) {
+      const patched = updated.map((r) => ({ ...r }));
+      for (const fix of rowFixes) {
+        const target = patched[fix.rowIndex];
+        if (!target) continue;
+        if (fix.league !== undefined) target.league = fix.league;
+        if (fix.leagueEn !== undefined) target.leagueEn = fix.leagueEn;
+        if (fix.homeTeam !== undefined) target.homeTeam = fix.homeTeam;
+        if (fix.homeTeamEn !== undefined) target.homeTeamEn = fix.homeTeamEn;
+        if (fix.awayTeam !== undefined) target.awayTeam = fix.awayTeam;
+        if (fix.awayTeamEn !== undefined) target.awayTeamEn = fix.awayTeamEn;
+        if (fix.handicap !== undefined) target.handicap = fix.handicap;
+        if (fix.awayOdds !== undefined) target.awayOdds = fix.awayOdds;
+        if (fix.goalLine !== undefined) target.goalLine = fix.goalLine;
+        if (fix.goalDown !== undefined) target.goalDown = fix.goalDown;
+      }
+      updated = patched;
+    }
     const compared = applyBaselineToScan(localScanned, updated);
     setLocalScanned(compared);
     safeSetLocalStorage("odds_local_scanned", JSON.stringify(compared));
@@ -5731,10 +6009,47 @@ export default function App() {
       setLocalScanReviewItems([]);
       setLocalScanDraftRows(null);
       setLocalScanDraftStats(null);
+      setLocalScanRowChecks([]);
+      setLocalScanMix555Options([]);
       flashToast(msg, ms);
     };
 
-    if (selectedItems.length === 0) {
+    // Rows where the user picked a different 555mix fixture also teach the
+    // scanned spellings as aliases of the picked club (post-confirm learning).
+    const syntheticItems: LocalMix555ReviewItem[] = [];
+    for (const fix of rowFixes) {
+      if (!fix.homeTeam && !fix.awayTeam) continue;
+      const check = localScanRowChecks.find((c) => c.rowIndex === fix.rowIndex);
+      if (!check) continue;
+      const addSide = (
+        side: "home" | "away",
+        scannedName: string,
+        canonicalTeam?: string,
+        engName?: string
+      ) => {
+        if (!canonicalTeam || !scannedName) return;
+        if (teamKey(canonicalTeam) === teamKey(scannedName)) return;
+        syntheticItems.push({
+          id: `fix-${side}-${fix.rowIndex}`,
+          rowIndices: [{ rowIndex: fix.rowIndex, side }],
+          scannedName,
+          scannedLeague: check.scanned.league,
+          canonicalTeam,
+          engName: engName ?? "",
+          canonicalLeague: fix.league || check.scanned.league,
+          leagueEn: fix.leagueEn ?? "",
+          source: "mix555-pair",
+          confidence: 1,
+          leagueInLocal: true,
+          selected: true,
+        });
+      };
+      addSide("home", check.scanned.homeTeam, fix.homeTeam, fix.homeTeamEn);
+      addSide("away", check.scanned.awayTeam, fix.awayTeam, fix.awayTeamEn);
+    }
+    const approvalItems = [...selectedItems, ...syntheticItems];
+
+    if (approvalItems.length === 0) {
       closeDraft(
         language === "mm"
           ? `Local Odds Sheet ထဲ ${compared.length} ပွဲ ထည့်ပြီးပါပြီ`
@@ -5747,8 +6062,8 @@ export default function App() {
     if (!firebaseUid) {
       closeDraft(
         language === "mm"
-          ? `Local ထဲ ${compared.length} ပွဲ ထည့်ပြီးပါပြီ (Alias ${selectedItems.length} ခုက ဒီစက်ထဲပဲ ပြောင်းထားသည် — Sign-in ဝင်ရင် သိမ်းမယ်)`
-          : `Added ${compared.length} rows to Local (${selectedItems.length} alias fix${selectedItems.length === 1 ? "" : "es"} applied locally; sign in to save aliases)`,
+          ? `Local ထဲ ${compared.length} ပွဲ ထည့်ပြီးပါပြီ (Alias ${approvalItems.length} ခုက ဒီစက်ထဲပဲ ပြောင်းထားသည် — Sign-in ဝင်ရင် သိမ်းမယ်)`
+          : `Added ${compared.length} rows to Local (${approvalItems.length} alias fix${approvalItems.length === 1 ? "" : "es"} applied locally; sign in to save aliases)`,
         4500
       );
       return;
@@ -5793,7 +6108,7 @@ export default function App() {
         return null;
       };
 
-      for (const item of selectedItems) {
+      for (const item of approvalItems) {
         const rawCanonicalTeam = item.canonicalTeam.trim();
         const rawCanonicalLeague = item.canonicalLeague.trim();
         if (!rawCanonicalTeam || !rawCanonicalLeague) continue;
@@ -5872,6 +6187,8 @@ export default function App() {
       setLocalScanReviewItems([]);
       setLocalScanDraftRows(null);
       setLocalScanDraftStats(null);
+      setLocalScanRowChecks([]);
+      setLocalScanMix555Options([]);
 
       if (failedCount > 0) {
         flashToast(
@@ -11920,6 +12237,7 @@ export default function App() {
                             onClick={(e) => {
                               e.stopPropagation();
                               setLocalImages([]);
+                              setScanQualityIssues([]);
                             }}
                             className={`inline-flex h-8 items-center justify-center px-3 rounded-full text-xs font-medium transition ${
                               isLight
@@ -11968,6 +12286,33 @@ export default function App() {
                       </div>
                     )}
                   </div>
+
+                  {localImages.length > 0 && scanQualityIssues.length > 0 && (
+                    <div
+                      className={`mt-2.5 rounded-xl px-3 py-2 text-[11.5px] leading-relaxed ${
+                        isLight
+                          ? "bg-[#ff9f0a]/12 text-[#8a4a00]"
+                          : "bg-[#ff9f0a]/16 text-[#ffd60a]"
+                      }`}
+                    >
+                      <span className="font-semibold">
+                        {language === "mm" ? "ပုံအရည်အသွေး — " : "Photo quality — "}
+                      </span>
+                      {language === "mm"
+                        ? `${scanQualityIssues
+                            .map((issue) =>
+                              issue === "blurry"
+                                ? "မှုန်ဝါးနေသည်"
+                                : issue === "dark"
+                                ? "အလင်းနည်းသည်"
+                                : issue === "bright"
+                                ? "အလင်းလွန်ကဲသည်"
+                                : "အရောင်ကွာခြားမှုနည်းသည်"
+                            )
+                            .join(" · ")} — ထပ်ရိုက်သင့်နိုင်သည်။ မဖြစ်မနေ စစ်ပြီးမှ သိမ်းပါ။`
+                        : `${scanQualityIssues.join(", ")} — consider retaking for a cleaner scan.`}
+                    </div>
+                  )}
 
                   <div className="mt-auto pt-3.5">
                     <button
@@ -15442,6 +15787,41 @@ export default function App() {
                   />
                 ) : (
                   <>
+                {mix555CatalogLeagues.length > 0 && (
+                  <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className={`text-[14.5px] font-semibold leading-[1.5] ${inkPrimary}`}>
+                        {language === "mm" ? "555mix ↔ Local အသင်းနာမည် တိုက်စစ်ချက်" : "555mix ↔ Local team name sync"}
+                      </h3>
+                      <span className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold tabular-nums ${isLight ? "bg-black/[0.05] text-[#3a3a3c]" : "bg-white/[0.08] text-[#d1d1d6]"}`}>
+                        {leagueTeams.length} {language === "mm" ? "လိဂ်" : "leagues"} ·{" "}
+                        {leagueTeams.reduce((sum, g) => sum + g.teams.length, 0)} {language === "mm" ? "အသင်း" : "teams"}
+                      </span>
+                    </div>
+                    <p className={`text-[12px] leading-[1.6] ${inkMuted}`}>
+                      {language === "mm"
+                        ? `555mix catalog (${mix555CatalogLeagues.length} လိဂ်) မှ နာမည်များကို Local registry ထဲ အလိုအလျောက် ဖြည့်ထားသည် — လိဂ်အသစ် ${mix555SyncStats.addedLeagues}၊ အသင်းအသစ် ${mix555SyncStats.addedTeams}၊ alias ${mix555SyncStats.addedAliases} ခု ထပ်ဖြည့်ပြီး။`
+                        : `555mix catalog (${mix555CatalogLeagues.length} leagues) names are folded into Local automatically — added ${mix555SyncStats.addedLeagues} league(s), ${mix555SyncStats.addedTeams} team(s), ${mix555SyncStats.addedAliases} alias(es).`}
+                    </p>
+                    {(mix555SyncStats.addedTeamNames.length > 0 || mix555SyncStats.addedAliasNames.length > 0) && (
+                      <details className={`rounded-xl px-3 py-2 text-[11.5px] ${isLight ? "bg-black/[0.03]" : "bg-white/[0.04]"}`}>
+                        <summary className={`cursor-pointer font-semibold ${inkSecondary}`}>
+                          {language === "mm" ? "ထပ်ဖြည့်ထားသော နာမည်များ" : "Names added from 555mix"}
+                        </summary>
+                        <div className="mt-2 space-y-1">
+                          {mix555SyncStats.addedTeamNames.slice(0, 12).map((item) => (
+                            <div key={`${item.league}::${item.name}`} className={inkMuted}>
+                              <span className={inkSecondary}>{item.league}</span> — {item.name}
+                            </div>
+                          ))}
+                          {mix555SyncStats.addedTeamNames.length > 12 && (
+                            <div className={inkMuted}>+{mix555SyncStats.addedTeamNames.length - 12} …</div>
+                          )}
+                        </div>
+                      </details>
+                    )}
+                  </section>
+                )}
                 <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 space-y-4">
                   <div className="space-y-0.5">
                     <h3 className={`text-[14.5px] font-semibold leading-[1.5] ${inkPrimary}`}>
@@ -17977,6 +18357,8 @@ export default function App() {
         items={localScanReviewItems}
         autoLinkedPairs={localScanReviewAutoPairs}
         draftRowCount={localScanDraftRows?.length ?? 0}
+        rowChecks={localScanRowChecks}
+        mix555Options={localScanMix555Options}
         stats={localScanDraftStats}
         saving={localScanReviewSaving}
         signedIn={Boolean(firebaseUid)}
@@ -17988,9 +18370,11 @@ export default function App() {
             setLocalScanReviewItems([]);
             setLocalScanDraftRows(null);
             setLocalScanDraftStats(null);
+            setLocalScanRowChecks([]);
+            setLocalScanMix555Options([]);
           }
         }}
-        onApprove={(selected) => void handleApproveLocalScanReview(selected)}
+        onApprove={(selected, fixes) => void handleApproveLocalScanReview(selected, fixes)}
       />
 
       {mix555MoveTarget && (() => {

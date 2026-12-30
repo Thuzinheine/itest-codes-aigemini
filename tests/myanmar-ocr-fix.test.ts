@@ -6,6 +6,7 @@ import {
   correctTeamNameWithRegistry,
   normalizeMyanmarDigits,
   normalizeMyanmarText,
+  teamShortCode,
 } from "../lib/myanmar-ocr-fix.ts";
 
 describe("normalizeMyanmarText", () => {
@@ -107,5 +108,25 @@ describe("correctTeamNameWithRegistry", () => {
 
     const gerTop = correctTeamNameWithRegistry("မိန့်", "ဂျာမနီ ဘွန်ဒက်လီဂါ - ၁", registry);
     assert.equal(gerTop.name, "မိန့်");
+  });
+
+  it("builds short OCR keys and resolves them to the full canonical club", () => {
+    assert.equal(teamShortCode("အာဆင်နယ်"), "အဆန");
+    assert.equal(teamShortCode("ဘရန့်ဖို့ဒ်"), "ဘရဖ");
+    assert.equal(teamShortCode("ဝက်ဖို့ဒ်"), "ဝဖ");
+
+    const arsenal = correctTeamNameWithRegistry("အဆန", "England Premier League", registry);
+    assert.equal(arsenal.name, "အာဆင်နယ်");
+    assert.equal(arsenal.corrected, true);
+
+    const brentford = correctTeamNameWithRegistry("ဘရဖ", "England Premier League", registry);
+    assert.equal(brentford.name, "ဘရန့်ဖို့ဒ်");
+    assert.equal(brentford.corrected, true);
+
+    // Watford lives in the Championship, so the short key must resolve there
+    // and never be confused with Brentford in the Premier League.
+    const watford = correctTeamNameWithRegistry("ဝဖ", "England Championship", registry);
+    assert.equal(watford.name, "ဝတ်ဖို့ဒ်");
+    assert.equal(watford.corrected, true);
   });
 });
