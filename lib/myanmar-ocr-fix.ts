@@ -319,18 +319,61 @@ export function correctTeamNameWithRegistry(
   const leagueMatch = findMatchingLeague(rowLeague, registry.leagues);
   const scopedLeagues = leagueMatch ? [leagueMatch] : registry.leagues;
 
-  // Resolve a separately read short key ("အဆန", "ဘရဖ", "ဝဖ") when it maps to
-  // exactly one club in this scope.
+  // Resolve a separately read short key ("အဆန", "ဘရဖ", "ဝဖ"). An exact
+  // spelling wins; a combining-mark-only variant is accepted next. When two
+  // clubs share the key (e.g. both Manchester clubs start မခစ) the scanned full
+  // name settles it only when one candidate is clearly closer.
+  const findShortHits = (key: string, leagues: LeagueTeamNames[]) => {
+    const all = buildCandidates(leagues);
+    const shortEntries = all.filter((c) => c.shortCode);
+    const exact = shortEntries.filter((c) => c.spelling.toLowerCase() === key);
+    let hits: CandidateEntry[] = exact;
+    if (hits.length === 0) {
+      const keySkeleton = comparisonSkeleton(key);
+      if (keySkeleton.length >= 2) {
+        hits = shortEntries.filter((c) => comparisonSkeleton(c.spelling) === keySkeleton);
+      }
+    }
+    return { hits, all };
+  };
+  const resolveFromShortHits = (found: {
+    hits: CandidateEntry[];
+    all: CandidateEntry[];
+  }): string | null => {
+    const { hits, all } = found;
+    const canonicals = Array.from(new Set(hits.map((c) => c.canonical)));
+    if (canonicals.length === 0) return null;
+    if (canonicals.length === 1) return canonicals[0];
+    if (!normalized) return null;
+    const scored = canonicals
+      .map((canonical) => ({
+        canonical,
+        score: Math.max(
+          ...all
+            .filter((c) => !c.shortCode && c.canonical === canonical)
+            .map((c) => myanmarSimilarity(normalized, c.spelling))
+        ),
+      }))
+      .sort((a, b) => b.score - a.score);
+    if (scored[0].score >= 0.45 && scored[0].score - scored[1].score >= 0.12) {
+      return scored[0].canonical;
+    }
+    return null;
+  };
   const resolveShortKey = (key: string | undefined): string | null => {
     const normKey = normalizeMyanmarText(key).toLowerCase();
     if (!normKey) return null;
-    const scopeCandidates = buildCandidates(scopedLeagues);
-    const hits = scopeCandidates.filter(
-      (c) => c.shortCode && c.spelling.toLowerCase() === normKey
-    );
-    if (hits.length === 0) return null;
-    const canonicals = new Set(hits.map((c) => c.canonical));
-    return canonicals.size === 1 ? hits[0].canonical : null;
+    const scopedHits = findShortHits(normKey, scopedLeagues);
+    const scoped = resolveFromShortHits(scopedHits);
+    if (scoped) return scoped;
+    // A hit that stayed ambiguous inside this league is never widened.
+    if (scopedHits.hits.length > 0) return null;
+    // The league header itself may be misread (e.g. Brentford's Premier League
+    // header read as Championship): fall back to the registry-wide short hits.
+    if (leagueMatch && registry.leagues.length > 0) {
+      return resolveFromShortHits(findShortHits(normKey, registry.leagues));
+    }
+    return null;
   };
   const shortCanonical = resolveShortKey(shortKey);
 

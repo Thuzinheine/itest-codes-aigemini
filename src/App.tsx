@@ -342,6 +342,9 @@ interface ScannedMatch {
   time: string;
   homeTeam: string;
   awayTeam: string;
+  /** Short OCR keys read alongside the team names (used for registry resolution). */
+  homeShort?: string;
+  awayShort?: string;
   handicap: string;
   homeOdds: string;
   awayOdds: string;
@@ -589,6 +592,8 @@ function normalizeRows(rows: any): ScannedMatch[] {
     time: r?.time || "",
     homeTeam: r?.homeTeam || "",
     awayTeam: r?.awayTeam || "",
+    ...(r?.homeShort ? { homeShort: String(r.homeShort) } : {}),
+    ...(r?.awayShort ? { awayShort: String(r.awayShort) } : {}),
     handicap: r?.handicap || "",
     homeOdds: r?.homeOdds || "",
     awayOdds: r?.awayOdds || "",
@@ -6277,8 +6282,8 @@ export default function App() {
       }
       updated = patched;
     }
-    // Unresolved 555mix unmatched/conflict rows are left out instead of
-    // blocking the whole sheet from being saved.
+    // Only rows the user explicitly marked "skip" are left out; 555mix
+    // no-match/conflict never blocks saving the scanned rows.
     const skippedRows = excludedRowIndices.length;
     if (skippedRows > 0) {
       const excluded = new Set(excludedRowIndices);
@@ -6334,8 +6339,8 @@ export default function App() {
     }
     const approvalItems = [...selectedItems, ...syntheticItems];
 
-    const skippedNoteMm = skippedRows > 0 ? ` (555mix မကိုက်/မတွေ့ ${skippedRows} ပွဲ ချန်ထားသည်)` : "";
-    const skippedNoteEn = skippedRows > 0 ? ` (${skippedRows} unresolved row${skippedRows === 1 ? "" : "s"} skipped)` : "";
+    const skippedNoteMm = skippedRows > 0 ? ` (ရွေးထားတဲ့ ${skippedRows} ပွဲ ချန်ထားသည်)` : "";
+    const skippedNoteEn = skippedRows > 0 ? ` (${skippedRows} row${skippedRows === 1 ? "" : "s"} skipped)` : "";
 
     if (approvalItems.length === 0) {
       closeDraft(

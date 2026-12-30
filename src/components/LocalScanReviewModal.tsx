@@ -126,6 +126,7 @@ export function LocalScanReviewModal({
   const [adoptedOddsRows, setAdoptedOddsRows] = useState<Set<number>>(new Set());
   const [priceEdits, setPriceEdits] = useState<Map<number, Partial<Record<PriceEditField, string>>>>(new Map());
   const [openPriceEditors, setOpenPriceEditors] = useState<Set<number>>(new Set());
+  const [skippedRows, setSkippedRows] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     if (!open) return;
@@ -136,6 +137,7 @@ export function LocalScanReviewModal({
     setAdoptedOddsRows(new Set());
     setPriceEdits(new Map());
     setOpenPriceEditors(new Set());
+    setSkippedRows(new Set());
   }, [open, items, rowChecks]);
 
   const counts = useMemo(() => {
@@ -162,11 +164,11 @@ export function LocalScanReviewModal({
       ),
     [riskyRows, pickedOptions, resolvedRows, adoptedOddsRows]
   );
-  // Unmatched/conflict rows the user has not resolved are left out of the saved
-  // sheet instead of blocking Confirm for the correct rows around them.
+  // Saving never depends on 555mix: every scanned row is saved unless the user
+  // explicitly ticks "skip" on that row.
   const excludedRowIndices = useMemo(
-    () => unresolvedRisky.map((c) => c.rowIndex),
-    [unresolvedRisky]
+    () => Array.from(skippedRows).sort((a, b) => a - b),
+    [skippedRows]
   );
   const saveRowCount = Math.max(0, draftRowCount - excludedRowIndices.length);
 
@@ -226,6 +228,15 @@ export function LocalScanReviewModal({
 
   const toggleRowResolved = (rowIndex: number) => {
     setResolvedRows((prev) => {
+      const next = new Set(prev);
+      if (next.has(rowIndex)) next.delete(rowIndex);
+      else next.add(rowIndex);
+      return next;
+    });
+  };
+
+  const toggleRowSkip = (rowIndex: number) => {
+    setSkippedRows((prev) => {
       const next = new Set(prev);
       if (next.has(rowIndex)) next.delete(rowIndex);
       else next.add(rowIndex);
@@ -399,14 +410,14 @@ export function LocalScanReviewModal({
               <Sparkles className={`w-4 h-4 shrink-0 ${warnText}`} />
               <span>
                 {language === "mm"
-                  ? "Local Scan Draft — 555mix နဲ့ စစ်ပြီးမှ ထည့်မည်"
-                  : "Local Scan Draft — verify with 555mix before adding"}
+                  ? "Local Scan Draft — အတည်ပြုပြီး Local Odds Sheet ထဲ ထည့်မည်"
+                  : "Local Scan Draft — review then add to Local Odds Sheet"}
               </span>
             </h3>
             <p className={`text-[12px] leading-relaxed ${inkSecondary}`}>
               {language === "mm"
-                ? "Scan ရလဒ်ကို Local Odds Sheet ထဲ ချက်ချင်းမသိမ်းသေးပါ။ 555mix နဲ့ ကိုက်တဲ့/အတည်ပြုထားတဲ့ row တွေကို Confirm နှိပ်ပြီး သိမ်းနိုင်သည်။ မကိုက်/မတွေ့သေးတဲ့ row တွေက Confirm ရင် ချန်ထားမည်။"
-                : "Scanned rows are not saved yet. Confirm saves the matched/acknowledged rows; unmatched or conflict rows you leave unresolved are skipped."}
+                ? "Scan ရလဒ်ကို Local Odds Sheet ထဲ ချက်ချင်းမသိမ်းသေးပါ။ 555mix တိုက်စစ်ချက်က အကူအညီသာဖြစ်ပြီး Confirm ကို မပိတ်ဆို့ပါ — 555mix နဲ့ မကိုက်/မတွေ့သော row များကိုလည်း စာရွက်မှ ဖတ်ထားသည့်အတိုင်း သိမ်းမည်။ မလိုချင်သော row ကိုသာ Skip လုပ်ပါ။"
+                : "Scanned rows are not saved yet. The 555mix check is only an aid and never blocks Confirm — rows without a 555mix match or with differing odds are still saved as scanned. Skip a row only if you do not want it."}
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11.5px]">
               <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${isLight ? "bg-black/[0.06] text-[#111113]" : "bg-white/[0.1] text-[#f5f5f7]"}`}>
@@ -512,13 +523,18 @@ export function LocalScanReviewModal({
                 const picked = pickedOptions.get(check.rowIndex);
                 const acknowledged = resolvedRows.has(check.rowIndex);
                 const adopted = adoptedOddsRows.has(check.rowIndex);
-                const settled = !needsAttention || Boolean(picked) || acknowledged || adopted;
+                const skipped = skippedRows.has(check.rowIndex);
+                const settled = skipped || !needsAttention || Boolean(picked) || acknowledged || adopted;
                 const showOdds = check.scanned.handicap || check.scanned.awayOdds || check.scanned.goalLine || check.scanned.goalDown;
                 return (
                   <div
                     key={check.rowIndex}
                     className={`rounded-2xl p-3.5 space-y-2 ${
-                      needsAttention && !settled
+                      skipped
+                        ? isLight
+                          ? "bg-black/[0.03] opacity-70"
+                          : "bg-white/[0.03] opacity-70"
+                        : needsAttention && !settled
                         ? isLight
                           ? "bg-[#ff453a]/[0.06] ring-1 ring-[#ff453a]/30"
                           : "bg-[#ff453a]/[0.1] ring-1 ring-[#ff453a]/35"
@@ -676,15 +692,15 @@ export function LocalScanReviewModal({
                     ) : needsAttention ? (
                       <div className={`text-[11.5px] ${inkMuted}`}>
                         {language === "mm"
-                          ? "ဒီ row အတွက် 555mix ပွဲ မတွေ့ပါ — 555mix ပွဲစာရင်းထဲက ရွေးပါ၊ စာရွက်အတိုင်းမှန်ကြောင်း အတည်ပြုပါ၊ ဒါမှမဟုတ် Confirm ရင် ဒီ row ကို ချန်ထားမည်။"
-                          : "No 555mix fixture matched this row — pick one from today's 555mix list, confirm the reading, or leave it to be skipped on Confirm."}
+                          ? "ဒီ row အတွက် 555mix ပွဲ မတွေ့ပါ — 555mix ပွဲစာရင်းထဲက ရွေးနိုင်သည်။ မရွေးလည်း Confirm ရင် စာရွက်ပေါ်က ဖတ်ထားတာကို Local Odds Sheet ထဲ ထည့်မည်။"
+                          : "No 555mix fixture matched this row — you can pick one from today's 555mix list. If you leave it, Confirm still saves the scanned reading to Local Odds Sheet."}
                       </div>
                     ) : null}
                     {needsAttention && !settled && (
                       <div className={`text-[11px] ${inkMuted}`}>
                         {language === "mm"
-                          ? "Confirm ရင် ဒီ row ကို Local Odds Sheet ထဲ မထည့်ဘဲ ချန်ထားမည်။"
-                          : "On Confirm this row will be left out of Local Odds Sheet."}
+                          ? "Confirm ရင် ဒီ row ကို စာရွက်အတိုင်း Local Odds Sheet ထဲ ထည့်မည်။ မလိုပါက အောက်က Skip ကို အမှန်ခြစ်ပါ။"
+                          : "On Confirm this row is still added to Local Odds Sheet as scanned. Tick Skip below if you do not want it."}
                       </div>
                     )}
 
@@ -747,6 +763,20 @@ export function LocalScanReviewModal({
                         </label>
                       </div>
                     )}
+                    <label className={`flex items-center gap-2 text-[11.5px] cursor-pointer ${skipped ? (isLight ? "text-[#b42318]" : "text-[#ff8a80]") : inkMuted}`}>
+                      <input
+                        type="checkbox"
+                        checked={skipped}
+                        disabled={saving}
+                        onChange={() => toggleRowSkip(check.rowIndex)}
+                        className="h-4 w-4 shrink-0 rounded accent-[#ff453a]"
+                      />
+                      <span>
+                        {language === "mm"
+                          ? "ဒီ row ကို မသိမ်းပါ (Confirm ရင် ချန်မည်)"
+                          : "Skip this row (do not save on Confirm)"}
+                      </span>
+                    </label>
                   </div>
                 );
               })
@@ -877,11 +907,15 @@ export function LocalScanReviewModal({
           <span className={`text-[12px] ${inkMuted}`}>
             {excludedRowIndices.length > 0
               ? language === "mm"
-                ? `Confirm ရင် 555mix မကိုက်/မတွေ့ row ${excludedRowIndices.length} ခု ချန်ပြီး ကျန် ${saveRowCount} ပွဲ သိမ်းမည်။`
-                : `Confirm saves ${saveRowCount} row${saveRowCount === 1 ? "" : "s"} and skips ${excludedRowIndices.length} unresolved row${excludedRowIndices.length === 1 ? "" : "s"}.`
+                ? `Confirm ရင် ရွေးထားတဲ့ row ${excludedRowIndices.length} ခု ချန်ပြီး ကျန် ${saveRowCount} ပွဲ သိမ်းမည်။`
+                : `Confirm saves ${saveRowCount} row${saveRowCount === 1 ? "" : "s"} and skips ${excludedRowIndices.length} row${excludedRowIndices.length === 1 ? "" : "s"} you marked.`
+              : unresolvedRisky.length > 0
+              ? language === "mm"
+                ? `Confirm ရင် row ${saveRowCount} ခုလုံး သိမ်းမည် — 555mix မကိုက်/မတွေ့ ${unresolvedRisky.length} ခုလည်း စာရွက်အတိုင်း ပါမည်။`
+                : `Confirm saves all ${saveRowCount} row${saveRowCount === 1 ? "" : "s"} — including ${unresolvedRisky.length} row${unresolvedRisky.length === 1 ? "" : "s"} without a 555mix match, as scanned.`
               : language === "mm"
-              ? "အားလုံးစစ်ပြီးပါပြီ။ Confirm နှိပ်မှ Local Odds Sheet ထဲ ဝင်ပါမည်။"
-              : "Everything checked. Confirm to add rows to Local Odds Sheet."}
+              ? `Confirm နှိပ်မှ row ${saveRowCount} ခု Local Odds Sheet ထဲ ဝင်ပါမည်။`
+              : `Confirm adds all ${saveRowCount} row${saveRowCount === 1 ? "" : "s"} to Local Odds Sheet.`}
           </span>
           <div className="flex items-center gap-2 ml-auto">
             <button
@@ -910,10 +944,10 @@ export function LocalScanReviewModal({
               {language === "mm"
                 ? excludedRowIndices.length > 0
                   ? `Confirm & သိမ်းမည် (${saveRowCount}/${draftRowCount})`
-                  : `Confirm & Local ထဲထည့် (${draftRowCount})`
+                  : `Confirm & Local ထဲထည့် (${saveRowCount})`
                 : excludedRowIndices.length > 0
                 ? `Confirm & save (${saveRowCount}/${draftRowCount})`
-                : `Confirm & add (${draftRowCount})`}
+                : `Confirm & add (${saveRowCount})`}
             </button>
           </div>
         </div>

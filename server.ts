@@ -1575,6 +1575,8 @@ drop letters, and never append an English word (such as a weekday) that is not p
 If a cell is hard to read, return the closest exact glyphs you can see — never leave it blank.
 Always fill homeShort and awayShort when the cells are readable; they are used to separate
 lookalike clubs (e.g. ဘရင်းဖို့ဒ် vs ဝက်ဖို့ဒ်).
+Read the short key FIRST from the leading consonants of the cell; if the full name you wrote has
+different leading consonants from the short key, the short key is the reliable read — fix the name.
 Return ONLY valid JSON with key "names".`;
 
 const teamListResponseSchema = {
@@ -3531,14 +3533,19 @@ TEAM NAME READING — the four mistakes this sheet actually produces:
 SHORT-CODE READING — the short key is read FIRST and must be returned on EVERY row:
 - A club's short key is the first consonant of up to three Burmese syllables:
   အာဆင်နယ် -> အဆန, ဘရင်းဖို့ဒ် -> ဘရဖ, ဝက်ဖို့ဒ် -> ဝဖ.
+- BEFORE writing the full name, look at the team cell and fix the short key in your head from its
+  leading consonants (2–3 consonants only — the simplest part of the word to see reliably).
 - ALWAYS return homeShort and awayShort with that short key, read independently from the
   team cell (prefer the key printed in KNOWN VOCABULARY parentheses). Never leave them empty
   when the cell is readable.
 - When a printed team cell is unclear, blurry, or its glyphs resemble another club
-  (e.g. ဘရင်းဖို့ဒ် vs ဝက်ဖို့ဒ်), DO NOT guess the full name — put the club's short key
-  into homeTeam/awayTeam as well. The registry expands it to the full club.
+  (e.g. ဘရင်းဖို့ဒ် vs ဝက်ဖို့ဒ် — both end in ဖို့ဒ်), DO NOT guess the full name from its shape:
+  read the short key (ဘရဖ vs ဝဖ) and trust it. Put that short key into homeShort/awayShort,
+  and into homeTeam/awayTeam too if you cannot place the full spelling. The registry expands it.
+- If the full name you were about to write has DIFFERENT leading consonants from the short key,
+  the full name is the misread one — keep the short key and correct the full name to match it.
 - When the printed name is clear, use the exact spelling from the KNOWN VOCABULARY list
-  for homeTeam/awayTeam.
+  for homeTeam/awayTeam, and keep it consistent with the short key.
 
 Worked examples (exact column order: G ↑ | Body 1 | Home | time | Away | Body 2 | G ↓):
   "3 -50 | 1 -70 | ↑အယ်ခမာ | 12:15 | စတမ်းဂရုပ် | 1 +50 | 3 +30"

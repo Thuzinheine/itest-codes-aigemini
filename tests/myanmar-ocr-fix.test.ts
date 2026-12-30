@@ -140,6 +140,41 @@ describe("correctTeamNameWithRegistry", () => {
     assert.equal(lookalike.corrected, true);
   });
 
+  it("trusts the short key even when the league header or full name points to a lookalike club", () => {
+    // Watford's canonical full name printed in a misread Premier League header,
+    // while the short key says Brentford (ဘရဖ) — the short key wins.
+    const lookalike = correctTeamNameWithRegistry(
+      "ဝတ်ဖို့ဒ်",
+      "England Championship",
+      registry,
+      "ဘရဖ"
+    );
+    assert.equal(lookalike.name, "ဘရန့်ဖို့ဒ်");
+    assert.equal(lookalike.corrected, true);
+
+    // The league header itself was misread as Premier League; ဝဖ is unique to
+    // Watford across the whole registry, so global fallback still resolves it.
+    const watford = correctTeamNameWithRegistry(
+      "ဘရန်း",
+      "England Premier League",
+      registry,
+      "ဝဖ"
+    );
+    assert.equal(watford.name, "ဝတ်ဖို့ဒ်");
+    assert.equal(watford.corrected, true);
+
+    // A short key shared by two clubs (both Manchester clubs = မခစ) must not
+    // rewrite an exact full name.
+    const city = correctTeamNameWithRegistry(
+      "မန်ချက်စတာ စီးတီး",
+      "England Premier League",
+      registry,
+      "မခစ"
+    );
+    assert.equal(city.name, "မန်ချက်စတာ စီးတီး");
+    assert.equal(city.corrected, false);
+  });
+
   it("prefers the separately read short key through applyRegistryAutoCorrection", () => {
     const fixed = applyRegistryAutoCorrection(
       [
@@ -155,5 +190,23 @@ describe("correctTeamNameWithRegistry", () => {
     );
     assert.equal(fixed.rows[0].homeTeam, "ဘရန့်ဖို့ဒ်");
     assert.equal(fixed.rows[0].awayTeam, "ချဲလ်ဆီး");
+  });
+
+  it("rewrites a Brentford/Watford lookalike row from its short keys", () => {
+    const fixed = applyRegistryAutoCorrection(
+      [
+        {
+          league: "England Premier League",
+          homeTeam: "ဝက်ဖို့ဒ်",
+          awayTeam: "အာဆင်နယ်",
+          homeShort: "ဘရဖ",
+          awayShort: "အဆန",
+        },
+      ],
+      registry
+    );
+    assert.equal(fixed.rows[0].homeTeam, "ဘရန့်ဖို့ဒ်");
+    assert.equal(fixed.rows[0].awayTeam, "အာဆင်နယ်");
+    assert.equal(fixed.correctedCount, 1);
   });
 });
