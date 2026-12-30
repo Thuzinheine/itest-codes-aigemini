@@ -118,16 +118,20 @@ export function mergeVocabularyIntoRegistry(
  */
 export function buildVocabularyPrompt(
   leagues: LeagueTeamNames[],
-  maxChars = 12000
+  maxChars = 12000,
+  options: { includeShortCodes?: boolean } = {}
 ): string {
   if (!leagues.length) return "";
-  const lines: string[] = [
-    "KNOWN VOCABULARY — prefer these exact spellings for league and team cells. The text in (parentheses) is the team's short OCR key.",
-  ];
+  const includeShortCodes = options.includeShortCodes !== false;
+  const header = includeShortCodes
+    ? "KNOWN VOCABULARY — prefer these exact spellings for league and team cells. The text in (parentheses) is the team's short OCR key."
+    : "REFERENCE LEAGUES & TEAMS (Local Scan + 555mix API) — use these exact spellings ONLY when the printed cell genuinely matches that club in the same league. If a printed club is NOT listed or looks different, copy the printed glyphs verbatim; NEVER substitute another club.";
+  const lines: string[] = [header];
   let total = lines[0].length;
   for (const lg of leagues) {
     if (!lg.teams.length) continue;
     const parts = lg.teams.map((t) => {
+      if (!includeShortCodes) return t.name;
       const short = teamShortCode(t.name);
       return short && short !== t.name ? `${t.name} (${short})` : t.name;
     });
@@ -136,8 +140,10 @@ export function buildVocabularyPrompt(
     lines.push(line);
     total += line.length;
   }
-  lines.push(
-    "SHORT-CODE RULE: when a printed team name is unclear or two clubs look alike, put the team's short code from parentheses into homeTeam/awayTeam and the scanner will resolve it to the full club. Examples: အာဆင်နယ် -> အဆန, ဘရင်းဖို့ဒ် -> ဘရဖ, ဝက်ဖို့ဒ် -> ဝဖ."
-  );
+  if (includeShortCodes) {
+    lines.push(
+      "SHORT-CODE RULE: when a printed team name is unclear or two clubs look alike, put the team's short code from parentheses into homeTeam/awayTeam and the scanner will resolve it to the full club. Examples: အာဆင်နယ် -> အဆန, ဘရင်းဖို့ဒ် -> ဘရဖ, ဝက်ဖို့ဒ် -> ဝဖ."
+    );
+  }
   return lines.join("\n");
 }

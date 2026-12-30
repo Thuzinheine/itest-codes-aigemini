@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { loadRegistry } from "../lib/team-names.ts";
 import {
   applyRegistryAutoCorrection,
+  applyStrictLocalNameNormalization,
   correctTeamNameWithRegistry,
+  findMatchingLeague,
   normalizeMyanmarDigits,
   normalizeMyanmarText,
   teamShortCode,
@@ -240,5 +242,71 @@ describe("correctTeamNameWithRegistry", () => {
     assert.equal(fixed.rows[0].homeTeam, "ဘရန့်ဖို့ဒ်");
     assert.equal(fixed.rows[0].awayTeam, "အာဆင်နယ်");
     assert.equal(fixed.correctedCount, 1);
+  });
+});
+
+describe("applyStrictLocalNameNormalization", () => {
+  const registry = loadRegistry().registry;
+
+  it("never overwrites unfamiliar clubs with Brentford even when homeShort is ဘရဖ", () => {
+    const res = applyStrictLocalNameNormalization(
+      [
+        {
+          league: "ထိုင်းလိဂ် - 1",
+          homeTeam: "ဘူရီရမ်",
+          awayTeam: "ပါသမ်း Utd",
+          homeShort: "ဘရဖ",
+        } as any,
+        {
+          league: "စကော့တလန် ပရီးမီးယားလိဂ်",
+          homeTeam: "ဒန်ဒီး Utd",
+          awayTeam: "ဆဲတစ်",
+          homeShort: "ဘရဖ",
+        } as any,
+        {
+          league: "မော်ရိုကိုဘိုတိုလာပရို",
+          homeTeam: "ဝိုင်ဒက်",
+          awayTeam: "FAR",
+        },
+      ],
+      registry
+    );
+    assert.equal(res.rows[0].homeTeam, "ဘူရီရမ်");
+    assert.equal(res.rows[1].homeTeam, "ဒန်ဒီး Utd");
+    assert.equal(res.rows[2].homeTeam, "ဝိုင်ဒက်");
+    assert.equal(res.correctedCount, 0);
+  });
+
+  it("still snaps combining-mark-only variants inside a matched league and fixes Unicode order", () => {
+    const res = applyStrictLocalNameNormalization(
+      [
+        {
+          league: "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+          homeTeam: "ကိုဗင့်ထရီ",
+          awayTeam: "ဘရန့်ဖို့ဒ်",
+        },
+      ],
+      registry
+    );
+    assert.equal(res.rows[0].homeTeam, "ကိုဗင်ထရီ");
+    assert.equal(res.rows[0].awayTeam, "ဘရန့်ဖို့ဒ်");
+  });
+
+  it("matches Scotland, Thailand, UAE, Israel, Oman, and Jordan league headers", () => {
+    const leagues = [
+      { league: "Scotland Premiership" },
+      { league: "Thailand Thai League 1" },
+      { league: "UAE Pro League" },
+      { league: "Israel Premier League" },
+      { league: "Oman Professional League" },
+      { league: "Jordan Pro League" },
+    ];
+    assert.equal(findMatchingLeague("စကော့တလန် ပရီးမီးယားလိဂ်", leagues)?.league, "Scotland Premiership");
+    assert.equal(findMatchingLeague("ထိုင်းလိဂ် - 1", leagues)?.league, "Thailand Thai League 1");
+    assert.equal(findMatchingLeague("တိုင်းလိဂ် - 1", leagues)?.league, "Thailand Thai League 1");
+    assert.equal(findMatchingLeague("UAE ပရိုလိဂ်", leagues)?.league, "UAE Pro League");
+    assert.equal(findMatchingLeague("အစ္စရေးပရီးမီးယားလိဂ်", leagues)?.league, "Israel Premier League");
+    assert.equal(findMatchingLeague("အိုမန် ပရော်ဖက်ရှင်နယ်လိဂ်", leagues)?.league, "Oman Professional League");
+    assert.equal(findMatchingLeague("ဂျော်ဒန် ပရိုလိဂ်", leagues)?.league, "Jordan Pro League");
   });
 });

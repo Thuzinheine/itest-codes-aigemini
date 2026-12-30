@@ -24,7 +24,10 @@ import {
   type ScannedMatchRow,
 } from "./lib/scan-utils.ts";
 import { callCloudVisionOcr } from "./lib/vision-ocr.ts";
-import { applyRegistryAutoCorrection } from "./lib/myanmar-ocr-fix.ts";
+import {
+  applyRegistryAutoCorrection,
+  applyStrictLocalNameNormalization,
+} from "./lib/myanmar-ocr-fix.ts";
 import {
   buildVocabularyPrompt,
   mergeVocabularyIntoRegistry,
@@ -4122,6 +4125,9 @@ CRITICAL ACCURACY RULES:
       const vocabularyPrompt = scanCorrectionRegistry
         ? buildVocabularyPrompt(scanCorrectionRegistry.leagues)
         : "";
+      const anchoredVocabularyPrompt = scanCorrectionRegistry
+        ? buildVocabularyPrompt(scanCorrectionRegistry.leagues, 12000, { includeShortCodes: false })
+        : "";
 
       /**
        * Primary 5-step Time-Anchored reader for printed Local Burmese odds sheets
@@ -4143,8 +4149,8 @@ STEP 1 — HEADER & FOOTER:
 
 STEP 2 — LEAGUE HEADERS (centered in the Time column):
 - Each competition banner sits centered inside the middle Time column and applies to EVERY row below it until the next league header.
-- Copy the exact printed Burmese league name and keep any division number ("- 1", "- 2", "- ၂") and Latin letters ("UAE") verbatim.
-- Protect exact spellings: "လိဂ်" (asat ga, NOT "လီဂ်"), "စပိန် လာလီဂါ" (do NOT drop "လာလီ"), "ပေါ်တူဂီလိဂ် - 2", "ထိုင်းလိဂ် - 1", "UAE ပရိုလိဂ်", "အစ္စရေးပရီးမီးယားလိဂ်", "အိုမန် ပရော်ဖက်ရှင်နယ်လိဂ်", "မော်ရိုကိုဘိုတိုလာပရို", "ဂျော်ဒန် ပရိုလိဂ်".
+- Copy the exact printed Burmese league name verbatim and keep any division number ("- 1", "- 2", "- ၂") and Latin letters ("UAE") verbatim.
+- NEVER blend two league headers together (for example, keep "စကော့တလန် ပရီးမီးယားလိဂ်" intact — never mix in words from another competition). Keep "လိဂ်" (asat ga, NOT "လီဂ်").
 
 STEP 3 — ANCHOR EVERY ROW ON THE CENTER TIME COLUMN:
 - First locate the Time cell in the middle of the row (e.g. "2:00", "2:45", "12:30", "5:30ညနေ", "7:25", "10:15", "3:00am").
@@ -4178,8 +4184,9 @@ STEP 4 — ARROW (↑), PRICE UPDATES, CLOSED LINES (ပိတ်), ZERO-WATER &
 - Team names & short keys:
   * Burmese stays Myanmar Unicode (U+1000–U+109F). Never emit Khmer/Thai/Lao/Devanagari.
   * Latin tokens printed on the sheet stay Latin ("Utd", "FC", "B", "A", "FAR", "FUS", "QPR", "AC", "RB").
-  * Never invent or substitute a famous club name. Never repeat the same club for both Home and Away.
-  * Read leading-consonant short keys into homeShort and awayShort (e.g. အာဆင်နယ် -> အဆန, ဘရင်းဖို့ဒ် -> ဘရဖ). Prefer KNOWN VOCABULARY spelling when clear.
+  * Read every team name STRICTLY from what is printed on the sheet. NEVER replace an unfamiliar club (e.g. ဘူရီရမ်, ဒန်ဒီး Utd, ဝိုင်ဒက်, ဂျာဒီဒါ) with a more famous club from another league (e.g. ဘရန့်ဖို့ဒ်) or from REFERENCE LEAGUES & TEAMS.
+  * Never repeat the same club for both Home and Away.
+  * Fill homeShort and awayShort from the printed name's own leading consonants (or "" if unsure).
 
 STEP 5 — 20-POINT PAIR SPREAD CROSS-CHECK (DO THIS BEFORE OUTPUTTING JSON):
 - On Myanmar odds sheets, upper vs lower pairs sit on a 200-point-per-goal scale:
@@ -4222,8 +4229,8 @@ Return ONLY valid JSON with key "scannedMatches".`;
        *  time and team names, so each layout gets its own instructions. */
       const basePrompt = sheetType === "online" ? onlinePrompt : localPrompt;
       const prompt = vocabularyPrompt ? `${basePrompt}\n\n${vocabularyPrompt}` : basePrompt;
-      const anchoredPrompt = vocabularyPrompt
-        ? `${localAnchoredPrompt}\n\n${vocabularyPrompt}`
+      const anchoredPrompt = anchoredVocabularyPrompt
+        ? `${localAnchoredPrompt}\n\n${anchoredVocabularyPrompt}`
         : localAnchoredPrompt;
 
       // Step 1 ("စာကူးသမား"): dedicated verbatim plain-text transcription with NO
@@ -5135,11 +5142,18 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
       try {
         if (scanCorrectionRegistry) {
           customOverridesApplied = scanEffectiveRegistry?.appliedOverrides ?? 0;
-          const fixed = applyRegistryAutoCorrection(
-            parsed.scannedMatches,
-            scanCorrectionRegistry,
-            shortCodeSources
-          );
+          // Local Anchored scans keep printed names intact and use ONLY Unicode +
+          // league-scoped exact/skeleton matching against Team Names > Local Scan
+          // + 555mix API, deferring fuzzy near-matches to the client's 555mix
+          // review gate (`enrichLocalScanWithMix555`) instead of guessing.
+          const fixed =
+            sheetType === "local" && localEngine === "anchored"
+              ? applyStrictLocalNameNormalization(parsed.scannedMatches, scanCorrectionRegistry)
+              : applyRegistryAutoCorrection(
+                  parsed.scannedMatches,
+                  scanCorrectionRegistry,
+                  shortCodeSources
+                );
           parsed.scannedMatches = fixed.rows;
           autoCorrectedCount = fixed.correctedCount;
         }

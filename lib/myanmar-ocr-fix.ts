@@ -166,6 +166,12 @@ const KNOWN_LEAGUE_HINTS: Array<{ pattern: RegExp; canonical: string }> = [
   { pattern: /တူရကီ|super\s*lig|süper\s*lig/i, canonical: "turkey super lig" },
   { pattern: /ဆိုက်ပရပ်|cyprus/i, canonical: "cyprus first division" },
   { pattern: /မော်ရိုကို|ဘိုတိုလာ|botola/i, canonical: "morocco botola pro" },
+  { pattern: /စကော့တလန်|scotland|scottish/i, canonical: "scotland premiership" },
+  { pattern: /ထိုင်းလိဂ်|တိုင်းလိဂ်|thai\s*league/i, canonical: "thailand thai league 1" },
+  { pattern: /\buae\b|ယူအေအီး|အာရပ်စော်ဘွား/i, canonical: "uae pro league" },
+  { pattern: /အစ္စရေး|israel/i, canonical: "israel premier league" },
+  { pattern: /အိုမန်|oman/i, canonical: "oman professional league" },
+  { pattern: /ဂျော်ဒန်|jordan/i, canonical: "jordan pro league" },
   { pattern: /အင်တာကွန်တီနင်တယ်|intercontinental/i, canonical: "fifa intercontinental cup" },
   { pattern: /အင်ဒိုနီးရှား|indonesia/i, canonical: "indonesia super league" },
   { pattern: /ကိုး?ရီးယား|k\s*league/i, canonical: "south korea k league 1" },
@@ -580,5 +586,81 @@ export function applyRegistryAutoCorrection<
       awayTeam: awayFix.name,
     };
   });
+  return { rows: updated, correctedCount };
+}
+
+/**
+ * Strict, non-destructive name normalization for Local Anchored scans that
+ * defer fuzzy matching to the 555mix / Local review gate (`enrichLocalScanWithMix555`).
+ *
+ * - Normalizes Myanmar Unicode combining-mark order on league & team names.
+ * - Snaps ONLY exact or combining-mark-only skeleton matches inside the
+ *   matched league (`Team Names > Local Scan` + `555mix API` registry).
+ * - NEVER overwrites a printed full team name using a short OCR key (e.g. `ဘရဖ`),
+ *   and NEVER fuzzy-substitutes an unfamiliar club from another league.
+ */
+export function applyStrictLocalNameNormalization<
+  T extends {
+    league: string;
+    homeTeam: string;
+    awayTeam: string;
+  }
+>(
+  rows: T[],
+  registry: TeamNamesRegistry | null | undefined
+): { rows: T[]; correctedCount: number } {
+  let correctedCount = 0;
+
+  const snapExactInLeague = (rawName: string, league: string): { name: string; snapped: boolean } => {
+    const normalized = normalizeMyanmarText(rawName);
+    if (!normalized || !registry || registry.leagues.length === 0) {
+      return { name: normalized, snapped: false };
+    }
+    const matchedLeague = findMatchingLeague(league, registry.leagues);
+    if (!matchedLeague) {
+      return { name: normalized, snapped: false };
+    }
+    const normLower = normalized.toLowerCase();
+    const inputSkel = comparisonSkeleton(normalized);
+    const inputIsMyanmar = HAS_MYANMAR_RE.test(normalized);
+
+    let skeletonHit: string | null = null;
+    for (const team of matchedLeague.teams) {
+      const canonical = normalizeMyanmarText(team.name);
+      const spellings = [canonical, ...(team.aliases ?? []).map((a) => normalizeMyanmarText(a))].filter(Boolean);
+      for (const spelling of spellings) {
+        if (HAS_MYANMAR_RE.test(spelling) !== inputIsMyanmar) continue;
+        if (spelling.toLowerCase() === normLower) {
+          return { name: normalized, snapped: false };
+        }
+        if (
+          !skeletonHit &&
+          inputSkel.length >= 2 &&
+          comparisonSkeleton(spelling) === inputSkel
+        ) {
+          skeletonHit = spelling;
+        }
+      }
+    }
+    if (skeletonHit && skeletonHit !== normalized) {
+      return { name: skeletonHit, snapped: true };
+    }
+    return { name: normalized, snapped: false };
+  };
+
+  const updated = rows.map((row) => {
+    const league = normalizeMyanmarText(row.league);
+    const home = snapExactInLeague(row.homeTeam, league);
+    const away = snapExactInLeague(row.awayTeam, league);
+    if (home.snapped) correctedCount += 1;
+    if (away.snapped) correctedCount += 1;
+    return {
+      ...row,
+      league,
+      homeTeam: home.name,
+      awayTeam: away.name,
+    };
+  });
+
   return { rows: updated, correctedCount };
 }

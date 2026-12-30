@@ -247,6 +247,7 @@ import {
 } from "../lib/team-overrides";
 import {
   applyRegistryAutoCorrection,
+  applyStrictLocalNameNormalization,
   comparisonSkeleton,
   findMatchingLeague,
   myanmarSimilarity,
@@ -6222,9 +6223,13 @@ export default function App() {
         console.warn(`[scan ${type}] the model returned no G ↓ values at all — check the sheet or retry the scan.`);
       }
     }
-    // Every scan runs through the saved team names, so a spelling the user has
-    // already corrected is never re-introduced by the model.
-    return applySavedTeamNames(normalizeRows(data.scannedMatches));
+    // For Local Anchored scans, avoid fuzzy/short-code auto-substitution before
+    // `enrichLocalScanWithMix555` checks Team Names > Local Scan, today's
+    // 555mix live fixtures, and the 555mix API catalog.
+    const normalizedRows = normalizeRows(data.scannedMatches);
+    return type === "local" && localScanEngine === "anchored"
+      ? applyStrictSavedTeamNames(normalizedRows)
+      : applySavedTeamNames(normalizedRows);
   };
 
   const executeBatchScan = async (
@@ -6243,7 +6248,10 @@ export default function App() {
       const batchRows = await executeScan(images[i], i === 0 ? text : "", type);
       batches.push(batchRows);
     }
-    return applySavedTeamNames(mergeScannedBatches(batches));
+    const merged = mergeScannedBatches(batches);
+    return type === "local" && localScanEngine === "anchored"
+      ? applyStrictSavedTeamNames(merged)
+      : applySavedTeamNames(merged);
   };
 
   const handleScanLocal = async () => {
@@ -6990,6 +6998,38 @@ export default function App() {
       },
       shortCodeSources
     ).rows;
+  };
+
+  /**
+   * Strict variant for Local Anchored scans: checks Team Names > Local Scan
+   * and 555mix API leagues/teams using Unicode normalization + exact/skeleton
+   * matching within the matched league only — never fuzzy or short-code guesses.
+   */
+  const applyStrictSavedTeamNames = (list: ScannedMatch[]): ScannedMatch[] => {
+    const groups = leagueTeamsRef.current;
+    const normalizedGroups = groups.map((g) => ({
+      league: g.league,
+      leagueAliases: g.leagueAliases ?? [],
+      teams: g.teams,
+    }));
+    const catalogGroups = (mix555CatalogLeaguesRef.current ?? []).map((lg) => ({
+      league: lg.league || lg.engName || "",
+      leagueAliases: [lg.engName, ...(lg.aliases ?? [])].filter(
+        (v): v is string => Boolean(v)
+      ),
+      teams: (lg.teams ?? []).map((t) => ({
+        name: t.name || t.engName || "",
+        aliases: [t.engName, ...(t.aliases ?? [])].filter(
+          (v): v is string => Boolean(v)
+        ),
+      })),
+    }));
+    const normalizedRows = list.map((row) => ({ ...row, league: row.league || "" }));
+    return applyStrictLocalNameNormalization(normalizedRows, {
+      schemaVersion: 1,
+      updatedAt: "",
+      leagues: [...normalizedGroups, ...catalogGroups],
+    }).rows;
   };
 
   /* ── Registry sync ───────────────────────────────────────────────────
