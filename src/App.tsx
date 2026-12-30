@@ -1024,9 +1024,17 @@ function LeagueNameField({
   );
 }
 
+function formatChet(points: number): string {
+  const abs = Math.abs(points);
+  const chet = abs / 10;
+  const s = Number.isInteger(chet) ? String(chet) : chet.toFixed(2).replace(/\.?0+$/, "");
+  return s;
+}
+
 function resolveWaterBadges(m: MatchComparison, language: "mm" | "en"): WaterBadgeInfo[] {
   if (m.status === "UNMATCHED_ONLINE") return [];
   const badges: WaterBadgeInfo[] = [];
+  const unit = language === "mm" ? "ချက်" : "chet";
 
   const bodyGap = typeof m.bodyGapWater === "number" ? m.bodyGapWater : null;
   let bodySide = m.bodyAdvantageSide ?? null;
@@ -1045,26 +1053,27 @@ function resolveWaterBadges(m: MatchComparison, language: "mm" | "en"): WaterBad
   }
 
   if (bodySide && bodyPct !== null) {
+    const v = formatChet(bodyPct);
     if (bodySide === "flip") {
       badges.push({
         label: language === "mm" ? "Body · အပေါ်ပြောင်း" : "Body · Flip",
-        value: `Δ${bodyPct}%`,
+        value: `Δ${v}${unit}`,
         tone: "flip",
       });
     } else if (bodySide === "even" || bodyPct === 0) {
-      badges.push({ label: "Body", value: "0%", tone: "even" });
+      badges.push({ label: "Body", value: language === "mm" ? "0 ချက်" : "0 chet", tone: "even" });
     } else if (bodySide === "online") {
       badges.push({
         label: "Body · Online",
-        value: `+${bodyPct}%`,
-        sub: `Local -${bodyPct}%`,
+        value: `+${v}${unit}`,
+        sub: `Local -${v}${unit}`,
         tone: "online",
       });
     } else {
       badges.push({
         label: "Body · Local",
-        value: `+${bodyPct}%`,
-        sub: `Online -${bodyPct}%`,
+        value: `+${v}${unit}`,
+        sub: `Online -${v}${unit}`,
         tone: "local",
       });
     }
@@ -1079,20 +1088,21 @@ function resolveWaterBadges(m: MatchComparison, language: "mm" | "en"): WaterBad
   }
 
   if (goalSide && goalPct !== null) {
+    const v = formatChet(goalPct);
     if (goalSide === "even" || goalPct === 0) {
-      badges.push({ label: "Goal", value: "0%", tone: "even" });
+      badges.push({ label: "Goal", value: language === "mm" ? "0 ချက်" : "0 chet", tone: "even" });
     } else if (goalSide === "online") {
       badges.push({
         label: "Goal · Online",
-        value: `+${goalPct}%`,
-        sub: `Local -${goalPct}%`,
+        value: `+${v}${unit}`,
+        sub: `Local -${v}${unit}`,
         tone: "online",
       });
     } else {
       badges.push({
         label: "Goal · Local",
-        value: `+${goalPct}%`,
-        sub: `Online -${goalPct}%`,
+        value: `+${v}${unit}`,
+        sub: `Online -${v}${unit}`,
         tone: "local",
       });
     }
@@ -10817,7 +10827,7 @@ export default function App() {
           next.awayOdds = body;
           repairedOdds = true;
         }
-        if (!isValidOddsToken(next.goalLine) && isValidOddsToken(String(source.goalLine ?? ""))) {
+        if (!isValidOddsToken(String(next.goalLine ?? "")) && isValidOddsToken(String(source.goalLine ?? ""))) {
           next.goalLine = String(source.goalLine ?? "").trim();
           repairedOdds = true;
         }

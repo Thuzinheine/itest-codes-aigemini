@@ -34,7 +34,7 @@ describe("parseOddsLine", () => {
 });
 
 describe("evaluateOddsPair", () => {
-  it("treats Online midpoint inside Local 20% spread as aligned", () => {
+  it("treats Online midpoint inside Local 20-unit (2 chet) spread as aligned", () => {
     const res = evaluateOddsPair(
       {
         handicap: "1 -70",
@@ -86,8 +86,8 @@ describe("evaluateOddsPair", () => {
     assert.equal(res.bodyAdvantagePct, 40);
     assert.equal(res.goalAdvantageSide, "online");
     assert.equal(res.goalAdvantagePct, 60);
-    assert.match(res.discrepancyNote, /Body 40% gap/);
-    assert.match(res.discrepancyNote, /Goal 60% gap/);
+    assert.match(res.discrepancyNote, /Body 4 chet gap/);
+    assert.match(res.discrepancyNote, /Goal 6 chet gap/);
   });
 
   it("flags flipped favorite team even on small water numbers", () => {

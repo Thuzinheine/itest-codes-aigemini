@@ -241,11 +241,20 @@ export function extractGoalPosition(row: Partial<ScannedMatchRow>): GoalPosition
   };
 }
 
-const DISCREPANCY_THRESHOLD_WATER = 15; // 15% water (~0.075 goal); natural midpoint of 20% spread is 10%.
+// Myanmar method: 1 chet = 10 units, 1 level = 100 units. Normal pair margin = 20 units (2 chet).
+// Flag when gap >= 15 units (1.5 chet) and outside spread, or >= 25 units (2.5 chet) absolute.
+const DISCREPANCY_THRESHOLD_WATER = 15;
 
-function formatWaterGap(points: number): string {
-  const abs = Math.abs(Math.round(points));
-  return `${abs}%`;
+/**
+ * Myanmar odds gap in "ချက်" (1 chet = 10 units = 10 water points).
+ * Standard pair margin = 20 units = 2 chet.
+ * Examples: 40 units = 4 chet, 20 units = 2 chet.
+ */
+function formatWaterGap(points: number, language: "mm" | "en" = "mm"): string {
+  const abs = Math.abs(points);
+  const chet = abs / 10;
+  const s = Number.isInteger(chet) ? String(chet) : chet.toFixed(2).replace(/\.?0+$/, "");
+  return language === "mm" ? `${s} ချက်` : `${s} chet`;
 }
 
 export interface PairEvaluation {
@@ -322,8 +331,8 @@ export function evaluateOddsPair(
       hasDiscrepancy = true;
       notes.push(
         language === "mm"
-          ? `Body အပေါ်အသင်းပြောင်း (Local: ${localBody.upperSide === "home" ? "အိမ် ↑" : "ဧည့် ↑"} ${localBody.upperRaw} vs Online: ${onlineBody.upperSide === "home" ? "အိမ် ↑" : "ဧည့် ↑"} ${onlineBody.upperRaw}, ကွာဟချက် ${formatWaterGap(diffSigned)})`
-          : `Body favorite flipped (Local ${localBody.upperSide} ${localBody.upperRaw} vs Online ${onlineBody.upperSide} ${onlineBody.upperRaw}, ${formatWaterGap(diffSigned)} swing)`
+          ? `Body အပေါ်အသင်းပြောင်း (Local: ${localBody.upperSide === "home" ? "အိမ် ↑" : "ဧည့် ↑"} ${localBody.upperRaw} vs Online: ${onlineBody.upperSide === "home" ? "အိမ် ↑" : "ဧည့် ↑"} ${onlineBody.upperRaw}, ကွာဟချက် ${formatWaterGap(diffSigned, language)})`
+          : `Body favorite flipped (Local ${localBody.upperSide} ${localBody.upperRaw} vs Online ${onlineBody.upperSide} ${onlineBody.upperRaw}, ${formatWaterGap(diffSigned, language)} swing)`
       );
     } else if (bodyDiscrepant) {
       hasDiscrepancy = true;
@@ -339,14 +348,14 @@ export function evaluateOddsPair(
           : "Local cheaper for favorite";
       notes.push(
         language === "mm"
-          ? `Body ${formatWaterGap(diffSigned)} ကွာ (${localBody.upperRaw || "-"} vs ${onlineBody.upperRaw || "-"} — ${favorText})`
-          : `Body ${formatWaterGap(diffSigned)} gap (${localBody.upperRaw || "-"} vs ${onlineBody.upperRaw || "-"} — ${favorText})`
+          ? `Body ${formatWaterGap(diffSigned, language)} ကွာ (${localBody.upperRaw || "-"} vs ${onlineBody.upperRaw || "-"} — ${favorText})`
+          : `Body ${formatWaterGap(diffSigned, language)} gap (${localBody.upperRaw || "-"} vs ${onlineBody.upperRaw || "-"} — ${favorText})`
       );
     } else if (absGap > 0) {
       notes.push(
         language === "mm"
-          ? `Body တူညီနီးပါး (${formatWaterGap(diffSigned)} ကွာ, Local ဘောင်အတွင်း)`
-          : `Body aligned (${formatWaterGap(diffSigned)} within Local spread)`
+          ? `Body တူညီနီးပါး (${formatWaterGap(diffSigned, language)} ကွာ, Local ဘောင်အတွင်း)`
+          : `Body aligned (${formatWaterGap(diffSigned, language)} within Local spread)`
       );
     } else {
       notes.push(language === "mm" ? "Body တူညီ (0%)" : "Body matched (0%)");
@@ -394,14 +403,14 @@ export function evaluateOddsPair(
           : "Local Over cheaper";
       notes.push(
         language === "mm"
-          ? `Goal ${formatWaterGap(goalDiff)} ကွာ (${localGLabel} vs ${onlineGLabel} — ${valueHint})`
-          : `Goal ${formatWaterGap(goalDiff)} gap (${localGLabel} vs ${onlineGLabel} — ${valueHint})`
+          ? `Goal ${formatWaterGap(goalDiff, language)} ကွာ (${localGLabel} vs ${onlineGLabel} — ${valueHint})`
+          : `Goal ${formatWaterGap(goalDiff, language)} gap (${localGLabel} vs ${onlineGLabel} — ${valueHint})`
       );
     } else if (absGoalGap > 0) {
       notes.push(
         language === "mm"
-          ? `Goal တူညီနီးပါး (${formatWaterGap(goalDiff)} ကွာ)`
-          : `Goal aligned (${formatWaterGap(goalDiff)})`
+          ? `Goal တူညီနီးပါး (${formatWaterGap(goalDiff, language)} ကွာ)`
+          : `Goal aligned (${formatWaterGap(goalDiff, language)})`
       );
     } else {
       notes.push(language === "mm" ? "Goal တူညီ (0%)" : "Goal matched (0%)");
