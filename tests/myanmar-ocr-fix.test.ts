@@ -141,16 +141,38 @@ describe("correctTeamNameWithRegistry", () => {
   });
 
   it("trusts the short key even when the league header or full name points to a lookalike club", () => {
-    // Watford's canonical full name printed in a misread Premier League header,
-    // while the short key says Brentford (ဘရဖ) — the short key wins.
+    const allRegistryNames = (registry?.leagues ?? []).flatMap((lg) =>
+      lg.teams.flatMap((t) => [t.name, ...t.aliases])
+    );
+    // Watford's canonical full name printed in a misread Championship header,
+    // while the short key says Brentford (ဘရဖ). ဘရဖ is shared globally with
+    // Bradford City, so the three name lists must corroborate Brentford
+    // (it appears in 555mix) instead of guessing from name similarity.
     const lookalike = correctTeamNameWithRegistry(
       "ဝတ်ဖို့ဒ်",
       "England Championship",
       registry,
-      "ဘရဖ"
+      "ဘရဖ",
+      {
+        teamNames: allRegistryNames,
+        local: allRegistryNames,
+        mix555: ["Brentford", "Arsenal"],
+      }
     );
     assert.equal(lookalike.name, "ဘရန့်ဖို့ဒ်");
     assert.equal(lookalike.corrected, true);
+
+    // Without corroborating Local/555mix evidence the ambiguous short key is
+    // not guessed — the exact scanned name is kept.
+    const noEvidence = correctTeamNameWithRegistry(
+      "ဝတ်ဖို့ဒ်",
+      "England Championship",
+      registry,
+      "ဘရဖ",
+      { teamNames: allRegistryNames }
+    );
+    assert.equal(noEvidence.name, "ဝတ်ဖို့ဒ်");
+    assert.equal(noEvidence.corrected, false);
 
     // The league header itself was misread as Premier League; ဝဖ is unique to
     // Watford across the whole registry, so global fallback still resolves it.
@@ -173,6 +195,16 @@ describe("correctTeamNameWithRegistry", () => {
     );
     assert.equal(city.name, "မန်ချက်စတာ စီးတီး");
     assert.equal(city.corrected, false);
+
+    // An ambiguous short key must not override an unrelated exact full name.
+    const ambiguous = correctTeamNameWithRegistry(
+      "အာဆင်နယ်",
+      "England Premier League",
+      registry,
+      "မခစ"
+    );
+    assert.equal(ambiguous.name, "အာဆင်နယ်");
+    assert.equal(ambiguous.corrected, false);
   });
 
   it("prefers the separately read short key through applyRegistryAutoCorrection", () => {

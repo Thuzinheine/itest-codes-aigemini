@@ -299,6 +299,45 @@ export interface AutoCorrectionResult {
 }
 
 /**
+ * Team-name lists used to cross-check a short-code candidate. A short key is
+ * never resolved by guessing a lookalike name: ambiguous candidates must be
+ * corroborated by the scanned full name or by these Team Names / Local / 555mix
+ * lists, otherwise the scanned name is left unchanged.
+ */
+export interface ShortCodeNameSources {
+  teamNames?: string[];
+  local?: string[];
+  mix555?: string[];
+}
+
+interface NameMatcher {
+  keys: Set<string>;
+  skels: Set<string>;
+}
+
+function buildNameMatcher(names: string[] | undefined): NameMatcher | null {
+  if (!names || names.length === 0) return null;
+  const keys = new Set<string>();
+  const skels = new Set<string>();
+  for (const raw of names) {
+    const text = normalizeMyanmarText(String(raw ?? ""));
+    if (!text) continue;
+    keys.add(text.toLowerCase());
+    const skel = comparisonSkeleton(text);
+    if (skel.length >= 2) skels.add(skel);
+  }
+  return keys.size > 0 ? { keys, skels } : null;
+}
+
+function matcherHasSpelling(matcher: NameMatcher, spelling: string): boolean {
+  const text = normalizeMyanmarText(spelling);
+  if (!text) return false;
+  if (matcher.keys.has(text.toLowerCase())) return true;
+  const skel = comparisonSkeleton(text);
+  return skel.length >= 2 && matcher.skels.has(skel);
+}
+
+/**
  * Corrects a single OCR-scanned team name against the Team Names registry.
  * - Already exact matches (after Myanmar Unicode normalization) are left untouched
  *   so short sheet names like "မန်စီးတီး" stay concise.
@@ -309,7 +348,8 @@ export function correctTeamNameWithRegistry(
   rawName: string,
   rowLeague: string,
   registry: TeamNamesRegistry | null | undefined,
-  shortKey?: string
+  shortKey?: string,
+  shortSources?: ShortCodeNameSources
 ): AutoCorrectionResult {
   const normalized = normalizeMyanmarText(rawName);
   if (!registry || registry.leagues.length === 0) {
@@ -318,11 +358,15 @@ export function correctTeamNameWithRegistry(
 
   const leagueMatch = findMatchingLeague(rowLeague, registry.leagues);
   const scopedLeagues = leagueMatch ? [leagueMatch] : registry.leagues;
+  const sourceMatchers = [shortSources?.teamNames, shortSources?.local, shortSources?.mix555]
+    .map(buildNameMatcher)
+    .filter((m): m is NameMatcher => Boolean(m));
 
   // Resolve a separately read short key ("အဆန", "ဘရဖ", "ဝဖ"). An exact
   // spelling wins; a combining-mark-only variant is accepted next. When two
-  // clubs share the key (e.g. both Manchester clubs start မခစ) the scanned full
-  // name settles it only when one candidate is clearly closer.
+  // clubs share the key (e.g. both Manchester clubs start မခစ), the scanned
+  // full name and the Team Names / Local / 555mix lists must cross-check one
+  // candidate; if they cannot, the key is left unresolved instead of guessed.
   const findShortHits = (key: string, leagues: LeagueTeamNames[]) => {
     const all = buildCandidates(leagues);
     const shortEntries = all.filter((c) => c.shortCode);
@@ -344,19 +388,45 @@ export function correctTeamNameWithRegistry(
     const canonicals = Array.from(new Set(hits.map((c) => c.canonical)));
     if (canonicals.length === 0) return null;
     if (canonicals.length === 1) return canonicals[0];
-    if (!normalized) return null;
-    const scored = canonicals
-      .map((canonical) => ({
-        canonical,
-        score: Math.max(
-          ...all
-            .filter((c) => !c.shortCode && c.canonical === canonical)
-            .map((c) => myanmarSimilarity(normalized, c.spelling))
-        ),
-      }))
-      .sort((a, b) => b.score - a.score);
-    if (scored[0].score >= 0.45 && scored[0].score - scored[1].score >= 0.12) {
-      return scored[0].canonical;
+    const spellingsByCanonical = new Map<string, string[]>();
+    for (const entry of all) {
+      if (entry.shortCode) continue;
+      const list = spellingsByCanonical.get(entry.canonical) ?? [];
+      list.push(entry.spelling);
+      spellingsByCanonical.set(entry.canonical, list);
+    }
+    const candidates = canonicals.map((canonical) => ({
+      canonical,
+      spellings: spellingsByCanonical.get(canonical) ?? [canonical],
+    }));
+    // 1) The scanned full name must strictly match one candidate's known name
+    // (exact or combining-mark-only variant).
+    if (normalized) {
+      const normLower = normalized.toLowerCase();
+      const normalizedSkel = comparisonSkeleton(normalized);
+      const matched = candidates.filter((c) =>
+        c.spellings.some((spelling) => {
+          const text = normalizeMyanmarText(spelling);
+          if (text.toLowerCase() === normLower) return true;
+          const skel = comparisonSkeleton(text);
+          return normalizedSkel.length >= 2 && skel === normalizedSkel;
+        })
+      );
+      if (matched.length === 1) return matched[0].canonical;
+      if (matched.length > 1) return null;
+    }
+    // 2) Cross-check against the Team Names / Local / 555mix name lists. Only a
+    // unique highest corroboration resolves; a tie stays unresolved.
+    if (sourceMatchers.length > 0) {
+      const scored = candidates
+        .map((c) => ({
+          canonical: c.canonical,
+          score: sourceMatchers.filter((matcher) =>
+            c.spellings.some((spelling) => matcherHasSpelling(matcher, spelling))
+          ).length,
+        }))
+        .sort((a, b) => b.score - a.score);
+      if (scored[0].score > scored[1].score) return scored[0].canonical;
     }
     return null;
   };
@@ -481,7 +551,8 @@ export function applyRegistryAutoCorrection<
   }
 >(
   rows: T[],
-  registry: TeamNamesRegistry | null | undefined
+  registry: TeamNamesRegistry | null | undefined,
+  shortSources?: ShortCodeNameSources
 ): { rows: T[]; correctedCount: number } {
   let correctedCount = 0;
   const updated = rows.map((row) => {
@@ -490,13 +561,15 @@ export function applyRegistryAutoCorrection<
       row.homeTeam,
       league,
       registry,
-      row.homeShort
+      row.homeShort,
+      shortSources
     );
     const awayFix = correctTeamNameWithRegistry(
       row.awayTeam,
       league,
       registry,
-      row.awayShort
+      row.awayShort,
+      shortSources
     );
     if (homeFix.corrected) correctedCount += 1;
     if (awayFix.corrected) correctedCount += 1;

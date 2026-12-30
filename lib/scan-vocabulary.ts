@@ -9,13 +9,17 @@
 import { normalizeMyanmarText, teamShortCode } from "./myanmar-ocr-fix.ts";
 import type { LeagueTeamNames, TeamNamesRegistry } from "./team-names-types.ts";
 
+export type ScanVocabularySource = "local" | "mix555";
+
 export interface ScanVocabularyEntry {
   league: string;
   name: string;
   engName: string;
+  /** Which team-name list this entry came from (cross-checks short codes). */
+  source?: ScanVocabularySource;
 }
 
-const MAX_VOCABULARY_ENTRIES = 1400;
+const MAX_VOCABULARY_ENTRIES = 2400;
 
 function cleanEntryText(value: unknown, maxLength = 80): string {
   const text = normalizeMyanmarText(String(value ?? "")).trim();
@@ -34,10 +38,12 @@ export function normalizeScanVocabulary(raw: unknown): ScanVocabularyEntry[] {
     const name = cleanEntryText(row.name);
     const engName = cleanEntryText(row.engName);
     if (!name) continue;
-    const key = `${league.toLowerCase()}::${name.toLowerCase()}`;
+    const source: ScanVocabularySource | undefined =
+      row.source === "local" || row.source === "mix555" ? row.source : undefined;
+    const key = `${source ?? ""}::${league.toLowerCase()}::${name.toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ league, name, engName });
+    out.push({ league, name, engName, ...(source ? { source } : {}) });
     if (out.length >= MAX_VOCABULARY_ENTRIES) break;
   }
   return out;

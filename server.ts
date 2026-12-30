@@ -3674,6 +3674,21 @@ CRITICAL ACCURACY RULES:
       const scanCorrectionRegistry = scanEffectiveRegistry
         ? mergeVocabularyIntoRegistry(scanEffectiveRegistry.registry, scanVocabulary)
         : null;
+      // Cross-check lists for short-code resolution: Team Names (base +
+      // overrides), Local registry and 555mix names sent by the browser.
+      const shortSourceNames = (source: "local" | "mix555"): string[] =>
+        scanVocabulary
+          .filter((entry) => (entry.source ?? "local") === source)
+          .flatMap((entry) => [entry.name, entry.engName].filter(Boolean));
+      const shortCodeSources = {
+        teamNames: scanEffectiveRegistry
+          ? scanEffectiveRegistry.registry.leagues.flatMap((lg) =>
+              lg.teams.flatMap((t) => [t.name, ...(t.aliases ?? [])])
+            )
+          : [],
+        local: shortSourceNames("local"),
+        mix555: shortSourceNames("mix555"),
+      };
       const vocabularyPrompt = scanCorrectionRegistry
         ? buildVocabularyPrompt(scanCorrectionRegistry.leagues)
         : "";
@@ -4373,7 +4388,11 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
       try {
         if (scanCorrectionRegistry) {
           customOverridesApplied = scanEffectiveRegistry?.appliedOverrides ?? 0;
-          const fixed = applyRegistryAutoCorrection(parsed.scannedMatches, scanCorrectionRegistry);
+          const fixed = applyRegistryAutoCorrection(
+            parsed.scannedMatches,
+            scanCorrectionRegistry,
+            shortCodeSources
+          );
           parsed.scannedMatches = fixed.rows;
           autoCorrectedCount = fixed.correctedCount;
         }

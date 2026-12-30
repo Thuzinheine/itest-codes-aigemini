@@ -30,6 +30,18 @@ test("normalizes and dedupes scan vocabulary entries", () => {
   assert.equal(out[0].name, "အာဆင်နယ်");
 });
 
+test("keeps the source of each vocabulary entry for short-code cross-checking", () => {
+  const out = normalizeScanVocabulary([
+    { league: "English Premier League", name: "ဘရန့်ဖို့ဒ်", engName: "Brentford", source: "local" },
+    { league: "English Premier League", name: "ဘရန့်ဖို့ဒ်", engName: "Brentford", source: "mix555" },
+    { league: "English Premier League", name: "Brentford", engName: "", source: "unknown" },
+  ]);
+  assert.equal(out.length, 3);
+  assert.equal(out[0].source, "local");
+  assert.equal(out[1].source, "mix555");
+  assert.equal(out[2].source, undefined);
+});
+
 test("prompt lists known clubs with their short OCR keys", () => {
   const prompt = buildVocabularyPrompt(registry.leagues);
   assert.match(prompt, /အာဆင်နယ် \(အဆန\)/);

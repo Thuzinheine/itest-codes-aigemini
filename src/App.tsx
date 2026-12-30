@@ -5996,28 +5996,49 @@ export default function App() {
     return tiles.length >= 2 ? tiles : [dataUrl];
   };
 
-  /** Closed vocabulary for the scanner: Local registry (555mix-enriched) + today's 555mix clubs. */
-  const buildScanVocabulary = (): Array<{ league: string; name: string; engName: string }> => {
-    const out: Array<{ league: string; name: string; engName: string }> = [];
+  /** Closed vocabulary for the scanner: Local registry (555mix-enriched) + 555mix catalog/today's clubs. */
+  const buildScanVocabulary = (): Array<{
+    league: string;
+    name: string;
+    engName: string;
+    source: "local" | "mix555";
+  }> => {
+    const out: Array<{
+      league: string;
+      name: string;
+      engName: string;
+      source: "local" | "mix555";
+    }> = [];
     const seen = new Set<string>();
-    const push = (league: string, name: string, engName: string) => {
-      if (!name || out.length >= 1400) return;
-      const key = `${teamKey(league)}::${teamKey(name)}`;
+    const push = (
+      league: string,
+      name: string,
+      engName: string,
+      source: "local" | "mix555"
+    ) => {
+      if (!name || out.length >= 2400) return;
+      const key = `${source}::${teamKey(league)}::${teamKey(name)}`;
       if (seen.has(key)) return;
       seen.add(key);
-      out.push({ league, name, engName });
+      out.push({ league, name, engName, source });
     };
     for (const lg of leagueTeamsRef.current) {
       for (const t of lg.teams) {
         const eng =
           t.aliases.find((a) => /[a-z]/i.test(a) && !/[\u1000-\u109F]/.test(a)) ?? "";
-        push(lg.league, t.name, eng);
+        push(lg.league, t.name, eng, "local");
+      }
+    }
+    for (const lg of mix555CatalogLeaguesRef.current ?? []) {
+      const league = lg.league || lg.engName || "";
+      for (const t of lg.teams ?? []) {
+        push(league, t.name || "", t.engName || "", "mix555");
       }
     }
     for (const row of mix555ScannedRef.current ?? []) {
       const lg = row.league || row.leagueEn || "";
-      push(lg, row.homeTeam || "", row.homeTeamEn || "");
-      push(lg, row.awayTeam || "", row.awayTeamEn || "");
+      push(lg, row.homeTeam || "", row.homeTeamEn || "", "mix555");
+      push(lg, row.awayTeam || "", row.awayTeamEn || "", "mix555");
     }
     return out;
   };
@@ -6875,11 +6896,34 @@ export default function App() {
       teams: g.teams,
     }));
     const normalizedRows = list.map((row) => ({ ...row, league: row.league || "" }));
-    return applyRegistryAutoCorrection(normalizedRows, {
-      schemaVersion: 1,
-      updatedAt: "",
-      leagues: normalizedGroups,
-    }).rows;
+    // Cross-check short-code candidates against Team Names, Local and 555mix
+    // team-name lists instead of guessing a lookalike club.
+    const flatten = (leagues: LeagueTeamNames[]) =>
+      leagues.flatMap((g) => g.teams.flatMap((t) => [t.name, ...(t.aliases ?? [])]));
+    const shortCodeSources = {
+      teamNames: flatten(baseLeagueTeams),
+      local: flatten(groups),
+      mix555: [
+        ...(mix555CatalogLeaguesRef.current ?? []).flatMap((lg) =>
+          (lg.teams ?? []).flatMap((t) => [t.name, t.engName, ...(t.aliases ?? [])])
+        ),
+        ...(mix555ScannedRef.current ?? []).flatMap((row) => [
+          row.homeTeam,
+          row.homeTeamEn || "",
+          row.awayTeam,
+          row.awayTeamEn || "",
+        ]),
+      ].filter(Boolean),
+    };
+    return applyRegistryAutoCorrection(
+      normalizedRows,
+      {
+        schemaVersion: 1,
+        updatedAt: "",
+        leagues: normalizedGroups,
+      },
+      shortCodeSources
+    ).rows;
   };
 
   /* ── Registry sync ───────────────────────────────────────────────────
