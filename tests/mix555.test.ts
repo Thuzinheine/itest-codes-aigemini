@@ -1,8 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
-  MIX555_ENDPOINT,
+  MIX555_ENDPOINT_META_KEY,
   MIX555_HIGHLIGHT_LIMIT,
+  maskMix555EndpointUrl,
+  validateMix555EndpointUrl,
   MIX555_HIGHLIGHT_LIVE_LIMIT,
   MIX555_MAX_CHANGES_PER_MATCH,
   MIX555_DEFAULT_ORDER,
@@ -112,8 +114,16 @@ describe("formatMix555Clock", () => {
 });
 
 describe("adaptMix555Match", () => {
-  it("pins the endpoint to one constant", () => {
-    assert.equal(MIX555_ENDPOINT, "https://api.555mix.com/api/collections/last/all");
+  it("stores the upstream URL under one D1 meta key and validates HTTPS public URLs", () => {
+    assert.equal(MIX555_ENDPOINT_META_KEY, "mix555_endpoint_url");
+    assert.equal(validateMix555EndpointUrl("https://feeds.example.com/api/last/all").ok, true);
+    assert.equal(validateMix555EndpointUrl("http://feeds.example.com/api/last/all").ok, false);
+    assert.equal(validateMix555EndpointUrl("https://localhost/internal").ok, false);
+    assert.equal(validateMix555EndpointUrl("https://127.0.0.1/internal").ok, false);
+    assert.equal(validateMix555EndpointUrl("https://169.254.169.254/latest/meta-data").ok, false);
+    assert.equal(validateMix555EndpointUrl("https://192.168.1.5/feed").ok, false);
+    assert.equal(validateMix555EndpointUrl("https://user:pass@feeds.example.com/feed").ok, false);
+    assert.match(maskMix555EndpointUrl("https://feeds.example.com/api/collections/last/all"), /^https:\/\/feed\*\*\*\.com\/\.\.\.\/all$/);
   });
 
   it("carries the Body price into the sheet's handicap cell", () => {

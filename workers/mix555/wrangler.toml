@@ -7,7 +7,9 @@ compatibility_date = "2026-01-01"
 crons = ["* * * * *"]
 
 [vars]
-MIX555_ENDPOINT = "https://api.555mix.com/api/collections/last/all"
+# Upstream 555mix feed URL is configured dynamically from the Admin Dashboard
+# (stored in D1 `mix555_meta` under `mix555_endpoint_url`).
+# Optional fallback: set `MIX555_ENDPOINT` as a Cloudflare Worker Secret.
 # Restrict to comma-separated origins in production if desired, e.g.
 # "https://your-app.vercel.app,http://localhost:3000"
 ALLOWED_ORIGINS = "*"

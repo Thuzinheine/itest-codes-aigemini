@@ -1,20 +1,101 @@
 /**
- * Adapter for the public 555mix feed.
+ * Adapter for the 555mix feed.
  *
- * 555mix publishes today's fixtures as JSON with no auth. The app reads that
- * feed and turns each match into a normal `ScannedMatchRow`, so the 555mix
- * column runs through the same baseline / comparison pipeline as a scanned
- * sheet. Nothing here replaces the OCR path: if the endpoint stops answering,
- * the caller keeps whatever the scan produced.
- *
- * The endpoint lives in exactly one place (`MIX555_ENDPOINT`) so a URL change
- * is a one-line fix.
+ * The upstream feed URL is intentionally NOT hardcoded in this shared module
+ * so it never ships inside client bundles or public worker source. Instead,
+ * the server and Cloudflare Worker read it from D1 (`mix555_meta` under
+ * `MIX555_ENDPOINT_META_KEY`) or an optional server-only environment variable.
  */
 import type { ScannedMatchRow } from "./scan-utils.ts";
 import { parseOddsLine } from "./odds-math.ts";
 
-/** Single source of truth for the feed address. */
-export const MIX555_ENDPOINT = "https://api.555mix.com/api/collections/last/all";
+/** D1 `mix555_meta` key storing the admin-configured 555mix feed URL. */
+export const MIX555_ENDPOINT_META_KEY = "mix555_endpoint_url";
+
+function isBlockedPrivateHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host) return true;
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host === "metadata.google.internal"
+  ) {
+    return true;
+  }
+  // IPv6 loopback / unique-local / link-local / IPv4-mapped addresses.
+  if (host.includes(":")) {
+    if (host === "::" || host === "::1" || host.startsWith("fe80:") || host.startsWith("fc") || host.startsWith("fd")) {
+      return true;
+    }
+    if (host.includes(".")) return true;
+    return false;
+  }
+  // Numeric / octal / hex single-integer hostnames (e.g. 2130706433, 0x7f000001).
+  if (/^(0x[0-9a-f]+|\d+)$/i.test(host)) return true;
+  const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (ipv4Match) {
+    const octets = ipv4Match.slice(1).map((n) => Number(n));
+    if (octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+    const [a, b] = octets;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a >= 224) return true;
+  }
+  return false;
+}
+
+/** Validates an admin-configured 555mix upstream URL (HTTPS + public host only). */
+export function validateMix555EndpointUrl(
+  raw: unknown
+): { ok: true; url: string } | { ok: false; error: string } {
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed) {
+    return { ok: false, error: "URL cannot be empty." };
+  }
+  if (trimmed.length > 500 || /[\s\u0000-\u001f\u007f]/.test(trimmed)) {
+    return { ok: false, error: "URL must be a single valid line (max 500 characters)." };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, error: "Enter a valid https:// URL." };
+  }
+  if (parsed.protocol !== "https:") {
+    return { ok: false, error: "Only https:// URLs are allowed." };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: "Embedded credentials are not allowed in the URL." };
+  }
+  if (isBlockedPrivateHostname(parsed.hostname)) {
+    return { ok: false, error: "Private or local addresses are not allowed." };
+  }
+  return { ok: true, url: parsed.toString() };
+}
+
+/** Produces a masked display preview for the admin UI without exposing the full path. */
+export function maskMix555EndpointUrl(raw: string): string {
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname;
+    const maskedHost =
+      host.length <= 6
+        ? `${host.slice(0, 2)}***`
+        : `${host.slice(0, 4)}***${host.slice(host.lastIndexOf("."))}`;
+    const segs = parsed.pathname.split("/").filter(Boolean);
+    const tail = segs.length > 0 ? `/${segs[segs.length - 1]}` : "";
+    return `${parsed.protocol}//${maskedHost}${segs.length > 1 ? "/..." : ""}${tail}`;
+  } catch {
+    return "***";
+  }
+}
 
 /** Poll every 15s while the tab is visible so odds-move alerts arrive quickly (server caches for 10s). */
 export const MIX555_POLL_INTERVAL_MS = 15_000;

@@ -196,6 +196,7 @@ import {
   type AppDataSlot,
   type AppDataSnapshot,
 } from "./lib/appDataSync";
+import { Mix555AdminConfigCard } from "./components/Mix555AdminConfigCard";
 import {
   getAppDataLocalStamp,
   localSnapshotSupersedesRemote,
@@ -265,7 +266,6 @@ import { impliedFromWaterPair, impliedFromOverUnder, formatPct } from "../lib/pr
 import { mergeLocalRegistryWithMix555 } from "../lib/local-registry-sync";
 import {
   MIX555_DEFAULT_ORDER,
-  MIX555_ENDPOINT,
   MIX555_POLL_INTERVAL_MS,
   adaptMix555Matches,
   applyMix555Poll,
@@ -2897,15 +2897,24 @@ export default function App() {
         }
       }
       if (source !== "cloud" && syncNote) {
-        console.warn("[mix555] Falling back to direct feed:", syncNote);
+        console.warn("[mix555] Falling back to server proxy feed:", syncNote);
       }
 
       if (!rawMatches) {
-        const response = await fetch(MIX555_ENDPOINT, {
+        const response = await fetch("/api/mix555/feed", {
           cache: "no-store",
           headers: { accept: "application/json" },
         });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (!response.ok) {
+          let detail = `HTTP ${response.status}`;
+          try {
+            const errJson = (await response.json()) as { error?: string };
+            if (errJson?.error) detail = errJson.error;
+          } catch {
+            // ignore non-JSON body
+          }
+          throw new Error(detail);
+        }
         const payload = (await response.json()) as Mix555Payload;
         rawMatches = payload?.matches;
         source = "direct";
@@ -9727,7 +9736,7 @@ export default function App() {
                 {mix555SyncSource === "cloud"
                   ? " · Cloud"
                   : mix555SyncSource === "direct"
-                  ? " · Direct"
+                  ? " · Proxy"
                   : ""}
               </span>
             ) : (
@@ -12789,7 +12798,7 @@ export default function App() {
                         </div>
                         <p className={`text-[12px] mt-1 leading-[1.6] tabular-nums ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
                           {homeMix555Highlights.sourceUpdatedAt
-                            ? `${language === "mm" ? "နောက်ဆုံးရယူချိန်" : "Updated"} ${formatMix555ClockFromMs(homeMix555Highlights.sourceUpdatedAt)}${homeMix555Highlights.source === "mix555" && mix555SyncSource === "cloud" ? " · Cloud" : homeMix555Highlights.source === "mix555" && mix555SyncSource === "direct" ? " · Direct" : ""}`
+                            ? `${language === "mm" ? "နောက်ဆုံးရယူချိန်" : "Updated"} ${formatMix555ClockFromMs(homeMix555Highlights.sourceUpdatedAt)}${homeMix555Highlights.source === "mix555" && mix555SyncSource === "cloud" ? " · Cloud" : homeMix555Highlights.source === "mix555" && mix555SyncSource === "direct" ? " · Proxy" : ""}`
                             : homeMix555Highlights.source === "local"
                             ? (language === "mm" ? "Local Scan data" : "Local Scan data")
                             : (language === "mm" ? "Screenshot မလိုဘဲ တိုက်ရိုက်ကြေးများ" : "Live odds feed — no screenshot needed")}
@@ -13623,7 +13632,13 @@ export default function App() {
                 )
               ) : (
                 <div className="space-y-4 xl:space-y-5">
-                  <div className="xl:liquid-glass-card xl:rounded-2xl xl:p-5 xl:overflow-hidden">
+                  <div
+                    className={
+                      isWideLayout
+                        ? "liquid-glass-card rounded-2xl p-5 overflow-hidden"
+                        : ""
+                    }
+                  >
                     <div
                       className={`flex flex-wrap items-center justify-between gap-2.5 mb-3 xl:mb-4 pb-3 border-b ${
                         isLight ? "border-black/[0.06]" : "border-white/[0.07]"
@@ -15063,7 +15078,7 @@ export default function App() {
 
                   {/* Unmatched rows explanation panel — Apple Liquid Glass */}
                   {liveDay && liveHits.reasons.size > 0 && (
-                    <div className="liquid-glass-card mt-4 rounded-2xl p-4 sm:p-5">
+                    <div className="liquid-glass-card rounded-2xl p-4 sm:p-5">
                       <div
                         className={`flex flex-wrap items-center justify-between gap-2.5 text-[14px] font-bold pb-3 border-b ${
                           isLight ? "text-[#111113] border-black/[0.06]" : "text-[#f5f5f7] border-white/[0.07]"
@@ -15074,7 +15089,7 @@ export default function App() {
                             ? `ရလဒ် မရသေးသော ပွဲ ${liveHits.reasons.size} ပွဲ`
                             : `${liveHits.reasons.size} rows without a result`}
                         </span>
-                        <div className="flex items-center gap-2.5">
+                        <div className="flex flex-wrap items-center justify-end gap-2.5">
                           {missingRegistryEntries.length > 0 && (
                             <button
                               type="button"
@@ -17751,6 +17766,7 @@ export default function App() {
               onSaveAll={handleSaveAllSettings}
               onDiscardAll={handleDiscardAllSettings}
               apiContent={
+                <>
                 <div className="liquid-glass-card rounded-[24px] p-4 sm:p-5 space-y-5">
                   {/* Frosted hero status header */}
                   <div
@@ -18549,6 +18565,14 @@ export default function App() {
                     </button>
                   </div>
                 </div>
+                {isBroadcastAdmin && (
+                  <Mix555AdminConfigCard
+                    language={language}
+                    isLight={isLight}
+                    onSaved={() => void pullMix555Ref.current()}
+                  />
+                )}
+                </>
               }
             />
           )}

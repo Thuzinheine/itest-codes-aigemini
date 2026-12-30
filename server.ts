@@ -40,13 +40,18 @@ import {
 import { ApiKeyPool, keyFingerprint, parseApiKeyList } from "./lib/api-keys.ts";
 import { AuthTokenError, verifyFirebaseIdToken } from "./lib/firebase-verify.ts";
 import {
+  MIX555_ENDPOINT_META_KEY,
   MIX555_MAX_CHANGES_PER_MATCH,
+  adaptMix555Matches,
   buildMix555Catalog,
+  maskMix555EndpointUrl,
   parseMix555RawMatches,
+  validateMix555EndpointUrl,
   type Mix555CatalogPayload,
   type Mix555History,
   type Mix555Match,
   type Mix555MatchHistory,
+  type Mix555Payload,
   type Mix555SnapshotPayload,
 } from "./lib/mix555.ts";
 // Free variants, image support and unusable-model detection live in one place
@@ -1777,7 +1782,90 @@ export async function createApp(
   const mix555SnapshotCache = new Map<string, { fetchedAt: number; payload: Mix555SnapshotPayload }>();
   const MIX555_TEAMS_TTL_MS = 60_000;
   let mix555TeamsCache: { fetchedAt: number; payload: Mix555CatalogPayload } | null = null;
+  const MIX555_ENDPOINT_CACHE_TTL_MS = 30_000;
+  let mix555EndpointCache: { fetchedAt: number; url: string; source: "d1" | "env" | "none" } | null = null;
+  let mix555FeedCache: { fetchedAt: number; payload: { ok: true; matches: Mix555Match[]; date: string; collectionId: number | null; updatedAt: number } } | null = null;
   const CF_ID_RE = /^[a-f0-9-]{8,64}$/i;
+  const DEFAULT_ADMIN_EMAIL = "xtmm.live@gmail.com";
+
+  const getAdminEmail = () =>
+    String(process.env.ADMIN_EMAIL || DEFAULT_ADMIN_EMAIL).trim().toLowerCase();
+
+  const readD1Config = () => {
+    const accountId = String(process.env.CF_ACCOUNT_ID || "").trim();
+    const databaseId = String(process.env.CF_D1_DATABASE_ID || "").trim();
+    const apiToken = String(process.env.CF_API_TOKEN || "").trim();
+    if (!accountId || !databaseId || !apiToken) return null;
+    if (!CF_ID_RE.test(accountId) || !CF_ID_RE.test(databaseId)) return null;
+    return { accountId, databaseId, apiToken };
+  };
+
+  const assertPublicMix555Host = async (rawUrl: string): Promise<string> => {
+    const checked = validateMix555EndpointUrl(rawUrl);
+    if (!checked.ok) {
+      throw badRequestError(checked.error);
+    }
+    const hostname = new URL(checked.url).hostname.replace(/^\[|\]$/g, "");
+    let addresses: string[];
+    if (isIpLiteral(hostname)) {
+      addresses = [hostname];
+    } else {
+      try {
+        const records = await dns.lookup(hostname, { all: true, verbatim: true });
+        addresses = records.map((record) => record.address);
+      } catch {
+        throw badRequestError(`Endpoint host "${hostname}" could not be resolved.`);
+      }
+    }
+    if (addresses.length === 0 || addresses.some(isBlockedIp)) {
+      throw badRequestError("Endpoint host resolves to a private, loopback or link-local address.");
+    }
+    return checked.url;
+  };
+
+  const readMix555Endpoint = async (
+    forceFresh = false
+  ): Promise<{ url: string; source: "d1" | "env" | "none" }> => {
+    if (!forceFresh && mix555EndpointCache && Date.now() - mix555EndpointCache.fetchedAt < MIX555_ENDPOINT_CACHE_TTL_MS) {
+      return { url: mix555EndpointCache.url, source: mix555EndpointCache.source };
+    }
+    let resolvedUrl = "";
+    let source: "d1" | "env" | "none" = "none";
+    const d1 = readD1Config();
+    if (d1) {
+      try {
+        const rows = await queryCloudflareD1<{ value: string }>(
+          d1.accountId,
+          d1.databaseId,
+          d1.apiToken,
+          "SELECT value FROM mix555_meta WHERE key = ?",
+          [MIX555_ENDPOINT_META_KEY]
+        );
+        const raw = String(rows[0]?.value || "").trim();
+        if (raw) {
+          const checked = validateMix555EndpointUrl(raw);
+          if (checked.ok) {
+            resolvedUrl = checked.url;
+            source = "d1";
+          }
+        }
+      } catch {
+        // Fall through to optional server env var if D1 is briefly unreachable.
+      }
+    }
+    if (!resolvedUrl) {
+      const envRaw = String(process.env.MIX555_ENDPOINT || "").trim();
+      if (envRaw) {
+        const checked = validateMix555EndpointUrl(envRaw);
+        if (checked.ok) {
+          resolvedUrl = checked.url;
+          source = "env";
+        }
+      }
+    }
+    mix555EndpointCache = { fetchedAt: Date.now(), url: resolvedUrl, source };
+    return { url: resolvedUrl, source };
+  };
 
   const queryCloudflareD1 = async <T = Record<string, unknown>>(
     accountId: string,
@@ -2131,6 +2219,62 @@ export async function createApp(
     }
   }));
 
+  // Same-origin fallback proxy for the 555mix live feed so browsers never receive
+  // or call the upstream URL directly. Reads the configured endpoint from D1
+  // `mix555_meta` (or optional server-only `MIX555_ENDPOINT` env var).
+  app.get("/api/mix555/feed", liveScoresLimiter, asyncRoute(async (_req, res) => {
+    if (mix555FeedCache && Date.now() - mix555FeedCache.fetchedAt < MIX555_SNAPSHOT_TTL_MS) {
+      res.setHeader("Cache-Control", "public, max-age=10, s-maxage=10");
+      res.json(mix555FeedCache.payload);
+      return;
+    }
+    const resolved = await readMix555Endpoint(false);
+    if (!resolved.url) {
+      res.status(503).json({
+        ok: false,
+        configured: false,
+        error: "555mix API URL is not configured yet.",
+      });
+      return;
+    }
+    try {
+      const safeUrl = await assertPublicMix555Host(resolved.url);
+      const upstream = await fetch(safeUrl, {
+        cache: "no-store",
+        redirect: "error",
+        headers: {
+          accept: "application/json",
+          "user-agent": "mix555-odds-tracker/1.0",
+        },
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (!upstream.ok) {
+        res.status(502).json({ ok: false, error: `Upstream HTTP ${upstream.status}` });
+        return;
+      }
+      const raw = (await upstream.json().catch(() => null)) as Mix555Payload | null;
+      const matches = Array.isArray(raw?.matches) ? raw.matches : [];
+      const payload = {
+        ok: true as const,
+        matches,
+        date: String(raw?.date ?? ""),
+        collectionId: typeof raw?.id === "number" && Number.isFinite(raw.id) ? raw.id : null,
+        updatedAt: Date.now(),
+      };
+      mix555FeedCache = { fetchedAt: Date.now(), payload };
+      res.setHeader("Cache-Control", "public, max-age=10, s-maxage=10");
+      res.json(payload);
+    } catch (err) {
+      const status = (err as { status?: number })?.status;
+      if (status && status >= 400 && status < 500) {
+        res.status(status).json({ ok: false, error: err instanceof Error ? err.message : "Invalid upstream URL" });
+        return;
+      }
+      const message = err instanceof Error ? err.message : "Failed to reach 555mix feed";
+      res.status(502).json({ ok: false, error: message });
+    }
+  }));
+
   // Crest proxy — kept as a same-origin fallback, not the primary path.
   //
   // The page now points `<img>` straight at the crest CDN, which is why the CSP
@@ -2304,6 +2448,217 @@ export async function createApp(
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to write Cloudflare D1";
       res.status(502).json({ ok: false, error: message });
+    }
+  }));
+
+  /**
+   * Admin-only 555mix upstream URL configuration stored in D1 `mix555_meta`.
+   * Always enforces verified Firebase Admin email even when dev anonymous mode
+   * is enabled, so non-admin callers can never read or modify the feed URL.
+   */
+  const mix555AdminLimiter = createRateLimiter("mix555 admin config", 60_000, 30);
+
+  const requireVerifiedAdmin = async (
+    req: express.Request,
+    res: express.Response
+  ): Promise<boolean> => {
+    let user = (req as express.Request & {
+      firebaseUser?: { uid: string; email?: string; emailVerified?: boolean };
+    }).firebaseUser;
+    if (!user) {
+      const header = String(req.headers.authorization || "");
+      const match = /^Bearer\s+(.+)$/i.exec(header.trim());
+      const idToken = match ? match[1].trim() : "";
+      if (!idToken) {
+        res.status(401).json({ ok: false, error: "Admin sign-in required." });
+        return false;
+      }
+      try {
+        user = await verifyFirebaseIdToken(idToken, {
+          projectId: process.env.FIREBASE_PROJECT_ID,
+        });
+      } catch (err: any) {
+        res.status(err instanceof AuthTokenError ? err.status : 401).json({
+          ok: false,
+          error: err instanceof Error ? err.message : "Invalid token.",
+        });
+        return false;
+      }
+    }
+    const email = String(user?.email || "").trim().toLowerCase();
+    if (user?.emailVerified !== true || email !== getAdminEmail()) {
+      res.status(403).json({ ok: false, error: "Admin access required." });
+      return false;
+    }
+    return true;
+  };
+
+  app.get("/api/mix555/admin/config", mix555AdminLimiter, asyncRoute(async (req, res) => {
+    if (!(await requireVerifiedAdmin(req, res))) return;
+    res.setHeader("Cache-Control", "no-store");
+    const d1 = readD1Config();
+    const resolved = await readMix555Endpoint(true);
+    let lastPollAt: number | null = null;
+    let lastError: string | null = null;
+    if (d1) {
+      try {
+        const metaRows = await queryCloudflareD1<{ key: string; value: string }>(
+          d1.accountId,
+          d1.databaseId,
+          d1.apiToken,
+          "SELECT key, value FROM mix555_meta WHERE key IN ('last_poll_at', 'last_error')"
+        );
+        for (const row of metaRows) {
+          if (row.key === "last_poll_at") {
+            const parsed = Number(row.value);
+            lastPollAt = Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+          } else if (row.key === "last_error") {
+            lastError = String(row.value || "").trim() || null;
+          }
+        }
+      } catch {
+        // Status metadata is best-effort.
+      }
+    }
+    res.json({
+      ok: true,
+      configured: Boolean(resolved.url),
+      source: resolved.source,
+      d1Configured: Boolean(d1),
+      endpointUrl: resolved.url,
+      maskedUrl: resolved.url ? maskMix555EndpointUrl(resolved.url) : "",
+      lastPollAt,
+      lastError,
+    });
+  }));
+
+  app.put("/api/mix555/admin/config", mix555AdminLimiter, asyncRoute(async (req, res) => {
+    if (!(await requireVerifiedAdmin(req, res))) return;
+    res.setHeader("Cache-Control", "no-store");
+    const d1 = readD1Config();
+    if (!d1) {
+      res.status(503).json({
+        ok: false,
+        error: "CF_ACCOUNT_ID, CF_D1_DATABASE_ID, or CF_API_TOKEN is not set on server.",
+      });
+      return;
+    }
+    const body = req.body && typeof req.body === "object" ? (req.body as { endpointUrl?: unknown; clear?: unknown }) : {};
+    if (body.clear === true) {
+      await queryCloudflareD1(
+        d1.accountId,
+        d1.databaseId,
+        d1.apiToken,
+        `INSERT INTO mix555_meta (key, value) VALUES (?, '')
+         ON CONFLICT(key) DO UPDATE SET value = ''`,
+        [MIX555_ENDPOINT_META_KEY]
+      );
+      mix555EndpointCache = null;
+      mix555FeedCache = null;
+      const resolved = await readMix555Endpoint(true);
+      res.json({
+        ok: true,
+        configured: Boolean(resolved.url),
+        source: resolved.source,
+        endpointUrl: resolved.url,
+        maskedUrl: resolved.url ? maskMix555EndpointUrl(resolved.url) : "",
+      });
+      return;
+    }
+    let safeUrl: string;
+    try {
+      safeUrl = await assertPublicMix555Host(String(body.endpointUrl ?? ""));
+    } catch (err) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : "Invalid URL." });
+      return;
+    }
+    await queryCloudflareD1(
+      d1.accountId,
+      d1.databaseId,
+      d1.apiToken,
+      `INSERT INTO mix555_meta (key, value) VALUES (?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      [MIX555_ENDPOINT_META_KEY, safeUrl]
+    );
+    mix555EndpointCache = { fetchedAt: Date.now(), url: safeUrl, source: "d1" };
+    mix555FeedCache = null;
+    res.json({
+      ok: true,
+      configured: true,
+      source: "d1",
+      endpointUrl: safeUrl,
+      maskedUrl: maskMix555EndpointUrl(safeUrl),
+    });
+  }));
+
+  app.post("/api/mix555/admin/test", mix555AdminLimiter, asyncRoute(async (req, res) => {
+    if (!(await requireVerifiedAdmin(req, res))) return;
+    res.setHeader("Cache-Control", "no-store");
+    const body = req.body && typeof req.body === "object" ? (req.body as { endpointUrl?: unknown }) : {};
+    let candidate = "";
+    if (typeof body.endpointUrl === "string" && body.endpointUrl.trim()) {
+      candidate = body.endpointUrl.trim();
+    } else {
+      const resolved = await readMix555Endpoint(true);
+      if (!resolved.url) {
+        res.status(400).json({ ok: false, error: "555mix API URL is not configured yet." });
+        return;
+      }
+      candidate = resolved.url;
+    }
+    let safeUrl: string;
+    try {
+      safeUrl = await assertPublicMix555Host(candidate);
+    } catch (err) {
+      res.status(400).json({ ok: false, error: err instanceof Error ? err.message : "Invalid URL." });
+      return;
+    }
+    const startedAt = Date.now();
+    try {
+      const upstream = await fetch(safeUrl, {
+        cache: "no-store",
+        redirect: "error",
+        headers: {
+          accept: "application/json",
+          "user-agent": "mix555-odds-tracker/1.0",
+        },
+        signal: AbortSignal.timeout(10_000),
+      });
+      const latencyMs = Date.now() - startedAt;
+      if (!upstream.ok) {
+        res.status(502).json({
+          ok: false,
+          status: upstream.status,
+          latencyMs,
+          error: `Upstream returned HTTP ${upstream.status}`,
+        });
+        return;
+      }
+      const data = (await upstream.json().catch(() => null)) as Mix555Payload | null;
+      if (!data || typeof data !== "object" || !Array.isArray(data.matches)) {
+        res.status(502).json({
+          ok: false,
+          status: upstream.status,
+          latencyMs,
+          error: "Response JSON does not contain a matches array.",
+        });
+        return;
+      }
+      const adapted = adaptMix555Matches(data.matches);
+      res.json({
+        ok: true,
+        status: upstream.status,
+        matchCount: adapted.length,
+        rawCount: data.matches.length,
+        date: String(data.date ?? ""),
+        latencyMs,
+      });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        latencyMs: Date.now() - startedAt,
+        error: err instanceof Error ? err.message.slice(0, 200) : "Connection test failed.",
+      });
     }
   }));
 

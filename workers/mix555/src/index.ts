@@ -12,12 +12,14 @@
  * - All devices read `GET /api/mix555/snapshot` for identical opening + moves.
  */
 import {
-  MIX555_ENDPOINT,
+  MIX555_ENDPOINT_META_KEY,
   MIX555_MAX_CHANGES_PER_MATCH,
   adaptMix555Matches,
+  maskMix555EndpointUrl,
   mix555Signature,
   parseMix555RawMatches,
   resolveMix555SlateId,
+  validateMix555EndpointUrl,
   type Mix555History,
   type Mix555Match,
   type Mix555MatchHistory,
@@ -202,7 +204,7 @@ function isTrustedBroadcastOrigin(origin: string, env: WorkerEnv): boolean {
 function authCorsHeaders(request: Request, env: WorkerEnv): Record<string, string> {
   const origin = request.headers.get("Origin") ?? "";
   const headers: Record<string, string> = {
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "X-Content-Type-Options": "nosniff",
     Vary: "Origin",
@@ -387,8 +389,46 @@ async function getMeta(env: WorkerEnv, key: string): Promise<string | null> {
   return row ? row.value : null;
 }
 
+async function resolveConfiguredEndpoint(
+  env: WorkerEnv
+): Promise<{ url: string; source: "d1" | "env" | "none" }> {
+  const d1Raw = (await getMeta(env, MIX555_ENDPOINT_META_KEY)) ?? "";
+  if (d1Raw.trim()) {
+    const checked = validateMix555EndpointUrl(d1Raw);
+    if (checked.ok) return { url: checked.url, source: "d1" };
+  }
+  const envRaw = String(env.MIX555_ENDPOINT ?? "").trim();
+  if (envRaw) {
+    const checked = validateMix555EndpointUrl(envRaw);
+    if (checked.ok) return { url: checked.url, source: "env" };
+  }
+  return { url: "", source: "none" };
+}
+
 async function collectOnce(env: WorkerEnv, nowMs: number = Date.now()): Promise<CollectResult> {
-  const endpoint = String(env.MIX555_ENDPOINT ?? MIX555_ENDPOINT).trim() || MIX555_ENDPOINT;
+  const resolved = await resolveConfiguredEndpoint(env);
+  if (!resolved.url) {
+    const message = "555mix API URL is not configured (set it in Admin Dashboard).";
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO mix555_meta (key, value) VALUES ('last_poll_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+      ).bind(String(nowMs)),
+      env.DB.prepare(
+        "INSERT INTO mix555_meta (key, value) VALUES ('last_error', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+      ).bind(message),
+    ]);
+    return {
+      ok: false,
+      collectionId: null,
+      slateDate: "",
+      totalOpen: 0,
+      insertedOpening: 0,
+      movedMatches: 0,
+      recordedChanges: 0,
+      error: message,
+    };
+  }
+  const endpoint = resolved.url;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 15_000);
 
@@ -843,7 +883,11 @@ export default {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     if (request.method === "OPTIONS") {
       const preflightPath = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
-      if (preflightPath === "/api/push/broadcast") {
+      if (
+        preflightPath === "/api/push/broadcast" ||
+        preflightPath === "/api/mix555/admin/config" ||
+        preflightPath === "/api/mix555/admin/test"
+      ) {
         return new Response(null, { status: 204, headers: authCorsHeaders(request, env) });
       }
       return new Response(null, { status: 204, headers: corsHeaders(request, env) });
@@ -922,6 +966,166 @@ export default {
         }
         const result = await collectOnce(env);
         return jsonResponse(result, result.ok ? 200 : 502, request, env);
+      }
+
+      if (path === "/api/mix555/admin/config" && (request.method === "GET" || request.method === "PUT")) {
+        await ensureBaseSchema(env);
+        const authCheck = await verifyFirebaseAdminRequest(request, env);
+        if (!authCheck.ok) {
+          return authJsonResponse(
+            { ok: false, error: authCheck.error },
+            authCheck.status,
+            request,
+            env
+          );
+        }
+        if (request.method === "GET") {
+          const [resolved, lastPollRaw, lastError] = await Promise.all([
+            resolveConfiguredEndpoint(env),
+            getMeta(env, "last_poll_at"),
+            getMeta(env, "last_error"),
+          ]);
+          return authJsonResponse(
+            {
+              ok: true,
+              configured: Boolean(resolved.url),
+              source: resolved.source,
+              endpointUrl: resolved.url,
+              maskedUrl: resolved.url ? maskMix555EndpointUrl(resolved.url) : "",
+              lastPollAt: lastPollRaw ? Number(lastPollRaw) || null : null,
+              lastError: lastError || null,
+            },
+            200,
+            request,
+            env
+          );
+        }
+        const body = (await request.json().catch(() => null)) as {
+          endpointUrl?: unknown;
+          clear?: unknown;
+        } | null;
+        if (body?.clear === true) {
+          await setMeta(env, MIX555_ENDPOINT_META_KEY, "");
+          const resolved = await resolveConfiguredEndpoint(env);
+          return authJsonResponse(
+            {
+              ok: true,
+              configured: Boolean(resolved.url),
+              source: resolved.source,
+              endpointUrl: resolved.url,
+              maskedUrl: resolved.url ? maskMix555EndpointUrl(resolved.url) : "",
+            },
+            200,
+            request,
+            env
+          );
+        }
+        const checked = validateMix555EndpointUrl(body?.endpointUrl);
+        if (!checked.ok) {
+          return authJsonResponse({ ok: false, error: checked.error }, 400, request, env);
+        }
+        await setMeta(env, MIX555_ENDPOINT_META_KEY, checked.url);
+        return authJsonResponse(
+          {
+            ok: true,
+            configured: true,
+            source: "d1",
+            endpointUrl: checked.url,
+            maskedUrl: maskMix555EndpointUrl(checked.url),
+          },
+          200,
+          request,
+          env
+        );
+      }
+
+      if (request.method === "POST" && path === "/api/mix555/admin/test") {
+        await ensureBaseSchema(env);
+        const authCheck = await verifyFirebaseAdminRequest(request, env);
+        if (!authCheck.ok) {
+          return authJsonResponse(
+            { ok: false, error: authCheck.error },
+            authCheck.status,
+            request,
+            env
+          );
+        }
+        const body = (await request.json().catch(() => null)) as { endpointUrl?: unknown } | null;
+        let targetUrl = "";
+        if (typeof body?.endpointUrl === "string" && body.endpointUrl.trim()) {
+          const checked = validateMix555EndpointUrl(body.endpointUrl);
+          if (!checked.ok) {
+            return authJsonResponse({ ok: false, error: checked.error }, 400, request, env);
+          }
+          targetUrl = checked.url;
+        } else {
+          const resolved = await resolveConfiguredEndpoint(env);
+          if (!resolved.url) {
+            return authJsonResponse(
+              { ok: false, error: "555mix API URL is not configured yet." },
+              400,
+              request,
+              env
+            );
+          }
+          targetUrl = resolved.url;
+        }
+        const startedAt = Date.now();
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10_000);
+        try {
+          const upstream = await fetch(targetUrl, {
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              accept: "application/json",
+              "user-agent": "mix555-odds-tracker/1.0",
+            },
+            signal: controller.signal,
+          });
+          const latencyMs = Date.now() - startedAt;
+          if (!upstream.ok) {
+            return authJsonResponse(
+              { ok: false, status: upstream.status, latencyMs, error: `Upstream returned HTTP ${upstream.status}` },
+              502,
+              request,
+              env
+            );
+          }
+          const data = (await upstream.json().catch(() => null)) as Mix555Payload | null;
+          if (!data || typeof data !== "object" || !Array.isArray(data.matches)) {
+            return authJsonResponse(
+              { ok: false, status: upstream.status, latencyMs, error: "Response JSON does not contain a matches array." },
+              502,
+              request,
+              env
+            );
+          }
+          const adapted = adaptMix555Matches(data.matches);
+          return authJsonResponse(
+            {
+              ok: true,
+              status: upstream.status,
+              matchCount: adapted.length,
+              rawCount: data.matches.length,
+              date: String(data.date ?? ""),
+              latencyMs,
+            },
+            200,
+            request,
+            env
+          );
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          return authJsonResponse(
+            { ok: false, latencyMs: Date.now() - startedAt, error: msg.slice(0, 200) },
+            502,
+            request,
+            env
+          );
+        } finally {
+          clearTimeout(timeoutId);
+        }
       }
 
 

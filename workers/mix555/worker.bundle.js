@@ -1,5 +1,72 @@
 // lib/mix555.ts
-var MIX555_ENDPOINT = "https://api.555mix.com/api/collections/last/all";
+var MIX555_ENDPOINT_META_KEY = "mix555_endpoint_url";
+function isBlockedPrivateHostname(hostname) {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host) return true;
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal") || host === "metadata.google.internal") {
+    return true;
+  }
+  if (host.includes(":")) {
+    if (host === "::" || host === "::1" || host.startsWith("fe80:") || host.startsWith("fc") || host.startsWith("fd")) {
+      return true;
+    }
+    if (host.includes(".")) return true;
+    return false;
+  }
+  if (/^(0x[0-9a-f]+|\d+)$/i.test(host)) return true;
+  const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (ipv4Match) {
+    const octets = ipv4Match.slice(1).map((n) => Number(n));
+    if (octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+    const [a, b] = octets;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a >= 224) return true;
+  }
+  return false;
+}
+function validateMix555EndpointUrl(raw) {
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed) {
+    return { ok: false, error: "URL cannot be empty." };
+  }
+  if (trimmed.length > 500 || /[\s\u0000-\u001f\u007f]/.test(trimmed)) {
+    return { ok: false, error: "URL must be a single valid line (max 500 characters)." };
+  }
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, error: "Enter a valid https:// URL." };
+  }
+  if (parsed.protocol !== "https:") {
+    return { ok: false, error: "Only https:// URLs are allowed." };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: "Embedded credentials are not allowed in the URL." };
+  }
+  if (isBlockedPrivateHostname(parsed.hostname)) {
+    return { ok: false, error: "Private or local addresses are not allowed." };
+  }
+  return { ok: true, url: parsed.toString() };
+}
+function maskMix555EndpointUrl(raw) {
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname;
+    const maskedHost = host.length <= 6 ? `${host.slice(0, 2)}***` : `${host.slice(0, 4)}***${host.slice(host.lastIndexOf("."))}`;
+    const segs = parsed.pathname.split("/").filter(Boolean);
+    const tail = segs.length > 0 ? `/${segs[segs.length - 1]}` : "";
+    return `${parsed.protocol}//${maskedHost}${segs.length > 1 ? "/..." : ""}${tail}`;
+  } catch {
+    return "***";
+  }
+}
 var MIX555_MAX_CHANGES_PER_MATCH = 20;
 var MIX555_OFFSET_MINUTES = 6 * 60 + 30;
 function formatMix555Line(base, water) {
@@ -614,36 +681,72 @@ async function savePushSubscription(env, input) {
     ).bind(id).first();
     return { subscriptionId: id, watches: Number(existing?.n ?? 0) };
   }
+  const normalized = [];
   const seen = /* @__PURE__ */ new Set();
-  const statements = [
-    env.DB.prepare("DELETE FROM push_watches WHERE subscription_id = ?").bind(id)
-  ];
   for (const watch of input.watches) {
     const key = String(watch?.key ?? "").trim();
     if (!key || seen.has(key)) continue;
     seen.add(key);
-    statements.push(
-      env.DB.prepare(
-        `INSERT INTO push_watches
-           (subscription_id, watch_key, home, away, league, start_time,
-            last_status, last_home, last_away, last_min, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, '', NULL, NULL, NULL, ?)
-         ON CONFLICT(subscription_id, watch_key) DO NOTHING`
-      ).bind(
-        id,
-        key,
-        String(watch.home ?? ""),
-        String(watch.away ?? ""),
-        String(watch.league ?? ""),
-        String(watch.start ?? ""),
-        now
-      )
-    );
+    normalized.push({
+      key,
+      home: String(watch.home ?? ""),
+      away: String(watch.away ?? ""),
+      league: String(watch.league ?? ""),
+      start: String(watch.start ?? "")
+    });
+  }
+  const existingWatches = await env.DB.prepare(
+    "SELECT watch_key, home, away, league, start_time FROM push_watches WHERE subscription_id = ?"
+  ).bind(id).all();
+  const existingByKey = /* @__PURE__ */ new Map();
+  for (const row of existingWatches.results ?? []) {
+    const key = String(row.watch_key ?? "");
+    if (!key) continue;
+    existingByKey.set(key, {
+      home: String(row.home ?? ""),
+      away: String(row.away ?? ""),
+      league: String(row.league ?? ""),
+      start: String(row.start_time ?? "")
+    });
+  }
+  const incomingKeys = new Set(normalized.map((w) => w.key));
+  const statements = [];
+  for (const [key] of existingByKey) {
+    if (!incomingKeys.has(key)) {
+      statements.push(
+        env.DB.prepare("DELETE FROM push_watches WHERE subscription_id = ? AND watch_key = ?").bind(id, key)
+      );
+    }
+  }
+  for (const watch of normalized) {
+    const prev = existingByKey.get(watch.key);
+    if (!prev) {
+      statements.push(
+        env.DB.prepare(
+          `INSERT INTO push_watches
+             (subscription_id, watch_key, home, away, league, start_time,
+              last_status, last_home, last_away, last_min, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, '', NULL, NULL, NULL, ?)
+           ON CONFLICT(subscription_id, watch_key) DO NOTHING`
+        ).bind(id, watch.key, watch.home, watch.away, watch.league, watch.start, now)
+      );
+      continue;
+    }
+    const changed = prev.home !== watch.home || prev.away !== watch.away || prev.league !== watch.league || prev.start !== watch.start;
+    if (changed) {
+      statements.push(
+        env.DB.prepare(
+          `UPDATE push_watches
+           SET home = ?, away = ?, league = ?, start_time = ?, updated_at = ?
+           WHERE subscription_id = ? AND watch_key = ?`
+        ).bind(watch.home, watch.away, watch.league, watch.start, now, id, watch.key)
+      );
+    }
   }
   for (let i = 0; i < statements.length; i += 80) {
     await env.DB.batch(statements.slice(i, i + 80));
   }
-  return { subscriptionId: id, watches: seen.size };
+  return { subscriptionId: id, watches: normalized.length };
 }
 function decodeBase64Url(value) {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
@@ -824,7 +927,8 @@ async function sendPush(env, subscription, message) {
     const response = await fetch(subscription.endpoint, {
       method: "POST",
       headers,
-      body
+      body,
+      signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(6e3) : void 0
     });
     let detail;
     if (!response.ok) {
@@ -1007,29 +1111,39 @@ async function evaluateAndSend(env, nowMs = Date.now(), opts = {}) {
   let sent = 0;
   const gone = [];
   const ledger = [];
-  for (const { sub, message, sentKey } of pushes.slice(0, 20)) {
-    const result = await sendPush(
-      env,
-      { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-      message
+  const queue = pushes.slice(0, 80);
+  const BATCH_SIZE = 10;
+  for (let i = 0; i < queue.length; i += BATCH_SIZE) {
+    const chunk = queue.slice(i, i + BATCH_SIZE);
+    const results = await Promise.all(
+      chunk.map(async (item) => ({
+        item,
+        result: await sendPush(
+          env,
+          { endpoint: item.sub.endpoint, keys: { p256dh: item.sub.p256dh, auth: item.sub.auth } },
+          item.message
+        )
+      }))
     );
-    if (result.ok) {
-      sent += 1;
-      ledger.push(
-        env.DB.prepare(
-          "INSERT OR REPLACE INTO push_sent (id, at_ms) VALUES (?, ?)"
-        ).bind(sentKey, nowMs)
-      );
-    } else {
-      console.warn(
-        "push delivery failed",
-        sub.id.slice(0, 8),
-        result.provider,
-        result.status,
-        result.detail || ""
-      );
+    for (const { item, result } of results) {
+      if (result.ok) {
+        sent += 1;
+        ledger.push(
+          env.DB.prepare(
+            "INSERT OR REPLACE INTO push_sent (id, at_ms) VALUES (?, ?)"
+          ).bind(item.sentKey, nowMs)
+        );
+      } else {
+        console.warn(
+          "push delivery failed",
+          item.sub.id.slice(0, 8),
+          result.provider,
+          result.status,
+          result.detail || ""
+        );
+      }
+      if (result.gone) gone.push(item.sub.id);
     }
-    if (result.gone) gone.push(sub.id);
   }
   let pruned = 0;
   if (gone.length > 0) {
@@ -1184,7 +1298,7 @@ function isTrustedBroadcastOrigin(origin, env) {
 function authCorsHeaders(request, env) {
   const origin = request.headers.get("Origin") ?? "";
   const headers = {
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "X-Content-Type-Options": "nosniff",
     Vary: "Origin"
@@ -1307,12 +1421,52 @@ async function verifyFirebaseAdminRequest(request, env) {
   }
   return { ok: true, uid: payload.sub, email };
 }
+async function setMeta(env, key, value) {
+  await env.DB.prepare(
+    "INSERT INTO mix555_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+  ).bind(key, value).run();
+}
 async function getMeta(env, key) {
   const row = await env.DB.prepare("SELECT value FROM mix555_meta WHERE key = ?").bind(key).first();
   return row ? row.value : null;
 }
+async function resolveConfiguredEndpoint(env) {
+  const d1Raw = await getMeta(env, MIX555_ENDPOINT_META_KEY) ?? "";
+  if (d1Raw.trim()) {
+    const checked = validateMix555EndpointUrl(d1Raw);
+    if (checked.ok) return { url: checked.url, source: "d1" };
+  }
+  const envRaw = String(env.MIX555_ENDPOINT ?? "").trim();
+  if (envRaw) {
+    const checked = validateMix555EndpointUrl(envRaw);
+    if (checked.ok) return { url: checked.url, source: "env" };
+  }
+  return { url: "", source: "none" };
+}
 async function collectOnce(env, nowMs = Date.now()) {
-  const endpoint = String(env.MIX555_ENDPOINT ?? MIX555_ENDPOINT).trim() || MIX555_ENDPOINT;
+  const resolved = await resolveConfiguredEndpoint(env);
+  if (!resolved.url) {
+    const message = "555mix API URL is not configured (set it in Admin Dashboard).";
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO mix555_meta (key, value) VALUES ('last_poll_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+      ).bind(String(nowMs)),
+      env.DB.prepare(
+        "INSERT INTO mix555_meta (key, value) VALUES ('last_error', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+      ).bind(message)
+    ]);
+    return {
+      ok: false,
+      collectionId: null,
+      slateDate: "",
+      totalOpen: 0,
+      insertedOpening: 0,
+      movedMatches: 0,
+      recordedChanges: 0,
+      error: message
+    };
+  }
+  const endpoint = resolved.url;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 15e3);
   let payload;
@@ -1355,14 +1509,28 @@ async function collectOnce(env, nowMs = Date.now()) {
   const rawMatches = Array.isArray(payload?.matches) ? payload.matches : [];
   const adapted = adaptMix555Matches(rawMatches);
   if (adapted.length === 0) {
-    await env.DB.batch([
-      env.DB.prepare(
-        "INSERT INTO mix555_meta (key, value) VALUES ('last_poll_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-      ).bind(String(nowMs)),
-      env.DB.prepare(
-        "INSERT INTO mix555_meta (key, value) VALUES ('last_error', '') ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-      )
+    const [lastError2, lastPollRaw2] = await Promise.all([
+      getMeta(env, "last_error"),
+      getMeta(env, "last_poll_at")
     ]);
+    const lastPollAt2 = Number(lastPollRaw2 ?? 0);
+    const shouldWritePollAt2 = !Number.isFinite(lastPollAt2) || lastPollAt2 <= 0 || nowMs - lastPollAt2 >= 10 * 60 * 1e3;
+    const metaStmts = [];
+    if (shouldWritePollAt2) {
+      metaStmts.push(
+        env.DB.prepare(
+          "INSERT INTO mix555_meta (key, value) VALUES ('last_poll_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+        ).bind(String(nowMs))
+      );
+    }
+    if (lastError2) {
+      metaStmts.push(
+        env.DB.prepare(
+          "INSERT INTO mix555_meta (key, value) VALUES ('last_error', '') ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+        )
+      );
+    }
+    if (metaStmts.length > 0) await env.DB.batch(metaStmts);
     return {
       ok: true,
       collectionId: null,
@@ -1524,16 +1692,27 @@ async function collectOnce(env, nowMs = Date.now()) {
       ).bind(String(collectionId))
     );
   }
-  stmts.push(
-    env.DB.prepare(
-      "INSERT INTO mix555_meta (key, value) VALUES ('last_poll_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-    ).bind(String(nowMs))
-  );
-  stmts.push(
-    env.DB.prepare(
-      "INSERT INTO mix555_meta (key, value) VALUES ('last_error', '') ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-    )
-  );
+  const [lastError, lastPollRaw] = await Promise.all([
+    getMeta(env, "last_error"),
+    getMeta(env, "last_poll_at")
+  ]);
+  const lastPollAt = Number(lastPollRaw ?? 0);
+  const hasRealChanges = slateChanged || insertedOpening > 0 || movedMatches > 0;
+  const shouldWritePollAt = hasRealChanges || !Number.isFinite(lastPollAt) || lastPollAt <= 0 || nowMs - lastPollAt >= 10 * 60 * 1e3;
+  if (shouldWritePollAt) {
+    stmts.push(
+      env.DB.prepare(
+        "INSERT INTO mix555_meta (key, value) VALUES ('last_poll_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+      ).bind(String(nowMs))
+    );
+  }
+  if (lastError) {
+    stmts.push(
+      env.DB.prepare(
+        "INSERT INTO mix555_meta (key, value) VALUES ('last_error', '') ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+      )
+    );
+  }
   const CHUNK_SIZE = 80;
   for (let i = 0; i < stmts.length; i += CHUNK_SIZE) {
     await env.DB.batch(stmts.slice(i, i + CHUNK_SIZE));
@@ -1677,7 +1856,7 @@ var index_default = {
   async fetch(request, env) {
     if (request.method === "OPTIONS") {
       const preflightPath = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
-      if (preflightPath === "/api/push/broadcast") {
+      if (preflightPath === "/api/push/broadcast" || preflightPath === "/api/mix555/admin/config" || preflightPath === "/api/mix555/admin/test") {
         return new Response(null, { status: 204, headers: authCorsHeaders(request, env) });
       }
       return new Response(null, { status: 204, headers: corsHeaders(request, env) });
@@ -1750,6 +1929,161 @@ var index_default = {
         }
         const result = await collectOnce(env);
         return jsonResponse(result, result.ok ? 200 : 502, request, env);
+      }
+      if (path === "/api/mix555/admin/config" && (request.method === "GET" || request.method === "PUT")) {
+        await ensureBaseSchema(env);
+        const authCheck = await verifyFirebaseAdminRequest(request, env);
+        if (!authCheck.ok) {
+          return authJsonResponse(
+            { ok: false, error: authCheck.error },
+            authCheck.status,
+            request,
+            env
+          );
+        }
+        if (request.method === "GET") {
+          const [resolved, lastPollRaw, lastError] = await Promise.all([
+            resolveConfiguredEndpoint(env),
+            getMeta(env, "last_poll_at"),
+            getMeta(env, "last_error")
+          ]);
+          return authJsonResponse(
+            {
+              ok: true,
+              configured: Boolean(resolved.url),
+              source: resolved.source,
+              endpointUrl: resolved.url,
+              maskedUrl: resolved.url ? maskMix555EndpointUrl(resolved.url) : "",
+              lastPollAt: lastPollRaw ? Number(lastPollRaw) || null : null,
+              lastError: lastError || null
+            },
+            200,
+            request,
+            env
+          );
+        }
+        const body = await request.json().catch(() => null);
+        if (body?.clear === true) {
+          await setMeta(env, MIX555_ENDPOINT_META_KEY, "");
+          const resolved = await resolveConfiguredEndpoint(env);
+          return authJsonResponse(
+            {
+              ok: true,
+              configured: Boolean(resolved.url),
+              source: resolved.source,
+              endpointUrl: resolved.url,
+              maskedUrl: resolved.url ? maskMix555EndpointUrl(resolved.url) : ""
+            },
+            200,
+            request,
+            env
+          );
+        }
+        const checked = validateMix555EndpointUrl(body?.endpointUrl);
+        if (!checked.ok) {
+          return authJsonResponse({ ok: false, error: checked.error }, 400, request, env);
+        }
+        await setMeta(env, MIX555_ENDPOINT_META_KEY, checked.url);
+        return authJsonResponse(
+          {
+            ok: true,
+            configured: true,
+            source: "d1",
+            endpointUrl: checked.url,
+            maskedUrl: maskMix555EndpointUrl(checked.url)
+          },
+          200,
+          request,
+          env
+        );
+      }
+      if (request.method === "POST" && path === "/api/mix555/admin/test") {
+        await ensureBaseSchema(env);
+        const authCheck = await verifyFirebaseAdminRequest(request, env);
+        if (!authCheck.ok) {
+          return authJsonResponse(
+            { ok: false, error: authCheck.error },
+            authCheck.status,
+            request,
+            env
+          );
+        }
+        const body = await request.json().catch(() => null);
+        let targetUrl = "";
+        if (typeof body?.endpointUrl === "string" && body.endpointUrl.trim()) {
+          const checked = validateMix555EndpointUrl(body.endpointUrl);
+          if (!checked.ok) {
+            return authJsonResponse({ ok: false, error: checked.error }, 400, request, env);
+          }
+          targetUrl = checked.url;
+        } else {
+          const resolved = await resolveConfiguredEndpoint(env);
+          if (!resolved.url) {
+            return authJsonResponse(
+              { ok: false, error: "555mix API URL is not configured yet." },
+              400,
+              request,
+              env
+            );
+          }
+          targetUrl = resolved.url;
+        }
+        const startedAt = Date.now();
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 1e4);
+        try {
+          const upstream = await fetch(targetUrl, {
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              accept: "application/json",
+              "user-agent": "mix555-odds-tracker/1.0"
+            },
+            signal: controller.signal
+          });
+          const latencyMs = Date.now() - startedAt;
+          if (!upstream.ok) {
+            return authJsonResponse(
+              { ok: false, status: upstream.status, latencyMs, error: `Upstream returned HTTP ${upstream.status}` },
+              502,
+              request,
+              env
+            );
+          }
+          const data = await upstream.json().catch(() => null);
+          if (!data || typeof data !== "object" || !Array.isArray(data.matches)) {
+            return authJsonResponse(
+              { ok: false, status: upstream.status, latencyMs, error: "Response JSON does not contain a matches array." },
+              502,
+              request,
+              env
+            );
+          }
+          const adapted = adaptMix555Matches(data.matches);
+          return authJsonResponse(
+            {
+              ok: true,
+              status: upstream.status,
+              matchCount: adapted.length,
+              rawCount: data.matches.length,
+              date: String(data.date ?? ""),
+              latencyMs
+            },
+            200,
+            request,
+            env
+          );
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          return authJsonResponse(
+            { ok: false, latencyMs: Date.now() - startedAt, error: msg.slice(0, 200) },
+            502,
+            request,
+            env
+          );
+        } finally {
+          clearTimeout(timeoutId);
+        }
       }
       if (request.method === "GET" && path === "/api/push/config") {
         await ensureBaseSchema(env);
@@ -1872,6 +2206,7 @@ var index_default = {
             env
           );
         }
+        const senderName = String(payload?.senderName ?? "").trim().slice(0, 60);
         const rawTone = String(payload?.tone ?? "info");
         const prefix = rawTone === "alert" ? "\u26A0\uFE0F " : rawTone === "important" ? "\u{1F4E2} " : rawTone === "promo" ? "\u{1F389} " : "\u{1F514} ";
         const rawId = String(payload?.id ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32);
@@ -1880,7 +2215,8 @@ var index_default = {
           body,
           tag: rawId ? `bc-${rawId}` : `bc-${Date.now()}`,
           url: linkCheck.url || "./",
-          lang: "my"
+          lang: "my",
+          ...senderName ? { appName: senderName } : {}
         });
         console.log(
           "push broadcast",
