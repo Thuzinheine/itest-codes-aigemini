@@ -10749,6 +10749,45 @@ export default function App() {
     );
   };
 
+  const mergeMix555LinksIntoLocalRows = (
+    baseRows: ScannedMatch[],
+    matchedByRow: Map<number, LocalMix555RowCheck>
+  ) => {
+    let linkedCount = 0;
+    const nextRows = baseRows.map((r, i) => {
+      const check = matchedByRow.get(i);
+      if (!check?.match) return r;
+      const m = check.match;
+      const matchedPool = unmatchedMix555Pool.find(
+        (p) =>
+          liveNameKey(p.homeTeamEn || p.homeTeam) === liveNameKey(m.homeTeamEn || m.homeTeam) &&
+          liveNameKey(p.awayTeamEn || p.awayTeam) === liveNameKey(m.awayTeamEn || m.awayTeam)
+      );
+      const next = {
+        ...r,
+        homeTeamEn: String(m.homeTeamEn || m.homeTeam || r.homeTeamEn || "").trim(),
+        awayTeamEn: String(m.awayTeamEn || m.awayTeam || r.awayTeamEn || "").trim(),
+        leagueEn: String(m.leagueEn || m.league || r.leagueEn || "").trim(),
+        startTime: matchedPool?.startTime || r.startTime,
+      };
+      if (
+        next.homeTeamEn === (r.homeTeamEn ?? "") &&
+        next.awayTeamEn === (r.awayTeamEn ?? "") &&
+        next.leagueEn === (r.leagueEn ?? "") &&
+        next.startTime === r.startTime
+      ) {
+        return r;
+      }
+      linkedCount += 1;
+      return next;
+    });
+    if (linkedCount === 0) return { nextRows: baseRows, linkedCount: 0 };
+    setLocalScanned(nextRows);
+    safeSetLocalStorage("odds_local_scanned", JSON.stringify(nextRows));
+    safeSetLocalStorage("odds_local_scanned_at", String(Date.now()));
+    return { nextRows, linkedCount };
+  };
+
   const handleRecheckUnmatchedWithMix555 = () => {
     if (unmatchedMix555Pool.length === 0) {
       flashToast(
@@ -10783,26 +10822,7 @@ export default function App() {
       );
       return;
     }
-    const nextRows = localScanned.map((r, i) => {
-      const check = matchedByRow.get(i);
-      if (!check?.match) return r;
-      const m = check.match;
-      const matchedPool = unmatchedMix555Pool.find(
-        (p) =>
-          liveNameKey(p.homeTeamEn || p.homeTeam) === liveNameKey(m.homeTeamEn || m.homeTeam) &&
-          liveNameKey(p.awayTeamEn || p.awayTeam) === liveNameKey(m.awayTeamEn || m.awayTeam)
-      );
-      return {
-        ...r,
-        homeTeamEn: String(m.homeTeamEn || m.homeTeam || r.homeTeamEn || "").trim(),
-        awayTeamEn: String(m.awayTeamEn || m.awayTeam || r.awayTeamEn || "").trim(),
-        leagueEn: String(m.leagueEn || m.league || r.leagueEn || "").trim(),
-        startTime: matchedPool?.startTime || r.startTime,
-      };
-    });
-    setLocalScanned(nextRows);
-    safeSetLocalStorage("odds_local_scanned", JSON.stringify(nextRows));
-    safeSetLocalStorage("odds_local_scanned_at", String(Date.now()));
+    mergeMix555LinksIntoLocalRows(localScanned, matchedByRow);
     setLocalTeamAliases((prev) => {
       let changed = false;
       const next = { ...prev };
@@ -10835,6 +10855,86 @@ export default function App() {
       3800
     );
   };
+
+  /**
+   * Automatic 555mix reconciliation: the 555mix sheet is API-fed, so whenever
+   * its data arrives/changes (or a local scan lands in the sheet) any row still
+   * without a result is checked against the same matching engine. Only
+   * unambiguous matches are applied here; rows that need a spelling decision
+   * stay for the review/manual link controls.
+   */
+  const autoMix555RunSigRef = useRef<string>("");
+  useEffect(() => {
+    if (scanSubTab !== "local") return;
+    if (isEditMode || loadingLocal || mix555Loading || localScanReviewOpen) return;
+    if (liveSettledList !== localScanned) return;
+    if (localScanned.length === 0 || unmatchedMix555Pool.length === 0) {
+      autoMix555RunSigRef.current = "";
+      return;
+    }
+    if (liveHits.reasons.size === 0) return;
+    const reasonRows = Array.from(liveHits.reasons.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([idx, reason]) => {
+        const row = localScanned[idx];
+        return `${idx}:${reason}:${row?.homeTeamEn ?? ""}:${row?.awayTeamEn ?? ""}:${row?.leagueEn ?? ""}:${
+          row?.startTime ?? ""
+        }`;
+      });
+    const firstPool = unmatchedMix555Pool[0];
+    const sig = JSON.stringify({
+      reasonRows,
+      rows: localScanned.length,
+      poolCount: unmatchedMix555Pool.length,
+      poolHead: firstPool
+        ? `${firstPool.mix555Id ?? ""}:${firstPool.homeTeam}:${firstPool.awayTeam}:${firstPool.time}:${
+            firstPool.startTime ?? ""
+          }`
+        : "",
+      catalogCount: mix555CatalogLeaguesRef.current.length,
+      catalogAt: mix555CatalogUpdatedAt,
+    });
+    if (autoMix555RunSigRef.current === sig) return;
+    const timer = setTimeout(() => {
+      if (autoMix555RunSigRef.current === sig) return;
+      autoMix555RunSigRef.current = sig;
+      const enriched = enrichLocalScanWithMix555({
+        rows: localScanned,
+        mix555Rows: unmatchedMix555Pool,
+        mix555Catalog: mix555CatalogLeaguesRef.current,
+        localRegistry: { schemaVersion: 1, updatedAt: "", leagues: leagueTeamsRef.current },
+        userOverrides: teamOverridesRef.current,
+      });
+      const matchedByRow = new Map<number, LocalMix555RowCheck>();
+      for (const check of enriched.rowChecks ?? []) {
+        if (!check.match) continue;
+        if (check.status !== "auto" && check.status !== "conflict") continue;
+        if (!liveHits.reasons.has(check.rowIndex)) continue;
+        matchedByRow.set(check.rowIndex, check);
+      }
+      if (matchedByRow.size === 0) return;
+      const { linkedCount } = mergeMix555LinksIntoLocalRows(localScanned, matchedByRow);
+      if (linkedCount === 0) return;
+      flashToast(
+        language === "mm"
+          ? `555mix နှင့် အလိုအလျောက် တိုက်စစ်ပြီး ${linkedCount} ပွဲ ချိတ်ပေးပြီးပါပြီ`
+          : `Auto-checked with 555mix and linked ${linkedCount} row${linkedCount === 1 ? "" : "s"}`,
+        3800
+      );
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [
+    scanSubTab,
+    isEditMode,
+    loadingLocal,
+    mix555Loading,
+    localScanReviewOpen,
+    liveSettledList,
+    localScanned,
+    unmatchedMix555Pool,
+    liveHits,
+    mix555CatalogUpdatedAt,
+  ]);
 
   /**
    * Scan-time English fill: once a Local/Online row links to a fixture, a
@@ -14127,16 +14227,15 @@ export default function App() {
                                     rowWarnings.push(language === "mm" ? "↑ မပါ" : "no ↑");
                                   if (!m.goalLine && !m.goalDown)
                                     rowWarnings.push(language === "mm" ? "G ↑/↓ ဗလာ" : "G ↑/↓ blank");
-                                  if (m.nameCheck === "diff")
-                                    rowWarnings.push(
-                                      language === "mm"
-                                        ? `အသင်းနာမည် နှစ်ကြိမ်ဖတ်တာ မတူ (${m.nameAltHome || "-"} / ${
-                                            m.nameAltAway || "-"
-                                          })`
-                                        : `team name read twice, differs (${m.nameAltHome || "-"} / ${
-                                            m.nameAltAway || "-"
-                                          })`
-                                    );
+                                  if (Array.isArray((m as any).scanIssues) && (m as any).scanIssues.length > 0) {
+                                    const codes = new Set(((m as any).scanIssues as any[]).map((i: any) => i.code));
+                                    if (codes.has("invalid-price") || codes.has("invalid-prev-price"))
+                                      rowWarnings.push(language === "mm" ? "odds ဖတ်မရ" : "unreadable odds");
+                                    if (codes.has("base-mismatch"))
+                                      rowWarnings.push(language === "mm" ? "base မကိုက်" : "base mismatch");
+                                    if (codes.has("price-gap"))
+                                      rowWarnings.push(language === "mm" ? "price gap ကြီး" : "large price gap");
+                                  }
                                 }
                                 return (
                                   <tr
@@ -14758,12 +14857,15 @@ export default function App() {
                                           rowWarnings.push(language === "mm" ? "↑ မပါ" : "no ↑");
                                         if (!m.goalLine && !m.goalDown)
                                           rowWarnings.push(language === "mm" ? "G ဗလာ" : "G blank");
-                                        if (m.nameCheck === "diff")
-                                          rowWarnings.push(
-                                            language === "mm"
-                                              ? `အသင်းနာမည် မတူ (${m.nameAltHome || "-"} / ${m.nameAltAway || "-"})`
-                                              : `name mismatch (${m.nameAltHome || "-"} / ${m.nameAltAway || "-"})`
-                                          );
+                                        if (Array.isArray((m as any).scanIssues) && (m as any).scanIssues.length > 0) {
+                                          const codes = new Set(((m as any).scanIssues as any[]).map((i: any) => i.code));
+                                          if (codes.has("invalid-price") || codes.has("invalid-prev-price"))
+                                            rowWarnings.push(language === "mm" ? "odds ဖတ်မရ" : "unreadable odds");
+                                          if (codes.has("base-mismatch"))
+                                            rowWarnings.push(language === "mm" ? "base မကိုက်" : "base mismatch");
+                                          if (codes.has("price-gap"))
+                                            rowWarnings.push(language === "mm" ? "price gap ကြီး" : "large price gap");
+                                        }
                                       }
                                       const arrowButtonClass = (on: boolean) =>
                                         `inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[13.5px] font-bold border transition ${
