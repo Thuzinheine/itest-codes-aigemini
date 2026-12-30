@@ -1887,7 +1887,18 @@ export async function createApp(
       }
     );
     if (!response.ok) {
-      throw new Error(`D1 HTTP ${response.status}`);
+      let detail = "";
+      try {
+        const errJson = (await response.json()) as {
+          errors?: Array<{ message?: string }>;
+        };
+        detail = String(errJson?.errors?.[0]?.message || "").trim();
+      } catch {
+        // ignore non-JSON error bodies
+      }
+      const err = new Error(detail ? `D1 HTTP ${response.status}: ${detail}` : `D1 HTTP ${response.status}`);
+      (err as { status?: number }).status = response.status;
+      throw err;
     }
     const json = (await response.json()) as {
       success?: boolean;
@@ -2543,16 +2554,64 @@ export async function createApp(
       });
       return;
     }
+    const writeMetaValue = async (val: string) => {
+      try {
+        await queryCloudflareD1(
+          d1.accountId,
+          d1.databaseId,
+          d1.apiToken,
+          `INSERT INTO mix555_meta (key, value) VALUES (?, ?)
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+          [MIX555_ENDPOINT_META_KEY, val]
+        );
+      } catch (err) {
+        const rawMsg = err instanceof Error ? err.message : String(err);
+        if (/no such table/i.test(rawMsg)) {
+          await queryCloudflareD1(
+            d1.accountId,
+            d1.databaseId,
+            d1.apiToken,
+            "CREATE TABLE IF NOT EXISTS mix555_meta (key TEXT PRIMARY KEY, value TEXT)"
+          );
+          await queryCloudflareD1(
+            d1.accountId,
+            d1.databaseId,
+            d1.apiToken,
+            `INSERT INTO mix555_meta (key, value) VALUES (?, ?)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+            [MIX555_ENDPOINT_META_KEY, val]
+          );
+          return;
+        }
+        throw err;
+      }
+    };
+
+    const formatD1WriteError = (err: unknown): { status: number; message: string } => {
+      const rawMsg = err instanceof Error ? err.message : "Failed to write Cloudflare D1";
+      const code = Number((err as { status?: number })?.status) || 0;
+      if (code === 401 || code === 403 || /D1 HTTP (401|403)|auth|permission|forbidden/i.test(rawMsg)) {
+        return {
+          status: 502,
+          message: `Cloudflare D1 write denied (${rawMsg.slice(0, 160)}). Please ensure CF_API_TOKEN has D1:Edit permission.`,
+        };
+      }
+      return {
+        status: 502,
+        message: rawMsg.slice(0, 240),
+      };
+    };
+
     const body = req.body && typeof req.body === "object" ? (req.body as { endpointUrl?: unknown; clear?: unknown }) : {};
     if (body.clear === true) {
-      await queryCloudflareD1(
-        d1.accountId,
-        d1.databaseId,
-        d1.apiToken,
-        `INSERT INTO mix555_meta (key, value) VALUES (?, '')
-         ON CONFLICT(key) DO UPDATE SET value = ''`,
-        [MIX555_ENDPOINT_META_KEY]
-      );
+      try {
+        await writeMetaValue("");
+      } catch (err) {
+        console.error("[mix555/admin/config] clear failed:", err instanceof Error ? err.message : err);
+        const info = formatD1WriteError(err);
+        res.status(info.status).json({ ok: false, error: info.message });
+        return;
+      }
       mix555EndpointCache = null;
       mix555FeedCache = null;
       const resolved = await readMix555Endpoint(true);
@@ -2572,14 +2631,14 @@ export async function createApp(
       res.status(400).json({ ok: false, error: err instanceof Error ? err.message : "Invalid URL." });
       return;
     }
-    await queryCloudflareD1(
-      d1.accountId,
-      d1.databaseId,
-      d1.apiToken,
-      `INSERT INTO mix555_meta (key, value) VALUES (?, ?)
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      [MIX555_ENDPOINT_META_KEY, safeUrl]
-    );
+    try {
+      await writeMetaValue(safeUrl);
+    } catch (err) {
+      console.error("[mix555/admin/config] save failed:", err instanceof Error ? err.message : err);
+      const info = formatD1WriteError(err);
+      res.status(info.status).json({ ok: false, error: info.message });
+      return;
+    }
     mix555EndpointCache = { fetchedAt: Date.now(), url: safeUrl, source: "d1" };
     mix555FeedCache = null;
     res.json({
