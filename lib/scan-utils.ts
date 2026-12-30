@@ -699,10 +699,10 @@ export function normalizeScannedMatches(
       awayOdds = repaired.awayOdds;
       goalLine = repaired.goalLine;
       goalDown = repaired.goalDown;
-      prevHandicap = repaired.prevHandicap;
-      prevAwayOdds = repaired.prevAwayOdds;
-      prevGoalLine = repaired.prevGoalLine;
-      prevGoalDown = repaired.prevGoalDown;
+      prevHandicap = repaired.prevHandicap === "ပိတ်" ? "" : repaired.prevHandicap;
+      prevAwayOdds = repaired.prevAwayOdds === "ပိတ်" ? "" : repaired.prevAwayOdds;
+      prevGoalLine = repaired.prevGoalLine === "ပိတ်" ? "" : repaired.prevGoalLine;
+      prevGoalDown = repaired.prevGoalDown === "ပိတ်" ? "" : repaired.prevGoalDown;
     }
 
     const arrowPicked = homeHasArrow || awayHasArrow;

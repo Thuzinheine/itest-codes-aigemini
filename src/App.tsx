@@ -1834,8 +1834,8 @@ const TRANSLATIONS: { [k: string]: { mm: string; en: string } } = {
   scanModeBalanced: { mm: "မျှတစွာ", en: "Balanced" },
   scanModeAccurate: { mm: "တိကျစွာ", en: "Accurate" },
   scanModeHelp: {
-    mm: "Local စကန်တွင် Anchored 5-Step (Time-anchor · ↑ · ကြေးဟောင်း/သစ် · X + ပိတ် · 5:30ညနေ · 20-pt spread စစ်ဆေးမှု) ကို အရင်ဆုံး ဖတ်ပြီး မရလျှင် အရင်စနစ်သို့ auto ဆင်းသည်။ မြန်ဆန်စွာ = ၁ ကြိမ်တည်း အမြန်ဖတ်၊ မျှတစွာ = အသင်းအမည် ၂ ထပ် တပြိုင်နက် စစ်၊ တိကျစွာ = မူရင်းကြည်လင်မှု + ၅ ဆင့် Anchored ၂ ကြိမ် နှိုင်းယှဉ်စစ်။",
-    en: "Local scans run the 5-step Anchored reader first (Time-anchor, per-row ↑, struck-through old/new, ပိတ်, 5:30ညနေ, 20-pt spread check) and auto-fall back to Legacy. Fast = single pass; Balanced = parallel 2-pass name check; Accurate = full resolution + dual anchored cross-check.",
+    mm: "Local စကန်တွင် Anchored 5-Step (Time-anchor · ↑ · ကြေးဟောင်း/သစ် · X + ပိတ် · 5:30ညနေ · 20-pt spread စစ်ဆေးမှု) ကို အရင်ဆုံး ဖတ်ပြီး မရလျှင် အရင်စနစ်သို့ auto ဆင်းသည်။ မြန်ဆန်စွာ = ၁ ကြိမ်တည်း အမြန်ဖတ်၊ မျှတစွာ = အသင်းအမည် ၂ ထပ် တပြိုင်နက် စစ်၊ တိကျစွာ = မူရင်းကြည်လင်မှုအပြည့် + ပြဿနာတွေ့မှ ၂ ကြိမ်မြောက် စစ်။",
+    en: "Local scans run the 5-step Anchored reader first (Time-anchor, per-row ↑, struck-through old/new, ပိတ်, 5:30ညနေ, 20-pt spread check) and auto-fall back to Legacy. Fast = single pass; Balanced = parallel 2-pass name check; Accurate = full resolution + second check only when rows are flagged.",
   },
   scanModeModels: {
     mm: "သုံးသည့် model — မြန်ဆန်စွာ: gemini-3.5-flash-lite → gemini-helium · မျှတစွာ: gemini-helium → gemini-4-hydrogen → gemini-3.8-flash · တိကျစွာ: gemini-4-hydrogen → gemini-3.8-flash → gemini-helium",
@@ -6005,11 +6005,15 @@ export default function App() {
   ): Promise<string[]> => {
     if (!hints || !hints.expectedRows) return [dataUrl];
     const dense = hints.expectedRows >= 34;
+    const veryDense = hints.expectedRows >= 65;
     const tiny = hints.sourceRowPitchPx > 0 && hints.sourceRowPitchPx < 15;
     const lowQuality = hints.issues.length > 0;
     if (!dense) return [dataUrl];
     if (mode === "fast" && !lowQuality) return [dataUrl];
-    if (!tiny && mode !== "accurate" && !lowQuality) return [dataUrl];
+    // Accurate mode only tiles when rows are genuinely tiny, ultra-dense, or
+    // low-quality; crisp ~30-55 row sheets scan far faster and more accurately
+    // as a single whole image.
+    if (!tiny && !veryDense && !lowQuality) return [dataUrl];
     const img = await new Promise<HTMLImageElement | null>((resolve) => {
       const el = new Image();
       el.onload = () => resolve(el);
@@ -6017,7 +6021,8 @@ export default function App() {
       el.src = dataUrl;
     });
     if (!img) return [dataUrl];
-    const tileCount = Math.max(2, Math.min(3, Math.ceil(hints.expectedRows / 26)));
+    const maxTiles = hints.expectedRows >= 80 ? 3 : 2;
+    const tileCount = Math.max(2, Math.min(maxTiles, Math.ceil(hints.expectedRows / 36)));
     const totalHeight = img.naturalHeight;
     if (totalHeight < tileCount * 260) return [dataUrl];
     const overlapPx = Math.max(28, Math.round((hints.rowPitchPx || 26) * 2));

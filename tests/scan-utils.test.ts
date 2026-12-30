@@ -717,6 +717,26 @@ describe("anchored 30.12.2026 local odds sheet rules", () => {
     assert.equal(rows[0].goalDown, "ပိတ်");
     assert.equal(rows[0].prevGoalDown, "2 +60");
     assert.equal(rows[0].scanIssues, undefined);
+
+    const dupClosed = normalizeScannedMatches(
+      [
+        {
+          league: "ဂျော်ဒန် ပရိုလိဂ်",
+          time: "10:30",
+          homeTeam: "ဖာဆာလီ",
+          awayTeam: "အယ်ဆော့",
+          goalLine: "ပိတ်",
+          prevGoalLine: "ပိတ်",
+          handicap: "1 +60",
+          awayOdds: "1 -80",
+          goalDown: "ပိတ်",
+          prevGoalDown: "ပိတ်",
+        },
+      ],
+      "local"
+    );
+    assert.equal(dupClosed[0].prevGoalLine, "");
+    assert.equal(dupClosed[0].prevGoalDown, "");
   });
 
   it("handles '= =' dual-price pairs, true no-arrow rows, and blank G cells", () => {

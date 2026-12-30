@@ -886,8 +886,8 @@ export function SettingsView({
                     id: "accurate" as const,
                     label: scanLabels.accurate,
                     desc: mm
-                      ? "အတိကျဆုံး — မူရင်းကြည်လင်မှု + ၅ ဆင့် Anchored ၂ ကြိမ် သီးခြားဖတ်၍ နှိုင်းယှဉ်စစ်မည်"
-                      : "Highest accuracy — full resolution + dual independent 5-step anchored cross-check",
+                      ? "အတိကျဆုံး — မူရင်းကြည်လင်မှုအပြည့် + ပြဿနာတွေ့ပါက ၂ ကြိမ်မြောက် သီးခြားစစ်ဆေးမည်"
+                      : "Highest accuracy — full resolution + second independent check only when rows are flagged",
                   },
                 ] as const
               ).map((opt) => {

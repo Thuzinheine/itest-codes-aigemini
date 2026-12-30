@@ -4170,7 +4170,7 @@ STEP 4 — ARROW (↑), PRICE UPDATES, CLOSED LINES (ပိတ်), ZERO-WATER &
   * Unchanged cell (single price, no strike) → put in current, leave prev* = "".
 - Closed line ("X" mark + red "ပိတ်"):
   * Put "ပိတ်" in the current field (handicap / awayOdds / goalLine / goalDown).
-  * Put the crossed-out old price underneath the X (e.g. "2 -80", "2 +60") in the matching prev* field if readable; otherwise "".
+  * Put the crossed-out old price underneath the X (e.g. "2 -80", "2 +60") in the matching prev* field if readable; otherwise "" (NEVER put "ပိတ်" in prev*).
 - Zero-water shorthand — keep EVERY sign verbatim:
   * "= =", "= -", "1 =", "1 -", "2 =", "2 -", "3 =", "3 -", "4 -" are REAL values. NEVER drop "=", "-", or "+".
 - Blank cells — NEVER copy from neighbouring rows:
@@ -4512,9 +4512,15 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
           }
           const availableModels = getGeminiModelChain();
           const geminiModelChain = scanModelChain(mode, availableModels);
+          // Lead local-anchored with gemini-helium on balanced/accurate (proven
+          // fast & accurate on 33-row sheets) so Accurate never stalls behind
+          // multiple slow concurrent reads.
+          const anchoredAccurateChain = availableModels.includes("gemini-helium")
+            ? ["gemini-helium", ...geminiModelChain.filter((m) => m !== "gemini-helium")]
+            : geminiModelChain;
           const safeGeminiChain =
             mode === "accurate"
-              ? geminiModelChain
+              ? anchoredAccurateChain
               : [...fastTextModels, ...geminiModelChain.filter((model) => !fastTextModels.includes(model))];
           const mimeMatch = image.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
           const anchoredParts: any[] = [
@@ -4531,51 +4537,8 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
             anchoredParts.push({ text: `LOCAL text notes:\n${text}` });
           }
 
-          // In Accurate mode (or low-quality input), kick off an independent
-          // second 5-step anchored read concurrently so wall-clock time stays bounded.
-          if (consensusRequested && !consensusPromise) {
-            const consensusBudgetMs = totalScanBudgetMs - (Date.now() - scanStartedAt);
-            if (consensusBudgetMs >= 12_000) {
-              const consensusModels =
-                mode === "accurate" && geminiModelChain.length > 1
-                  ? [...geminiModelChain.slice(1), geminiModelChain[0]]
-                  : fastTextModels;
-              consensusPromise = callGeminiWithKeys(
-                geminiKeys,
-                {
-                  contents: { parts: anchoredParts },
-                  config: {
-                    responseMimeType: "application/json",
-                    responseSchema: scanResponseSchema,
-                    maxOutputTokens: 16384,
-                    systemInstruction:
-                      "You are a second independent 5-step OCR reader for Burmese football odds sheets. Re-read every row with time-column anchoring and 20-point pair check. Output strict JSON.",
-                  },
-                },
-                {
-                  models: consensusModels,
-                  thinkingLevel: mode === "accurate" ? geminiThinkingLevel : "minimal",
-                  maxRetries: 1,
-                  hedgeMs: 9000,
-                  totalBudgetMs: consensusBudgetMs,
-                }
-              )
-                .then((resp) => {
-                  const txt = String(resp.text || "").trim();
-                  if (!txt) return null;
-                  const obj = parseJsonStrict(txt, "local anchored consensus read");
-                  const rows = normalizeScannedMatches(obj?.scannedMatches, "local");
-                  return rows.length > 0 ? { rows } : null;
-                })
-                .catch((err: any) => {
-                  console.warn("[scan] anchored consensus read skipped:", String(err?.message || err).slice(0, 200));
-                  return null;
-                });
-            }
-          }
-
           const anchoredBudgetMs = Math.min(
-            mode === "fast" ? 22_000 : mode === "balanced" ? 32_000 : 38_000,
+            mode === "fast" ? 22_000 : mode === "balanced" ? 30_000 : 32_000,
             Math.max(8_000, totalScanBudgetMs - 4_000)
           );
           try {
@@ -4594,7 +4557,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
               {
                 models: safeGeminiChain,
                 thinkingLevel: mode === "fast" ? "minimal" : geminiThinkingLevel,
-                hedgeMs: preset.fastFallback ? preset.hedgeMs : undefined,
+                hedgeMs: mode === "fast" ? preset.hedgeMs : Math.min(preset.hedgeMs, 6500),
                 totalBudgetMs: anchoredBudgetMs,
               }
             );
@@ -4610,6 +4573,48 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
                     `time=${Date.now() - anchoredStartedAt}ms, rows=${rows.length}, ` +
                     `thoughts=${(response as any)?.usageMetadata?.thoughtsTokenCount ?? 0}`
                 );
+                // Only run a second independent read AFTER the primary completes
+                // AND only when the primary flagged spread/row issues, so clean
+                // sheets return fast instead of stalling on parallel API storms.
+                const hasFlaggedRows = rows.some((row) => (row.scanIssues?.length ?? 0) > 0);
+                const remainingAfterPrimary = totalScanBudgetMs - (Date.now() - scanStartedAt);
+                if (consensusRequested && hasFlaggedRows && remainingAfterPrimary >= 14_000) {
+                  const consensusModels =
+                    anchoredAccurateChain.length > 1
+                      ? [...anchoredAccurateChain.slice(1), anchoredAccurateChain[0]]
+                      : fastTextModels;
+                  consensusPromise = callGeminiWithKeys(
+                    geminiKeys,
+                    {
+                      contents: { parts: anchoredParts },
+                      config: {
+                        responseMimeType: "application/json",
+                        responseSchema: scanResponseSchema,
+                        maxOutputTokens: 16384,
+                        systemInstruction:
+                          "You are a second independent 5-step OCR reader for Burmese football odds sheets. Re-read every row with time-column anchoring and 20-point pair check. Output strict JSON.",
+                      },
+                    },
+                    {
+                      models: consensusModels,
+                      thinkingLevel: "low",
+                      maxRetries: 1,
+                      hedgeMs: 6500,
+                      totalBudgetMs: Math.min(remainingAfterPrimary - 2000, 18_000),
+                    }
+                  )
+                    .then((resp) => {
+                      const cTxt = String(resp.text || "").trim();
+                      if (!cTxt) return null;
+                      const obj = parseJsonStrict(cTxt, "local anchored consensus read");
+                      const cRows = normalizeScannedMatches(obj?.scannedMatches, "local");
+                      return cRows.length > 0 ? { rows: cRows } : null;
+                    })
+                    .catch((err: any) => {
+                      console.warn("[scan] anchored consensus read skipped:", String(err?.message || err).slice(0, 200));
+                      return null;
+                    });
+                }
               } else {
                 anchoredFallbackUsed = true;
                 console.warn(`[scan local/${mode}] local-anchored gemini returned 0 rows; falling back to legacy`);
