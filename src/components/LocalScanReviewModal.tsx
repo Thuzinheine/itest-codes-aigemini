@@ -94,6 +94,24 @@ export interface LocalScanReviewModalProps {
   ) => void;
 }
 
+function hasScanIssue(check: LocalMix555RowCheck): boolean {
+  return Boolean(
+    (check.scanIssues && check.scanIssues.length > 0) ||
+      check.consensusCheck === "diff" ||
+      check.nameCheck === "diff"
+  );
+}
+
+type VerifyFilter = "all" | "attention" | "scan-issue" | "conflict" | "no-match";
+
+function verifyPriority(check: LocalMix555RowCheck): number {
+  if (hasScanIssue(check)) return 0;
+  if (check.status === "conflict") return 1;
+  if (check.status === "no-match") return 2;
+  if (check.status === "review") return 3;
+  return 4;
+}
+
 function formatOddsLine(check: LocalMix555RowCheck["scanned"]): string {
   const parts = [
     check.handicap ? `B1 ${check.handicap}` : "",
@@ -127,6 +145,7 @@ export function LocalScanReviewModal({
   const [priceEdits, setPriceEdits] = useState<Map<number, Partial<Record<PriceEditField, string>>>>(new Map());
   const [openPriceEditors, setOpenPriceEditors] = useState<Set<number>>(new Set());
   const [skippedRows, setSkippedRows] = useState<Set<number>>(new Set());
+  const [verifyFilter, setVerifyFilter] = useState<VerifyFilter>("all");
 
   useEffect(() => {
     if (!open) return;
@@ -138,6 +157,21 @@ export function LocalScanReviewModal({
     setPriceEdits(new Map());
     setOpenPriceEditors(new Set());
     setSkippedRows(new Set());
+    const scanIssueTotal = rowChecks.filter(hasScanIssue).length;
+    const attentionTotal = rowChecks.filter(
+      (c) =>
+        hasScanIssue(c) ||
+        c.status === "conflict" ||
+        c.status === "no-match" ||
+        c.status === "review"
+    ).length;
+    if (attentionTotal > 0 && attentionTotal < rowChecks.length) {
+      setVerifyFilter("attention");
+    } else if (scanIssueTotal > 0 && scanIssueTotal < rowChecks.length) {
+      setVerifyFilter("scan-issue");
+    } else {
+      setVerifyFilter("all");
+    }
   }, [open, items, rowChecks]);
 
   const counts = useMemo(() => {
@@ -150,8 +184,54 @@ export function LocalScanReviewModal({
     return { pair, catalog };
   }, [items]);
 
+  const filterCounts = useMemo(() => {
+    let scanIssue = 0;
+    let conflict = 0;
+    let noMatch = 0;
+    let attention = 0;
+    for (const c of rowChecks) {
+      const scanWarn = hasScanIssue(c);
+      if (scanWarn) scanIssue += 1;
+      if (c.status === "conflict") conflict += 1;
+      if (c.status === "no-match") noMatch += 1;
+      if (
+        scanWarn ||
+        c.status === "conflict" ||
+        c.status === "no-match" ||
+        c.status === "review"
+      ) {
+        attention += 1;
+      }
+    }
+    return { scanIssue, conflict, noMatch, attention };
+  }, [rowChecks]);
+
+  const filteredRowChecks = useMemo(() => {
+    const base = rowChecks.filter((c) => {
+      if (verifyFilter === "scan-issue") return hasScanIssue(c);
+      if (verifyFilter === "conflict") return c.status === "conflict";
+      if (verifyFilter === "no-match") return c.status === "no-match";
+      if (verifyFilter === "attention") {
+        return (
+          hasScanIssue(c) ||
+          c.status === "conflict" ||
+          c.status === "no-match" ||
+          c.status === "review"
+        );
+      }
+      return true;
+    });
+    if (verifyFilter === "all") return base;
+    return [...base].sort((a, b) => {
+      const pa = verifyPriority(a);
+      const pb = verifyPriority(b);
+      if (pa !== pb) return pa - pb;
+      return a.rowIndex - b.rowIndex;
+    });
+  }, [rowChecks, verifyFilter]);
+
   const riskyRows = useMemo(
-    () => rowChecks.filter((c) => c.status === "conflict" || c.status === "no-match"),
+    () => rowChecks.filter((c) => hasScanIssue(c) || c.status === "conflict" || c.status === "no-match"),
     [rowChecks]
   );
   const unresolvedRisky = useMemo(
@@ -423,6 +503,19 @@ export function LocalScanReviewModal({
               <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${isLight ? "bg-black/[0.06] text-[#111113]" : "bg-white/[0.1] text-[#f5f5f7]"}`}>
                 {language === "mm" ? `စုစုပေါင်း ${draftRowCount} ပွဲ` : `${draftRowCount} rows`}
               </span>
+              {rowChecks.length > 0 && filterCounts.scanIssue > 0 ? (
+                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${isLight ? "bg-[#ff453a]/12 text-[#b42318]" : "bg-[#ff453a]/18 text-[#ff8a80]"}`}>
+                  <AlertTriangle className="w-3 h-3" />
+                  {language === "mm"
+                    ? `Scan သတိပေး ${filterCounts.scanIssue}`
+                    : `${filterCounts.scanIssue} scan warning${filterCounts.scanIssue === 1 ? "" : "s"}`}
+                </span>
+              ) : rowChecks.length > 0 ? (
+                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${isLight ? "bg-[#10B981]/12 text-[#10B981]" : "bg-[#10B981]/18 text-[#6ee7b7]"}`}>
+                  <CircleCheck className="w-3 h-3" />
+                  {language === "mm" ? "Scan အမှားမတွေ့" : "Scan clean"}
+                </span>
+              ) : null}
               {autoLinkedPairs > 0 && (
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${
@@ -444,7 +537,7 @@ export function LocalScanReviewModal({
                 </span>
               )}
               {oddsConflicts > 0 && (
-                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${isLight ? "bg-[#ff453a]/12 text-[#b42318]" : "bg-[#ff453a]/18 text-[#ff8a80]"}`}>
+                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${isLight ? "bg-[#ff9f0a]/15 text-[#9a5200]" : "bg-[#ff9f0a]/18 text-[#ffd60a]"}`}>
                   <AlertTriangle className="w-3 h-3" />
                   {language === "mm" ? `ကြေး မကိုက် ${oddsConflicts}` : `${oddsConflicts} odds conflict${oddsConflicts === 1 ? "" : "s"}`}
                 </span>
@@ -509,38 +602,141 @@ export function LocalScanReviewModal({
 
         {/* Body */}
         {activeTab === "verify" ? (
-          <div className="flex-1 overflow-y-auto overscroll-contain p-3.5 sm:p-4 space-y-2">
-            {rowChecks.length === 0 ? (
-              <div className={`rounded-2xl px-4 py-6 text-center ${cardBg}`}>
-                <p className={`text-[13px] font-semibold ${inkPrimary}`}>
-                  {language === "mm" ? "တိုက်စစ်ရန် row မရှိပါ" : "No rows to check"}
-                </p>
+          <>
+            {rowChecks.length > 0 && (
+              <div className={`flex shrink-0 flex-wrap items-center gap-1.5 px-4 py-2 sm:px-5 border-b ${hairline}`}>
+                {(
+                  [
+                    {
+                      id: "attention" as const,
+                      label: language === "mm" ? "စစ်ရန်" : "Needs check",
+                      count: filterCounts.attention,
+                      show: filterCounts.attention > 0 && filterCounts.attention < rowChecks.length,
+                    },
+                    {
+                      id: "scan-issue" as const,
+                      label: language === "mm" ? "Scan သတိပေး" : "Scan warnings",
+                      count: filterCounts.scanIssue,
+                      show: filterCounts.scanIssue > 0,
+                      tone: "danger" as const,
+                    },
+                    {
+                      id: "conflict" as const,
+                      label: language === "mm" ? "ကြေး မကိုက်" : "Odds conflict",
+                      count: filterCounts.conflict,
+                      show: filterCounts.conflict > 0,
+                      tone: "warn" as const,
+                    },
+                    {
+                      id: "no-match" as const,
+                      label: language === "mm" ? "555mix မတွေ့" : "No 555mix",
+                      count: filterCounts.noMatch,
+                      show: filterCounts.noMatch > 0 && filterCounts.noMatch < rowChecks.length,
+                    },
+                    {
+                      id: "all" as const,
+                      label: language === "mm" ? "အားလုံး" : "All",
+                      count: rowChecks.length,
+                      show: true,
+                    },
+                  ] as Array<{
+                    id: VerifyFilter;
+                    label: string;
+                    count: number;
+                    show: boolean;
+                    tone?: "danger" | "warn";
+                  }>
+                )
+                  .filter((f) => f.show)
+                  .map((f) => {
+                    const active = verifyFilter === f.id;
+                    const activeCls =
+                      f.tone === "danger"
+                        ? isLight
+                          ? "bg-[#ff453a]/15 text-[#b42318] ring-1 ring-[#ff453a]/35"
+                          : "bg-[#ff453a]/22 text-[#ff8a80] ring-1 ring-[#ff453a]/40"
+                        : f.tone === "warn"
+                        ? isLight
+                          ? "bg-[#ff9f0a]/18 text-[#9a5200] ring-1 ring-[#ff9f0a]/40"
+                          : "bg-[#ff9f0a]/22 text-[#ffd60a] ring-1 ring-[#ff9f0a]/40"
+                        : isLight
+                        ? "bg-[#10B981]/14 text-[#0d8a61] ring-1 ring-[#10B981]/35"
+                        : "bg-[#10B981]/20 text-[#6ee7b7] ring-1 ring-[#10B981]/40";
+                    const idleCls = isLight
+                      ? "bg-black/[0.04] text-[#3a3a3c] hover:bg-black/[0.08]"
+                      : "bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.11]";
+                    return (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setVerifyFilter(f.id)}
+                        className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[11.5px] font-semibold transition ${
+                          active ? activeCls : idleCls
+                        }`}
+                      >
+                        <span>{f.label}</span>
+                        <span className="tabular-nums opacity-80">{f.count}</span>
+                      </button>
+                    );
+                  })}
               </div>
-            ) : (
-              rowChecks.map((check) => {
-                const chip = statusChip(check.status);
-                const needsAttention = check.status === "conflict" || check.status === "no-match";
-                const picked = pickedOptions.get(check.rowIndex);
-                const acknowledged = resolvedRows.has(check.rowIndex);
-                const adopted = adoptedOddsRows.has(check.rowIndex);
-                const skipped = skippedRows.has(check.rowIndex);
-                const settled = skipped || !needsAttention || Boolean(picked) || acknowledged || adopted;
-                const showOdds = check.scanned.handicap || check.scanned.awayOdds || check.scanned.goalLine || check.scanned.goalDown;
-                return (
-                  <div
-                    key={check.rowIndex}
-                    className={`rounded-2xl p-3.5 space-y-2 ${
-                      skipped
-                        ? isLight
-                          ? "bg-black/[0.03] opacity-70"
-                          : "bg-white/[0.03] opacity-70"
-                        : needsAttention && !settled
-                        ? isLight
-                          ? "bg-[#ff453a]/[0.06] ring-1 ring-[#ff453a]/30"
-                          : "bg-[#ff453a]/[0.1] ring-1 ring-[#ff453a]/35"
-                        : cardBg
-                    }`}
-                  >
+            )}
+            <div className="flex-1 overflow-y-auto overscroll-contain p-3.5 sm:p-4 space-y-2">
+              {filteredRowChecks.length === 0 ? (
+                <div className={`rounded-2xl px-4 py-6 text-center space-y-2 ${cardBg}`}>
+                  <p className={`text-[13px] font-semibold ${inkPrimary}`}>
+                    {rowChecks.length === 0
+                      ? language === "mm"
+                        ? "တိုက်စစ်ရန် row မရှိပါ"
+                        : "No rows to check"
+                      : language === "mm"
+                      ? "ဒီ filter မှာ ပြစရာ row မရှိပါ"
+                      : "No rows match this filter"}
+                  </p>
+                  {rowChecks.length > 0 && verifyFilter !== "all" && (
+                    <button
+                      type="button"
+                      onClick={() => setVerifyFilter("all")}
+                      className={`inline-flex h-8 items-center rounded-full px-3 text-[12px] font-semibold ${
+                        isLight
+                          ? "bg-black/[0.06] text-[#111113]"
+                          : "bg-white/[0.1] text-[#f5f5f7]"
+                      }`}
+                    >
+                      {language === "mm" ? `အားလုံး ပြမည် (${rowChecks.length})` : `Show all (${rowChecks.length})`}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                filteredRowChecks.map((check) => {
+                  const chip = statusChip(check.status);
+                  const scanWarn = hasScanIssue(check);
+                  const needsAttention = scanWarn || check.status === "conflict" || check.status === "no-match";
+                  const picked = pickedOptions.get(check.rowIndex);
+                  const acknowledged = resolvedRows.has(check.rowIndex);
+                  const adopted = adoptedOddsRows.has(check.rowIndex);
+                  const skipped = skippedRows.has(check.rowIndex);
+                  const settled = skipped || !needsAttention || Boolean(picked) || acknowledged || adopted;
+                  const showOdds = check.scanned.handicap || check.scanned.awayOdds || check.scanned.goalLine || check.scanned.goalDown;
+                  return (
+                    <div
+                      key={check.rowIndex}
+                      className={`rounded-2xl p-3.5 space-y-2 ${
+                        skipped
+                          ? isLight
+                            ? "bg-black/[0.03] opacity-70"
+                            : "bg-white/[0.03] opacity-70"
+                          : scanWarn && !settled
+                          ? isLight
+                            ? "bg-[#ff453a]/[0.06] ring-1 ring-[#ff453a]/35"
+                            : "bg-[#ff453a]/[0.1] ring-1 ring-[#ff453a]/40"
+                          : check.status === "conflict" && !settled
+                          ? isLight
+                            ? "bg-[#ff9f0a]/[0.06] ring-1 ring-[#ff9f0a]/30"
+                            : "bg-[#ff9f0a]/[0.09] ring-1 ring-[#ff9f0a]/35"
+                          : cardBg
+                      }`}
+                    >
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <span className={`text-[12px] font-semibold tabular-nums ${inkMuted}`}>
                         #{check.rowIndex + 1}
@@ -779,9 +975,10 @@ export function LocalScanReviewModal({
                     </label>
                   </div>
                 );
-              })
-            )}
-          </div>
+                })
+              )}
+            </div>
+          </>
         ) : (
           <>
             {/* Select-all toolbar */}
