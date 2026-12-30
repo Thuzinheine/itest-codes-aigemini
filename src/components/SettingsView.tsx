@@ -81,6 +81,7 @@ interface SettingsViewProps {
   /** Device text-size ratio as rendered (root × extra), shown as a percent. */
   systemFontPercent: number;
   draftScanMode: "fast" | "balanced" | "accurate";
+  draftLocalScanEngine: "anchored" | "legacy";
   draftMix555NoticeEnabled: boolean;
   draftMatchAlertPrefs: MatchAlertPreferences;
   draftMix555NoticeFilter: NoticeFilter;
@@ -117,6 +118,7 @@ interface SettingsViewProps {
   onChangeDraftFontScale: (next: number) => void;
   onChangeDraftFollowSystemFontSize: (next: boolean) => void;
   onChangeDraftScanMode: (next: "fast" | "balanced" | "accurate") => void;
+  onChangeDraftLocalScanEngine: (next: "anchored" | "legacy") => void;
   onToggleDraftMix555NoticeEnabled: () => void;
   onToggleDraftMatchAlertPref: (key: keyof MatchAlertPreferences) => void;
   onChangeDraftMix555NoticeFilter: (next: NoticeFilter) => void;
@@ -223,6 +225,7 @@ export function SettingsView({
   systemFontRatio,
   systemFontPercent,
   draftScanMode,
+  draftLocalScanEngine,
   draftMix555NoticeEnabled,
   draftMatchAlertPrefs,
   draftMix555NoticeFilter,
@@ -247,6 +250,7 @@ export function SettingsView({
   onChangeDraftFontScale,
   onChangeDraftFollowSystemFontSize,
   onChangeDraftScanMode,
+  onChangeDraftLocalScanEngine,
   onToggleDraftMix555NoticeEnabled,
   onToggleDraftMatchAlertPref,
   onChangeDraftMix555NoticeFilter,
@@ -868,22 +872,22 @@ export function SettingsView({
                     id: "fast" as const,
                     label: scanLabels.fast,
                     desc: mm
-                      ? "အမြန်ဆုံး ဖတ်ရှုမည် — ကြည်လင်သော ပုံများအတွက် သင့်တော်သည်"
-                      : "Fastest scanning for crisp, clear screenshots",
+                      ? "အမြန်ဆုံး ၁ ကြိမ်တည်း ဖတ်မည် (Time-anchor · ↑ · ကြေးဟောင်း/သစ် · ပိတ် · 20-pt spread စစ်ဆေးမှု ပါဝင်)"
+                      : "Fastest single-pass read (includes Time-anchor, ↑, old/new, ပိတ်, and 20-pt pair check)",
                   },
                   {
                     id: "balanced" as const,
                     label: scanLabels.balanced,
                     desc: mm
-                      ? "အမြန်နှုန်းနှင့် တိကျမှု မျှတသည် (အကြံပြု)"
-                      : "Balanced speed and accuracy (recommended)",
+                      ? "မျှတစွာ — အသင်းအမည် ၂ ထပ်စစ်ဆေးမှုကို တပြိုင်နက် လုပ်မည် (အကြံပြု)"
+                      : "Balanced speed with parallel 2-pass team name verification (recommended)",
                   },
                   {
                     id: "accurate" as const,
                     label: scanLabels.accurate,
                     desc: mm
-                      ? "စာလုံးသေး/မှုန်သော ပုံများအတွက် ပိုမိုတိကျစွာ ဖတ်မည်"
-                      : "Higher accuracy for dense or blurry sheets",
+                      ? "အတိကျဆုံး — မူရင်းကြည်လင်မှု + ၅ ဆင့် Anchored ၂ ကြိမ် သီးခြားဖတ်၍ နှိုင်းယှဉ်စစ်မည်"
+                      : "Highest accuracy — full resolution + dual independent 5-step anchored cross-check",
                   },
                 ] as const
               ).map((opt) => {
@@ -893,6 +897,56 @@ export function SettingsView({
                     key={opt.id}
                     type="button"
                     onClick={() => onChangeDraftScanMode(opt.id)}
+                    className={`flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition ${
+                      isLight ? "hover:bg-slate-50" : "hover:bg-slate-800/40"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className={`text-sm font-semibold ${titleText}`}>{opt.label}</p>
+                      <p className={`text-xs mt-0.5 leading-snug ${mutedText}`}>{opt.desc}</p>
+                    </div>
+                    {selected && (
+                      <Check className="w-5 h-5 shrink-0 text-emerald-500" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between px-1.5">
+              <p className={`text-[11px] font-semibold uppercase tracking-wider ${mutedText}`}>
+                {mm ? "Local Scan စနစ်" : "Local Scan Engine"}
+              </p>
+            </div>
+            <div className={`rounded-2xl border overflow-hidden divide-y ${surfaceCard} ${dividerClass}`}>
+              {(
+                [
+                  {
+                    id: "anchored" as const,
+                    label: mm
+                      ? "Anchored 5-Step စနစ် (အသစ် · အကြံပြု)"
+                      : "Anchored 5-Step (Recommended)",
+                    desc: mm
+                      ? "Time အလယ်တိုင်ကို အခြေခံပြီး ဘယ်/ညာ ခွဲဖတ်ခြင်း၊ ↑ အမှန်၊ ကြေးဟောင်း/သစ်၊ X + ပိတ်၊ 5:30ညနေ နှင့် 20-pt spread စစ်ဆေးမှုဖြင့် အရင်ဆုံး ဖတ်မည် (မရလျှင် အရင်စနစ်သို့ auto ဆင်းမည်)"
+                      : "Runs first using Time-column anchoring, left/right half reads, per-row ↑, old/new strike, ပိတ်, Burmese suffixes (5:30ညနေ), and 20-pt pair spread checks (auto-falls back to Legacy)",
+                  },
+                  {
+                    id: "legacy" as const,
+                    label: mm ? "အရင်စနစ် (Legacy)" : "Legacy Scan System",
+                    desc: mm
+                      ? "အရင်ရှိနေပြီးသား Cloud Vision / 2-step / single-pass Local Scan စနစ်ကို တိုက်ရိုက် အသုံးပြုမည်"
+                      : "Use the previous Cloud Vision / 2-step / single-pass Local Scan pipeline directly",
+                  },
+                ] as const
+              ).map((opt) => {
+                const selected = draftLocalScanEngine === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onChangeDraftLocalScanEngine(opt.id)}
                     className={`flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition ${
                       isLight ? "hover:bg-slate-50" : "hover:bg-slate-800/40"
                     }`}

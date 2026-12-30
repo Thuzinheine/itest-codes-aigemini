@@ -1834,8 +1834,8 @@ const TRANSLATIONS: { [k: string]: { mm: string; en: string } } = {
   scanModeBalanced: { mm: "မျှတစွာ", en: "Balanced" },
   scanModeAccurate: { mm: "တိကျစွာ", en: "Accurate" },
   scanModeHelp: {
-    mm: "မြန်ဆန်စွာ = ပုံအရွယ်အစား ချုံ့ပြီး ၁ ကြိမ်တည်း အမြန်ဖတ်သည် (အမြန်ဆုံး)။ မျှတစွာ = အသင်းအမည် ၂ ထပ် စစ်ဆေးမှုကို တပြိုင်နက်တည်း လုပ်ဆောင်သည် (အကြံပြုထားသည်)။ တိကျစွာ = အမြင့်ဆုံး ကြည်လင်မှုနှင့် နက်နဲသော တွေးခေါ်မှုဖြင့် ဖတ်သည် (ပုံမှုန်လျှင် သင့်တော်သည်)။",
-    en: "Fast = compact image + single pass, quickest. Balanced = parallel 2-pass name check (recommended). Accurate = full resolution + deeper reasoning, best for blurry sheets.",
+    mm: "Local စကန်တွင် Anchored 5-Step (Time-anchor · ↑ · ကြေးဟောင်း/သစ် · X + ပိတ် · 5:30ညနေ · 20-pt spread စစ်ဆေးမှု) ကို အရင်ဆုံး ဖတ်ပြီး မရလျှင် အရင်စနစ်သို့ auto ဆင်းသည်။ မြန်ဆန်စွာ = ၁ ကြိမ်တည်း အမြန်ဖတ်၊ မျှတစွာ = အသင်းအမည် ၂ ထပ် တပြိုင်နက် စစ်၊ တိကျစွာ = မူရင်းကြည်လင်မှု + ၅ ဆင့် Anchored ၂ ကြိမ် နှိုင်းယှဉ်စစ်။",
+    en: "Local scans run the 5-step Anchored reader first (Time-anchor, per-row ↑, struck-through old/new, ပိတ်, 5:30ညနေ, 20-pt spread check) and auto-fall back to Legacy. Fast = single pass; Balanced = parallel 2-pass name check; Accurate = full resolution + dual anchored cross-check.",
   },
   scanModeModels: {
     mm: "သုံးသည့် model — မြန်ဆန်စွာ: gemini-3.5-flash-lite → gemini-helium · မျှတစွာ: gemini-helium → gemini-4-hydrogen → gemini-3.8-flash · တိကျစွာ: gemini-4-hydrogen → gemini-3.8-flash → gemini-helium",
@@ -2037,6 +2037,8 @@ export default function App() {
   // Scan speed preset: "fast" leads with the lite models, "balanced" is the
   // default mix, "accurate" spends thinking tokens on hard-to-read photos.
   const [scanMode, setScanMode] = useState<"fast" | "balanced" | "accurate">("balanced");
+  // Local odds sheet engine: "anchored" (5-step primary) vs "legacy" (existing pipeline).
+  const [localScanEngine, setLocalScanEngine] = useState<"anchored" | "legacy">("anchored");
 
   // Settings draft state (for OK / Cancel editing in Settings tab)
   const [draftApiProvider, setDraftApiProvider] = useState<"gemini" | "openrouter">("gemini");
@@ -2665,6 +2667,8 @@ export default function App() {
   const [draftFollowSystemFontSize, setDraftFollowSystemFontSize] =
     useState<boolean>(followSystemFontSize);
   const [draftScanMode, setDraftScanMode] = useState<"fast" | "balanced" | "accurate">(scanMode);
+  const [draftLocalScanEngine, setDraftLocalScanEngine] =
+    useState<"anchored" | "legacy">(localScanEngine);
   const [draftMix555NoticeEnabled, setDraftMix555NoticeEnabled] = useState<boolean>(mix555NoticeEnabled);
   const [draftMatchAlertPrefs, setDraftMatchAlertPrefs] = useState<MatchAlertPreferences>(matchAlertPrefs);
   const [draftMix555NoticeFilter, setDraftMix555NoticeFilter] = useState<NoticeFilter>(mix555NoticeFilter);
@@ -4170,6 +4174,13 @@ export default function App() {
       setScanMode(parsedSettings.scanMode);
       setDraftScanMode(parsedSettings.scanMode);
     }
+    if (
+      parsedSettings.localScanEngine === "anchored" ||
+      parsedSettings.localScanEngine === "legacy"
+    ) {
+      setLocalScanEngine(parsedSettings.localScanEngine);
+      setDraftLocalScanEngine(parsedSettings.localScanEngine);
+    }
 
     if (savedGeminiKey || savedConnections.length > 0) {
       const secretPayload = JSON.stringify({
@@ -4859,6 +4870,7 @@ export default function App() {
       fontScale: number;
       followSystemFontSize: boolean;
       scanMode: "fast" | "balanced" | "accurate";
+      localScanEngine: "anchored" | "legacy";
       rememberApiKey: boolean;
     }>
   ) => {
@@ -4875,6 +4887,7 @@ export default function App() {
       fontScalePercent: normalizedFontScalePercent,
       followSystemFontSize,
       scanMode,
+      localScanEngine,
       rememberApiKey,
       ...newSettings,
     };
@@ -4934,6 +4947,9 @@ export default function App() {
       }
     }
     if (newSettings.scanMode !== undefined) setScanMode(newSettings.scanMode);
+    if (newSettings.localScanEngine !== undefined) {
+      setLocalScanEngine(newSettings.localScanEngine);
+    }
     if (newSettings.rememberApiKey !== undefined) setRememberApiKey(newSettings.rememberApiKey);
 
     // Non-secret settings go to localStorage; keys and OpenRouter connections
@@ -5005,6 +5021,7 @@ export default function App() {
       setDraftFontScale(fontScale);
       setDraftFollowSystemFontSize(followSystemFontSize);
       setDraftScanMode(scanMode);
+      setDraftLocalScanEngine(localScanEngine);
       setDraftMix555NoticeEnabled(mix555NoticeEnabled);
       setDraftMatchAlertPrefs(matchAlertPrefs);
       setDraftMix555NoticeFilter(mix555NoticeFilter);
@@ -5025,6 +5042,7 @@ export default function App() {
     fontScale,
     followSystemFontSize,
     scanMode,
+    localScanEngine,
     mix555NoticeEnabled,
     matchAlertPrefs,
     mix555NoticeFilter,
@@ -5160,7 +5178,7 @@ export default function App() {
       draftTheme !== theme ||
       Math.abs(draftFontScale - fontScale) > 0.001 ||
       draftFollowSystemFontSize !== followSystemFontSize,
-    scan: draftScanMode !== scanMode,
+    scan: draftScanMode !== scanMode || draftLocalScanEngine !== localScanEngine,
     notifications:
       draftMix555NoticeEnabled !== mix555NoticeEnabled ||
       draftMix555NoticeFilter !== mix555NoticeFilter ||
@@ -5192,6 +5210,7 @@ export default function App() {
       fontScale: draftFontScale,
       followSystemFontSize: draftFollowSystemFontSize,
       scanMode: draftScanMode,
+      localScanEngine: draftLocalScanEngine,
     });
     setDraftGeminiApiKey(cleanedGeminiKey);
     setDraftOpenRouterConnections(nextConnections);
@@ -5231,6 +5250,7 @@ export default function App() {
     setDraftFontScale(fontScale);
     setDraftFollowSystemFontSize(followSystemFontSize);
     setDraftScanMode(scanMode);
+    setDraftLocalScanEngine(localScanEngine);
     setDraftMix555NoticeEnabled(mix555NoticeEnabled);
     setDraftMatchAlertPrefs(matchAlertPrefs);
     setDraftMix555NoticeFilter(mix555NoticeFilter);
@@ -6116,6 +6136,7 @@ export default function App() {
               ? { openRouterEntries: serializeOpenRouterConnections(openRouterConnections) }
               : {}),
             scanMode: effectiveMode,
+            ...(type === "local" ? { localScanEngine } : {}),
             vocabulary: buildScanVocabulary(),
             ...(qualityHints ? { qualityHints } : {}),
             teamOverrides: teamOverridesRef.current.slice(0, 500).map((ov) => ({
@@ -7515,6 +7536,7 @@ export default function App() {
       "fontScalePercent",
       "followSystemFontSize",
       "scanMode",
+      "localScanEngine",
       "rememberApiKey",
     ]);
     let parsed: Record<string, unknown> = {};
@@ -7636,6 +7658,13 @@ export default function App() {
         ) {
           setScanMode(parsed.scanMode);
           setDraftScanMode(parsed.scanMode);
+        }
+        if (
+          parsed.localScanEngine === "anchored" ||
+          parsed.localScanEngine === "legacy"
+        ) {
+          setLocalScanEngine(parsed.localScanEngine);
+          setDraftLocalScanEngine(parsed.localScanEngine);
         }
         if (typeof parsed.rememberApiKey === "boolean") {
           setRememberApiKey(parsed.rememberApiKey);
@@ -7932,6 +7961,7 @@ export default function App() {
     fontScale,
     followSystemFontSize,
     scanMode,
+    localScanEngine,
     apiProvider,
     rememberApiKey,
     alertTemplates,
@@ -17776,6 +17806,7 @@ export default function App() {
               systemFontRatio={systemFontExtraRatio}
               systemFontPercent={systemFontPercent}
               draftScanMode={draftScanMode}
+              draftLocalScanEngine={draftLocalScanEngine}
               draftMix555NoticeEnabled={draftMix555NoticeEnabled}
               draftMatchAlertPrefs={draftMatchAlertPrefs}
               draftMix555NoticeFilter={draftMix555NoticeFilter}
@@ -17811,6 +17842,7 @@ export default function App() {
               onChangeDraftFontScale={(next) => setDraftFontScale(clampFontScale(next))}
               onChangeDraftFollowSystemFontSize={setDraftFollowSystemFontSize}
               onChangeDraftScanMode={setDraftScanMode}
+              onChangeDraftLocalScanEngine={setDraftLocalScanEngine}
               onToggleDraftMix555NoticeEnabled={() => setDraftMix555NoticeEnabled((prev) => !prev)}
               onToggleDraftMatchAlertPref={(key) =>
                 setDraftMatchAlertPrefs((prev) => ({ ...prev, [key]: !prev[key] }))

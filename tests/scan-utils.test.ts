@@ -4,12 +4,15 @@ import {
   applyBaselineToScan,
   baselineRowKey,
   cleanClockOnly,
+  isClosedOddsToken,
+  localPairSpread,
   normalizeOddsToken,
   normalizeScannedMatches,
   parseApiKeys,
   parseJsonStrict,
   parseModelList,
   parseOcrPipeText,
+  resolveLocalScanEngine,
   snapshotBaselineRows,
   stripStrayWeekday,
   teamNameKey,
@@ -653,3 +656,132 @@ describe("dual-price cells and row validation", () => {
   });
 });
 
+describe("anchored 30.12.2026 local odds sheet rules", () => {
+  it("resolves local scan engine with anchored as default and legacy opt-in", () => {
+    assert.equal(resolveLocalScanEngine(undefined), "anchored");
+    assert.equal(resolveLocalScanEngine(""), "anchored");
+    assert.equal(resolveLocalScanEngine("anchored"), "anchored");
+    assert.equal(resolveLocalScanEngine("legacy"), "legacy");
+    assert.equal(resolveLocalScanEngine("LEGACY"), "legacy");
+    assert.equal(resolveLocalScanEngine("unknown"), "anchored");
+  });
+
+  it("parses Burmese meridiem suffixes like 5:30ညနေ without dropping Thai League rows", () => {
+    const sample = [
+      "[LEAGUE] ထိုင်းလိဂ် - 1",
+      "~~3 +80~~ 2 - | ~~= +60~~ = +50 | ချင်းရိုင် | 5:30ညနေ | ပေါ့ FC | ↑~~= -80~~ = -70 | ~~3 -~~ 2 +80",
+      "3 +20 | 1 - | ↑ဘူရီရမ် | 5:30ညနေ | ပါသမ်း Utd | 1 +80 | 3 -40",
+    ].join("\n");
+
+    const rows = parseOcrPipeText(sample, "local");
+    assert.equal(rows.length, 2);
+    assert.equal(rows[0].league, "ထိုင်းလိဂ် - 1");
+    assert.equal(rows[0].time, "5:30ညနေ");
+    assert.equal(rows[0].goalLine, "2 -");
+    assert.equal(rows[0].prevGoalLine, "3 +80");
+    assert.equal(rows[0].goalDown, "2 +80");
+    assert.equal(rows[0].prevGoalDown, "3 -");
+    assert.equal(rows[0].handicap, "= +50");
+    assert.equal(rows[0].prevHandicap, "= +60");
+    assert.equal(rows[0].awayOdds, "= -70");
+    assert.equal(rows[0].prevAwayOdds, "= -80");
+    assert.equal(rows[0].awayHasArrow, true);
+    assert.equal(rows[1].time, "5:30ညနေ");
+    assert.equal(rows[1].homeHasArrow, true);
+  });
+
+  it("accepts and splits ပိတ် closed lines including X markup", () => {
+    assert.equal(isClosedOddsToken("ပိတ်"), true);
+    assert.equal(isClosedOddsToken("2 -80"), false);
+
+    const rows = normalizeScannedMatches(
+      [
+        {
+          league: "မော်ရိုကိုဘိုတိုလာပရို",
+          time: "12:30",
+          homeTeam: "ဝိုင်ဒက်",
+          awayTeam: "FAR",
+          goalLine: "~~2 -80~~ ပိတ်",
+          handicap: "= +20",
+          awayOdds: "= -40",
+          goalDown: "2 +60 X ပိတ်",
+          homeHasArrow: false,
+          awayHasArrow: true,
+        },
+      ],
+      "local"
+    );
+
+    assert.equal(rows[0].goalLine, "ပိတ်");
+    assert.equal(rows[0].prevGoalLine, "2 -80");
+    assert.equal(rows[0].goalDown, "ပိတ်");
+    assert.equal(rows[0].prevGoalDown, "2 +60");
+    assert.equal(rows[0].scanIssues, undefined);
+  });
+
+  it("handles '= =' dual-price pairs, true no-arrow rows, and blank G cells", () => {
+    const sample = [
+      "[LEAGUE] အင်္ဂလန် ပရီးမီးယားလိဂ်",
+      "~~3 -70~~ 4 +80 | ~~= -20~~ = -10 | A ဗီလာ | 2:45 | လီဗာပူး | ~~= =~~ = -10 | ~~3 +50~~ 4 -",
+      "[LEAGUE] စကော့တလန် ပရီးမီးယားလိဂ်",
+      "(blank) | 1 +30 | ဒန်ဒီး Utd | 2:15 | ဆဲတစ် | ↑1 -50 | (blank)",
+    ].join("\n");
+
+    const rows = parseOcrPipeText(sample, "local");
+    assert.equal(rows.length, 2);
+    assert.equal(rows[0].homeHasArrow, false);
+    assert.equal(rows[0].awayHasArrow, false);
+    assert.equal(rows[0].awayOdds, "= -10");
+    assert.equal(rows[0].prevAwayOdds, "= =");
+    assert.equal(rows[0].goalLine, "4 +80");
+    assert.equal(rows[0].goalDown, "4 -");
+    assert.equal(rows[0].scanIssues, undefined);
+
+    assert.equal(rows[1].goalLine, "");
+    assert.equal(rows[1].goalDown, "");
+    assert.equal(rows[1].awayHasArrow, true);
+    assert.equal(rows[1].scanIssues, undefined);
+  });
+
+  it("validates 20-point Myanmar pair spread and bare shorthand while flagging misreads", () => {
+    // ဘာကန်း vs FUS: 1 +90 / = +90 → spread 20 (valid)
+    assert.equal(localPairSpread("1 +90", "= +90"), 20);
+    // Misread 1 +90 / 1 +90 → spread 180 (flagged!)
+    assert.equal(localPairSpread("1 +90", "1 +90"), 180);
+    // Bare zero-water shorthand beside ±80 → spread 20 (valid)
+    assert.equal(localPairSpread("2 -", "2 +80"), 20);
+    assert.equal(localPairSpread("4 +80", "4 -"), 20);
+    // Closed line skips spread check
+    assert.equal(localPairSpread("ပိတ်", "ပိတ်"), null);
+
+    const misreadIssues = validateScannedRow(
+      {
+        league: "မော်ရိုကိုဘိုတိုလာပရို",
+        time: "2:30",
+        homeTeam: "ဘာကန်း",
+        awayTeam: "FUS",
+        handicap: "1 +90",
+        awayOdds: "1 +90",
+        goalLine: "2 =",
+        goalDown: "2 -20",
+      },
+      "local"
+    );
+    assert.ok(misreadIssues.some((issue) => issue.code === "price-gap" && issue.field === "handicap/awayOdds"));
+
+    const cleanIssues = validateScannedRow(
+      {
+        league: "မော်ရိုကိုဘိုတိုလာပရို",
+        time: "2:30",
+        homeTeam: "ဘာကန်း",
+        awayTeam: "FUS",
+        handicap: "1 +90",
+        awayOdds: "= +90",
+        goalLine: "2 =",
+        goalDown: "2 -20",
+      },
+      "local"
+    );
+    assert.deepEqual(cleanIssues, []);
+  });
+});

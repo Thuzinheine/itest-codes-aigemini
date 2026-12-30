@@ -4,6 +4,12 @@
  */
 import { normalizeMyanmarDigits, normalizeMyanmarText } from "./myanmar-ocr-fix.ts";
 
+export type LocalScanEngine = "anchored" | "legacy";
+
+export function resolveLocalScanEngine(value?: unknown): LocalScanEngine {
+  return String(value ?? "").trim().toLowerCase() === "legacy" ? "legacy" : "anchored";
+}
+
 export type ScanIssueCode =
   | "missing-team"
   | "missing-time"
@@ -352,9 +358,19 @@ function parsedOddsBase(token: string): number | null {
 
 const ASIAN_DECIMAL_RE = /^[+-]?\d+(?:\.\d+)?(?:\s*\/\s*[+-]?\d+(?:\.\d+)?)?$/;
 
-/** True when a normalized price cell holds a readable sheet or Asian token. */
+const CLOSED_LINE_RE = /^ပိတ်$/;
+
+/** True when a cell prints the Burmese closed-market marker ("ပိတ်"). */
+export function isClosedOddsToken(raw: string): boolean {
+  return CLOSED_LINE_RE.test(normalizeMyanmarText(String(raw ?? "")).trim());
+}
+
+/** True when a normalized price cell holds a readable sheet, closed ("ပိတ်"), or Asian token. */
 export function isValidOddsToken(raw: string): boolean {
-  const value = normalizeOddsToken(String(raw ?? "").trim());
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed) return false;
+  if (isClosedOddsToken(trimmed)) return true;
+  const value = normalizeOddsToken(trimmed);
   if (!value) return false;
   if (/^(?:=|\d{1,2}) [+\-=]\d{0,3}$/.test(value)) return true;
   return ASIAN_DECIMAL_RE.test(value);
@@ -366,6 +382,7 @@ export function isValidOddsToken(raw: string): boolean {
  * (Body 2 / G ↓) are `base*200 + water`. Returns null for non-sheet formats.
  */
 function oddsTokenScore(raw: string, side: "upper" | "lower"): number | null {
+  if (isClosedOddsToken(raw)) return null;
   const value = normalizeOddsToken(raw);
   if (!value) return null;
   const mm = value.match(/^(=|\d{1,2})\s+([+\-=])\s*(\d{0,3})$/);
@@ -384,11 +401,55 @@ function oddsTokenScore(raw: string, side: "upper" | "lower"): number | null {
   return null;
 }
 
+/**
+ * True when a Myanmar cell is printed as a bare sign ("2 -", "4 -", "3 =")
+ * whose omitted water may stand for ±100 when paired with ±70..±90 on the same
+ * base line (e.g. "2 -" vs "2 +80" on Oman/Thai sheets, "4 +80" vs "4 -").
+ */
+function isBareMyanmarSign(raw: string): { base: number; sign: "+" | "-" | "=" } | null {
+  const value = normalizeOddsToken(raw);
+  const mm = value.match(/^(=|\d{1,2})\s+([+\-=])$/);
+  if (!mm) return null;
+  return {
+    base: mm[1] === "=" ? 0 : Number(mm[1]),
+    sign: mm[2] as "+" | "-" | "=",
+  };
+}
+
 function oddsTokenBase(raw: string): number | null {
+  if (isClosedOddsToken(raw)) return null;
   const value = normalizeOddsToken(raw);
   const mm = value.match(/^(=|\d{1,2})\s/);
   if (!mm) return null;
   return mm[1] === "=" ? 0 : Number(mm[1]);
+}
+
+/**
+ * Computes the smallest plausible 200-point pair spread between upper (Body 1 / G ↑)
+ * and lower (Body 2 / G ↓), accounting for the Burmese sheet shorthand where a bare
+ * "base -" / "base +" beside a ±70..±90 partner represents "base -100" / "base +100".
+ */
+export function localPairSpread(upperRaw: string, lowerRaw: string): number | null {
+  if (isClosedOddsToken(upperRaw) || isClosedOddsToken(lowerRaw)) return null;
+  const upScore = oddsTokenScore(upperRaw, "upper");
+  const downScore = oddsTokenScore(lowerRaw, "lower");
+  if (upScore === null || downScore === null) return null;
+  let best = Math.abs(upScore - downScore);
+  const upBare = isBareMyanmarSign(upperRaw);
+  const downBare = isBareMyanmarSign(lowerRaw);
+  const upBase = oddsTokenBase(upperRaw);
+  const downBase = oddsTokenBase(lowerRaw);
+  if (upBase !== null && downBase !== null && upBase === downBase) {
+    if (upBare && upBare.sign !== "=") {
+      const altUp = upBare.sign === "-" ? upBare.base * 200 + 100 : upBare.base * 200 - 100;
+      best = Math.min(best, Math.abs(altUp - downScore));
+    }
+    if (downBare && downBare.sign !== "=") {
+      const altDown = downBare.sign === "-" ? downBare.base * 200 - 100 : downBare.base * 200 + 100;
+      best = Math.min(best, Math.abs(upScore - altDown));
+    }
+  }
+  return best;
 }
 
 /**
@@ -452,13 +513,12 @@ export function validateScannedRow(
         });
         continue;
       }
-      const upScore = oddsTokenScore(up, "upper");
-      const downScore = oddsTokenScore(down, "lower");
-      if (upScore !== null && downScore !== null && Math.abs(upScore - downScore) > 150) {
+      const spread = localPairSpread(up, down);
+      if (spread !== null && spread > 80) {
         issues.push({
           code: "price-gap",
           field: `${pair.upper}/${pair.lower}`,
-          detail: `${pair.label} prices are ${Math.abs(upScore - downScore)} points apart`,
+          detail: `${pair.label} prices are ${spread} points apart`,
         });
       }
     }
@@ -679,10 +739,10 @@ export function normalizeScannedMatches(
 
 const PIPE_BLANK_RE = /^\(?\s*(?:blank|empty|n\/a|none|[-—–])\s*\)?$/i;
 const PIPE_ARROW_RE = /[↑▲^⇧⬆]/g;
-// Accepts "8.30 PM" and "၆:၀၀ နာရီ" as well as the plain "6:00 PM": the model
-// prints all three, and a rejected time makes the whole row unparseable.
-const PIPE_TIME_RE = /^\(?\s*\d{1,2}\s*[:.]\s*\d{2}(?:\s*(?:am|pm|နာရီ))?\s*\)?$/i;
-const PIPE_ODDS_RE = /^(?:=|\d{1,2})\s*(?:[+\-=]\s*(?:\d{1,3}|=)?)$|^=$/;
+// Accepts "8.30 PM", "၆:၀၀ နာရီ", and Burmese meridiem tags like "5:30ညနေ".
+const PIPE_TIME_RE =
+  /^\(?\s*\d{1,2}\s*[:.]\s*\d{2}(?:\s*(?:am|pm|နာရီ|ညနေ|မနက်|နေ့လည်|ည))?\s*\)?$/i;
+const PIPE_ODDS_RE = /^(?:=|\d{1,2})\s*(?:[+\-=]\s*(?:\d{1,3}|=)?)$|^=$|^ပိတ်$/;
 const PIPE_DATE_LINE_RE = /^\s*\(?\s*\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\s*\)?/;
 
 function cleanPipeCell(raw: string): string {
@@ -726,9 +786,10 @@ function oddsTokensIn(text: string): string[] {
   return tokens;
 }
 
-/** True when a cell holds one price, two prices, or a struck-out price. */
+/** True when a cell holds one price, two prices, a closed ("ပိတ်") marker, or a struck-out price. */
 function isPriceCell(text: string): boolean {
   if (!text) return false;
+  if (isClosedOddsToken(text) || /ပိတ်/.test(text)) return true;
   if (PIPE_ODDS_RE.test(text)) return true;
   if (PIPE_STRIKE_RE.test(text)) return true;
   return oddsTokensIn(text).length >= 2;
@@ -741,6 +802,7 @@ function isPriceCell(text: string): boolean {
  * writing the new one beside it, so a cell with two prices reads left (old) →
  * right (new). Step 1 OCR is also told to keep the crossing as `~~old~~ new`,
  * which is handled before the position rule so a markdown strike always wins.
+ * Closed lines ("~~2 -80~~ ပိတ်" / "2 -80 X ပိတ်") keep "ပိတ်" as current.
  */
 export function splitPricePair(raw: string): { current: string; prev: string } {
   const value = cleanPipeCell(String(raw ?? ""));
@@ -749,8 +811,16 @@ export function splitPricePair(raw: string): { current: string; prev: string } {
   const strike = value.match(PIPE_STRIKE_RE);
   const struckPrev = strike ? normalizeOddsToken(strike[1]) : "";
   const remaining = strike ? value.replace(strike[0], " ").trim() : value;
-  const tokens = oddsTokensIn(remaining);
+  const closed = /ပိတ်/.test(remaining);
+  const cleanedRemaining = remaining.replace(/ပိတ်/g, " ").replace(/\b[x×]\b/gi, " ").trim();
+  const tokens = oddsTokensIn(cleanedRemaining);
 
+  if (closed) {
+    return {
+      current: "ပိတ်",
+      prev: struckPrev || tokens[0] || "",
+    };
+  }
   if (struckPrev) {
     return { current: tokens.length ? tokens[tokens.length - 1] : "", prev: struckPrev };
   }

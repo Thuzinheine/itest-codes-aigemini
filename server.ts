@@ -13,11 +13,14 @@ import {
   type TeamOverride,
 } from "./lib/team-overrides.ts";
 import {
+  localPairSpread,
   normalizeScannedMatches,
   parseJsonStrict as parseJsonStrictCore,
   parseOcrPipeText,
+  resolveLocalScanEngine,
   teamNameKey,
   validateScannedRow,
+  type LocalScanEngine,
   type ScannedMatchRow,
 } from "./lib/scan-utils.ts";
 import { callCloudVisionOcr } from "./lib/vision-ocr.ts";
@@ -3760,13 +3763,24 @@ Return JSON only with this exact shape:
   // API endpoint to scan individual sheet (Local or Online)
   app.post("/api/scan-sheet", scanLimiter, async (req, res) => {
     try {
-      const { image, text, type, customApiKey, apiProvider = "gemini", scanMode, teamOverrides, vocabulary } = req.body as {
+      const {
+        image,
+        text,
+        type,
+        customApiKey,
+        apiProvider = "gemini",
+        scanMode,
+        localScanEngine,
+        teamOverrides,
+        vocabulary,
+      } = req.body as {
         image?: string | null;
         text?: string;
         type?: string;
         customApiKey?: string;
         apiProvider?: ApiProvider;
         scanMode?: string;
+        localScanEngine?: string;
         teamOverrides?: unknown;
         vocabulary?: unknown;
       };
@@ -3799,6 +3813,8 @@ Return JSON only with this exact shape:
       if (!sheetType) {
         return res.status(400).json({ error: "Invalid sheet type. Must be 'local' or 'online'." });
       }
+      const localEngine: LocalScanEngine =
+        sheetType === "local" ? resolveLocalScanEngine(localScanEngine) : "legacy";
 
       const preset = SCAN_MODE_PRESETS[mode];
       const geminiThinkingLevel = preset.thinkingLevel;
@@ -4107,10 +4123,108 @@ CRITICAL ACCURACY RULES:
         ? buildVocabularyPrompt(scanCorrectionRegistry.leagues)
         : "";
 
+      /**
+       * Primary 5-step Time-Anchored reader for printed Local Burmese odds sheets
+       * (ကြေးစာရွက် / ကြေးပြောင်း). Preserves the exact human reading order:
+       *   1. Header/date/ကြေးပြောင်း recognition (skip column headers & footer).
+       *   2. Centered league header tracking (carry forward, keep divisions).
+       *   3. Time-column anchoring (read LEFT half & RIGHT half separately).
+       *   4. Per-row ↑ arrow side, struck-through black old vs red new, X + ပိတ်,
+       *      zero-water shorthand, Burmese time suffixes (5:30ညနေ), and blank cells.
+       *   5. 20-point pair-spread self-check across Body1/Body2 and G↑/G↓.
+       */
+      const localAnchoredPrompt = `You are a precision OCR reader for traditional printed Burmese football odds sheets (ကြေးစာရွက် / ကြေးပြောင်း).
+Read EVERY match strictly top-to-bottom using this EXACT 5-step method:
+
+STEP 1 — HEADER & FOOTER:
+- Read the date banner (e.g. "( 30.12.2026 ) ဗုဒ္ဓဟူးနေ့") and update mark ("ကြေးပြောင်း") only for context — do NOT output them as match rows.
+- Skip the column header row ("G ↑ | Body | Home | Time | Away | Body | G ↓").
+- Skip the footer line at the bottom (e.g. "( 6 )တစ်စုံ။ စာရွက်ထဲတွင်မပါသောပွဲများအလျော်အစားမလုပ်ပါ").
+
+STEP 2 — LEAGUE HEADERS (centered in the Time column):
+- Each competition banner sits centered inside the middle Time column and applies to EVERY row below it until the next league header.
+- Copy the exact printed Burmese league name and keep any division number ("- 1", "- 2", "- ၂") and Latin letters ("UAE") verbatim.
+- Protect exact spellings: "လိဂ်" (asat ga, NOT "လီဂ်"), "စပိန် လာလီဂါ" (do NOT drop "လာလီ"), "ပေါ်တူဂီလိဂ် - 2", "ထိုင်းလိဂ် - 1", "UAE ပရိုလိဂ်", "အစ္စရေးပရီးမီးယားလိဂ်", "အိုမန် ပရော်ဖက်ရှင်နယ်လိဂ်", "မော်ရိုကိုဘိုတိုလာပရို", "ဂျော်ဒန် ပရိုလိဂ်".
+
+STEP 3 — ANCHOR EVERY ROW ON THE CENTER TIME COLUMN:
+- First locate the Time cell in the middle of the row (e.g. "2:00", "2:45", "12:30", "5:30ညနေ", "7:25", "10:15", "3:00am").
+- KEEP Burmese meridiem suffixes exactly as printed (e.g. "5:30ညနေ" — NEVER drop "ညနေ" and NEVER skip the row because of it).
+- With the Time cell anchored, read the two halves SEPARATELY so columns never slide:
+  * LEFT half:  G ↑ (far-left) | Body 1 (home price) | [optional ↑] Home team
+  * RIGHT half: Away team | [optional ↑] Body 2 (away price) | G ↓ (far-right)
+- Body 1 is ALWAYS handicap (Home price). Body 2 is ALWAYS awayOdds (Away price).
+- G ↑ is ALWAYS goalLine (far-left). G ↓ is ALWAYS goalDown (far-right).
+- overOdds and underOdds are ALWAYS "".
+
+STEP 4 — ARROW (↑), PRICE UPDATES, CLOSED LINES (ပိတ်), ZERO-WATER & BLANKS:
+- Arrow ↑ (check EVERY row individually):
+  * "↑" immediately left of Home team → homeHasArrow = true, awayHasArrow = false.
+  * "↑" immediately left of Body 2 (to the right of Away team) → homeHasArrow = false, awayHasArrow = true.
+  * If NEITHER side has "↑" printed → homeHasArrow = false, awayHasArrow = false.
+  * The arrow NEVER changes which column a value belongs to.
+- Updated price cells (ကြေးပြောင်း):
+  * Struck-through BLACK value = OLD price → put in prevHandicap / prevAwayOdds / prevGoalLine / prevGoalDown.
+  * RED value beside it = NEW price → put in handicap / awayOdds / goalLine / goalDown.
+  * The strikethrough line is the primary signal even when ink colour looks dark.
+  * Two prices side-by-side with no visible strike → LEFT = prev*, RIGHT = current.
+  * Unchanged cell (single price, no strike) → put in current, leave prev* = "".
+- Closed line ("X" mark + red "ပိတ်"):
+  * Put "ပိတ်" in the current field (handicap / awayOdds / goalLine / goalDown).
+  * Put the crossed-out old price underneath the X (e.g. "2 -80", "2 +60") in the matching prev* field if readable; otherwise "".
+- Zero-water shorthand — keep EVERY sign verbatim:
+  * "= =", "= -", "1 =", "1 -", "2 =", "2 -", "3 =", "3 -", "4 -" are REAL values. NEVER drop "=", "-", or "+".
+- Blank cells — NEVER copy from neighbouring rows:
+  * If G ↑ or G ↓ is visually empty, return "".
+- Team names & short keys:
+  * Burmese stays Myanmar Unicode (U+1000–U+109F). Never emit Khmer/Thai/Lao/Devanagari.
+  * Latin tokens printed on the sheet stay Latin ("Utd", "FC", "B", "A", "FAR", "FUS", "QPR", "AC", "RB").
+  * Never invent or substitute a famous club name. Never repeat the same club for both Home and Away.
+  * Read leading-consonant short keys into homeShort and awayShort (e.g. အာဆင်နယ် -> အဆန, ဘရင်းဖို့ဒ် -> ဘရဖ). Prefer KNOWN VOCABULARY spelling when clear.
+
+STEP 5 — 20-POINT PAIR SPREAD CROSS-CHECK (DO THIS BEFORE OUTPUTTING JSON):
+- On Myanmar odds sheets, upper vs lower pairs sit on a 200-point-per-goal scale:
+  upper = base * 200 - water   (so "1 -50" = 250, "1 +50" = 150, "= -60" = 60, "= +60" = -60)
+  lower = base * 200 + water   (so "1 +30" = 230, "1 -70" = 130, "= +40" = 40, "= -40" = -40)
+- A bare "base -" beside "base +80" (e.g. "2 -" vs "2 +80" or "4 +80" vs "4 -") is sheet shorthand for "base -100" (20-point spread).
+- Almost every genuine pair is ~20 points apart (or 0 for "= =" / "= =").
+- Example check: if you thought you read "1 +90" and "1 +90" (180 pts apart!), STOP and re-read the base symbol — the sheet actually reads "1 +90" and "= +90" (20 pts apart!).
+- Do this check on BOTH (Body 1, Body 2) and (G ↑, G ↓) for every row before writing JSON. Skip the check only when a cell is blank or "ပိတ်".
+
+WORKED EXAMPLES (exact format from real 30.12.2026 sheet):
+1) Struck-through + red + away arrow:
+   "~~3 =~~ 3 -10 | 1 -50 | ကိုဗင်ထရီ | 2:00 | ဘရင်းဖို့ဒ် | ↑1 +30 | ~~3 -20~~ 3 -10"
+   → time="2:00", homeTeam="ကိုဗင်ထရီ", awayTeam="ဘရင်းဖို့ဒ်",
+     goalLine="3 -10", prevGoalLine="3 =", handicap="1 -50", prevHandicap="",
+     awayOdds="1 +30", prevAwayOdds="", goalDown="3 -10", prevGoalDown="3 -20",
+     homeHasArrow=false, awayHasArrow=true
+2) True NO-arrow row + "= =" old price + "4 -" zero-water:
+   "~~3 -70~~ 4 +80 | ~~= -20~~ = -10 | A ဗီလာ | 2:45 | လီဗာပူး | ~~= =~~ = -10 | ~~3 +50~~ 4 -"
+   → homeHasArrow=false, awayHasArrow=false, goalLine="4 +80", prevGoalLine="3 -70",
+     handicap="= -10", prevHandicap="= -20", awayOdds="= -10", prevAwayOdds="= =",
+     goalDown="4 -", prevGoalDown="3 +50"
+3) Burmese meridiem suffix ("5:30ညနေ") + bare "2 -" shorthand:
+   "~~3 +80~~ 2 - | ~~= +60~~ = +50 | ချင်းရိုင် | 5:30ညနေ | ပေါ့ FC | ↑~~= -80~~ = -70 | ~~3 -~~ 2 +80"
+   → league="ထိုင်းလိဂ် - 1", time="5:30ညနေ", goalLine="2 -", prevGoalLine="3 +80",
+     handicap="= +50", prevHandicap="= +60", awayOdds="= -70", prevAwayOdds="= -80",
+     goalDown="2 +80", prevGoalDown="3 -", homeHasArrow=false, awayHasArrow=true
+4) Closed line (X + red ပိတ်):
+   "~~2 -80~~ ပိတ် | = +20 | ဝိုင်ဒက် | 12:30 | FAR | ↑= -40 | ~~2 +60~~ ပိတ်"
+   → goalLine="ပိတ်", prevGoalLine="2 -80", goalDown="ပိတ်", prevGoalDown="2 +60",
+     handicap="= +20", awayOdds="= -40", homeHasArrow=false, awayHasArrow=true
+5) 20-point pair check:
+   "~~2 -40~~ 2 = | ~~1 +40~~ 1 +90 | ↑ဘာကန်း | 2:30 | FUS | ~~1 -60~~ = +90 | ~~2 +20~~ 2 -20"
+   → handicap="1 +90", awayOdds="= +90" (spread = 20 pts, NOT "1 +90" / "1 +90"!)
+
+EVERY row MUST contain: league, time, homeTeam, awayTeam, homeShort, awayShort, handicap, awayOdds, goalLine, goalDown, overOdds, underOdds, homeHasArrow, awayHasArrow, prevHandicap, prevAwayOdds, prevGoalLine, prevGoalDown.
+Return ONLY valid JSON with key "scannedMatches".`;
+
       /** Printed sheets and betting-screen screenshots share only the league,
        *  time and team names, so each layout gets its own instructions. */
       const basePrompt = sheetType === "online" ? onlinePrompt : localPrompt;
       const prompt = vocabularyPrompt ? `${basePrompt}\n\n${vocabularyPrompt}` : basePrompt;
+      const anchoredPrompt = vocabularyPrompt
+        ? `${localAnchoredPrompt}\n\n${vocabularyPrompt}`
+        : localAnchoredPrompt;
 
       // Step 1 ("စာကူးသမား"): dedicated verbatim plain-text transcription with NO
       // JSON schema overhead so the model focuses purely on reading glyphs, digits,
@@ -4172,7 +4286,13 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
 
       let rawResponseText = "";
       let extractedOcrText = "";
-      let usedPipeline: "cloud-vision" | "two-step-fast" | "two-step" | "single-pass" = "single-pass";
+      let usedPipeline:
+        | "local-anchored"
+        | "cloud-vision"
+        | "two-step-fast"
+        | "two-step"
+        | "single-pass" = "single-pass";
+      let anchoredFallbackUsed = false;
       let modelRemapNotes: string[] = [];
       let parallelNameCheckPromise: Promise<
         Map<number, { homeTeam: string; awayTeam: string; homeShort: string; awayShort: string }> | null
@@ -4306,8 +4426,216 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
           });
       };
       // Start the independent team-name read right away so it overlaps the
-      // Cloud Vision / 2-step OCR work instead of only the single-pass fallback.
+      // primary Anchored / Cloud Vision / 2-step OCR work.
       startParallelNameCheck();
+
+      // PRIMARY Local engine: 5-step Time-Anchored reader (when selected, default).
+      // Runs FIRST before Cloud Vision or the legacy 2-step / single-pass pipeline.
+      // If it returns 0 rows or hits a transient error, it falls back seamlessly
+      // to the untouched legacy Scan System below.
+      if (image && sheetType === "local" && localEngine === "anchored") {
+        const anchoredStartedAt = Date.now();
+        if (apiProvider === "openrouter") {
+          const openRouterConnections = resolveOpenRouterConnections(req.body);
+          if (openRouterConnections.length === 0) {
+            return res.status(400).json({
+              error: "OpenRouter API Key မရှိသေးပါ။ Settings တွင် API Key ထည့်သွင်းပါ (သို့မဟုတ် .env တွင် OPENROUTER_API_KEYS ထည့်ပါ)။",
+            });
+          }
+          const openRouterCatalogue = await loadOpenRouterVisionMap();
+          const remapResult = applyModelRemaps(openRouterConnections, openRouterCatalogue);
+          const scannableConnections = remapResult.connections;
+          modelRemapNotes = remapResult.remaps.map((remap) => describeModelRemap(remap));
+          for (const note of modelRemapNotes) console.log(`[scan local/${mode}/anchored] ${note}`);
+          const chosenModel = scannableConnections[0].model;
+          const anchoredBudgetMs = Math.min(
+            mode === "fast" ? 20_000 : mode === "balanced" ? 30_000 : 38_000,
+            Math.max(8_000, totalScanBudgetMs - 4_000)
+          );
+          const anchoredMaxTokens = mode === "fast" ? 6144 : mode === "balanced" ? 8192 : 12288;
+          const contentParts: any[] = [
+            { type: "text", text: anchoredPrompt },
+            { type: "image_url", image_url: { url: image } },
+          ];
+          if (text && text.trim()) {
+            contentParts.push({ type: "text", text: `LOCAL text notes:\n${text}` });
+          }
+          try {
+            const anchoredRaw = await callOpenRouter(
+              scannableConnections,
+              [
+                {
+                  role: "system",
+                  content:
+                    "You are a precision 5-step OCR reader for printed Burmese football odds sheets. Output ONLY valid JSON.",
+                },
+                { role: "user", content: contentParts },
+              ],
+              openRouterEffort,
+              {
+                timeoutMs: anchoredBudgetMs,
+                totalBudgetMs: anchoredBudgetMs,
+                jsonMode: true,
+                maxTokens: anchoredMaxTokens,
+              }
+            );
+            const candidate = parseJsonStrict(String(anchoredRaw || ""), "local anchored scan");
+            const rows = normalizeScannedMatches(candidate?.scannedMatches, "local");
+            if (rows.length > 0) {
+              rawResponseText = JSON.stringify({ scannedMatches: rows });
+              usedPipeline = "local-anchored";
+              console.log(
+                `[scan local/${mode}] local-anchored openrouter (${chosenModel}) ok: ` +
+                  `time=${Date.now() - anchoredStartedAt}ms, rows=${rows.length}`
+              );
+            } else {
+              anchoredFallbackUsed = true;
+              console.warn(`[scan local/${mode}] local-anchored openrouter returned 0 rows; falling back to legacy`);
+            }
+          } catch (ancErr: any) {
+            const st = Number(ancErr?.status ?? ancErr?.code);
+            if (ancErr?.fatal || ancErr?.network || st === 400 || st === 401 || st === 403 || st === 429) {
+              throw ancErr;
+            }
+            anchoredFallbackUsed = true;
+            console.warn(
+              `[scan local/${mode}] local-anchored openrouter fallback to legacy:`,
+              String(ancErr?.message || ancErr).slice(0, 180)
+            );
+          }
+        } else {
+          const geminiKeys = resolveGeminiKeys(customApiKey);
+          if (geminiKeys.length === 0) {
+            return res.status(400).json({
+              error: "Gemini API Key မရှိသေးပါ။ Settings တွင် API Key ထည့်သွင်းပါ (သို့မဟုတ် .env / .env.local တွင် GEMINI_API_KEY ထည့်ပါ)။",
+            });
+          }
+          const availableModels = getGeminiModelChain();
+          const geminiModelChain = scanModelChain(mode, availableModels);
+          const safeGeminiChain =
+            mode === "accurate"
+              ? geminiModelChain
+              : [...fastTextModels, ...geminiModelChain.filter((model) => !fastTextModels.includes(model))];
+          const mimeMatch = image.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
+          const anchoredParts: any[] = [
+            { text: anchoredPrompt },
+            {
+              inlineData: {
+                mimeType: mimeMatch ? mimeMatch[1] : "image/png",
+                data: image.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, ""),
+              },
+            },
+            { text: "[Above is LOCAL ODDS SHEET]" },
+          ];
+          if (text && text.trim()) {
+            anchoredParts.push({ text: `LOCAL text notes:\n${text}` });
+          }
+
+          // In Accurate mode (or low-quality input), kick off an independent
+          // second 5-step anchored read concurrently so wall-clock time stays bounded.
+          if (consensusRequested && !consensusPromise) {
+            const consensusBudgetMs = totalScanBudgetMs - (Date.now() - scanStartedAt);
+            if (consensusBudgetMs >= 12_000) {
+              const consensusModels =
+                mode === "accurate" && geminiModelChain.length > 1
+                  ? [...geminiModelChain.slice(1), geminiModelChain[0]]
+                  : fastTextModels;
+              consensusPromise = callGeminiWithKeys(
+                geminiKeys,
+                {
+                  contents: { parts: anchoredParts },
+                  config: {
+                    responseMimeType: "application/json",
+                    responseSchema: scanResponseSchema,
+                    maxOutputTokens: 16384,
+                    systemInstruction:
+                      "You are a second independent 5-step OCR reader for Burmese football odds sheets. Re-read every row with time-column anchoring and 20-point pair check. Output strict JSON.",
+                  },
+                },
+                {
+                  models: consensusModels,
+                  thinkingLevel: mode === "accurate" ? geminiThinkingLevel : "minimal",
+                  maxRetries: 1,
+                  hedgeMs: 9000,
+                  totalBudgetMs: consensusBudgetMs,
+                }
+              )
+                .then((resp) => {
+                  const txt = String(resp.text || "").trim();
+                  if (!txt) return null;
+                  const obj = parseJsonStrict(txt, "local anchored consensus read");
+                  const rows = normalizeScannedMatches(obj?.scannedMatches, "local");
+                  return rows.length > 0 ? { rows } : null;
+                })
+                .catch((err: any) => {
+                  console.warn("[scan] anchored consensus read skipped:", String(err?.message || err).slice(0, 200));
+                  return null;
+                });
+            }
+          }
+
+          const anchoredBudgetMs = Math.min(
+            mode === "fast" ? 22_000 : mode === "balanced" ? 32_000 : 38_000,
+            Math.max(8_000, totalScanBudgetMs - 4_000)
+          );
+          try {
+            const response = await callGeminiWithKeys(
+              geminiKeys,
+              {
+                contents: { parts: anchoredParts },
+                config: {
+                  responseMimeType: "application/json",
+                  responseSchema: scanResponseSchema,
+                  maxOutputTokens: 16384,
+                  systemInstruction:
+                    "You are a precision 5-step OCR reader for printed Burmese football odds sheets. Follow time-column anchoring, per-row arrow detection, struck-through old vs red new, ပိတ် closed lines, and 20-point pair spread cross-checking. Output strict JSON.",
+                },
+              },
+              {
+                models: safeGeminiChain,
+                thinkingLevel: mode === "fast" ? "minimal" : geminiThinkingLevel,
+                hedgeMs: preset.fastFallback ? preset.hedgeMs : undefined,
+                totalBudgetMs: anchoredBudgetMs,
+              }
+            );
+            const txt = String(response.text || "").trim();
+            if (txt) {
+              const candidate = parseJsonStrict(txt, "local anchored scan");
+              const rows = normalizeScannedMatches(candidate?.scannedMatches, "local");
+              if (rows.length > 0) {
+                rawResponseText = JSON.stringify({ scannedMatches: rows });
+                usedPipeline = "local-anchored";
+                console.log(
+                  `[scan local/${mode}] local-anchored gemini ok: ` +
+                    `time=${Date.now() - anchoredStartedAt}ms, rows=${rows.length}, ` +
+                    `thoughts=${(response as any)?.usageMetadata?.thoughtsTokenCount ?? 0}`
+                );
+              } else {
+                anchoredFallbackUsed = true;
+                console.warn(`[scan local/${mode}] local-anchored gemini returned 0 rows; falling back to legacy`);
+              }
+            } else {
+              anchoredFallbackUsed = true;
+              console.warn(`[scan local/${mode}] local-anchored gemini returned empty text; falling back to legacy`);
+            }
+          } catch (ancErr: any) {
+            const st = Number(ancErr?.status ?? ancErr?.code);
+            const msg = String(ancErr?.message || ancErr);
+            const isAuth =
+              st === 401 ||
+              st === 403 ||
+              /api key not valid|invalid api key|unauthenticated|permission denied|unauthorized/i.test(msg);
+            if (ancErr?.network || isAuth || st === 429) {
+              throw ancErr;
+            }
+            anchoredFallbackUsed = true;
+            console.warn(
+              `[scan local/${mode}] local-anchored gemini fallback to legacy:`,
+              msg.slice(0, 180)
+            );
+          }
+        }
+      }
 
       // Dedicated OCR Engine (Google Cloud Vision DOCUMENT_TEXT_DETECTION):
       // When GOOGLE_CLOUD_VISION_API_KEY is configured on the server, run exact
@@ -4321,7 +4649,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
         error?: string;
       } = { status: cloudVisionKey ? (serverApiKeysAllowed() ? "no-rows" : "blocked") : "not-configured" };
 
-      if (image && cloudVisionKey && serverApiKeysAllowed()) {
+      if (!rawResponseText && image && cloudVisionKey && serverApiKeysAllowed()) {
         try {
           const cvStartedAt = Date.now();
           const cvResult = await callCloudVisionOcr(
@@ -4353,7 +4681,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
       }
 
       if (rawResponseText) {
-        // Already extracted by dedicated Cloud Vision OCR — skip LLM providers.
+        // Already extracted by local-anchored or dedicated Cloud Vision OCR — skip legacy LLM providers.
       } else if (apiProvider === "openrouter") {
         const openRouterConnections = resolveOpenRouterConnections(req.body);
         if (openRouterConnections.length === 0) {
@@ -4538,7 +4866,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
 
         // Independent second read for accurate mode / low-quality hints. Runs
         // concurrently with the primary read so wall-clock time stays bounded.
-        if (consensusRequested) {
+        if (consensusRequested && !consensusPromise) {
           const consensusBudgetMs = totalScanBudgetMs - (Date.now() - scanStartedAt);
           if (consensusBudgetMs >= 12_000) {
             const consensusModels =
@@ -4905,8 +5233,22 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
       // Re-validate after post-OCR corrections so review badges reflect the
       // final row values.
       let rowsWithIssues = 0;
+      let pairSpreadChecked = 0;
+      let pairSpreadFlagged = 0;
       const issueCounts: Record<string, number> = {};
       parsed.scannedMatches = parsed.scannedMatches.map((row: any) => {
+        if (sheetType === "local") {
+          const bodySpread = localPairSpread(String(row.handicap ?? ""), String(row.awayOdds ?? ""));
+          if (bodySpread !== null) {
+            pairSpreadChecked += 1;
+            if (bodySpread > 80) pairSpreadFlagged += 1;
+          }
+          const goalSpread = localPairSpread(String(row.goalLine ?? ""), String(row.goalDown ?? ""));
+          if (goalSpread !== null) {
+            pairSpreadChecked += 1;
+            if (goalSpread > 80) pairSpreadFlagged += 1;
+          }
+        }
         const issues = validateScannedRow(row, sheetType);
         for (const issue of issues) {
           issueCounts[issue.code] = (issueCounts[issue.code] ?? 0) + 1;
@@ -4932,6 +5274,10 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
 
       parsed.scanDebug = {
         pipeline: usedPipeline,
+        localScanEngine: sheetType === "local" ? localEngine : null,
+        anchoredFallbackUsed,
+        pairSpreadChecked,
+        pairSpreadFlagged,
         modelRemap: modelRemapNotes,
         ocrChars: extractedOcrText.length,
         rows: parsed.scannedMatches.length,
