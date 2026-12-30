@@ -197,6 +197,12 @@ import {
   type AppDataSnapshot,
 } from "./lib/appDataSync";
 import {
+  getAppDataLocalStamp,
+  localSnapshotSupersedesRemote,
+  markAppDataLocalChanged,
+  snapshotContentKey,
+} from "./lib/appDataSnapshot";
+import {
   createBroadcastNotice,
   deleteBroadcastNotice,
   isBroadcastAdminEmail,
@@ -516,6 +522,13 @@ function safeSetSessionStorage(key: string, value: string): boolean {
 }
 
 function safeRemoveLocalStorage(key: string) {
+  // Removing a key must also cancel any debounced write for it, otherwise a
+  // queued value (or the pagehide flush) would put the deleted data back.
+  const pending = pendingStorageWrites.get(key);
+  if (pending) {
+    clearTimeout(pending.timer);
+    pendingStorageWrites.delete(key);
+  }
   try {
     localStorage.removeItem(key);
   } catch (err) {
@@ -7501,7 +7514,7 @@ export default function App() {
     if (!uid) return false;
     const raw = snapshotAppDataSlot(slot);
     const snapshot = normalizeAppDataSnapshot(slot, raw);
-    const serialized = JSON.stringify(snapshot);
+    const serialized = snapshotContentKey(snapshot);
     if (onlyIfChanged && serialized === appDataLastPushedRef.current[slot]) return true;
     const limited = limitPayload(snapshot);
     const exists = appDataExistsRef.current[slot];
@@ -7511,10 +7524,26 @@ export default function App() {
       appDataLastWriteMsRef.current[slot] = 0;
       return false;
     }
-    appDataLastPushedRef.current[slot] = JSON.stringify(limited);
+    appDataLastPushedRef.current[slot] = snapshotContentKey(limited);
     appDataLastWriteMsRef.current[slot] = savedAtMs;
     appDataExistsRef.current[slot] = true;
     return true;
+  };
+
+  /**
+   * Push one slot right away instead of waiting for the 1.5s debounce. A
+   * destructive edit (row delete / clear) must reach the cloud before the user
+   * can refresh, or the stale cloud copy would restore the deleted rows.
+   */
+  const pushAppDataSlotNow = (slot: AppDataSlot) => {
+    if (!firebaseUidRef.current || !appDataHydratedRef.current) return;
+    const existingTimer = appDataTimersRef.current[slot];
+    if (existingTimer) {
+      window.clearTimeout(existingTimer);
+      delete appDataTimersRef.current[slot];
+    }
+    markAppDataLocalChanged(slot);
+    void pushAppDataSlot(slot, false);
   };
 
   /** Put a cloud slot into localStorage and the matching React state. */
@@ -7735,21 +7764,44 @@ export default function App() {
       for (const { slot, remote } of remoteSlots) {
         if (remote) {
           const normalized = normalizeAppDataSnapshot(slot, remote.payload);
+          const localSnapshot = normalizeAppDataSnapshot(slot, snapshotAppDataSlot(slot));
           appDataExistsRef.current[slot] = true;
-          appDataLastPushedRef.current[slot] = JSON.stringify(normalized);
-          appDataLastWriteMsRef.current[slot] = remote.savedAtMs || 0;
-          applyAppDataSlot(slot, normalized);
+          if (
+            localSnapshotSupersedesRemote(
+              localSnapshot,
+              normalized,
+              getAppDataLocalStamp(slot),
+              remote.savedAtMs || 0
+            )
+          ) {
+            // The local copy changed more recently than the cloud document
+            // (e.g. rows were deleted right before reloading). Keep it and
+            // write it back instead of restoring the stale cloud rows.
+            appDataLastPushedRef.current[slot] = snapshotContentKey(normalized);
+            appDataLastWriteMsRef.current[slot] = Date.now();
+            applyAppDataSlot(slot, localSnapshot);
+            const limited = limitPayload(localSnapshot);
+            void writeAppData(uid, slot, limited, false).then((savedAtMs) => {
+              if (!savedAtMs) return;
+              appDataLastPushedRef.current[slot] = snapshotContentKey(limited);
+              appDataLastWriteMsRef.current[slot] = savedAtMs;
+            });
+          } else {
+            appDataLastPushedRef.current[slot] = snapshotContentKey(normalized);
+            appDataLastWriteMsRef.current[slot] = remote.savedAtMs || 0;
+            applyAppDataSlot(slot, normalized);
+          }
         } else {
           appDataExistsRef.current[slot] = false;
           const snapshot = normalizeAppDataSnapshot(slot, snapshotAppDataSlot(slot));
           if (Object.keys(snapshot).length > 0) {
-            appDataLastPushedRef.current[slot] = JSON.stringify(snapshot);
+            appDataLastPushedRef.current[slot] = snapshotContentKey(snapshot);
             appDataLastWriteMsRef.current[slot] = Date.now();
             void writeAppData(uid, slot, limitPayload(snapshot), true).then(() => {
               appDataExistsRef.current[slot] = true;
             });
           } else {
-            appDataLastPushedRef.current[slot] = JSON.stringify(snapshot);
+            appDataLastPushedRef.current[slot] = snapshotContentKey(snapshot);
           }
         }
       }
@@ -7766,9 +7818,22 @@ export default function App() {
               slot,
               limitPayload(normalizeAppDataSnapshot(slot, remote.payload))
             );
-            const serialized = JSON.stringify(normalized);
+            const serialized = snapshotContentKey(normalized);
             if (serialized === appDataLastPushedRef.current[slot]) return;
+            const localSnapshot = normalizeAppDataSnapshot(slot, snapshotAppDataSlot(slot));
             appDataExistsRef.current[slot] = true;
+            if (
+              localSnapshotSupersedesRemote(
+                localSnapshot,
+                normalized,
+                getAppDataLocalStamp(slot),
+                remote.savedAtMs || 0
+              )
+            ) {
+              // Do not overwrite newer local edits with an older cloud copy.
+              pushAppDataSlotNow(slot);
+              return;
+            }
             appDataLastPushedRef.current[slot] = serialized;
             appDataLastWriteMsRef.current[slot] = remote.savedAtMs;
             applyAppDataSlot(slot, normalized);
@@ -7796,8 +7861,9 @@ export default function App() {
     const slots: AppDataSlot[] = ["scan", "settings", "prefs", "history"];
     for (const slot of slots) {
       const snapshot = normalizeAppDataSnapshot(slot, snapshotAppDataSlot(slot));
-      const serialized = JSON.stringify(snapshot);
+      const serialized = snapshotContentKey(snapshot);
       if (serialized === appDataLastPushedRef.current[slot]) continue;
+      markAppDataLocalChanged(slot);
       const existingTimer = appDataTimersRef.current[slot];
       if (existingTimer) window.clearTimeout(existingTimer);
       appDataTimersRef.current[slot] = window.setTimeout(() => {
@@ -9150,6 +9216,9 @@ export default function App() {
   const handleDeleteMatchRow = (subTab: ScanSubTab, index: number) => {
     const side = scanSide(subTab);
     side.save(side.list.filter((_, i) => i !== index));
+    // Persist the deletion to the cloud immediately so a refresh cannot bring
+    // the deleted row back from the previous snapshot.
+    pushAppDataSlotNow("scan");
   };
 
   const clearScannedData = (target: ScanSubTab = scanSubTab) => {
@@ -9207,6 +9276,10 @@ export default function App() {
           safeRemoveLocalStorage("odds_online_text");
         }
         if (scanSubTab === target) setRefImageIdx(0);
+        // Make the clear durable right away; otherwise a refresh before the
+        // debounced sync fires restores the deleted rows from the cloud copy.
+        pushAppDataSlotNow("scan");
+        if (isMix555) pushAppDataSlotNow("history");
       },
     });
   };
