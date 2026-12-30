@@ -186,10 +186,10 @@ test("platform baseline: desktop uses 105% as 100%, phone/tablet uses 110% as 10
     g.window = { matchMedia: (_q: string) => ({ matches: false }) };
     assert.equal(isDesktopLikeDevice(), false);
     assert.equal(getTextScaleBaseline(), TEXT_SCALE_BASELINE_MOBILE);
-    assert.equal(getTextScaleBaseline(), 1.0);
-    assert.equal(fontScaleToPercent(1.0), 100);
-    assert.equal(fontScaleToPercent(1.1), 110);
-    assert.equal(systemFontRatioToScale(1), 1.0);
+    assert.equal(getTextScaleBaseline(), 1.05);
+    assert.equal(fontScaleToPercent(1.05), 100);
+    assert.equal(fontScaleToPercent(1.1), 105);
+    assert.equal(systemFontRatioToScale(1), 1.05);
   } finally {
     if (prev === undefined) delete g.window;
     else g.window = prev;

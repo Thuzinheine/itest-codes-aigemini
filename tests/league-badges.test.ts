@@ -65,10 +65,11 @@ describe("resolveLeagueBadge", () => {
   it("resolves the whole shipped registry", () => {
     // The number that earns the table: leagues the sheet already lists.
     const resolved = REGISTRY.leagues.filter((group) => resolveLeagueBadge(group.league) !== null);
-    // Egypt, Morocco and the FIFA Intercontinental Cup have no artwork on the
-    // CDN at all, so 24 of 27 is the honest ceiling for today's registry.
-    assert.equal(resolved.length, 24);
-    assert.equal(REGISTRY.leagues.length, 27);
+    // Egypt, Morocco, the FIFA Intercontinental Cup, Israel and UAE have no
+    // artwork on the CDN at all, so 27 of 32 is the honest ceiling for today's
+    // registry.
+    assert.equal(resolved.length, 27);
+    assert.equal(REGISTRY.leagues.length, 32);
   });
 
   it("resolves a league that is not in the registry at all", () => {

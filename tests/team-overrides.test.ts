@@ -200,6 +200,47 @@ describe("team-overrides", () => {
     assert.equal(merged[0].teams[0].name, "ဟူးစီးတီး");
     assert.deepEqual(merged[0].teams[0].aliases, ["Hull City", "Hull"]);
   });
+
+  it("folds a duplicate-season override into the existing club instead of adding an extra team", () => {
+    const leagues: LeagueTeamNames[] = [
+      {
+        league: "England Premier League",
+        leagueAliases: ["English Premier League"],
+        teams: [{ name: "မန်ချက်စတာ ယူနိုက်တက်", aliases: ["Manchester United", "Man Utd"] }],
+      },
+      {
+        league: "England Championship",
+        leagueAliases: ["Championship"],
+        teams: [{ name: "ဝက်စ်ဟမ်း", aliases: ["West Ham United"] }],
+      },
+    ];
+    const merged = mergeTeamRegistry(leagues, [
+      {
+        id: "ov_mu",
+        ownerId: "u1",
+        action: "upsert",
+        league: "England Premier League",
+        teamName: "မန်ယူ",
+        originalName: "",
+        aliases: ["Manchester United"],
+        updatedAtMs: 100,
+      },
+      {
+        id: "ov_wh",
+        ownerId: "u1",
+        action: "upsert",
+        league: "England Premier League",
+        teamName: "ဝက်ဟမ်း",
+        originalName: "",
+        aliases: ["West Ham United"],
+        updatedAtMs: 200,
+      },
+    ]);
+    assert.equal(merged[0].teams.length, 1);
+    assert.equal(merged[1].teams.length, 1);
+    assert.ok(merged[0].teams[0].aliases.includes("မန်ယူ"));
+    assert.ok(!merged[0].teams.some((t) => t.name === "ဝက်ဟမ်း"));
+  });
 });
 
 describe("buildTeamOverrideRemap", () => {

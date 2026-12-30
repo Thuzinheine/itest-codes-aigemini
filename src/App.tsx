@@ -5766,15 +5766,52 @@ export default function App() {
           rawAliases: string[];
         }
       >();
+      // Resolve the 555mix canonical spelling back to an existing Local team
+      // (by name, English name, or one of its aliases) so approving an alias
+      // never adds a duplicate club to the league. Unknown clubs still land
+      // as new entries.
+      const findExistingTeam = (canonicalTeam: string, engName: string, scannedName: string, canonicalLeague: string) => {
+        const groups = leagueTeamsRef.current;
+        const preferred = findMatchingLeague(canonicalLeague, groups);
+        const ordered = preferred ? [preferred, ...groups.filter((g) => g !== preferred)] : groups;
+        const exactKey = teamKey(canonicalTeam);
+        for (const g of ordered) {
+          const hit = g.teams.find((t) => teamKey(t.name) === exactKey);
+          if (hit) return { league: g.league, team: hit };
+        }
+        const lookupKeys = [canonicalTeam, engName, scannedName]
+          .map((s) => teamKey(s))
+          .filter(Boolean);
+        for (const key of lookupKeys) {
+          for (const g of ordered) {
+            const hit = g.teams.find(
+              (t) => teamKey(t.name) === key || t.aliases.some((a) => teamKey(a) === key)
+            );
+            if (hit) return { league: g.league, team: hit };
+          }
+        }
+        return null;
+      };
+
       for (const item of selectedItems) {
-        const canonicalTeam = item.canonicalTeam.trim();
-        const canonicalLeague = item.canonicalLeague.trim();
-        if (!canonicalTeam || !canonicalLeague) continue;
+        const rawCanonicalTeam = item.canonicalTeam.trim();
+        const rawCanonicalLeague = item.canonicalLeague.trim();
+        if (!rawCanonicalTeam || !rawCanonicalLeague) continue;
+        const existingTeam = findExistingTeam(
+          rawCanonicalTeam,
+          item.engName.trim(),
+          item.scannedName.trim(),
+          rawCanonicalLeague
+        );
+        const canonicalTeam = existingTeam ? existingTeam.team.name : rawCanonicalTeam;
+        const canonicalLeague = existingTeam ? existingTeam.league : rawCanonicalLeague;
         const targetLeague =
           findMatchingLeague(canonicalLeague, leagueTeamsRef.current)?.league || canonicalLeague;
         const groupKey = `${teamKey(targetLeague)}::${teamKey(canonicalTeam)}`;
         const existing = grouped.get(groupKey);
-        const candidates = [item.scannedName, item.engName].map((s) => s.trim()).filter(Boolean);
+        const candidates = [item.scannedName, item.engName, ...(existingTeam ? [rawCanonicalTeam] : [])]
+          .map((s) => s.trim())
+          .filter(Boolean);
         if (existing) {
           existing.rawAliases.push(...candidates);
         } else {

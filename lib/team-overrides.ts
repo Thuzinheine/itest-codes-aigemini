@@ -217,6 +217,43 @@ export function mergeTeamRegistry(
 
   const sorted = [...overrides].sort((a, b) => (a.updatedAtMs ?? 0) - (b.updatedAtMs ?? 0));
 
+  const keySetFor = (name: string, aliases: string[]): Set<string> => {
+    const keys = new Set<string>();
+    const nameKey = registryKey(name);
+    if (nameKey) keys.add(nameKey);
+    for (const alias of aliases) {
+      const k = registryKey(alias);
+      if (k) keys.add(k);
+    }
+    return keys;
+  };
+  const teamKeysOf = (team: TeamName): Set<string> => {
+    const keys = new Set<string>();
+    const nameKey = registryKey(team.name);
+    if (nameKey) keys.add(nameKey);
+    for (const alias of team.aliases) {
+      const k = registryKey(alias);
+      if (k) keys.add(k);
+    }
+    return keys;
+  };
+  const keysOverlap = (a: Set<string>, b: Set<string>): boolean => {
+    for (const k of a) if (b.has(k)) return true;
+    return false;
+  };
+  const addAliasesInto = (team: TeamName, incomingName: string, incomingAliases: string[]) => {
+    const seen = teamKeysOf(team);
+    const add = (value: string) => {
+      if (!value) return;
+      const k = registryKey(value);
+      if (!k || seen.has(k)) return;
+      team.aliases.push(value);
+      seen.add(k);
+    };
+    add(incomingName);
+    for (const alias of incomingAliases) add(alias);
+  };
+
   for (const ov of sorted) {
     const leagueName = normalizeRegistryText(ov.league);
     const teamName = normalizeRegistryText(ov.teamName);
@@ -251,6 +288,38 @@ export function mergeTeamRegistry(
     let insertIdx = group.teams.findIndex((t) => registryKey(t.name) === targetKey);
     if (insertIdx === -1 && origKey) {
       insertIdx = group.teams.findIndex((t) => registryKey(t.name) === origKey);
+    }
+
+    // Self-heal: an override that names no existing team but whose name or
+    // aliases already identify a team in this league is an alias fix for that
+    // team, not a second club. Past alias approvals saved 555mix spellings as
+    // brand-new teams, which is what pushed England Premier League from 20 to
+    // 23 entries. Fold the spellings into the existing team instead.
+    if (insertIdx === -1) {
+      const incomingKeys = keySetFor(teamName, cleanAliases);
+      const sameLeague = group.teams.find((t) => keysOverlap(teamKeysOf(t), incomingKeys));
+      if (sameLeague) {
+        addAliasesInto(sameLeague, teamName, cleanAliases);
+        continue;
+      }
+      // Same guard across leagues: a club already listed in another base
+      // league (e.g. a team saved under a noisy 555mix competition label) must
+      // not appear as an extra club in this one. Intentional moves write a
+      // delete override for the old league first, so the old slot is gone by
+      // the time this runs and they still land normally.
+      let otherLeague: TeamName | null = null;
+      for (const other of merged) {
+        if (other === group) continue;
+        const hit = other.teams.find((t) => keysOverlap(teamKeysOf(t), incomingKeys));
+        if (hit) {
+          otherLeague = hit;
+          break;
+        }
+      }
+      if (otherLeague) {
+        addAliasesInto(otherLeague, teamName, cleanAliases);
+        continue;
+      }
     }
 
     // An override that carries no aliases is a rename, not an erasure. Losing the
