@@ -429,6 +429,11 @@ interface MatchComparison {
   bodyGapHomeUnits?: number | null;
   bodyGapAwayUnits?: number | null;
   bodyOnlineRaw?: string | null;
+  bodyFavGapUnits?: number | null;
+  goalGapOverUnits?: number | null;
+  goalGapUnderUnits?: number | null;
+  goalLineDiff?: number | null;
+  goalOnlineRaw?: string | null;
   bodyGapWater?: number | null;
   goalGapWater?: number | null;
   bodyAdvantageSide?: "local" | "online" | "even" | "flip" | null;
@@ -1037,40 +1042,34 @@ function formatChet(points: number): string {
 function resolveWaterBadges(m: MatchComparison, language: "mm" | "en"): WaterBadgeInfo[] {
   if (m.status === "UNMATCHED_ONLINE") return [];
   const badges: WaterBadgeInfo[] = [];
-  const unit = language === "mm" ? "ချက်" : "chet";
 
-  const home = typeof m.bodyGapHomeUnits === "number" ? m.bodyGapHomeUnits : null;
-  const away = typeof m.bodyGapAwayUnits === "number" ? m.bodyGapAwayUnits : null;
-  const hasPerSide = home !== null || away !== null;
-
-  if (hasPerSide) {
-    const parts: string[] = [];
-    if (home !== null) parts.push(String(home));
-    if (away !== null) parts.push(String(away));
-    const label = language === "mm" ? "Body ကွာဟ" : "Body gap";
+  const bodyGap = m.bodyFavGapUnits ?? (typeof m.bodyGapHomeUnits === "number" ? m.bodyGapHomeUnits : null) ?? (typeof m.bodyGapAwayUnits === "number" ? m.bodyGapAwayUnits : null);
+  if (bodyGap !== null) {
     badges.push({
-      label,
-      value: parts.join(" / ") + " u",
-      tone: (home ?? 0) === 0 && (away ?? 0) === 0 ? "even" : "online",
+      label: language === "mm" ? "Body ကွာဟ" : "Body gap",
+      value: `${bodyGap} ${language === "mm" ? "ပြား" : "u"}`,
+      tone: bodyGap === 0 ? "even" : "online",
     });
-    return badges;
+  } else if (typeof m.bodyGapWater === "number") {
+    const v = Math.abs(m.bodyGapWater);
+    badges.push({ label: language === "mm" ? "Body ကွာဟ" : "Body gap", value: `${v}u`, tone: v === 0 ? "even" : "online" });
   }
 
-  // Legacy fallback (old saved comparisons)
-  const bodyGap = typeof m.bodyGapWater === "number" ? m.bodyGapWater : null;
-  let bodySide = m.bodyAdvantageSide ?? null;
-  let bodyPct = typeof m.bodyAdvantagePct === "number" ? m.bodyAdvantagePct : bodyGap !== null ? Math.round(Math.abs(bodyGap)) : null;
-  if (!bodySide && bodyGap !== null) {
-    bodySide = bodyGap === 0 ? "even" : "online";
+  const gOver = typeof m.goalGapOverUnits === "number" ? m.goalGapOverUnits : null;
+  const gUnder = typeof m.goalGapUnderUnits === "number" ? m.goalGapUnderUnits : null;
+  const lineDiff = typeof m.goalLineDiff === "number" ? m.goalLineDiff : null;
+  if (gOver !== null || gUnder !== null || (lineDiff !== null && lineDiff !== 0)) {
+    const parts: string[] = [];
+    if (lineDiff !== null && lineDiff !== 0) parts.push(language === "mm" ? `မျဉ်း ${lineDiff}လုံး` : `line ${lineDiff}`);
+    if (gOver !== null) parts.push(`G↑ ${gOver}`);
+    if (gUnder !== null) parts.push(`G↓ ${gUnder}`);
+    badges.push({
+      label: language === "mm" ? "Goal ကွာဟ" : "Goal gap",
+      value: parts.join(" / ") + (language === "mm" ? " ပြား" : " u"),
+      tone: (gOver ?? 0) === 0 && (gUnder ?? 0) === 0 && (lineDiff ?? 0) === 0 ? "even" : "online",
+    });
   }
-  if (bodySide && bodyPct !== null) {
-    const v = formatChet(bodyPct);
-    if (bodySide === "even" || bodyPct === 0) {
-      badges.push({ label: "Body", value: language === "mm" ? "0 " + unit : "0 " + unit, tone: "even" });
-    } else {
-      badges.push({ label: language === "mm" ? "Body ကွာဟ" : "Body gap", value: `${v}${unit}`, tone: "online" });
-    }
-  }
+
   return badges;
 }
 

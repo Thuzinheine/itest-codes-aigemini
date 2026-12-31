@@ -34,7 +34,7 @@ describe("parseOddsLine", () => {
 });
 
 describe("evaluateOddsPair (Myanmar body diff)", () => {
-  it("computes per-side body diff like Arzin example (1+5 vs 1= / 1-20 => 5 / 25)", () => {
+  it("computes per-side body diff per doc (1+5 vs 1= / 1-20 => 5 / 15 magnitude)", () => {
     const res = evaluateOddsPair(
       {
         handicap: "1 =",
@@ -51,10 +51,8 @@ describe("evaluateOddsPair (Myanmar body diff)", () => {
       "mm"
     );
     assert.equal(res.bodyGapHomeUnits, 5);
-    assert.equal(res.bodyGapAwayUnits, 25);
-    assert.equal(res.goalGapWater, null);
-    assert.match(res.discrepancyNote, /5/);
-    assert.match(res.discrepancyNote, /25/);
+    assert.equal(res.bodyGapAwayUnits, 15);
+    assert.equal(res.bodyFavGapUnits, 5);
   });
 
   it("computes same-level same-side diff (1+50 vs 1+30 => 20)", () => {
@@ -66,13 +64,35 @@ describe("evaluateOddsPair (Myanmar body diff)", () => {
     assert.equal(res.bodyGapHomeUnits, 20);
   });
 
-  it("computes same-level opposite-sign diff (1+5 vs 1-20 => 25)", () => {
+  it("computes same-level opposite-sign magnitude diff (1+5 vs 1-20 => 15 per doc)", () => {
     const res = evaluateOddsPair(
       { handicap: "1 -20", awayOdds: "", homeHasArrow: true, awayHasArrow: false },
       { handicap: "1 +5", awayOdds: "", homeHasArrow: true, awayHasArrow: false },
       "en"
     );
-    assert.equal(res.bodyGapHomeUnits, 25);
+    assert.equal(res.bodyGapHomeUnits, 15);
+  });
+
+  it("computes goal diff per doc (G↑ 3+80 vs 2-95 => 15, G↓ 3- vs 2-95 => 5, line diff 1)", () => {
+    const res = evaluateOddsPair(
+      { handicap: "1 =", awayOdds: "1 -20", homeHasArrow: false, awayHasArrow: true, goalLine: "3 +80", goalDown: "3 -" },
+      { handicap: "", awayOdds: "1 +5", homeHasArrow: false, awayHasArrow: true, goalLine: "2 -95", goalDown: "" },
+      "mm"
+    );
+    assert.equal(res.bodyFavGapUnits, 15);
+    assert.equal(res.goalGapOverUnits, 15);
+    assert.equal(res.goalGapUnderUnits, 5);
+    assert.equal(res.goalLineDiff, 1);
+  });
+
+  it("wraps cross-sign diff that exceeds 100 units (Arzin: 1-50/1+30 vs 1+70 => 20/40)", () => {
+    const res = evaluateOddsPair(
+      { handicap: "1 -50", awayOdds: "1 +30", homeHasArrow: false, awayHasArrow: true },
+      { handicap: "", awayOdds: "1 +70", homeHasArrow: false, awayHasArrow: true },
+      "mm"
+    );
+    assert.equal(res.bodyGapHomeUnits, 20);
+    assert.equal(res.bodyGapAwayUnits, 40);
   });
 
   it("equates Asian -0.75 with Myanmar 1 +50 (fallback)", () => {
@@ -150,7 +170,7 @@ describe("matchRowsDeterministically & buildDeterministicComparison", () => {
     assert.equal(result.matches[0].status, "MATCHED");
     assert.equal(result.matches[0].hasDiscrepancy, true);
     assert.equal(result.matches[0].bodyGapHomeUnits, 30);
-    assert.equal(result.matches[0].bodyGapAwayUnits, 50);
+    assert.equal(result.matches[0].bodyGapAwayUnits, 10);
     assert.equal(result.matches[0].bodyGapWater, 30);
     assert.equal(result.matches[1].status, "UNMATCHED_ONLINE");
     assert.equal(result.matches[1].hasDiscrepancy, false);
