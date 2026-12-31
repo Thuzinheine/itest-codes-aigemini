@@ -5866,7 +5866,7 @@ export default function App() {
     }
     const maxSide = mode === "fast" ? 2000 : mode === "accurate" ? 3200 : 2560;
     const minWidth = mode === "fast" ? 1280 : mode === "accurate" ? 1600 : 1500;
-    const quality = mode === "fast" ? 0.76 : mode === "balanced" ? 0.82 : 0.9;
+    const quality = mode === "fast" ? 0.76 : mode === "balanced" ? 0.82 : 0.92;
     const targetBytes = mode === "fast" ? 750_000 : mode === "balanced" ? 1_600_000 : 3_000_000;
 
     return new Promise((resolve) => {
@@ -5876,19 +5876,28 @@ export default function App() {
         const h = img.naturalHeight;
         const longestSide = Math.max(w, h);
         const needsResize = longestSide > maxSide;
-        const shouldEnhance = sheetType === "local" && mode === "fast";
-        if (!needsResize && !shouldEnhance && dataUrl.length <= targetBytes) {
+        const shouldEnhance = sheetType === "local";
+        // For accurate mode, upscale small/medium screenshots so tiny odds digits are readable.
+        const wantsUpscale =
+          mode === "accurate" && sheetType === "local" && longestSide > 0 && longestSide < 2600;
+        if (!needsResize && !shouldEnhance && !wantsUpscale && dataUrl.length <= targetBytes) {
           resolve(dataUrl);
           return;
         }
         let scale = needsResize ? maxSide / longestSide : 1;
+        if (wantsUpscale) {
+          const upscale = Math.min(2, 2600 / Math.max(1, longestSide));
+          scale = Math.max(scale, upscale);
+        }
         if (w * scale < minWidth) {
           scale = Math.min(1, minWidth / w);
         }
         if (longestSide * scale > MAX_SCAN_CANVAS_SIDE) {
           scale = MAX_SCAN_CANVAS_SIDE / longestSide;
         }
-        const renderAndEncode = (drawScale: number, q: number) =>
+        const sourceIsPng = /^data:image\/png;base64,/i.test(dataUrl);
+        const preferPng = sheetType === "local" && mode === "accurate" && sourceIsPng;
+        const renderAndEncode = (drawScale: number, q: number, fmt: "image/jpeg" | "image/png" = "image/jpeg") =>
           new Promise<string>((res, rej) => {
             const canvas = document.createElement("canvas");
             canvas.width = Math.max(1, Math.round(w * drawScale));
@@ -5900,9 +5909,18 @@ export default function App() {
             }
             ctx.imageSmoothingQuality = "high";
             if ("filter" in ctx) {
-              // Mild contrast boost makes faint Burmese glyphs, arrows, and minus signs
-              // crisper for Step 1 OCR while preserving original colors on betting screens.
-              ctx.filter = sheetType === "local" ? "contrast(1.16) saturate(1.04)" : "contrast(1.06)";
+              // Contrast/brightness boost makes faint Burmese glyphs, arrows, and minus signs
+              // crisper for OCR while preserving original colors on betting screens.
+              if (sheetType === "local") {
+                ctx.filter =
+                  mode === "accurate"
+                    ? "contrast(1.24) saturate(1.03) brightness(1.02)"
+                    : mode === "balanced"
+                      ? "contrast(1.18) saturate(1.04) brightness(1.01)"
+                      : "contrast(1.16) saturate(1.04)";
+              } else {
+                ctx.filter = "contrast(1.06)";
+              }
             }
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
             canvas.toBlob(
@@ -5916,28 +5934,37 @@ export default function App() {
                 reader.onerror = () => rej(reader.error || new Error("Image read failed"));
                 reader.readAsDataURL(blob);
               },
-              "image/jpeg",
-              q
+              fmt,
+              fmt === "image/jpeg" ? q : undefined
             );
           });
 
         void (async () => {
           try {
-            let best = await renderAndEncode(scale, quality);
-            for (const q of [0.7, 0.6, 0.5]) {
-              if (best.length <= MAX_SCAN_IMAGE_BYTES) break;
-              const next = await renderAndEncode(scale, q);
-              if (next && next.length < best.length) best = next;
+            let best = "";
+            if (preferPng) {
+              const png = await renderAndEncode(scale, quality, "image/png");
+              if (png && png.length <= MAX_SCAN_IMAGE_BYTES) {
+                best = png;
+              }
+            }
+            if (!best) {
+              best = await renderAndEncode(scale, quality, "image/jpeg");
+              for (const q of [0.82, 0.72, 0.62, 0.52]) {
+                if (best.length <= MAX_SCAN_IMAGE_BYTES) break;
+                const next = await renderAndEncode(scale, q, "image/jpeg");
+                if (next && next.length < best.length) best = next;
+              }
             }
             // If a dense tall screenshot is still over the safe upload cap,
             // shrink dimensions once more rather than sending an oversized raw file.
             if (best.length > MAX_SCAN_IMAGE_BYTES) {
-              const shrunk = await renderAndEncode(scale * 0.82, 0.6);
+              const shrunk = await renderAndEncode(scale * 0.82, 0.62, "image/jpeg");
               if (shrunk && shrunk.length < best.length) best = shrunk;
             }
             const fitsCap = best && best.length <= MAX_SCAN_IMAGE_BYTES;
             resolve(
-              best && (fitsCap ? shouldEnhance || best.length < dataUrl.length : best.length < dataUrl.length)
+              best && (fitsCap ? shouldEnhance || wantsUpscale || best.length < dataUrl.length : best.length < dataUrl.length)
                 ? best
                 : dataUrl
             );

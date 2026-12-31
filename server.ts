@@ -742,7 +742,7 @@ async function callGeminiModel(
   thinkingLevel: string,
   timeoutMs = Number(process.env.GEMINI_TIMEOUT_MS || 60000)
 ) {
-  const config = { ...params?.config, thinkingConfig: thinkingConfigFor(model, thinkingLevel) };
+  const config = { temperature: 0, ...params?.config, thinkingConfig: thinkingConfigFor(model, thinkingLevel) };
 
   const startedAt = Date.now();
   const request = ai.models.generateContent({ ...params, model, config });
@@ -4563,8 +4563,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
                 contents: { parts: anchoredParts },
                 config: {
                   responseMimeType: "application/json",
-                  responseSchema: scanResponseSchema,
-                  maxOutputTokens: 16384,
+                    maxOutputTokens: 16384,
                   systemInstruction:
                     "You are a precision 5-step OCR reader for printed Burmese football odds sheets. Follow time-column anchoring, per-row arrow detection, struck-through old vs red new, ပိတ် closed lines, and 20-point pair spread cross-checking. Output strict JSON.",
                 },
@@ -4609,8 +4608,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
                       contents: { parts: anchoredParts },
                       config: {
                         responseMimeType: "application/json",
-                        responseSchema: scanResponseSchema,
-                        maxOutputTokens: 16384,
+                                maxOutputTokens: 16384,
                         systemInstruction:
                           "You are a second independent 5-step OCR reader for Burmese football odds sheets. Re-read every row with time-column anchoring and 20-point pair check. Output strict JSON.",
                       },
@@ -4891,8 +4889,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
                 contents: { parts: singlePassParts },
                 config: {
                   responseMimeType: "application/json",
-                  responseSchema: scanResponseSchema,
-                  maxOutputTokens: 16384,
+                    maxOutputTokens: 16384,
                   systemInstruction:
                     "You are a second independent OCR reader for football odds sheets. Re-read every row from the image and output strict JSON.",
                 },
@@ -4983,8 +4980,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
                       contents: { parts: [{ text: buildTextParsePrompt(copied) }] },
                       config: {
                         responseMimeType: "application/json",
-                        responseSchema: scanResponseSchema,
-                        maxOutputTokens: 16384,
+                                maxOutputTokens: 16384,
                         systemInstruction:
                           "You convert transcribed football odds-sheet text into strict structured JSON. Preserve every spelling, digit, sign, and arrow verbatim.",
                       },
@@ -5044,7 +5040,6 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
               contents: { parts: singlePassParts },
               config: {
                 responseMimeType: "application/json",
-                responseSchema: scanResponseSchema,
                 maxOutputTokens: 16384,
                 systemInstruction:
                   "You are an expert OCR parser for football odds sheets. Extract league titles, time, teams, body, G, and odds accurately into structured JSON.",
