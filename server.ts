@@ -4125,7 +4125,7 @@ CRITICAL ACCURACY RULES:
         ? buildVocabularyPrompt(scanCorrectionRegistry.leagues)
         : "";
       const anchoredVocabularyPrompt = scanCorrectionRegistry
-        ? buildVocabularyPrompt(scanCorrectionRegistry.leagues, 12000, { includeShortCodes: false })
+        ? buildVocabularyPrompt(scanCorrectionRegistry.leagues, 6000, { includeShortCodes: false })
         : "";
 
       /**
@@ -4459,8 +4459,9 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
             Math.max(8_000, totalScanBudgetMs - 4_000)
           );
           const anchoredMaxTokens = mode === "fast" ? 6144 : mode === "balanced" ? 8192 : 12288;
+          const anchoredPromptToUse = lowQualityHint ? localAnchoredPrompt : anchoredPrompt;
           const contentParts: any[] = [
-            { type: "text", text: anchoredPrompt },
+            { type: "text", text: anchoredPromptToUse },
             { type: "image_url", image_url: { url: image } },
           ];
           if (text && text.trim()) {
@@ -4527,19 +4528,25 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
           }
           const availableModels = getGeminiModelChain();
           const geminiModelChain = scanModelChain(mode, availableModels);
-          // Lead local-anchored with gemini-helium on balanced/accurate (proven
-          // fast & accurate on 33-row sheets) so Accurate never stalls behind
-          // multiple slow concurrent reads.
+          // Respect the user's selected speed preset: balanced/accurate lead with
+          // strong vision models (gemini-helium / gemini-4-hydrogen / gemini-3.8-flash),
+          // NEVER flash-lite. Only fast leads with fastTextModels.
           const anchoredAccurateChain = availableModels.includes("gemini-helium")
             ? ["gemini-helium", ...geminiModelChain.filter((m) => m !== "gemini-helium")]
             : geminiModelChain;
           const safeGeminiChain =
-            mode === "accurate"
-              ? anchoredAccurateChain
-              : [...fastTextModels, ...geminiModelChain.filter((model) => !fastTextModels.includes(model))];
+            mode === "fast"
+              ? [...fastTextModels, ...geminiModelChain.filter((model) => !fastTextModels.includes(model))]
+              : mode === "accurate"
+                ? anchoredAccurateChain
+                : geminiModelChain;
+          // On blurry/tiny/low-contrast images, omit the vocabulary list so the
+          // model reads strictly from the pixels instead of snapping blurry glyphs
+          // to familiar clubs (post-scan matching still cross-checks 555mix/Local).
+          const anchoredPromptToUse = lowQualityHint ? localAnchoredPrompt : anchoredPrompt;
           const mimeMatch = image.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
           const anchoredParts: any[] = [
-            { text: anchoredPrompt },
+            { text: anchoredPromptToUse },
             {
               inlineData: {
                 mimeType: mimeMatch ? mimeMatch[1] : "image/png",
@@ -4553,9 +4560,10 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
           }
 
           const anchoredBudgetMs = Math.min(
-            mode === "fast" ? 22_000 : mode === "balanced" ? 30_000 : 32_000,
+            mode === "fast" ? 22_000 : mode === "balanced" ? 34_000 : 38_000,
             Math.max(8_000, totalScanBudgetMs - 4_000)
           );
+          const anchoredMediaResolution = mode === "fast" ? undefined : "MEDIA_RESOLUTION_HIGH";
           try {
             const response = await callGeminiWithKeys(
               geminiKeys,
@@ -4563,7 +4571,9 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
                 contents: { parts: anchoredParts },
                 config: {
                   responseMimeType: "application/json",
-                    maxOutputTokens: 16384,
+                  responseSchema: scanResponseSchema,
+                  maxOutputTokens: 16384,
+                  ...(anchoredMediaResolution ? { mediaResolution: anchoredMediaResolution } : {}),
                   systemInstruction:
                     "You are a precision 5-step OCR reader for printed Burmese football odds sheets. Follow time-column anchoring, per-row arrow detection, struck-through old vs red new, ပိတ် closed lines, and 20-point pair spread cross-checking. Output strict JSON.",
                 },
@@ -4575,8 +4585,8 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
                   mode === "fast"
                     ? preset.hedgeMs
                     : mode === "accurate"
-                      ? Math.min(preset.hedgeMs, 6000)
-                      : Math.min(preset.hedgeMs, 4500),
+                      ? 14_000
+                      : 9_500,
                 totalBudgetMs: anchoredBudgetMs,
               }
             );
@@ -4589,6 +4599,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
                 usedPipeline = "local-anchored";
                 console.log(
                   `[scan local/${mode}] local-anchored gemini ok: ` +
+                    `lead=${safeGeminiChain[0]}, mediaRes=${anchoredMediaResolution || "default"}, vocab=${!lowQualityHint}, ` +
                     `time=${Date.now() - anchoredStartedAt}ms, rows=${rows.length}, ` +
                     `thoughts=${(response as any)?.usageMetadata?.thoughtsTokenCount ?? 0}`
                 );
@@ -4608,7 +4619,9 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
                       contents: { parts: anchoredParts },
                       config: {
                         responseMimeType: "application/json",
-                                maxOutputTokens: 16384,
+                        responseSchema: scanResponseSchema,
+                        maxOutputTokens: 16384,
+                        ...(anchoredMediaResolution ? { mediaResolution: anchoredMediaResolution } : {}),
                         systemInstruction:
                           "You are a second independent 5-step OCR reader for Burmese football odds sheets. Re-read every row with time-column anchoring and 20-point pair check. Output strict JSON.",
                       },
@@ -4617,7 +4630,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
                       models: consensusModels,
                       thinkingLevel: "low",
                       maxRetries: 1,
-                      hedgeMs: 6500,
+                      hedgeMs: 9_000,
                       totalBudgetMs: Math.min(remainingAfterPrimary - 2000, 18_000),
                     }
                   )
@@ -5040,7 +5053,9 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
               contents: { parts: singlePassParts },
               config: {
                 responseMimeType: "application/json",
+                responseSchema: scanResponseSchema,
                 maxOutputTokens: 16384,
+                ...(mode === "fast" ? {} : { mediaResolution: "MEDIA_RESOLUTION_HIGH" }),
                 systemInstruction:
                   "You are an expert OCR parser for football odds sheets. Extract league titles, time, teams, body, G, and odds accurately into structured JSON.",
               },
@@ -5048,7 +5063,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
             {
               models: safeGeminiChain,
               thinkingLevel: geminiThinkingLevel,
-              hedgeMs: preset.fastFallback ? preset.hedgeMs : undefined,
+              hedgeMs: preset.fastFallback ? Math.max(preset.hedgeMs, mode === "accurate" ? 12_000 : 8_500) : undefined,
               totalBudgetMs: remainingBudget,
             }
           );

@@ -5876,10 +5876,13 @@ export default function App() {
         const h = img.naturalHeight;
         const longestSide = Math.max(w, h);
         const needsResize = longestSide > maxSide;
-        const shouldEnhance = sheetType === "local";
+        // Balanced and Accurate send the untouched original image bytes when they
+        // already fit under the upload cap — avoiding double JPEG loss and harsh
+        // contrast halos (matching direct Gemini Web uploads).
+        const shouldEnhance = sheetType === "local" && mode === "fast";
         // For accurate mode, upscale small/medium screenshots so tiny odds digits are readable.
         const wantsUpscale =
-          mode === "accurate" && sheetType === "local" && longestSide > 0 && longestSide < 2600;
+          mode === "accurate" && sheetType === "local" && longestSide > 0 && longestSide < 2400;
         if (!needsResize && !shouldEnhance && !wantsUpscale && dataUrl.length <= targetBytes) {
           resolve(dataUrl);
           return;
@@ -5909,17 +5912,17 @@ export default function App() {
             }
             ctx.imageSmoothingQuality = "high";
             if ("filter" in ctx) {
-              // Contrast/brightness boost makes faint Burmese glyphs, arrows, and minus signs
-              // crisper for OCR while preserving original colors on betting screens.
+              // Gentle contrast tweak preserves faint strikethrough lines, +/-/= signs,
+              // and Burmese vowel diacritics without amplifying JPEG compression noise.
               if (sheetType === "local") {
                 ctx.filter =
                   mode === "accurate"
-                    ? "contrast(1.24) saturate(1.03) brightness(1.02)"
+                    ? "contrast(1.06) brightness(1.01)"
                     : mode === "balanced"
-                      ? "contrast(1.18) saturate(1.04) brightness(1.01)"
-                      : "contrast(1.16) saturate(1.04)";
+                      ? "contrast(1.05)"
+                      : "contrast(1.08)";
               } else {
-                ctx.filter = "contrast(1.06)";
+                ctx.filter = "contrast(1.04)";
               }
             }
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
@@ -6133,7 +6136,7 @@ export default function App() {
         : undefined;
     const sendScanRequest = async (preparedImage: string | null, effectiveMode: "fast" | "balanced" | "accurate") => {
       const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), 58_000);
+      const timeout = window.setTimeout(() => controller.abort(), 62_000);
       try {
         return await apiFetch("/api/scan-sheet", {
           method: "POST",
@@ -6179,12 +6182,20 @@ export default function App() {
       const shouldRetry =
         Boolean(image) && (isFetchDrop(err) || (err?.name === "AbortError" && scanMode !== "fast"));
       if (shouldRetry) {
-        // One automatic retry with a smaller image & faster mode recovers from
-        // timeouts, proxy payload drops, or idle mobile connection resets.
+        // Retry without silently collapsing Balanced/Accurate down to Fast lite-model:
+        // Accurate steps down to Balanced; Balanced retries with Balanced sizing.
+        const fallbackMode: "fast" | "balanced" = scanMode === "fast" ? "fast" : "balanced";
         try {
-          const compactImage = await downscaleDataUrlForMode(image, "fast", type);
-          const fallbackMode = "fast";
-          response = await sendScanRequest(compactImage, fallbackMode);
+          const retryImage = await downscaleDataUrlForMode(image, fallbackMode, type);
+          response = await sendScanRequest(retryImage, fallbackMode);
+          if (scanMode === "accurate" && fallbackMode === "balanced") {
+            flashToast(
+              language === "mm"
+                ? "Accurate အချိန်ကျော်လို့ Balanced mode နဲ့ အလိုအလျောက် ပြန်ဖတ်ပေးပြီးပါပြီ။"
+                : "Accurate timed out; retried automatically in Balanced mode.",
+              4200
+            );
+          }
         } catch (retryErr: any) {
           if (retryErr?.name === "AbortError") {
             throw new Error(
