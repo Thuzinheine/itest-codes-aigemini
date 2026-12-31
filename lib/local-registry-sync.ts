@@ -9,6 +9,7 @@
  */
 import type { LeagueTeamNames } from "./team-names-types.ts";
 import {
+  mix555LiveLeagueName,
   mix555TeamAliasKey,
   type Mix555CatalogLeague,
   type Mix555CustomAliasMap,
@@ -26,6 +27,7 @@ export interface Mix555SyncStats {
   addedTeams: number;
   addedAliases: number;
   addedLeagueAliases: number;
+  mergedDuplicateLeagues: number;
   addedTeamNames: Array<{ league: string; name: string }>;
   addedAliasNames: Array<{ league: string; team: string; alias: string }>;
 }
@@ -61,8 +63,8 @@ function pushAlias(
   target: { name: string; aliases: string[] },
   league: { teams: Array<{ name: string; aliases: string[] }> },
   candidate: string,
-  stats: Mix555SyncStats,
-  leagueName: string
+  stats?: Mix555SyncStats,
+  leagueName?: string
 ): boolean {
   const value = normalizeMyanmarText(candidate);
   if (!value) return false;
@@ -77,11 +79,116 @@ function pushAlias(
   );
   if (collides) return false;
   target.aliases.push(value);
-  stats.addedAliases += 1;
-  if (stats.addedAliasNames.length < 60) {
-    stats.addedAliasNames.push({ league: leagueName, team: target.name, alias: value });
+  if (stats) {
+    stats.addedAliases += 1;
+    if (leagueName && stats.addedAliasNames.length < 60) {
+      stats.addedAliasNames.push({ league: leagueName, team: target.name, alias: value });
+    }
   }
   return true;
+}
+
+function addLeagueAliasIfUnique(
+  group: LeagueTeamNames,
+  allLeagues: LeagueTeamNames[],
+  candidate: string
+): boolean {
+  const value = normalizeMyanmarText(candidate);
+  if (!value) return false;
+  const key = normKey(value);
+  if (key === normKey(group.league)) return false;
+  if ((group.leagueAliases ?? []).some((a) => normKey(a) === key)) return false;
+  if (allLeagues.some((lg) => lg !== group && normKey(lg.league) === key)) return false;
+  group.leagueAliases = group.leagueAliases ?? [];
+  group.leagueAliases.push(value);
+  return true;
+}
+
+/**
+ * Merges duplicate Local leagues that resolve to the same competition (e.g. a
+ * 2-team "Thailand Thai League" override alongside a 16-team "Thai League 1").
+ * The larger roster wins as canonical so no clubs or aliases are dropped.
+ */
+function consolidateLocalLeagues(rawLeagues: LeagueTeamNames[]): {
+  leagues: LeagueTeamNames[];
+  mergedCount: number;
+} {
+  const result: LeagueTeamNames[] = [];
+  let mergedCount = 0;
+
+  const mergeInto = (target: LeagueTeamNames, source: LeagueTeamNames) => {
+    for (const candidate of [source.league, ...(source.leagueAliases ?? [])]) {
+      addLeagueAliasIfUnique(target, result, candidate);
+    }
+    for (const team of source.teams) {
+      const keys = new Set<string>();
+      const skeletons = new Set<string>();
+      for (const value of [team.name, ...team.aliases]) {
+        if (!value) continue;
+        keys.add(normKey(value));
+        const skel = comparisonSkeleton(value);
+        if (skel.length >= 2) skeletons.add(skel);
+      }
+      const existing = target.teams.find((t) => teamMatchesAny(t, keys, skeletons));
+      if (existing) {
+        pushAlias(existing, target, team.name);
+        for (const alias of team.aliases) pushAlias(existing, target, alias);
+      } else {
+        const cloned = { name: normalizeMyanmarText(team.name) || team.name, aliases: [] as string[] };
+        target.teams.push(cloned);
+        for (const alias of team.aliases) pushAlias(cloned, target, alias);
+      }
+    }
+  };
+
+  for (const raw of rawLeagues) {
+    const incoming: LeagueTeamNames = {
+      league: raw.league,
+      leagueAliases: [...(raw.leagueAliases ?? [])],
+      teams: raw.teams.map((t) => ({ name: t.name, aliases: [...t.aliases] })),
+    };
+    let match = findMatchingLeague(incoming.league, result);
+    if (!match) {
+      for (const alias of incoming.leagueAliases ?? []) {
+        match = findMatchingLeague(alias, result);
+        if (match) break;
+      }
+    }
+    if (!match) {
+      result.push(incoming);
+      continue;
+    }
+    mergedCount += 1;
+    // Keep whichever side already has more clubs as the canonical header.
+    if (incoming.teams.length > match.teams.length) {
+      const idx = result.indexOf(match);
+      result[idx] = incoming;
+      mergeInto(incoming, match);
+    } else {
+      mergeInto(match, incoming);
+    }
+  }
+
+  return { leagues: result, mergedCount };
+}
+
+function collectCatalogLeagueCandidates(catalogLeague: Mix555CatalogLeague): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const push = (raw: string | undefined) => {
+    const value = normalizeMyanmarText(raw ?? "");
+    if (!value) return;
+    const key = normKey(value);
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(value);
+  };
+  push(catalogLeague.league);
+  push(catalogLeague.engName);
+  push(mix555LiveLeagueName(catalogLeague.league));
+  push(mix555LiveLeagueName(catalogLeague.engName));
+  for (const alias of catalogLeague.aliases ?? []) push(alias);
+  return out;
 }
 
 export function mergeLocalRegistryWithMix555(
@@ -91,16 +198,14 @@ export function mergeLocalRegistryWithMix555(
   options: { minNewLeagueTeams?: number } = {}
 ): LocalRegistrySyncResult {
   const minNewLeagueTeams = Math.max(1, options.minNewLeagueTeams ?? MIN_NEW_LEAGUE_TEAMS);
-  const leagues: LeagueTeamNames[] = localLeagues.map((lg) => ({
-    league: lg.league,
-    leagueAliases: [...(lg.leagueAliases ?? [])],
-    teams: lg.teams.map((t) => ({ name: t.name, aliases: [...t.aliases] })),
-  }));
+  const consolidated = consolidateLocalLeagues(localLeagues);
+  const leagues = consolidated.leagues;
   const stats: Mix555SyncStats = {
     addedLeagues: 0,
     addedTeams: 0,
     addedAliases: 0,
     addedLeagueAliases: 0,
+    mergedDuplicateLeagues: consolidated.mergedCount,
     addedTeamNames: [],
     addedAliasNames: [],
   };
@@ -109,15 +214,11 @@ export function mergeLocalRegistryWithMix555(
   for (const catalogLeague of catalogLeagues) {
     const teams = catalogLeague.teams ?? [];
     if (teams.length === 0) continue;
-    let group =
-      findMatchingLeague(catalogLeague.league, leagues) ??
-      (catalogLeague.engName ? findMatchingLeague(catalogLeague.engName, leagues) : null);
-    if (!group) {
-      for (const alias of [catalogLeague.league, catalogLeague.engName, ...(catalogLeague.aliases ?? [])]) {
-        if (!alias) continue;
-        group = findMatchingLeague(alias, leagues);
-        if (group) break;
-      }
+    const leagueCandidates = collectCatalogLeagueCandidates(catalogLeague);
+    let group: LeagueTeamNames | null = null;
+    for (const candidate of leagueCandidates) {
+      group = findMatchingLeague(candidate, leagues);
+      if (group) break;
     }
     if (!group) {
       if (teams.length < minNewLeagueTeams) continue;
@@ -133,21 +234,15 @@ export function mergeLocalRegistryWithMix555(
         leagueKeys.add(key);
         stats.addedLeagueAliases += 1;
       };
-      addLeagueAlias(catalogLeague.engName);
-      for (const alias of catalogLeague.aliases ?? []) addLeagueAlias(alias);
+      for (const candidate of leagueCandidates) addLeagueAlias(candidate);
       group = { league: normalizeMyanmarText(catalogLeague.league), leagueAliases, teams: [] };
       leagues.push(group);
       stats.addedLeagues += 1;
     } else {
-      for (const alias of [catalogLeague.league, catalogLeague.engName, ...(catalogLeague.aliases ?? [])]) {
-        const value = normalizeMyanmarText(alias);
-        if (!value) continue;
-        const key = normKey(value);
-        if (key === normKey(group.league)) continue;
-        if ((group.leagueAliases ?? []).some((a) => normKey(a) === key)) continue;
-        if (leagues.some((lg) => lg !== group && normKey(lg.league) === key)) continue;
-        group.leagueAliases.push(value);
-        stats.addedLeagueAliases += 1;
+      for (const candidate of leagueCandidates) {
+        if (addLeagueAliasIfUnique(group, leagues, candidate)) {
+          stats.addedLeagueAliases += 1;
+        }
       }
     }
 

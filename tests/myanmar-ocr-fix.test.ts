@@ -309,4 +309,78 @@ describe("applyStrictLocalNameNormalization", () => {
     assert.equal(findMatchingLeague("အိုမန် ပရော်ဖက်ရှင်နယ်လိဂ်", leagues)?.league, "Oman Professional League");
     assert.equal(findMatchingLeague("ဂျော်ဒန် ပရိုလိဂ်", leagues)?.league, "Jordan Pro League");
   });
+
+  it("matches Local, 555mix, and LiveScores league names bidirectionally without tier/cup collisions", () => {
+    const positivePairs: Array<[string, string]> = [
+      ["Thai League 1", "Thailand Thai League"],
+      ["Thai League 1", "Thailand Thai League 1"],
+      ["Thai League 1", "ထိုင်းလိဂ် - 1"],
+      ["Thai League 1", "ထိုင်းလိဂ်"],
+      ["UAE Pro-League", "United Arab Emirates Pro League"],
+      ["United Arab Emirates U23", "United Arab Emirates Pro League U23"],
+      ["UAE Division 1 Group A", "United Arab Emirates Division 1"],
+      ["Bahraini Premier League", "Bahrain Premier League"],
+      ["Algerian Ligue Professionnelle 1", "Algeria Ligue 1"],
+      ["Albania Super League", "Albania Kategoria Superiore"],
+      ["Professional Tunisian League 1", "Tunisia Ligue I"],
+      ["V League 1", "Vietnam V-League"],
+      ["Greece Cup", "Greece Cup Final Stage"],
+      ["Israel Cup", "Israel State Cup"],
+      ["Hong Kong Senior Challenge Shield", "Hong Kong Senior Shield"],
+      ["Saudi Super Cup", "Saudi Arabia Super Cup"],
+      ["Turkey Cup", "Turkiye Cup: Qualification"],
+      ["League One", "England League 1"],
+      ["League Two", "England League 2"],
+      ["Belgian Pro League", "Belgium Pro League"],
+      ["Cypriot First Division", "Cyprus First Division"],
+      ["Indian Super League", "India Super League"],
+      ["Ukrainian Premier League", "Ukraine Premier League"],
+      ["Swiss Super League", "Switzerland Super League"],
+      ["Vanarama National League", "England National League"],
+      ["English Premier League", "England Premier League"],
+      ["Championship", "England Championship"],
+      ["Jordan Premier League", "Jordan Pro League"],
+      ["Botola Pro 1", "Morocco Botola Pro"],
+      ["Liga Portugal 2", "Portugal Liga Portugal 2"],
+      ["Spanish La Liga", "Spain La Liga"],
+      ["German Bundesliga", "Germany Bundesliga"],
+      ["French Ligue 1", "France Ligue 1"],
+      ["Dutch Eredivisie", "Netherlands Eredivisie"],
+      ["Turkish Super Lig", "Turkey Super Lig"],
+      ["Italian Serie A", "Italy Serie A"],
+      ["Italian Serie B", "Italy Serie B"],
+      ["Egyptian Premier League", "Egypt Premier League"],
+      ["Austrian Bundesliga", "Austria Bundesliga"],
+      ["Indonesian Liga 1", "Indonesia Super League"],
+    ];
+
+    for (const [a, b] of positivePairs) {
+      assert.equal(findMatchingLeague(a, [{ league: b }])?.league, b, `Expected "${a}" -> "${b}"`);
+      assert.equal(findMatchingLeague(b, [{ league: a }])?.league, a, `Expected "${b}" -> "${a}"`);
+    }
+
+    const negativePairs: Array<[string, string]> = [
+      ["Thai League 2", "Thailand Thai League 1"],
+      ["Thai League 2", "Thai League 1"],
+      ["Thailand Thai League Cup", "Thailand Thai League"],
+      ["UAE U23", "UAE Pro-League"],
+      ["UAE Division 1 Group A", "UAE Pro-League"],
+      ["England League 1", "England League 2"],
+      ["Wales Premier League", "England Premier League"],
+      ["Turkey Cup", "Turkey Super Lig"],
+      ["Israel Cup", "Israel Premier League"],
+      ["Spain La Liga 2", "Spain La Liga"],
+      ["Germany Bundesliga 2", "Germany Bundesliga"],
+      ["Portugal Liga Portugal 2", "Portugal Primeira Liga"],
+      ["Austria 2. Liga", "Austria Bundesliga"],
+      ["Italy Serie B", "Italy Serie A"],
+      ["Algeria Ligue 1", "France Ligue 1"],
+      ["Tunisia Ligue I", "France Ligue 1"],
+    ];
+
+    for (const [a, b] of negativePairs) {
+      assert.equal(findMatchingLeague(a, [{ league: b }]), null, `Expected "${a}" NOT to match "${b}"`);
+      assert.equal(findMatchingLeague(b, [{ league: a }]), null, `Expected "${b}" NOT to match "${a}"`);
+    }
+  });
 });

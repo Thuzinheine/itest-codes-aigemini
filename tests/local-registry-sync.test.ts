@@ -101,3 +101,69 @@ test("folds 555mix custom aliases into the matching Local team", () => {
   assert.ok(epl.teams[0].aliases.includes("Gunners MM"));
   assert.ok(epl.teams[0].aliases.includes("အာဆင်"));
 });
+
+test("merges 16-team 555mix Thai League 1 into 2-team Local Thailand Thai League without splitting", () => {
+  const localThai: LeagueTeamNames[] = [
+    {
+      league: "Thailand Thai League",
+      leagueAliases: [],
+      teams: [
+        { name: "Buriram United", aliases: [] },
+        { name: "Bangkok United", aliases: [] },
+      ],
+    },
+  ];
+  const mix555Thai: Mix555CatalogLeague[] = [
+    {
+      league: "Thai League 1",
+      engName: "Thai League 1",
+      aliases: [],
+      firstSeenAt: 0,
+      lastSeenAt: 0,
+      teams: Array.from({ length: 16 }, (_, i) => ({
+        name: i === 0 ? "ဘူရီရမ်" : i === 1 ? "ဘန်ကောက်" : `ထိုင်းအသင်း ${i}`,
+        engName: i === 0 ? "Buriram United" : i === 1 ? "Bangkok United" : `Thai Club ${i}`,
+        aliases: [],
+        firstSeenAt: 0,
+        lastSeenAt: 0,
+        matchCount: 3,
+      })),
+    },
+  ];
+  const result = mergeLocalRegistryWithMix555(localThai, mix555Thai);
+  assert.equal(result.leagues.length, 1);
+  assert.equal(result.leagues[0].teams.length, 16);
+  assert.equal(result.stats.addedLeagues, 0);
+  assert.equal(result.stats.addedTeams, 14);
+  assert.ok(result.leagues[0].leagueAliases?.includes("Thai League 1"));
+  assert.ok(result.leagues[0].teams[0].aliases.includes("ဘူရီရမ်"));
+});
+
+test("consolidates pre-existing duplicate Local leagues keeping the larger roster as canonical", () => {
+  const duplicated: LeagueTeamNames[] = [
+    {
+      league: "Thailand Thai League",
+      leagueAliases: [],
+      teams: [
+        { name: "Buriram United", aliases: ["ဘူရီရမ်"] },
+        { name: "Port FC", aliases: [] },
+      ],
+    },
+    {
+      league: "Thai League 1",
+      leagueAliases: [],
+      teams: Array.from({ length: 16 }, (_, i) => ({
+        name: i === 0 ? "ဘူရီရမ်" : `Thai Team ${i}`,
+        engName: i === 0 ? "Buriram United" : `Thai Team ${i}`,
+        aliases: i === 0 ? ["Buriram United"] : [],
+      })).map((t) => ({ name: t.name, aliases: t.aliases })),
+    },
+  ];
+  const result = mergeLocalRegistryWithMix555(duplicated, []);
+  assert.equal(result.leagues.length, 1);
+  assert.equal(result.leagues[0].league, "Thai League 1");
+  assert.equal(result.leagues[0].teams.length, 17);
+  assert.equal(result.stats.mergedDuplicateLeagues, 1);
+  assert.ok(result.leagues[0].leagueAliases?.includes("Thailand Thai League"));
+});
+

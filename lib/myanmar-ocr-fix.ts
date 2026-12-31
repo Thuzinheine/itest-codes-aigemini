@@ -147,45 +147,72 @@ export function myanmarSimilarity(rawA: string, rawB: string): number {
 }
 
 const KNOWN_LEAGUE_HINTS: Array<{ pattern: RegExp; canonical: string }> = [
-  // Country-specific & tier-2 hints first to avoid matching generic "ပရီးမီးယားလိဂ်" / "ဘွန်ဒက်" / "ချန်ပီယံရှစ်".
-  { pattern: /အီဂျစ်|egypt/i, canonical: "egypt premier league" },
-  { pattern: /ယူကရိန်း|ukraine/i, canonical: "ukraine premier league" },
-  { pattern: /ဩစတြီးယား.*(?:2|၂)|2\.\s*liga/i, canonical: "austria 2. liga" },
-  { pattern: /ဩစတြီးယား|austria/i, canonical: "austria bundesliga" },
+  // Cup, Super Cup, youth, and tier-2 hints MUST come before generic country / tier-1 rules
+  // so e.g. "Turkey Cup", "Israel Cup", "UAE U23", or "Thai League 2" never collide with tier-1.
+  { pattern: /greece\s*cup|ဂရိ.*ဖလား/i, canonical: "greece cup" },
+  { pattern: /israel.*(?:state\s*)?cup|အစ္စရေး.*ဖလား/i, canonical: "israel state cup" },
+  { pattern: /hong\s*kong\s*senior\s*(?:challenge\s*)?shield/i, canonical: "hong kong senior shield" },
+  { pattern: /saudi(?:\s*arabia)?\s*super\s*cup|ဆော်ဒီ.*စူပါဖလား/i, canonical: "saudi arabia super cup" },
+  { pattern: /(?:turkey|turkiye|türkiye)\s*cup|တူရကီ.*ဖလား/i, canonical: "turkey cup" },
+  { pattern: /(?:\buae\b|united\s*arab\s*emirates|ယူအေအီး|အာရပ်စော်ဘွား).*u-?23\b/i, canonical: "uae pro league u23" },
+  { pattern: /(?:\buae\b|united\s*arab\s*emirates|ယူအေအီး|အာရပ်စော်ဘွား).*(?:division\s*1|div\.?\s*1|first\s*division)/i, canonical: "uae division 1" },
+  { pattern: /(?:ထိုင်းလိဂ်|တိုင်းလိဂ်|thai\s*league)\s*[-–]?\s*(?:2|၂)\b/i, canonical: "thailand thai league 2" },
+  { pattern: /(?:ဩစတြီးယား|austrian?)\s*.*(?:2\.?\s*liga|\b2\b|၂)|^2\.\s*liga$/i, canonical: "austria 2. liga" },
   { pattern: /စီးရီးဘီ|serie\s*b/i, canonical: "italy serie b" },
-  { pattern: /စီးရီးအေ|serie\s*a/i, canonical: "italy serie a" },
-  { pattern: /စပိန်.*(?:2|၂)|segunda\s*divisi[oó]n|la\s*liga\s*2/i, canonical: "spain la liga 2" },
-  { pattern: /လာလီဂါ|la\s*liga/i, canonical: "spain la liga" },
-  { pattern: /ဂျာမန်.*ဘွန်ဒက်.*(?:2|၂)|ဘွန်ဒက်.*(?:2|၂)|2\.\s*bundesliga/i, canonical: "germany bundesliga 2" },
-  { pattern: /ဘွန်ဒက်|bundesliga/i, canonical: "germany bundesliga" },
-  { pattern: /ပြင်သစ်.*လီဂူး|ligue\s*1/i, canonical: "france ligue 1" },
-  { pattern: /ဟော်လန်|အာစတီဗီဇီ|eredivisie/i, canonical: "netherlands eredivisie" },
+  { pattern: /စပိန်.*(?:2|၂)|segunda\s*divisi[oó]n|la\s*liga\s*(?:2|၂)/i, canonical: "spain la liga 2" },
+  { pattern: /ဂျာမန်.*ဘွန်ဒက်.*(?:2|၂)|ဘွန်ဒက်.*(?:2|၂)|2\.\s*bundesliga|german(?:y)?\s*bundesliga\s*(?:2|၂)/i, canonical: "germany bundesliga 2" },
   { pattern: /ပေါ်တူဂီ.*(?:2|၂)|liga\s*portugal\s*2|segunda\s*liga/i, canonical: "portugal liga portugal 2" },
-  { pattern: /ပေါ်တူဂီ|primeira/i, canonical: "portugal primeira liga" },
-  { pattern: /ဘယ်.*ဂျီယံ|ဘယ်လ်ဂျီယမ်|belgium|jupiler/i, canonical: "belgium pro league" },
-  { pattern: /တူရကီ|super\s*lig|süper\s*lig/i, canonical: "turkey super lig" },
-  { pattern: /ဆိုက်ပရပ်|cyprus/i, canonical: "cyprus first division" },
-  { pattern: /မော်ရိုကို|ဘိုတိုလာ|botola/i, canonical: "morocco botola pro" },
-  { pattern: /စကော့တလန်|scotland|scottish/i, canonical: "scotland premiership" },
-  { pattern: /ထိုင်းလိဂ်|တိုင်းလိဂ်|thai\s*league/i, canonical: "thailand thai league 1" },
-  { pattern: /\buae\b|ယူအေအီး|အာရပ်စော်ဘွား/i, canonical: "uae pro league" },
-  { pattern: /အစ္စရေး|israel/i, canonical: "israel premier league" },
-  { pattern: /အိုမန်|oman/i, canonical: "oman professional league" },
-  { pattern: /ဂျော်ဒန်|jordan/i, canonical: "jordan pro league" },
+  { pattern: /algerian?\s*ligue(?:\s*professionnelle)?\s*(?:1|i)\b|အယ်လ်ဂျီးရီးယား.*လီဂူး/i, canonical: "algeria ligue 1" },
+  { pattern: /(?:professional\s*tunisian\s*(?:league|ligue)|tunisia\s*ligue)\s*(?:1|i)\b|တူနီးရှား/i, canonical: "tunisia ligue 1" },
+  { pattern: /albania\s*(?:super\s*league|kategoria\s*superiore)|အယ်လ်ဘေးနီးယား/i, canonical: "albania kategoria superiore" },
+  { pattern: /bahraini?\s*premier\s*league|ဘာရိန်း.*ပရီးမီးယား/i, canonical: "bahrain premier league" },
+  { pattern: /(?:vietnam\s*)?v[\s\-]*league(?:\s*1)?\b|ဗီယက်နမ်/i, canonical: "vietnam v-league" },
+  { pattern: /(?:efl\s*league\s*(?:one|1)|english\s*league\s*(?:one|1)|england\s*league\s*(?:one|1)|^league\s*(?:one|1)$|အင်္ဂလန်.*(?:ပထမတန်း|လိဂ်ဝမ်း))/i, canonical: "england league 1" },
+  { pattern: /(?:efl\s*league\s*(?:two|2)|english\s*league\s*(?:two|2)|england\s*league\s*(?:two|2)|^league\s*(?:two|2)$|အင်္ဂလန်.*(?:ဒုတိယတန်း|လိဂ်နှစ်))/i, canonical: "england league 2" },
+  { pattern: /(?:vanarama\s*national\s*league|english\s*national\s*league|england\s*national\s*league|^national\s*league$|အင်္ဂလန်.*နေရှင်နယ်လိဂ်|^နေရှင်နယ်လိဂ်$)/i, canonical: "england national league" },
+  { pattern: /အီဂျစ်(?!.*(?:cup|ဖလား|2|၂|second|women|u\d{2}))|(?:egypt|egyptian)\s*premier\s*league/i, canonical: "egypt premier league" },
+  { pattern: /ယူကရိန်း(?!.*(?:cup|ဖလား|first|2|၂|women|u\d{2}))|(?:ukraine|ukrainian)\s*premier\s*league|\bupl\b/i, canonical: "ukraine premier league" },
+  { pattern: /ဩစတြီးယား(?!.*(?:2|၂|cup|ဖလား|women|u\d{2}))|austrian?\s*bundesliga/i, canonical: "austria bundesliga" },
+  { pattern: /စီးရီးအေ|serie\s*a(?!.*(?:women|u\d{2}|cup))/i, canonical: "italy serie a" },
+  { pattern: /လာလီဂါ(?!.*(?:2|၂|cup|women))|(?:spain|spanish)\s*la\s*liga(?!\s*(?:2|၂))|^la\s*liga$/i, canonical: "spain la liga" },
+  { pattern: /ဘွန်ဒက်(?!.*(?:2|၂|cup|women|austria|ဩစတြီးယား))|german(?:y)?\s*bundesliga(?!\s*(?:2|၂))|^bundesliga$/i, canonical: "germany bundesliga" },
+  { pattern: /ပြင်သစ်.*လီဂူး(?!\s*(?:2|၂))|french\s*ligue\s*1\b|france\s*ligue\s*1\b|^ligue\s*1$/i, canonical: "france ligue 1" },
+  { pattern: /ဟော်လန်|အာစတီဗီဇီ|(?:dutch\s*)?eredivisie/i, canonical: "netherlands eredivisie" },
+  { pattern: /ပေါ်တူဂီ(?!.*(?:2|၂|cup|ဖလား|women|u\d{2}))|primeira\s*liga|^liga\s*portugal$/i, canonical: "portugal primeira liga" },
+  { pattern: /ဘယ်.*ဂျီယံ(?!.*(?:cup|ဖလား|2|၂|women|u\d{2}))|ဘယ်လ်ဂျီယမ်(?!.*(?:cup|ဖလား|2|၂|women|u\d{2}))|(?:belgian|belgium)\s*pro\s*league|jupiler\s*pro\s*league/i, canonical: "belgium pro league" },
+  { pattern: /တူရကီ(?!.*(?:cup|ဖလား|1\.|2|၂|women|u\d{2}))|(?:turkish|turkey|turkiye|türkiye)\s*s[uü]per\s*lig|^s[uü]per\s*lig$|^super\s*lig$/i, canonical: "turkey super lig" },
+  { pattern: /ဆိုက်ပရပ်(?!.*(?:cup|ဖလား|2|၂|women|u\d{2}))|(?:cypriot|cyprus)\s*(?:first|1\.)\s*division/i, canonical: "cyprus first division" },
+  { pattern: /မော်ရိုကို|ဘိုတိုလာ|botola\s*pro(?:\s*1)?/i, canonical: "morocco botola pro" },
+  { pattern: /စကော့တလန်(?!.*(?:championship|cup|ဖလား|league\s*[12]|women|u\d{2}))|(?:scotland|scottish)\s*premiership/i, canonical: "scotland premiership" },
+  { pattern: /(?:ထိုင်းလိဂ်|တိုင်းလိဂ်|thai\s*league)(?!\s*[-–]?\s*(?:[2-9]|[၂-၉])\b)(?!.*(?:u\d{2}|women|cup|ဖလား))/i, canonical: "thailand thai league 1" },
+  { pattern: /(?:\buae\b|united\s*arab\s*emirates|ယူအေအီး|အာရပ်စော်ဘွား)(?!.*(?:cup|ဖလား|u\d{2}|women|youth|division\s*[1-9]|div\.?\s*[1-9])).*(?:pro[\s\-]*league|ပရိုလိဂ်|league)|^(?:uae|ယူအေအီး|အာရပ်စော်ဘွား)$/i, canonical: "uae pro league" },
+  { pattern: /အစ္စရေး(?!.*(?:cup|ဖလား|leumit|2|၂|women|u\d{2}))|(?:israeli|israel)\s*(?:premier\s*league|ligat\s*ha'?al)|ligat\s*ha'?al/i, canonical: "israel premier league" },
+  { pattern: /အိုမန်(?!.*(?:cup|sultan|ဖလား|2|၂|women|u\d{2}))|oman\s*(?:professional|pro)\s*league/i, canonical: "oman professional league" },
+  { pattern: /ဂျော်ဒန်(?!.*(?:cup|ဖလား|2|၂|women|u\d{2}))|jordan\s*(?:pro|premier)\s*league/i, canonical: "jordan pro league" },
   { pattern: /အင်တာကွန်တီနင်တယ်|intercontinental/i, canonical: "fifa intercontinental cup" },
-  { pattern: /အင်ဒိုနီးရှား|indonesia/i, canonical: "indonesia super league" },
-  { pattern: /ကိုး?ရီးယား|k\s*league/i, canonical: "south korea k league 1" },
-  { pattern: /ဂျပန်|j1\s*league|j-?league/i, canonical: "japan j1 league" },
-  { pattern: /အိန္ဒိယ|\bisl\b/i, canonical: "india super league" },
-  { pattern: /ပိုလန်|ekstraklasa/i, canonical: "poland ekstraklasa" },
-  { pattern: /အင်္ဂလန်.*ပရီးမီးယားလိဂ်|english\s*premier\s*league|\bepl\b/i, canonical: "england premier league" },
-  { pattern: /အင်္ဂလန်.*ချန်ပီယံရှစ်|efl\s*championship/i, canonical: "england championship" },
+  { pattern: /အင်ဒိုနီးရှား(?!.*(?:2|၂|cup|ဖလား|women|u\d{2}))|(?:indonesian|indonesia)\s*(?:super\s*league|liga\s*1)|liga\s*1\s*indonesia/i, canonical: "indonesia super league" },
+  { pattern: /ကိုး?ရီးယား(?!.*(?:2|၂|cup|ဖလား|women|u\d{2}))|(?:south\s*korea\s*)?k\s*league\s*1\b/i, canonical: "south korea k league 1" },
+  { pattern: /ဂျပန်(?!.*(?:2|၂|3|၃|cup|ဖလား|women|u\d{2}))|(?:japan\s*)?j1\s*league|j-?league(?!\s*[23])/i, canonical: "japan j1 league" },
+  { pattern: /အိန္ဒိယ(?!.*(?:i-?league|cup|ဖလား|2|၂|women|u\d{2}))|(?:indian|india)\s*super\s*league|\bisl\b/i, canonical: "india super league" },
+  { pattern: /ပိုလန်(?!.*(?:1\.?\s*liga|2|၂|cup|ဖလား|women|u\d{2}))|(?:polish|poland)?\s*ekstraklasa/i, canonical: "poland ekstraklasa" },
+  { pattern: /ဆွစ်ဇာလန်(?!.*(?:challenge|cup|ဖလား|2|၂|women|u\d{2}))|(?:swiss|switzerland)\s*super\s*league/i, canonical: "switzerland super league" },
+  { pattern: /(?:အင်္ဂလန်.*ပရီးမီးယားလိဂ်|english\s*premier\s*league|england\s*premier\s*league|\bepl\b)(?!.*(?:u\d{2}|women|cup|\b[2-9]\b))/i, canonical: "england premier league" },
+  { pattern: /(?:အင်္ဂလန်.*ချန်ပီယံရှစ်|efl\s*championship|england\s*championship)(?!.*(?:women|cup|u\d{2}))/i, canonical: "england championship" },
   // Generic fallbacks — anchored so they ONLY match bare competition names
   // without another country/tier prefix (never swallow "Wales Premier League",
   // "ဝေလ ပရီးမီးယားလိဂ်", "Premier League 2", "Scottish Championship", etc.).
   { pattern: /^(?:ပရီးမီးယားလိဂ်|premier\s*league)$/i, canonical: "england premier league" },
   { pattern: /^(?:ချန်ပီယံရှစ်|championship)$/i, canonical: "england championship" },
 ];
+
+export function matchLeagueCanonicalHint(rawLeague: string): string | null {
+  const norm = normalizeMyanmarText(rawLeague).toLowerCase();
+  if (!norm) return null;
+  for (const hint of KNOWN_LEAGUE_HINTS) {
+    if (hint.pattern.test(norm)) return hint.canonical;
+  }
+  return null;
+}
 
 const MYANMAR_BASE_RE = /[\u1000-\u1021\u1023-\u102A]/;
 const SHORT_CODE_SKIP_WORDS = new Set([
@@ -249,16 +276,22 @@ export function findMatchingLeague<T extends { league: string; leagueAliases?: s
     if ((l.leagueAliases ?? []).some((a) => normalizeMyanmarText(a).toLowerCase() === norm)) return l;
   }
 
-  for (const hint of KNOWN_LEAGUE_HINTS) {
-    if (!hint.pattern.test(norm)) continue;
-    const match = leagues.find((l) => {
+  const rowHint = matchLeagueCanonicalHint(norm);
+  if (rowHint) {
+    const exactHint = leagues.find((l) => {
       const target = normalizeMyanmarText(l.league).toLowerCase();
       return (
-        target === hint.canonical ||
-        (l.leagueAliases ?? []).some((a) => normalizeMyanmarText(a).toLowerCase() === hint.canonical)
+        target === rowHint ||
+        (l.leagueAliases ?? []).some((a) => normalizeMyanmarText(a).toLowerCase() === rowHint)
       );
     });
-    if (match) return match;
+    if (exactHint) return exactHint;
+
+    const bidirectionalHint = leagues.find((l) => {
+      if (matchLeagueCanonicalHint(l.league) === rowHint) return true;
+      return (l.leagueAliases ?? []).some((a) => matchLeagueCanonicalHint(a) === rowHint);
+    });
+    if (bidirectionalHint) return bidirectionalHint;
   }
 
   return null;
