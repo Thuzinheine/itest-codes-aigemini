@@ -9927,7 +9927,7 @@ export default function App() {
             type="button"
             onClick={() => setScanLiveOnly((on) => !on)}
             aria-pressed={scanLiveOnly}
-            className={`inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-[12.5px] font-semibold transition active:scale-[0.98] ${
+            className={`inline-flex sm:hidden h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-[12.5px] font-semibold transition active:scale-[0.98] ${
               scanLiveOnly
                 ? "liquid-active-item"
                 : isLight
@@ -13802,7 +13802,7 @@ export default function App() {
                     </p>
                   </div>
 
-                  {/* Compact Team Names-style segmented tab switcher + Tools on one row */}
+                  {/* Compact Team Names-style segmented tab switcher + inline filters & Tools */}
                   <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
                     <div
                       className={`flex max-w-full items-center gap-1 rounded-full p-1 ${
@@ -13878,32 +13878,16 @@ export default function App() {
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => setScanToolsOpen((open) => !open)}
-                      aria-expanded={scanToolsOpen}
-                      className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition active:scale-[0.98] ${
-                        scanToolsOpen
-                          ? "liquid-active-item"
-                          : isLight
-                          ? "bg-black/[0.045] text-[#3a3a3c] hover:bg-black/[0.08]"
-                          : "bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.11]"
-                      }`}
-                    >
-                      <span>{language === "mm" ? "လုပ်ဆောင်ချက်" : "Tools"}</span>
-                      <ChevronDown className={`w-3.5 h-3.5 opacity-75 transition-transform duration-150 ${scanToolsOpen ? "rotate-180" : ""}`} />
-                    </button>
-                  </div>
-
-                  {/* Live Only filter bar for Local (555mix places Live Only inside its toolbar row) */}
-                  {scanSubTab === "local" && currentScannedList.length > 0 && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                      {(scanSubTab === "mix555" ||
+                        (scanSubTab === "local" && currentScannedList.length > 0)) && (
                         <button
                           type="button"
                           onClick={() => setScanLiveOnly((on) => !on)}
                           aria-pressed={scanLiveOnly}
-                          className={`inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[12.5px] font-semibold transition active:scale-[0.98] ${
+                          className={`${
+                            scanSubTab === "mix555" ? "hidden sm:inline-flex" : "inline-flex"
+                          } h-9 items-center gap-1.5 rounded-full px-3 text-[12px] sm:text-[12.5px] font-semibold transition active:scale-[0.98] ${
                             scanLiveOnly
                               ? "liquid-active-item"
                               : isLight
@@ -13922,11 +13906,13 @@ export default function App() {
                             aria-hidden="true"
                           />
                           <span>Live</span>
-                          <span className="font-mono text-[12px] font-medium tabular-nums opacity-70">
+                          <span className="font-mono text-[11.5px] font-medium tabular-nums opacity-70">
                             {currentLiveIndexes.size}
                           </span>
                         </button>
+                      )}
 
+                      {scanSubTab === "local" && currentScannedList.length > 0 && (
                         <button
                           type="button"
                           onClick={toggleShowLocalOldOdds}
@@ -13940,7 +13926,7 @@ export default function App() {
                               ? "Hide struck-through old odds"
                               : "Show struck-through old odds"
                           }
-                          className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold transition active:scale-[0.98] ${
+                          className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12px] sm:text-[12.5px] font-semibold transition active:scale-[0.98] ${
                             showLocalOldOdds
                               ? "liquid-active-item"
                               : isLight
@@ -13953,19 +13939,29 @@ export default function App() {
                           ) : (
                             <EyeOff className="w-3.5 h-3.5 shrink-0 opacity-75" strokeWidth={2.1} />
                           )}
-                          <span>{language === "mm" ? "ကြေးဟောင်း" : "Old Odds"}</span>
+                          <span className="whitespace-nowrap">{language === "mm" ? "ကြေးဟောင်း" : "Old Odds"}</span>
                         </button>
-                      </div>
+                      )}
 
-                      <span className={`text-[12px] font-medium font-mono tabular-nums ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
-                        {liveOnlyActive
-                          ? `${currentLiveIndexes.size} / ${currentScannedList.length}`
-                          : `${currentScannedList.length} ${language === "mm" ? "ပွဲ" : "matches"}`}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setScanToolsOpen((open) => !open)}
+                        aria-expanded={scanToolsOpen}
+                        className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition active:scale-[0.98] ${
+                          scanToolsOpen
+                            ? "liquid-active-item"
+                            : isLight
+                            ? "bg-black/[0.045] text-[#3a3a3c] hover:bg-black/[0.08]"
+                            : "bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.11]"
+                        }`}
+                      >
+                        <span>{language === "mm" ? "လုပ်ဆောင်ချက်" : "Tools"}</span>
+                        <ChevronDown className={`w-3.5 h-3.5 opacity-75 transition-transform duration-150 ${scanToolsOpen ? "rotate-180" : ""}`} />
+                      </button>
                     </div>
-                  )}
+                  </div>
 
-                  {/* 555mix toolbar: Live Only + updated time on the left; History, Sort & Notice Bell on the right */}
+                  {/* 555mix toolbar: updated time (and Live Only on mobile) on the left; History, Sort & Notice Bell on the right */}
                   {scanSubTab === "mix555" && renderMix555PullBlock(currentLiveIndexes.size)}
 
                   {/* Collapsible secondary toolbar — calm neutral Liquid Glass */}
