@@ -262,6 +262,7 @@ import {
 import {
   applyApprovedLocalMix555Matches,
   enrichLocalScanWithMix555,
+  findTeamInOtherLeague,
   type LocalMix555ReviewItem,
   type LocalMix555RowCheck,
 } from "../lib/local-mix555-match";
@@ -6403,6 +6404,11 @@ export default function App() {
         if (fix.homeTeamEn !== undefined) target.homeTeamEn = fix.homeTeamEn;
         if (fix.awayTeam !== undefined) target.awayTeam = fix.awayTeam;
         if (fix.awayTeamEn !== undefined) target.awayTeamEn = fix.awayTeamEn;
+        if (fix.homeTeam !== undefined || fix.awayTeam !== undefined) {
+          target.nameCheck = "ok";
+          target.nameAltHome = "";
+          target.nameAltAway = "";
+        }
         if (fix.handicap !== undefined) target.handicap = fix.handicap;
         if (fix.awayOdds !== undefined) target.awayOdds = fix.awayOdds;
         if (fix.goalLine !== undefined) target.goalLine = fix.goalLine;
@@ -6451,6 +6457,20 @@ export default function App() {
       ) => {
         if (!canonicalTeam || !scannedName) return;
         if (teamKey(canonicalTeam) === teamKey(scannedName)) return;
+        // Never save garbage OCR (e.g. `စက်ဗင်အေ` for `အက်စတွန်ဗီလာ`) or a club
+        // name belonging to another league as an alias of the picked club.
+        const targetLeague = fix.league || check.scanned.league;
+        const otherLeagueHit = findTeamInOtherLeague(
+          { leagues: leagueTeamsRef.current },
+          targetLeague,
+          scannedName
+        );
+        if (otherLeagueHit) return;
+        const sim = Math.max(
+          myanmarSimilarity(scannedName, canonicalTeam),
+          engName ? myanmarSimilarity(scannedName, engName) : 0
+        );
+        if (sim < 0.45) return;
         syntheticItems.push({
           id: `fix-${side}-${fix.rowIndex}`,
           rowIndices: [{ rowIndex: fix.rowIndex, side }],

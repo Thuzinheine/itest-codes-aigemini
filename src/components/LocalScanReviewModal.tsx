@@ -442,6 +442,8 @@ export function LocalScanReviewModal({
       "price-gap": { mm: "ကြေး ကွာလွန်း", en: "Price gap" },
       "consensus-diff": { mm: "နှစ်ခါဖတ် မတူ", en: "Second read differs" },
       "name-diff": { mm: "နာမည် နှစ်ခါ မတူ", en: "Name differs" },
+      "wrong-league-team": { mm: "လိဂ်မှားနေသော အသင်း", en: "Wrong-league team" },
+      "unknown-league-team": { mm: "လိဂ်ထဲ မရှိသော အသင်း", en: "Unknown club in league" },
     };
     const entry = map[code];
     if (!entry) return code;

@@ -17,7 +17,9 @@ export type ScanIssueCode =
   | "invalid-price"
   | "invalid-prev-price"
   | "base-mismatch"
-  | "price-gap";
+  | "price-gap"
+  | "wrong-league-team"
+  | "unknown-league-team";
 
 export interface ScanRowIssue {
   code: ScanIssueCode;

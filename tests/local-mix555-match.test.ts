@@ -422,3 +422,111 @@ test("cross-league alias collision does not hijack an EPL anchor match (Aston Vi
   assert.equal(result.rows[0].awayTeamEn, "Liverpool");
   assert.equal(result.rowChecks[0].status, "auto");
 });
+
+test("flags wrong-league-team when a League 1 club appears on an EPL row without 555mix", () => {
+  const registry: TeamNamesRegistry = {
+    schemaVersion: 1,
+    updatedAt: "",
+    leagues: [
+      {
+        league: "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+        leagueAliases: ["English Premier League", "EPL"],
+        teams: [
+          { name: "အက်စတွန်ဗီလာ", aliases: ["Aston Villa", "ဗီလာ"] },
+          { name: "လီဗာပူး", aliases: ["Liverpool"] },
+        ],
+      },
+      {
+        league: "England League 1",
+        leagueAliases: ["EFL League One"],
+        teams: [
+          { name: "စတီဗန်းနေ့ဘရော့", aliases: ["Stevenage Borough", "စက်ဗင်အေ"] },
+        ],
+      },
+    ],
+  };
+
+  const result = enrichLocalScanWithMix555({
+    rows: [
+      {
+        league: "English Premier League",
+        time: "2:45",
+        homeTeam: "စက်ဗင်အေ",
+        awayTeam: "လီဗာပူး",
+      },
+    ],
+    mix555Rows: [],
+    mix555Catalog: [],
+    localRegistry: registry,
+    userOverrides: [],
+  });
+
+  const issues = result.rowChecks[0].scanIssues ?? [];
+  assert.equal(issues.some((i) => i.code === "wrong-league-team" && i.field === "homeTeam"), true);
+  assert.equal(issues.some((i) => i.field === "awayTeam"), false);
+});
+
+test("recovers Aston Villa from unique EPL Liverpool anchor on 12h clock wrap and ignores noisy nameAltHome", () => {
+  const registry: TeamNamesRegistry = {
+    schemaVersion: 1,
+    updatedAt: "",
+    leagues: [
+      {
+        league: "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+        leagueAliases: ["English Premier League", "EPL"],
+        teams: [
+          { name: "အက်စတွန်ဗီလာ", aliases: ["Aston Villa", "ဗီလာ"] },
+          { name: "အဲဗာတန်", aliases: ["Everton"] },
+          { name: "လီဗာပူး", aliases: ["Liverpool"] },
+        ],
+      },
+      {
+        league: "England League 1",
+        leagueAliases: ["EFL League One"],
+        teams: [
+          { name: "စတီဗန်းနေ့ဘရော့", aliases: ["Stevenage Borough", "စက်ဗင်အေ"] },
+        ],
+      },
+    ],
+  };
+
+  const result = enrichLocalScanWithMix555({
+    rows: [
+      {
+        league: "English Premier League",
+        time: "2:45",
+        homeTeam: "စက်ဗင်အေ",
+        awayTeam: "လီဗာပူး",
+        nameAltHome: "အဲဗာတန်",
+      },
+    ],
+    mix555Rows: [
+      {
+        league: "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+        leagueEn: "English Premier League",
+        time: "14:45",
+        homeTeam: "အက်စတွန်ဗီလာ",
+        homeTeamEn: "Aston Villa",
+        awayTeam: "လီဗာပူး",
+        awayTeamEn: "Liverpool",
+      },
+      {
+        league: "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+        leagueEn: "English Premier League",
+        time: "21:00",
+        homeTeam: "အဲဗာတန်",
+        homeTeamEn: "Everton",
+        awayTeam: "ချဲလ်ဆီး",
+        awayTeamEn: "Chelsea",
+      },
+    ],
+    mix555Catalog: [],
+    localRegistry: registry,
+    userOverrides: [],
+  });
+
+  assert.equal(result.rows[0].homeTeam, "အက်စတွန်ဗီလာ");
+  assert.equal(result.rows[0].awayTeam, "လီဗာပူး");
+  assert.equal(result.rowChecks[0].scanIssues ?? undefined, undefined);
+});
+

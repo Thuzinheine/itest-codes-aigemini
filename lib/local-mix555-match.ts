@@ -15,6 +15,7 @@ import {
   comparisonSkeleton,
   findMatchingLeague,
   myanmarSimilarity,
+  normalizeMyanmarDigits,
   normalizeMyanmarText,
 } from "./myanmar-ocr-fix.ts";
 import type { Mix555CatalogLeague } from "./mix555.ts";
@@ -138,17 +139,74 @@ function normKey(value: string | undefined): string {
   return normalizeMyanmarText(String(value ?? "")).toLowerCase();
 }
 
-function clockKey(value: string | undefined): string {
-  const raw = String(value ?? "").trim().toUpperCase().replace(/\s+/g, " ");
-  const m = /^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?/.exec(raw);
-  if (!m) return "";
+function parseClockInfo(value: string | undefined): { key: string; hour: number; minute: string; explicitPeriod: boolean } | null {
+  const raw = normalizeMyanmarDigits(String(value ?? ""))
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, " ");
+  const m = /^(\d{1,2})[:.](\d{2})(?:\s*(AM|PM))?/.exec(raw);
+  if (!m) return null;
   let hour = Number(m[1]);
   const minute = m[2];
+  if (!Number.isFinite(hour) || hour < 0 || hour > 24) return null;
   const isPm = m[3] === "PM" || /(?:ညနေ|နေ့လည်|နေ့လယ်|ည)/.test(raw);
   const isAm = m[3] === "AM" || /(?:မနက်|နံနက်)/.test(raw);
+  const explicitPeriod = isPm || isAm;
   if (isPm && hour < 12) hour += 12;
   if (isAm && hour === 12) hour = 0;
-  return `${String(hour).padStart(2, "0")}:${minute}`;
+  if (hour === 24) hour = 0;
+  return { key: `${String(hour).padStart(2, "0")}:${minute}`, hour, minute, explicitPeriod };
+}
+
+function clockKey(value: string | undefined): string {
+  return parseClockInfo(value)?.key ?? "";
+}
+
+function clocksEquivalent(a: string | undefined, b: string | undefined): boolean {
+  const ca = parseClockInfo(a);
+  const cb = parseClockInfo(b);
+  if (!ca || !cb) return false;
+  if (ca.key === cb.key) return true;
+  // Bare printed sheet times (e.g. "12:30" or "2:45") lack AM/PM and may be
+  // 12 hours offset from 24-hour API clocks ("00:30" or "14:45").
+  if ((!ca.explicitPeriod || !cb.explicitPeriod) && ca.minute === cb.minute) {
+    return ca.hour % 12 === cb.hour % 12;
+  }
+  return false;
+}
+
+/**
+ * Returns the first DIFFERENT league in the registry where `name` matches an
+ * existing club or alias (exact or skeleton). Used both to flag cross-league
+ * OCR mix-ups (e.g. `စက်ဗင်အေ` from League 1 appearing on an EPL row) and to
+ * stop manual 555mix picks from teaching another club's name as an alias.
+ */
+export function findTeamInOtherLeague(
+  registry: LocalMix555RegistryLike | TeamNamesRegistry | null | undefined,
+  rowLeague: string,
+  name: string
+): { league: string; team: string } | null {
+  if (!registry || !registry.leagues.length || !name) return null;
+  const norm = normKey(name);
+  const skel = comparisonSkeleton(normalizeMyanmarText(name));
+  if (!norm && skel.length < 2) return null;
+  const matchedLeague = findMatchingLeague(rowLeague, registry.leagues);
+  const matchedKey = matchedLeague ? normKey(matchedLeague.league) : "";
+
+  for (const lg of registry.leagues) {
+    if (matchedKey && normKey(lg.league) === matchedKey) continue;
+    for (const team of lg.teams ?? []) {
+      const all = [team.name, ...(team.aliases ?? [])];
+      for (const s of all) {
+        const sn = normKey(s);
+        const ss = comparisonSkeleton(normalizeMyanmarText(s));
+        if ((norm && sn === norm) || (skel.length >= 2 && ss === skel)) {
+          return { league: lg.league, team: team.name };
+        }
+      }
+    }
+  }
+  return null;
 }
 
 function normalizeOddsLine(value: string | undefined): string {
@@ -458,12 +516,11 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
     const scannedLeague = normalizeMyanmarText(row.league);
     const scannedHome = normalizeMyanmarText(row.homeTeam);
     const scannedAway = normalizeMyanmarText(row.awayTeam);
-    const homeSpellings = Array.from(
-      new Set([row.homeTeam, row.nameAltHome ?? ""].map((value) => normalizeMyanmarText(value)).filter(Boolean))
-    );
-    const awaySpellings = Array.from(
-      new Set([row.awayTeam, row.nameAltAway ?? ""].map((value) => normalizeMyanmarText(value)).filter(Boolean))
-    );
+    // Score strictly against the primary printed cell readings — never feed a
+    // disagreeing second-read guess (`nameAltHome`/`nameAltAway`) into matching,
+    // or a weak alternative like `အဲဗာတန်` could hijack `A ဗီလာ`.
+    const homeSpellings = scannedHome ? [scannedHome] : [];
+    const awaySpellings = scannedAway ? [scannedAway] : [];
     const rowClock = clockKey(row.time);
     const scannedLocalLeague = findLooseLocalLeague(scannedLeague, localRegistry);
     const scannedBaseLeague = findLooseLocalLeague(
@@ -526,8 +583,7 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
           ...awaySpellings.map((name) => nameMatchScore(name, fixture.awayTeam, fixture.awayTeamEn ?? "")),
           0
         );
-        const fixClock = clockKey(fixture.time);
-        const clockMatch = Boolean(rowClock && fixClock && rowClock === fixClock);
+        const clockMatch = Boolean(rowClock && clocksEquivalent(row.time, fixture.time));
         const reversedHomeScore = Math.max(
           ...homeSpellings.map((name) => nameMatchScore(name, fixture.awayTeam, fixture.awayTeamEn ?? "")),
           0
@@ -585,11 +641,14 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
         let pairType: Candidate["pairType"] | null = null;
         if (hs >= 0.7 && as >= 0.7) {
           pairType = "both";
-        } else if (hs >= 0.96 && (as >= 0.35 || (clockMatch && homeAnchorCount === 1))) {
+        } else if (
+          hs >= 0.96 &&
+          (as >= 0.35 || (clockMatch && homeAnchorCount === 1) || (leagueMatch && homeAnchorCount === 1))
+        ) {
           pairType = "anchor-home";
         } else if (
           as >= 0.96 &&
-          (hs >= 0.35 || (clockMatch && awayAnchorCount === 1))
+          (hs >= 0.35 || (clockMatch && awayAnchorCount === 1) || (leagueMatch && awayAnchorCount === 1))
         ) {
           pairType = "anchor-away";
         } else if (clockMatch && shortLeagueMatch && homeShortAnchorCount === 1 && awayShortAnchorCount === 1) {
@@ -910,13 +969,57 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
   }
   const oddsConflicts = rowConflict.filter(Boolean).length;
   const noMatchRows = rowStatuses.filter((s) => s === "no-match").length;
-  const rowChecks: LocalMix555RowCheck[] = updatedRows.map((row, rowIndex) => ({
+  const rowChecks: LocalMix555RowCheck[] = updatedRows.map((row, rowIndex) => {
+    // League-membership integrity check: if the row's league is known in Team
+    // Names and a team name still isn't linked to 555mix or a user override,
+    // flag any club belonging to a DIFFERENT league (e.g. `စက်ဗင်အေ` from
+    // League 1 showing up on an EPL row) or an unrecognized club on a no-match row.
+    const baseIssues: ScanRowIssue[] = Array.isArray((row as any).scanIssues)
+      ? [...((row as any).scanIssues as ScanRowIssue[])]
+      : [];
+    const matchedLeague = findMatchingLeague(String(row.league ?? ""), localLeagues);
+    if (matchedLeague && !rowMatchInfo[rowIndex]) {
+      const checkSide = (field: "homeTeam" | "awayTeam", rawName: string) => {
+        const name = normalizeMyanmarText(rawName);
+        if (!name) return;
+        if (findUserOverride(overrideIndex, name)) return;
+        if (isKnownInLocalRegistry(localRegistry, matchedLeague.league, name).known) return;
+        const alreadyFlagged = baseIssues.some(
+          (issue) =>
+            issue.field === field &&
+            (issue.code === "wrong-league-team" || issue.code === "unknown-league-team")
+        );
+        if (alreadyFlagged) return;
+        const otherHit = findTeamInOtherLeague(localRegistry, matchedLeague.league, name);
+        if (otherHit) {
+          baseIssues.push({
+            code: "wrong-league-team",
+            field,
+            detail: `${name} (${otherHit.league})`,
+          });
+        } else if (
+          rowStatuses[rowIndex] === "no-match" &&
+          (matchedLeague.teams?.length ?? 0) >= 6
+        ) {
+          baseIssues.push({
+            code: "unknown-league-team",
+            field,
+            detail: `${name} (${matchedLeague.league})`,
+          });
+        }
+      };
+      checkSide("homeTeam", row.homeTeam);
+      checkSide("awayTeam", row.awayTeam);
+    }
+    if (baseIssues.length > 0) {
+      (row as any).scanIssues = baseIssues;
+    }
+
+    return {
     rowIndex,
     status: rowStatuses[rowIndex],
     conflictReason: rowConflictReasons[rowIndex],
-    ...(Array.isArray((row as any).scanIssues) && (row as any).scanIssues.length > 0
-      ? { scanIssues: (row as any).scanIssues as ScanRowIssue[] }
-      : {}),
+    ...(baseIssues.length > 0 ? { scanIssues: baseIssues } : {}),
     ...((row as any).nameCheck
       ? { nameCheck: (row as any).nameCheck as "ok" | "diff" | "unchecked" }
       : {}),
@@ -945,7 +1048,8 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
     },
     match: rowMatchInfo[rowIndex],
     fixtureRowIndex: rowFixtureIndex[rowIndex],
-  }));
+  };
+  });
 
   return {
     rows: updatedRows,
