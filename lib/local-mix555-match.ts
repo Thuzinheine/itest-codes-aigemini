@@ -683,9 +683,17 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
           } else if (scannedHome && fx.homeTeam) {
             const fixtureName = String((best.swapped ? fx.awayTeam : fx.homeTeam) ?? fx.homeTeam).trim();
             const fixtureNameEn = String((best.swapped ? fx.awayTeamEn : fx.homeTeamEn) ?? homeEn).trim();
-            // Unambiguous fixture anchor (time+league+one side confirmed) means we
-            // know which match this is; trust the fixture for the OCR-broken side.
-            const fixtureTrusted = (best.pairType === "both" || best.clockMatch) && !conflict && Boolean(fixtureName);
+            // Only auto-apply a fixture team name when both sides matched OR an
+            // unambiguous same-clock + same-league anchor has corroboration on
+            // the OCR-broken side (similarity >= 0.28 or matching short code).
+            const homeCorroborated =
+              best.homeScore >= 0.28 ||
+              shortCodeMatches(row.homeShort, [fixtureName, fixtureNameEn]);
+            const fixtureTrusted =
+              Boolean(fixtureName) &&
+              !conflict &&
+              (best.pairType === "both" ||
+                (best.clockMatch && best.leagueMatch && homeCorroborated));
             if (fixtureTrusted) {
               homeDone = true;
               autoLinkedTeams += 1;
@@ -732,7 +740,14 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
           } else if (scannedAway && fx.awayTeam) {
             const fixtureName = String((best.swapped ? fx.homeTeam : fx.awayTeam) ?? fx.awayTeam).trim();
             const fixtureNameEn = String((best.swapped ? fx.homeTeamEn : fx.awayTeamEn) ?? awayEn).trim();
-            const fixtureTrusted = (best.pairType === "both" || best.clockMatch) && !conflict && Boolean(fixtureName);
+            const awayCorroborated =
+              best.awayScore >= 0.28 ||
+              shortCodeMatches(row.awayShort, [fixtureName, fixtureNameEn]);
+            const fixtureTrusted =
+              Boolean(fixtureName) &&
+              !conflict &&
+              (best.pairType === "both" ||
+                (best.clockMatch && best.leagueMatch && awayCorroborated));
             if (fixtureTrusted) {
               awayDone = true;
               autoLinkedTeams += 1;

@@ -3001,6 +3001,7 @@ export default function App() {
         }
       }
 
+      mix555ScannedRef.current = merged;
       setMix555Scanned(merged);
       safeSetLocalStorage("odds_mix555_scanned", JSON.stringify(merged));
       safeSetLocalStorage("odds_mix555_scanned_at", String(updatedAt));
@@ -6301,9 +6302,25 @@ export default function App() {
         scanInputs = await buildLocalScanTiles(localImages[0], mergedHints, scanMode);
         if (scanInputs.length > 1) setLocalBatchStatus({ current: 1, total: scanInputs.length });
       }
-      const matches = await executeBatchScan(scanInputs, "", "local", (current, total) => {
-        if (total > 1) setLocalBatchStatus({ current, total });
-      });
+      // Ensure today's 555mix Odds Sheet is fresh in parallel with OCR so
+      // cross-checking runs immediately without adding wait time or failing
+      // if 555mix is unreachable.
+      const mix555Stale =
+        mix555ScannedRef.current.length === 0 ||
+        !mix555UpdatedAt ||
+        Date.now() - mix555UpdatedAt > 30 * 60_000;
+      const mix555EnsurePromise = mix555Stale
+        ? Promise.race([
+            pullMix555().catch(() => {}),
+            new Promise<void>((resolve) => window.setTimeout(resolve, 6_000)),
+          ])
+        : Promise.resolve();
+      const [matches] = await Promise.all([
+        executeBatchScan(scanInputs, "", "local", (current, total) => {
+          if (total > 1) setLocalBatchStatus({ current, total });
+        }),
+        mix555EnsurePromise,
+      ]);
       const enriched = enrichLocalScanWithMix555({
         rows: matches,
         mix555Rows: [...mix555ScannedRef.current, ...mix555ArchiveRowsRef.current],
@@ -10813,29 +10830,10 @@ export default function App() {
         startTime: source?.startTime || r.startTime,
         ...(source && Number.isFinite(source.mix555Id) ? { mix555Id: source.mix555Id } : {}),
       };
-      let repairedOdds = false;
-      if (source) {
-        const swapped =
-          Boolean(m.homeTeamEn) &&
-          Boolean(source.homeTeamEn) &&
-          liveNameKey(m.homeTeamEn) !== liveNameKey(source.homeTeamEn);
-        const sourceHomeUpper = Boolean(source.homeHasArrow);
-        const localHomeUpper = swapped ? !sourceHomeUpper : sourceHomeUpper;
-        const body = String((sourceHomeUpper ? source.handicap : source.awayOdds) ?? "").trim();
-        if (localHomeUpper && !isValidOddsToken(next.handicap) && isValidOddsToken(body)) {
-          next.handicap = body;
-          repairedOdds = true;
-        }
-        if (!localHomeUpper && !isValidOddsToken(next.awayOdds) && isValidOddsToken(body)) {
-          next.awayOdds = body;
-          repairedOdds = true;
-        }
-        if (!isValidOddsToken(String(next.goalLine ?? "")) && isValidOddsToken(String(source.goalLine ?? ""))) {
-          next.goalLine = String(source.goalLine ?? "").trim();
-          repairedOdds = true;
-        }
-      }
-      if (repairedOdds || r.scanIssues?.length) {
+      // 555mix is authoritative for league/team names and kick-off time only.
+      // Never stamp 555mix prices into Local sheet odds cells, so OCR issues
+      // stay visible and Local vs 555mix price comparisons remain authentic.
+      if (r.scanIssues?.length) {
         const issues = validateScannedRow(next, "local").filter(
           (issue) =>
             issue.code !== "missing-body-line" || (!next.handicap && !next.awayOdds)
