@@ -35,7 +35,7 @@ test("folds 555mix names and aliases into the matching Local league and team", (
   assert.equal(result.leagues.length, 1);
 });
 
-test("adds standalone 555mix leagues only when they have a real roster", () => {
+test("auto-folds new 555mix leagues with 2+ clubs and respects minNewLeagueTeams option", () => {
   const tiny: Mix555CatalogLeague[] = [
     {
       league: "Oman Sultan Cup",
@@ -49,7 +49,12 @@ test("adds standalone 555mix leagues only when they have a real roster", () => {
       ],
     },
   ];
-  const skipped = mergeLocalRegistryWithMix555(local, tiny);
+  const merged = mergeLocalRegistryWithMix555(local, tiny);
+  assert.equal(merged.leagues.length, 2);
+  assert.equal(merged.stats.addedLeagues, 1);
+  assert.equal(merged.stats.addedTeams, 2);
+
+  const skipped = mergeLocalRegistryWithMix555(local, tiny, {}, { minNewLeagueTeams: 6 });
   assert.equal(skipped.leagues.length, 1);
   assert.equal(skipped.stats.addedLeagues, 0);
 
@@ -74,4 +79,25 @@ test("adds standalone 555mix leagues only when they have a real roster", () => {
   assert.equal(added.leagues.length, 2);
   assert.equal(added.stats.addedLeagues, 1);
   assert.equal(added.stats.addedTeams, 6);
+});
+
+test("folds 555mix custom aliases into the matching Local team", () => {
+  const catalog: Mix555CatalogLeague[] = [
+    {
+      league: "English Premier League",
+      engName: "English Premier League",
+      aliases: [],
+      firstSeenAt: 0,
+      lastSeenAt: 0,
+      teams: [
+        { name: "အာဆင်နယ်", engName: "Arsenal", aliases: [], firstSeenAt: 0, lastSeenAt: 0, matchCount: 1 },
+      ],
+    },
+  ];
+  const result = mergeLocalRegistryWithMix555(local, catalog, {
+    "arsenal": ["Gunners MM", "အာဆင်"],
+  });
+  const epl = result.leagues.find((l) => l.league === "England Premier League")!;
+  assert.ok(epl.teams[0].aliases.includes("Gunners MM"));
+  assert.ok(epl.teams[0].aliases.includes("အာဆင်"));
 });

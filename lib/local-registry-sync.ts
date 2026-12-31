@@ -8,14 +8,18 @@
  * deterministic so it can run on every 555mix catalog refresh.
  */
 import type { LeagueTeamNames } from "./team-names-types.ts";
-import type { Mix555CatalogLeague } from "./mix555.ts";
+import {
+  mix555TeamAliasKey,
+  type Mix555CatalogLeague,
+  type Mix555CustomAliasMap,
+} from "./mix555.ts";
 import {
   comparisonSkeleton,
   findMatchingLeague,
   normalizeMyanmarText,
 } from "./myanmar-ocr-fix.ts";
 
-const MIN_NEW_LEAGUE_TEAMS = 6;
+const MIN_NEW_LEAGUE_TEAMS = 2;
 
 export interface Mix555SyncStats {
   addedLeagues: number;
@@ -82,8 +86,11 @@ function pushAlias(
 
 export function mergeLocalRegistryWithMix555(
   localLeagues: LeagueTeamNames[],
-  catalogLeagues: Mix555CatalogLeague[]
+  catalogLeagues: Mix555CatalogLeague[],
+  customAliases: Mix555CustomAliasMap = {},
+  options: { minNewLeagueTeams?: number } = {}
 ): LocalRegistrySyncResult {
+  const minNewLeagueTeams = Math.max(1, options.minNewLeagueTeams ?? MIN_NEW_LEAGUE_TEAMS);
   const leagues: LeagueTeamNames[] = localLeagues.map((lg) => ({
     league: lg.league,
     leagueAliases: [...(lg.leagueAliases ?? [])],
@@ -113,7 +120,7 @@ export function mergeLocalRegistryWithMix555(
       }
     }
     if (!group) {
-      if (teams.length < MIN_NEW_LEAGUE_TEAMS) continue;
+      if (teams.length < minNewLeagueTeams) continue;
       const leagueAliases: string[] = [];
       const leagueKeys = new Set(leagues.map((lg) => normKey(lg.league)));
       const addLeagueAlias = (alias: string) => {
@@ -153,11 +160,18 @@ export function mergeLocalRegistryWithMix555(
         const skel = comparisonSkeleton(value);
         if (skel.length >= 2) skeletons.add(skel);
       }
+      const customList = [
+        ...(customAliases[mix555TeamAliasKey(catalogLeague.league, catalogTeam.name, catalogTeam.engName)] ?? []),
+        ...(customAliases[mix555TeamAliasKey(catalogLeague.engName || catalogLeague.league, catalogTeam.name, catalogTeam.engName)] ?? []),
+      ];
       const existing = group.teams.find((t) => teamMatchesAny(t, keys, skeletons));
       if (existing) {
         pushAlias(existing, group, catalogTeam.name, stats, group.league);
         pushAlias(existing, group, catalogTeam.engName, stats, group.league);
         for (const alias of catalogTeam.aliases ?? []) {
+          pushAlias(existing, group, alias, stats, group.league);
+        }
+        for (const alias of customList) {
           pushAlias(existing, group, alias, stats, group.league);
         }
         continue;
@@ -172,6 +186,9 @@ export function mergeLocalRegistryWithMix555(
       }
       pushAlias(newTeam, group, catalogTeam.engName, stats, group.league);
       for (const alias of catalogTeam.aliases ?? []) {
+        pushAlias(newTeam, group, alias, stats, group.league);
+      }
+      for (const alias of customList) {
         pushAlias(newTeam, group, alias, stats, group.league);
       }
     }

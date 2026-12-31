@@ -56,3 +56,26 @@ test("merges client vocabulary teams into the correction registry", () => {
   assert.ok(epl.teams.some((t) => t.name === "ဘရန်းဖို့ဒ်"));
   assert.equal(registry.leagues[0].teams.length, 1, "input registry must not be mutated");
 });
+
+test("preserves and merges team aliases and leagueAliases for Local Scan checks", () => {
+  const entries = normalizeScanVocabulary([
+    {
+      league: "EPL",
+      name: "အက်စတွန်ဗီလာ",
+      engName: "Aston Villa",
+      aliases: ["ဗီလာ", "Villa", "ဗီလာ"],
+      leagueAliases: ["English Premier League", "အင်္ဂလန် ပရီးမီးယားလိဂ်"],
+      source: "local",
+    },
+  ]);
+  assert.deepEqual(entries[0].aliases, ["ဗီလာ", "Villa"]);
+  assert.deepEqual(entries[0].leagueAliases, ["English Premier League", "အင်္ဂလန် ပရီးမီးယားလိဂ်"]);
+
+  const merged = mergeVocabularyIntoRegistry(registry, entries);
+  const epl = merged.leagues.find((l) => l.league === "England Premier League")!;
+  assert.ok(epl.leagueAliases.includes("အင်္ဂလန် ပရီးမီးယားလိဂ်"));
+  const villa = epl.teams.find((t) => t.name === "အက်စတွန်ဗီလာ")!;
+  assert.ok(villa);
+  assert.ok(villa.aliases.includes("ဗီလာ"));
+  assert.ok(villa.aliases.includes("Villa"));
+});

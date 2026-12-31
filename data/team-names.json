@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-30",
+  "updatedAt": "2026-12-31",
   "leagues": [
     {
       "league": "England Premier League",
@@ -4257,7 +4257,7 @@
           ]
         },
         {
-          "name": "AI ရှာဘတ်",
+          "name": "Al ရှာဘတ်",
           "aliases": [
             "Shabab Al Ahli",
             "ရှာဘတ် အယ်လ်အာလီ",
@@ -4401,8 +4401,7 @@
         {
           "name": "စတီဗန်းနေ့ဘရော့",
           "aliases": [
-            "Stevenage Borough",
-            "စက်ဗင်အေ"
+            "Stevenage Borough"
           ]
         },
         {

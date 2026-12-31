@@ -4111,7 +4111,7 @@ CRITICAL ACCURACY RULES:
       const shortSourceNames = (source: "local" | "mix555"): string[] =>
         scanVocabulary
           .filter((entry) => (entry.source ?? "local") === source)
-          .flatMap((entry) => [entry.name, entry.engName].filter(Boolean));
+          .flatMap((entry) => [entry.name, entry.engName, ...(entry.aliases ?? [])].filter(Boolean));
       const shortCodeSources = {
         teamNames: scanEffectiveRegistry
           ? scanEffectiveRegistry.registry.leagues.flatMap((lg) =>

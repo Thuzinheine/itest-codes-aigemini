@@ -3712,8 +3712,13 @@ export default function App() {
    * refresh, so Local team names stay aligned with 555mix without manual edits.
    */
   const localRegistrySync = useMemo(
-    () => mergeLocalRegistryWithMix555(baseMergedLeagueTeams, mix555CatalogLeagues),
-    [baseMergedLeagueTeams, mix555CatalogLeagues]
+    () =>
+      mergeLocalRegistryWithMix555(
+        baseMergedLeagueTeams,
+        mix555CatalogLeagues,
+        mix555CustomAliases
+      ),
+    [baseMergedLeagueTeams, mix555CatalogLeagues, mix555CustomAliases]
   );
   /** Effective team registry used everywhere (UI, missing report, scan matching). */
   const leagueTeams = localRegistrySync.leagues;
@@ -6073,17 +6078,21 @@ export default function App() {
     return tiles.length >= 2 ? tiles : [dataUrl];
   };
 
-  /** Closed vocabulary for the scanner: Local registry (555mix-enriched) + 555mix catalog/today's clubs. */
+  /** Closed vocabulary for the scanner: Local registry (555mix-enriched) + 555mix catalog/today's clubs, including all aliases. */
   const buildScanVocabulary = (): Array<{
     league: string;
     name: string;
     engName: string;
+    aliases?: string[];
+    leagueAliases?: string[];
     source: "local" | "mix555";
   }> => {
     const out: Array<{
       league: string;
       name: string;
       engName: string;
+      aliases?: string[];
+      leagueAliases?: string[];
       source: "local" | "mix555";
     }> = [];
     const seen = new Set<string>();
@@ -6091,31 +6100,49 @@ export default function App() {
       league: string,
       name: string,
       engName: string,
-      source: "local" | "mix555"
+      source: "local" | "mix555",
+      aliases?: string[],
+      leagueAliases?: string[]
     ) => {
       if (!name || out.length >= 2400) return;
       const key = `${source}::${teamKey(league)}::${teamKey(name)}`;
       if (seen.has(key)) return;
       seen.add(key);
-      out.push({ league, name, engName, source });
+      const cleanAliases = (aliases ?? []).filter(Boolean).slice(0, 16);
+      const cleanLgAliases = (leagueAliases ?? []).filter(Boolean).slice(0, 10);
+      out.push({
+        league,
+        name,
+        engName,
+        ...(cleanAliases.length ? { aliases: cleanAliases } : {}),
+        ...(cleanLgAliases.length ? { leagueAliases: cleanLgAliases } : {}),
+        source,
+      });
     };
     for (const lg of leagueTeamsRef.current) {
       for (const t of lg.teams) {
         const eng =
           t.aliases.find((a) => /[a-z]/i.test(a) && !/[\u1000-\u109F]/.test(a)) ?? "";
-        push(lg.league, t.name, eng, "local");
+        push(lg.league, t.name, eng, "local", t.aliases, lg.leagueAliases);
       }
     }
     for (const lg of mix555CatalogLeaguesRef.current ?? []) {
       const league = lg.league || lg.engName || "";
+      const lgAliases = [lg.engName, ...(lg.aliases ?? [])].filter(Boolean);
       for (const t of lg.teams ?? []) {
-        push(league, t.name || "", t.engName || "", "mix555");
+        const custom =
+          mix555AliasesRef.current[mix555TeamAliasKey(lg.league, t.name, t.engName)] ??
+          mix555AliasesRef.current[mix555TeamAliasKey(lg.engName || lg.league, t.name, t.engName)] ??
+          [];
+        const teamAliases = [t.engName, ...(t.aliases ?? []), ...custom].filter(Boolean);
+        push(league, t.name || "", t.engName || "", "mix555", teamAliases, lgAliases);
       }
     }
     for (const row of mix555ScannedRef.current ?? []) {
       const lg = row.league || row.leagueEn || "";
-      push(lg, row.homeTeam || "", row.homeTeamEn || "", "mix555");
-      push(lg, row.awayTeam || "", row.awayTeamEn || "", "mix555");
+      const lgAliases = row.leagueEn ? [row.leagueEn] : [];
+      push(lg, row.homeTeam || "", row.homeTeamEn || "", "mix555", row.homeTeamEn ? [row.homeTeamEn] : [], lgAliases);
+      push(lg, row.awayTeam || "", row.awayTeamEn || "", "mix555", row.awayTeamEn ? [row.awayTeamEn] : [], lgAliases);
     }
     return out;
   };

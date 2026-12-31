@@ -1078,7 +1078,7 @@ Al-ရှာဂျက်
 ဟက်တာ
 အစ်တီဟက် K
 ခေါဖက်ကမ်
-AI ရှာဘတ်
+Al ရှာဘတ်
 အက်ဂျမန် | Ajman
 Alအိန်း | Al Ain; အယ်လ်အိမ်း; Al-Ain
 Alနာဆာဒူဘိုင်း | Al Nasr Dubai; အယ်လ်နာဆာ; Al Nasr; Al-Nasr Dubai
@@ -1091,7 +1091,7 @@ Al-ရှာဂျက် | Al-Sharjah; ရှားဂျား; Sharjah; Sharja
 ဟက်တာ | Hatta
 အစ်တီဟက် K | Ittihad Kalba; အစ်တီဟာ့ ကာလ်ဘာ; Al Ittihad Kalba; Kalba
 ခေါဖက်ကမ် | Khor Fakkan; ခေါ်ဖက်ကန်; Khorfakkan
-AI ရှာဘတ် | Shabab Al Ahli; ရှာဘတ် အယ်လ်အာလီ; Shabab Al-Ahli; Shabab Al-Ahli Dubai FC
+Al ရှာဘတ် | Shabab Al Ahli; ရှာဘတ် အယ်လ်အာလီ; Shabab Al-Ahli; Shabab Al-Ahli Dubai FC
 
 [England League 1 | EFL League One; League One; English League One; အင်္ဂလန် ပထမတန်း; အင်္ဂလန် လိဂ်ဝမ်း]
 ဝင်ဘယ်တန်
@@ -1138,7 +1138,7 @@ AI ရှာဘတ် | Shabab Al Ahli; ရှာဘတ် အယ်လ်အာ
 ပလိုင်းမောက် | Plymouth Argyle
 ရီဒင်း | Reading
 ရှက်ဖီးလ်W | Sheffield Wednesday
-စတီဗန်းနေ့ဘရော့ | Stevenage Borough; စက်ဗင်အေ
+စတီဗန်းနေ့ဘရော့ | Stevenage Borough
 စတုတ်ပေါ့ကောင်တီ | Stockport County
 ဝီဂန် | Wigan Athletic
 ဝိုင်ကမ်ဘီ | Wycombe Wanderers
