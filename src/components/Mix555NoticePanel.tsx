@@ -270,22 +270,22 @@ export function Mix555NoticePanel({
     <div
       role="presentation"
       onClick={onClose}
-      className="confirm-dialog-backdrop fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/55 p-0 lg:p-4 backdrop-blur-[4px]"
+      className="confirm-dialog-backdrop fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/55 p-0 md:p-4 backdrop-blur-[4px]"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={mm ? "အသိပေးချက်များ" : "Notifications"}
         onClick={(e) => e.stopPropagation()}
-        className={`mix555-sheet-panel liquid-glass-sheet flex w-full max-w-none md:max-w-lg max-h-[86dvh] lg:max-h-[80dvh] flex-col overflow-hidden rounded-t-[28px] lg:rounded-3xl ${inkPrimary}`}
+        className={`mix555-sheet-panel liquid-glass-sheet flex w-full max-w-none md:max-w-lg max-h-[86dvh] md:max-h-[80dvh] flex-col overflow-hidden rounded-t-[28px] md:rounded-3xl ${inkPrimary}`}
       >
-        {/* Drag handle for mobile & tablet bottom sheet */}
-        <div className="flex shrink-0 justify-center pt-2.5 pb-1 lg:hidden">
+        {/* Drag handle for mobile bottom sheet */}
+        <div className="flex shrink-0 justify-center pt-2.5 pb-1 md:hidden">
           <span aria-hidden="true" className={`h-1 w-10 rounded-full ${isLight ? "bg-black/20" : "bg-white/25"}`} />
         </div>
 
         {/* Clean header */}
-        <div className={`flex shrink-0 items-center justify-between gap-3 border-b px-4 pt-2 pb-3 sm:px-5 lg:py-3.5 ${hairline}`}>
+        <div className={`flex shrink-0 items-center justify-between gap-3 border-b px-4 pt-2 pb-3 sm:px-5 md:py-3.5 ${hairline}`}>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h3 className="text-[15px] sm:text-[16px] font-bold leading-snug tracking-tight">
@@ -308,7 +308,7 @@ export function Mix555NoticePanel({
                 onClick={onMarkAllRead}
                 aria-label={mm ? "အားလုံး ဖတ်ပြီးမှတ်ရန်" : "Mark all as read"}
                 title={mm ? "အားလုံး ဖတ်ပြီးမှတ်ရန်" : "Mark all read"}
-                className={`inline-flex h-10 w-10 lg:h-9 lg:w-9 items-center justify-center rounded-full transition active:scale-95 ${iconBtnClass}`}
+                className={`inline-flex h-10 w-10 md:h-9 md:w-9 items-center justify-center rounded-full transition active:scale-95 ${iconBtnClass}`}
               >
                 <CheckCheck className="w-4 h-4" />
               </button>
@@ -318,7 +318,7 @@ export function Mix555NoticePanel({
               onClick={onOpenSettings}
               aria-label={mm ? "အသိပေးချက် Setting ဖွင့်ရန်" : "Open notification settings"}
               title={mm ? "အသိပေးချက် Setting" : "Notification settings"}
-              className={`inline-flex h-10 w-10 lg:h-9 lg:w-9 items-center justify-center rounded-full transition active:scale-95 ${iconBtnClass}`}
+              className={`inline-flex h-10 w-10 md:h-9 md:w-9 items-center justify-center rounded-full transition active:scale-95 ${iconBtnClass}`}
             >
               <SettingsIcon className="w-4 h-4" />
             </button>
@@ -326,7 +326,7 @@ export function Mix555NoticePanel({
               type="button"
               onClick={onClose}
               aria-label={mm ? "ပိတ်ရန်" : "Close"}
-              className={`inline-flex h-10 w-10 lg:h-9 lg:w-9 items-center justify-center rounded-full transition active:scale-95 ${iconBtnClass}`}
+              className={`inline-flex h-10 w-10 md:h-9 md:w-9 items-center justify-center rounded-full transition active:scale-95 ${iconBtnClass}`}
             >
               <X className="w-4 h-4" />
             </button>

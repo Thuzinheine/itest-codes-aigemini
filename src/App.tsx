@@ -19784,19 +19784,19 @@ export default function App() {
           <div
             role="presentation"
             onClick={() => setMix555MoveTarget(null)}
-            className="confirm-dialog-backdrop fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/55 p-0 lg:p-4 backdrop-blur-[3px]"
+            className="confirm-dialog-backdrop fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/55 p-0 md:p-4 backdrop-blur-[3px]"
           >
             <div
               role="dialog"
               aria-modal="true"
               aria-label={language === "mm" ? "555mix ကြေးပြောင်းမှတ်တမ်း" : "555mix odds change history"}
               onClick={(e) => e.stopPropagation()}
-              className={`mix555-sheet-panel liquid-glass-sheet flex w-full max-w-none md:max-w-xl lg:max-w-xl max-h-[86dvh] lg:max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] flex-col overflow-hidden rounded-t-[28px] lg:rounded-3xl ${
+              className={`mix555-sheet-panel liquid-glass-sheet flex w-full max-w-none md:max-w-xl max-h-[86dvh] md:max-h-[calc(100dvh-2rem-env(safe-area-inset-top))] flex-col overflow-hidden rounded-t-[28px] md:rounded-3xl ${
                 isLight ? "text-[#111113]" : "text-[#f5f5f7]"
               }`}
             >
-              {/* Drag handle indicator for mobile & tablet bottom sheet */}
-              <div className="flex shrink-0 justify-center pt-2.5 pb-1 lg:hidden">
+              {/* Drag handle indicator for mobile bottom sheet */}
+              <div className="flex shrink-0 justify-center pt-2.5 pb-1 md:hidden">
                 <span
                   aria-hidden="true"
                   className={`h-1 w-10 rounded-full ${isLight ? "bg-[#d1d1d6]" : "bg-[#48484a]"}`}
@@ -19805,7 +19805,7 @@ export default function App() {
 
               {/* Clean open header — sits directly on the frosted glass sheet */}
               <div
-                className={`flex shrink-0 items-start justify-between gap-3 border-b px-5 pt-2 pb-3.5 lg:py-4 ${
+                className={`flex shrink-0 items-start justify-between gap-3 border-b px-5 pt-2 pb-3.5 md:py-4 ${
                   isLight ? "border-black/[0.06]" : "border-white/[0.07]"
                 }`}
               >
