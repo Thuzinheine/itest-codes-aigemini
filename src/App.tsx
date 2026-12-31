@@ -1266,7 +1266,8 @@ const MIX555_ORDER_KEY = "odds_mix555_order";
 const MIX555_ALIASES_KEY = "odds_mix555_team_aliases_v1";
 const MIX555_ALIASES_UPDATED_KEY = "odds_mix555_team_aliases_updated_at_v1";
 const MIX555_FIRST_SEEN_KEY = "odds_mix555_first_seen_v1";
-const MIX555_SYNC_URL = normalizeMix555SyncBase(import.meta.env.VITE_MIX555_SYNC_URL);
+const MIX555_SYNC_URL_DEFAULT = normalizeMix555SyncBase(import.meta.env.VITE_MIX555_SYNC_URL);
+const MIX555_SYNC_URL_STORAGE_KEY = "odds_mix555_sync_url";
 /** Optional client-side Apps Script Web App URL when not configured on server. */
 const TEAM_WEB_APP_URL_KEY = "odds_team_sheet_web_app_url";
 /** Optional remembered Google Sheet URL/ID (access tokens stay strictly in memory). */
@@ -2166,6 +2167,20 @@ export default function App() {
   const [mix555CatalogUpdatedAt, setMix555CatalogUpdatedAt] = useState<number>(0);
   const [mix555CatalogLoading, setMix555CatalogLoading] = useState(false);
   const [mix555CatalogError, setMix555CatalogError] = useState<string | null>(null);
+  const [mix555SyncUrl, setMix555SyncUrl] = useState<string>(() => {
+    try {
+      return normalizeMix555SyncBase(localStorage.getItem(MIX555_SYNC_URL_STORAGE_KEY) || "");
+    } catch {
+      return "";
+    }
+  });
+  const [draftMix555SyncUrl, setDraftMix555SyncUrl] = useState<string>(() => {
+    try {
+      return normalizeMix555SyncBase(localStorage.getItem(MIX555_SYNC_URL_STORAGE_KEY) || "");
+    } catch {
+      return "";
+    }
+  });
   const [localScanReviewOpen, setLocalScanReviewOpen] = useState(false);
   const [localScanReviewItems, setLocalScanReviewItems] = useState<LocalMix555ReviewItem[]>([]);
   const [localScanReviewAutoPairs, setLocalScanReviewAutoPairs] = useState(0);
@@ -2872,6 +2887,10 @@ export default function App() {
   const mix555BaselineRef = useRef<ScannedMatch[] | null>(null);
   /** Guards against a slow reply overlapping the next minute's request. */
   const mix555InFlightRef = useRef(false);
+  const mix555SyncUrlRef = useRef<string>(mix555SyncUrl);
+  useEffect(() => {
+    mix555SyncUrlRef.current = mix555SyncUrl;
+  }, [mix555SyncUrl]);
   useEffect(() => {
     mix555HistoryRef.current = mix555History;
   }, [mix555History]);
@@ -2908,9 +2927,10 @@ export default function App() {
 
       // Prefer same-origin `/api/mix555/snapshot` (reads Cloudflare D1 directly via REST API,
       // avoiding *.workers.dev routing issues), then optional external Worker URL.
+      const mix555SyncBase = normalizeMix555SyncBase(mix555SyncUrlRef.current || MIX555_SYNC_URL_DEFAULT);
       const syncCandidates = [
         "/api/mix555/snapshot",
-        ...(MIX555_SYNC_URL ? [`${MIX555_SYNC_URL}/api/mix555/snapshot`] : []),
+        ...(mix555SyncBase ? [`${mix555SyncBase}/api/mix555/snapshot`] : []),
       ];
       for (const syncEndpoint of syncCandidates) {
         try {
@@ -3121,9 +3141,10 @@ export default function App() {
     const showLoading = !options?.silent;
     if (showLoading) setMix555SlatesLoading(true);
     try {
+      const mix555SyncBase = normalizeMix555SyncBase(mix555SyncUrlRef.current || MIX555_SYNC_URL_DEFAULT);
       const candidates = [
         "/api/mix555/slates",
-        ...(MIX555_SYNC_URL ? [`${MIX555_SYNC_URL}/api/mix555/slates`] : []),
+        ...(mix555SyncBase ? [`${mix555SyncBase}/api/mix555/slates`] : []),
       ];
       for (const endpoint of candidates) {
         try {
@@ -3160,9 +3181,10 @@ export default function App() {
     setMix555ArchiveError(null);
     setMix555ArchiveLiveDay(null);
     try {
+      const mix555SyncBase = normalizeMix555SyncBase(mix555SyncUrlRef.current || MIX555_SYNC_URL_DEFAULT);
       const candidates = [
         `/api/mix555/snapshot?collectionId=${collectionId}`,
-        ...(MIX555_SYNC_URL ? [`${MIX555_SYNC_URL}/api/mix555/snapshot?collectionId=${collectionId}`] : []),
+        ...(mix555SyncBase ? [`${mix555SyncBase}/api/mix555/snapshot?collectionId=${collectionId}`] : []),
       ];
       let loaded: Mix555SnapshotPayload | null = null;
       for (const endpoint of candidates) {
@@ -5230,7 +5252,8 @@ export default function App() {
     draftGeminiApiKey !== geminiApiKey ||
     draftRememberApiKey !== rememberApiKey ||
     hasDraftConnectionChanges ||
-    connectionForm !== null;
+    connectionForm !== null ||
+    normalizeMix555SyncBase(draftMix555SyncUrl) !== normalizeMix555SyncBase(mix555SyncUrl);
 
   const dirtySettings: SettingsDirtyMap = {
     preferences:
@@ -5276,6 +5299,16 @@ export default function App() {
     setDraftOpenRouterConnections(nextConnections);
     closeConnectionForm();
 
+    const cleanedMix555SyncUrl = normalizeMix555SyncBase(draftMix555SyncUrl);
+    setMix555SyncUrl(cleanedMix555SyncUrl);
+    setDraftMix555SyncUrl(cleanedMix555SyncUrl);
+    mix555SyncUrlRef.current = cleanedMix555SyncUrl;
+    if (cleanedMix555SyncUrl) {
+      safeSetLocalStorage(MIX555_SYNC_URL_STORAGE_KEY, cleanedMix555SyncUrl);
+    } else {
+      safeSetLocalStorage(MIX555_SYNC_URL_STORAGE_KEY, "");
+    }
+
     // Commit notification preferences (and sync to Firestore across devices)
     setMix555NoticeEnabled(draftMix555NoticeEnabled);
     safeSetLocalStorage("odds_mix555_notice_enabled", draftMix555NoticeEnabled ? "1" : "0");
@@ -5320,6 +5353,7 @@ export default function App() {
     setDraftGeminiApiKey(geminiApiKey);
     setDraftRememberApiKey(rememberApiKey);
     setDraftOpenRouterConnections(openRouterConnections);
+    setDraftMix555SyncUrl(mix555SyncUrl);
     closeConnectionForm();
     setTestResult(null);
     showSettingsSaved(
@@ -19353,6 +19387,78 @@ export default function App() {
                         ? "ချိတ်ဆက်မှု စမ်းသပ်ရန်"
                         : "Test Connection"}
                     </button>
+                  </div>
+                </div>
+                <div className="liquid-glass-card rounded-[24px] p-4 sm:p-5 space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h4 className={`text-[15.5px] font-bold leading-snug ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                        555mix API Source
+                      </h4>
+                      <p className={`text-[12px] leading-snug mt-0.5 ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                        {language === "mm"
+                          ? "555mix sync/snapshot API base URL ကို သိမ်းထားနိုင်သည် (ဖျက်မိလျှင် ပြန်မထည့်ရအောင်)။"
+                          : "Save the 555mix sync/snapshot API base URL so it won't be lost."}
+                      </p>
+                    </div>
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-semibold border tabular-nums ${
+                        (draftMix555SyncUrl.trim() || MIX555_SYNC_URL_DEFAULT)
+                          ? isLight
+                            ? "bg-[#10B981]/10 text-[#10B981] border-[#10B981]/25"
+                            : "bg-[#10B981]/14 text-[#10B981] border-[#10B981]/30"
+                          : isLight
+                          ? "bg-[#ff9f0a]/10 text-[#9a5200] border-[#ff9f0a]/25"
+                          : "bg-[#ff9f0a]/12 text-[#ffd60a] border-[#ff9f0a]/25"
+                      }`}
+                    >
+                      <span className={`h-1.5 w-1.5 rounded-full ${(draftMix555SyncUrl.trim() || MIX555_SYNC_URL_DEFAULT) ? "bg-[#10B981]" : "bg-[#ff9f0a]"}`} />
+                      {draftMix555SyncUrl.trim()
+                        ? (language === "mm" ? "Saved" : "Saved")
+                        : MIX555_SYNC_URL_DEFAULT
+                        ? (language === "mm" ? "Default" : "Default")
+                        : (language === "mm" ? "မရှိ" : "Empty")}
+                    </span>
+                  </div>
+
+                  <div>
+                    <label className={`block text-[12px] font-semibold mb-2 tracking-[0.01em] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                      {language === "mm" ? "API Base URL" : "API Base URL"}
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="url"
+                        inputMode="url"
+                        value={draftMix555SyncUrl}
+                        onChange={(e) => setDraftMix555SyncUrl(e.target.value)}
+                        placeholder={MIX555_SYNC_URL_DEFAULT || "https://your-555mix-sync.example"}
+                        className={`flex-1 min-w-0 rounded-xl border px-3.5 py-2.5 text-[13px] outline-none transition ${
+                          isLight
+                            ? "bg-black/[0.035] border-black/[0.08] text-[#111113] placeholder:text-[#8e8e93] focus:border-black/20"
+                            : "bg-white/[0.05] border-white/[0.1] text-[#f5f5f7] placeholder:text-[#8e8e93] focus:border-white/25"
+                        }`}
+                      />
+                      {draftMix555SyncUrl.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => setDraftMix555SyncUrl("")}
+                          className={`shrink-0 rounded-xl px-3 text-[12px] font-semibold transition ${
+                            isLight ? "bg-black/[0.05] text-[#3a3a3c] hover:bg-black/[0.09]" : "bg-white/[0.07] text-[#d1d1d6] hover:bg-white/[0.12]"
+                          }`}
+                        >
+                          {language === "mm" ? "ရှင်း" : "Clear"}
+                        </button>
+                      )}
+                    </div>
+                    <p className={`mt-2 text-[11.5px] leading-[1.55] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                      {MIX555_SYNC_URL_DEFAULT
+                        ? (language === "mm"
+                          ? `Default (env): ${MIX555_SYNC_URL_DEFAULT}`
+                          : `Default (env): ${MIX555_SYNC_URL_DEFAULT}`)
+                        : (language === "mm"
+                          ? "Env default မရှိပါ။ URL ထည့်ပြီး အပေါ်က Save All နဲ့ သိမ်းပါ။"
+                          : "No env default set. Enter a URL and save with Save All above.")}
+                    </p>
                   </div>
                 </div>
                 {isBroadcastAdmin && (
