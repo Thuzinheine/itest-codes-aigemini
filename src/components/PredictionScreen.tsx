@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ArrowRight, BarChart3, CheckCircle2, Percent, Search, Target } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, BarChart3, CheckCircle2, Percent, Search, Target, Trash2 } from "lucide-react";
 import { impliedFromOverUnder, impliedFromWaterPair, formatPct } from "../../lib/prediction";
 import { evaluatePredictions } from "../../lib/prediction-eval";
 import { listPredictionSnapshots } from "../../lib/prediction-store";
@@ -15,6 +15,7 @@ export type PredictionMarketRow = {
   homeTeamEn?: string;
   awayTeamEn?: string;
   time?: string;
+  startTime?: string;
   handicap?: string;
   awayOdds?: string;
   overOdds?: string;
@@ -31,6 +32,35 @@ interface PredictionScreenProps {
   geminiApiKey?: string;
 }
 
+const DAY_KEY_FMT = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Yangon",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+function marketDayKey(startTime?: string): string {
+  const raw = String(startTime ?? "").trim();
+  if (!raw) return "no-date";
+  const ms = Date.parse(raw);
+  if (!Number.isFinite(ms)) return "no-date";
+  return DAY_KEY_FMT.format(new Date(ms));
+}
+
+function marketDayLabel(key: string, mm: boolean): string {
+  if (key === "no-date") return mm ? "ရက်စွဲ မသိ" : "No date";
+  const [y, m, d] = key.split("-").map((v) => Number(v));
+  if (!y || !m || !d) return key;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const weekdaysEn = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const weekdaysMm = ["တနင်္ဂနွေ", "တနင်္လာ", "အင်္ဂါ", "ဗုဒ္ဓဟူး", "ကြာသပတေး", "သောကြာ", "စနေ"];
+  const monthsEn = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const wd = dt.getUTCDay();
+  const dayName = mm ? weekdaysMm[wd] : weekdaysEn[wd];
+  const monthName = monthsEn[m - 1] || String(m);
+  return mm ? `${dayName}, ${d} ${monthName}` : `${dayName}, ${monthName} ${d}`;
+}
+
 export default function PredictionScreen({
   isLight,
   language,
@@ -43,6 +73,29 @@ export default function PredictionScreen({
   const [pickedMatch, setPickedMatch] = useState<PredictionMatchOption | null>(null);
   const [autoRunToken, setAutoRunToken] = useState(0);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [hiddenMarketIds, setHiddenMarketIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem("odds_prediction_hidden_market_v1");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("odds_prediction_hidden_market_v1", JSON.stringify(hiddenMarketIds.slice(-2000)));
+    } catch {
+      /* ignore */
+    }
+  }, [hiddenMarketIds]);
+
+  const hiddenMarketSet = useMemo(() => new Set(hiddenMarketIds), [hiddenMarketIds]);
+  const hideMarketRow = (id: string) => {
+    setHiddenMarketIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  };
+  const clearHiddenMarketRows = () => setHiddenMarketIds([]);
 
   const snapshotRows = useMemo(() => listPredictionSnapshots(), [refreshKey]);
   const summary = useMemo(() => evaluatePredictions(snapshotRows), [snapshotRows]);
@@ -51,6 +104,7 @@ export default function PredictionScreen({
     const q = query.trim().toLowerCase();
     return marketRows
       .filter((row) => {
+        if (hiddenMarketSet.has(row.id)) return false;
         if (!q) return true;
         return (
           row.homeTeam.toLowerCase().includes(q) ||
@@ -63,7 +117,39 @@ export default function PredictionScreen({
         bodyProb: impliedFromWaterPair(row.handicap, row.awayOdds),
         ouProb: impliedFromOverUnder(row.overOdds, row.underOdds),
       }));
-  }, [marketRows, query]);
+  }, [marketRows, query, hiddenMarketSet]);
+
+  const marketDayGroups = useMemo(() => {
+    const groups = new Map<string, typeof enrichedMarket>();
+    for (const row of enrichedMarket) {
+      const key = marketDayKey(row.startTime);
+      const arr = groups.get(key);
+      if (arr) arr.push(row);
+      else groups.set(key, [row]);
+    }
+    return Array.from(groups.entries())
+      .sort((a, b) => {
+        if (a[0] === "no-date") return 1;
+        if (b[0] === "no-date") return -1;
+        return a[0].localeCompare(b[0]);
+      })
+      .map(([key, rows]) => ({ key, label: marketDayLabel(key, mm), rows }));
+  }, [enrichedMarket, mm]);
+
+  const hideMarketDay = (ids: string[]) => {
+    if (ids.length === 0) return;
+    setHiddenMarketIds((prev) => {
+      const set = new Set(prev);
+      let changed = false;
+      for (const id of ids) {
+        if (!set.has(id)) {
+          set.add(id);
+          changed = true;
+        }
+      }
+      return changed ? Array.from(set) : prev;
+    });
+  };
 
   const withImpliedCount = useMemo(
     () =>
@@ -320,15 +406,26 @@ export default function PredictionScreen({
                   : "Converted directly from scanned Local and 555mix odds with overround normalized"}
               </p>
             </div>
-            <div className="relative w-full sm:w-64 shrink-0">
-              <Search className={`pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 ${inkMuted}`} />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={mm ? "အသင်း သို့မဟုတ် လိဂ် ရှာရန်…" : "Search team or league…"}
-                className={inputCls}
-              />
+            <div className="w-full sm:w-64 shrink-0 space-y-1.5">
+              <div className="relative">
+                <Search className={`pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 ${inkMuted}`} />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={mm ? "အသင်း သို့မဟုတ် လိဂ် ရှာရန်…" : "Search team or league…"}
+                  className={inputCls}
+                />
+              </div>
+              {hiddenMarketIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearHiddenMarketRows}
+                  className={`text-[11.5px] font-semibold leading-[1.4] underline underline-offset-2 ${inkMuted} hover:${inkPrimary}`}
+                >
+                  {mm ? `ဖျက်ထားသော ${hiddenMarketIds.length} ပွဲ ပြန်ပြရန်` : `Restore ${hiddenMarketIds.length} hidden`}
+                </button>
+              )}
             </div>
           </div>
 
@@ -338,12 +435,16 @@ export default function PredictionScreen({
                 <Percent className="h-5 w-5" />
               </div>
               <p className={`text-[14.5px] font-semibold leading-[1.5] ${inkPrimary}`}>
-                {mm ? "တွက်ချက်စရာ ကြေးပွဲစဉ် မရှိသေးပါ" : "No scanned odds available yet"}
+                {hiddenMarketIds.length > 0
+                  ? (mm ? "ပွဲစဉ်အားလုံး ဖျက်ထား/ဝှက်ထားသည်" : "All rows are hidden")
+                  : (mm ? "တွက်ချက်စရာ ကြေးပွဲစဉ် မရှိသေးပါ" : "No scanned odds available yet")}
               </p>
               <p className={`text-[13px] leading-[1.65] max-w-sm mx-auto ${inkMuted}`}>
-                {mm
-                  ? "Local Sheet စကန်ဖတ်ပြီးချိန် သို့မဟုတ် 555mix ဒေတာ ရယူပြီးချိန်တွင် Market % များ အလိုအလျောက် ပေါ်လာပါမည်။"
-                  : "Scan a Local sheet or pull 555mix odds to populate market-implied probabilities."}
+                {hiddenMarketIds.length > 0
+                  ? (mm ? "အပေါ်က “ဖျက်ထားသော … ပြန်ပြရန်” ကိုနှိပ်ပြီး ပြန်ယူနိုင်ပါတယ်။" : "Use “Restore hidden” above to bring them back.")
+                  : (mm
+                    ? "Local Sheet စကန်ဖတ်ပြီးချိန် သို့မဟုတ် 555mix ဒေတာ ရယူပြီးချိန်တွင် Market % များ အလိုအလျောက် ပေါ်လာပါမည်။"
+                    : "Scan a Local sheet or pull 555mix odds to populate market-implied probabilities.")}
               </p>
             </div>
           ) : (
@@ -367,8 +468,40 @@ export default function PredictionScreen({
                 </span>
               </div>
 
-              <ul className={`divide-y ${divideLine}`}>
-                {enrichedMarket.slice(0, 60).map((row) => (
+              <div className={`divide-y ${divideLine}`}>
+                {(() => {
+                  let remaining = 120;
+                  const total = enrichedMarket.length;
+                  let shown = 0;
+                  const blocks = marketDayGroups.map((group) => {
+                    const take = Math.max(0, remaining);
+                    const visibleRows = group.rows.slice(0, take);
+                    remaining -= visibleRows.length;
+                    shown += visibleRows.length;
+                    return (
+                      <section key={group.key}>
+                        <div className={`px-4 py-2.5 sm:px-5 flex items-center justify-between gap-3 ${isLight ? "bg-black/[0.025]" : "bg-white/[0.035]"} border-b ${hairline}`}>
+                          <div className="min-w-0 flex items-center gap-2">
+                            <span className={`text-[12.5px] font-semibold leading-[1.4] ${inkPrimary}`}>{group.label}</span>
+                            <span className={`text-[11.5px] font-mono tabular-nums ${inkMuted}`}>({group.rows.length})</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => hideMarketDay(group.rows.map((r) => r.id))}
+                            className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold leading-[1.4] transition active:scale-[0.98] ${
+                              isLight
+                                ? "text-[#EF4444] hover:bg-[#EF4444]/[0.08]"
+                                : "text-[#F87171] hover:bg-[#EF4444]/[0.14]"
+                            }`}
+                            aria-label={mm ? `${group.label} ဒေတာအားလုံး ဖျက်ရန်` : `Delete all rows for ${group.label}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>{mm ? "ဒီနေ့ ဖျက်မည်" : "Delete day"}</span>
+                          </button>
+                        </div>
+                        {visibleRows.length > 0 && (
+                          <ul className={`divide-y ${divideLine}`}>
+                            {visibleRows.map((row) => (
                   <li
                     key={row.id}
                     className={`px-4 py-3.5 sm:px-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between transition-colors ${rowHover}`}
@@ -458,21 +591,51 @@ export default function PredictionScreen({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => sendToPoisson(row)}
-                      className={`inline-flex h-11 sm:h-10 w-full sm:w-auto shrink-0 items-center justify-center gap-1.5 rounded-full px-5 text-[13px] font-semibold leading-[1.4] transition active:scale-[0.98] whitespace-nowrap ${
-                        isLight
-                          ? "bg-black/[0.055] text-[#111113] hover:bg-black/[0.1]"
-                          : "bg-white/[0.09] text-[#f5f5f7] hover:bg-white/[0.15]"
-                      }`}
-                    >
-                      <span>{mm ? "Auto တွက်မည်" : "Auto Analyze"}</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </button>
+                    <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => sendToPoisson(row)}
+                        className={`inline-flex h-11 sm:h-10 flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-full px-5 text-[13px] font-semibold leading-[1.4] transition active:scale-[0.98] whitespace-nowrap ${
+                          isLight
+                            ? "bg-black/[0.055] text-[#111113] hover:bg-black/[0.1]"
+                            : "bg-white/[0.09] text-[#f5f5f7] hover:bg-white/[0.15]"
+                        }`}
+                      >
+                        <span>{mm ? "Auto တွက်မည်" : "Auto Analyze"}</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => hideMarketRow(row.id)}
+                        aria-label={mm ? "ဤပွဲကို ဖျက်ရန်" : "Hide this match"}
+                        className={`inline-flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full transition active:scale-[0.98] ${
+                          isLight
+                            ? "text-[#6e6e73] hover:bg-[#EF4444]/[0.09] hover:text-[#EF4444]"
+                            : "text-[#8e8e93] hover:bg-[#EF4444]/[0.15] hover:text-[#EF4444]"
+                        }`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </li>
-                ))}
-              </ul>
+                            ))}
+                          </ul>
+                        )}
+                      </section>
+                    );
+                  });
+                  return (
+                    <>
+                      {blocks}
+                      {shown < total && (
+                        <div className={`px-4 py-3 text-center text-[12.5px] ${inkMuted}`}>
+                          {mm ? `နောက်ထပ် ${total - shown} ပွဲ ကျန်ရှိသည် (ရှာဖွေ/ဖျက်ပြီး ကြည့်ပါ)` : `${total - shown} more rows (use search or delete days)`}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
             </>
           )}
         </section>

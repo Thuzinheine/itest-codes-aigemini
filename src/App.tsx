@@ -18052,6 +18052,7 @@ export default function App() {
                 homeTeamEn: m.homeTeamEn,
                 awayTeamEn: m.awayTeamEn,
                 time: m.time,
+                startTime: m.startTime,
                 handicap: m.handicap,
                 awayOdds: m.awayOdds,
                 overOdds: m.overOdds,
