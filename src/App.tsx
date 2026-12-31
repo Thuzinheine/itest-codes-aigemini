@@ -6475,6 +6475,14 @@ export default function App() {
           target.nameCheck = "ok";
           target.nameAltHome = "";
           target.nameAltAway = "";
+          if (Array.isArray(target.scanIssues) && target.scanIssues.length > 0) {
+            target.scanIssues = target.scanIssues.filter((issue) => {
+              if (issue.code !== "wrong-league-team" && issue.code !== "unknown-league-team") return true;
+              if (fix.homeTeam !== undefined && issue.field === "homeTeam") return false;
+              if (fix.awayTeam !== undefined && issue.field === "awayTeam") return false;
+              return true;
+            });
+          }
         }
         if (fix.handicap !== undefined) target.handicap = fix.handicap;
         if (fix.awayOdds !== undefined) target.awayOdds = fix.awayOdds;
@@ -10260,9 +10268,23 @@ export default function App() {
    */
   const scanLeagueGroups = (matches: ScannedMatch[], allowedIndexes?: Set<number> | null) => {
     const groups: { [league: string]: Array<{ match: ScannedMatch; globalIndex: number }> } = {};
+    const canonicalCache = new Map<string, string>();
+    const registry = leagueTeams;
     matches.forEach((match, globalIndex) => {
       if (allowedIndexes && !allowedIndexes.has(globalIndex)) return;
-      const league = match.league?.trim() || (language === "mm" ? "အထွေထွေလိဂ်" : "General League");
+      const rawLeague = match.league?.trim() || "";
+      let league = rawLeague || (language === "mm" ? "အထွေထွေလိဂ်" : "General League");
+      if (rawLeague && registry.length > 0) {
+        const cached = canonicalCache.get(rawLeague);
+        if (cached) {
+          league = cached;
+        } else {
+          const matched = findMatchingLeague(rawLeague, registry);
+          const resolved = matched?.league || rawLeague;
+          canonicalCache.set(rawLeague, resolved);
+          league = resolved;
+        }
+      }
       if (!groups[league]) groups[league] = [];
       groups[league].push({ match, globalIndex });
     });

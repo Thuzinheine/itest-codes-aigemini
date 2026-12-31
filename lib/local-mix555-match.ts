@@ -978,6 +978,9 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
       ? [...((row as any).scanIssues as ScanRowIssue[])]
       : [];
     const matchedLeague = findMatchingLeague(String(row.league ?? ""), localLeagues);
+    if (matchedLeague && !rowMatchInfo[rowIndex] && row.league !== matchedLeague.league) {
+      row.league = matchedLeague.league;
+    }
     if (matchedLeague && !rowMatchInfo[rowIndex]) {
       const checkSide = (field: "homeTeam" | "awayTeam", rawName: string) => {
         const name = normalizeMyanmarText(rawName);
