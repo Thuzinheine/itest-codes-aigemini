@@ -171,7 +171,7 @@ test("detection returns defaults without a DOM and watchSystemFont is a safe no-
   assert.doesNotThrow(() => stop());
 });
 
-test("platform baseline: desktop uses 105% as 100%, phone/tablet uses 110% as 100%", () => {
+test("platform baseline: desktop uses 0.95 as 100%, phone/tablet uses 1.0 as 100%", () => {
   const g = globalThis as any;
   const prev = g.window;
   try {
@@ -188,12 +188,12 @@ test("platform baseline: desktop uses 105% as 100%, phone/tablet uses 110% as 10
     g.window = { matchMedia: (_q: string) => ({ matches: false }) };
     assert.equal(isDesktopLikeDevice(), false);
     assert.equal(getTextScaleBaseline(), TEXT_SCALE_BASELINE_MOBILE);
-    assert.equal(getTextScaleBaseline(), 1.05);
-    assert.equal(fontScaleToPercent(1.05), 100);
-    assert.equal(fontScaleToPercent(1.1), 105);
-    assert.equal(systemFontRatioToScale(1), 1.05);
+    assert.equal(getTextScaleBaseline(), 1.0);
+    assert.equal(fontScaleToPercent(1.0), 100);
+    assert.equal(fontScaleToPercent(1.05), 105);
+    assert.equal(systemFontRatioToScale(1), 1.0);
 
-    // Cross-device 100% must stay 100% (never drift to 110%)
+    // Cross-device 100% must stay 100% (legacy 1.05 also migrates to 100%)
     g.window = { matchMedia: (q: string) => ({ matches: q.includes("pointer: fine") }) };
     assert.equal(migrateLegacyScaleToPercent(1.05), 100);
     assert.equal(resolveFontScaleFromPercent(100), TEXT_SCALE_BASELINE_DESKTOP);

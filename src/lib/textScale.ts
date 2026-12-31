@@ -6,7 +6,7 @@
  *
  * BASELINE (shown as "100%") is platform-aware:
  *  - PC / desktop (fine pointer): 0.95 (comfortable dense-data size)
- *  - Phone / tablet (coarse pointer): 1.05 (comfortable touch size)
+ *  - Phone / tablet (coarse pointer): 1.0 (comfortable touch size)
  *
  * The reason for the offset: 1rem of Figtree/Z06-Walone is optically larger
  * than the size the dense odds grids want, so the comfortable size sits below
@@ -27,7 +27,7 @@ export const LEGACY_TEXT_SCALE_BASELINE = 0.9;
 /** Comfortable 100% baseline for PC/desktop. */
 export const TEXT_SCALE_BASELINE_DESKTOP = 0.95;
 /** Comfortable 100% baseline for phone/tablet. */
-export const TEXT_SCALE_BASELINE_MOBILE = 1.05;
+export const TEXT_SCALE_BASELINE_MOBILE = 1.0;
 
 /** True for PC/desktop-class pointers; false for phone/tablet touch devices. */
 export function isDesktopLikeDevice(): boolean {
@@ -96,8 +96,8 @@ export function migrateLegacyScaleToPercent(raw: number): number {
   // Known defaults from old versions -> treat as 100% (device default).
   if (Math.abs(raw - LEGACY_TEXT_SCALE_BASELINE) < 0.001) return 100; // old global 0.9
   if (Math.abs(raw - TEXT_SCALE_BASELINE_DESKTOP) < 0.001) return 100; // desktop default 0.95
-  if (Math.abs(raw - 1.0) < 0.001) return 100; // old mobile default 1.0
-  if (Math.abs(raw - TEXT_SCALE_BASELINE_MOBILE) < 0.001) return 100; // mobile default 1.05
+  if (Math.abs(raw - 1.0) < 0.001) return 100; // mobile default 1.0
+  if (Math.abs(raw - 1.05) < 0.001) return 100; // previous mobile default 1.05
   // Explicit custom choice: preserve its desktop-relative meaning.
   return fontScaleToPercent(raw, TEXT_SCALE_BASELINE_DESKTOP);
 }

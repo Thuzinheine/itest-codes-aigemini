@@ -582,7 +582,7 @@ export function SettingsView({
 
           {/* Text Size group — Follow System switch + iOS Settings stepped slider */}
           {(() => {
-            /* Platform baseline reads as 100% (desktop 0.95, phone/tablet 1.05).
+            /* Platform baseline reads as 100% (desktop 0.95, phone/tablet 1.0).
              Follow System ignores the manual value and tracks the device. */
             const baseline = getTextScaleBaseline();
             const stops = TEXT_SCALE_STOPS;
