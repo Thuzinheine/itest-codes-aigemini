@@ -4572,7 +4572,12 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
               {
                 models: safeGeminiChain,
                 thinkingLevel: mode === "fast" ? "minimal" : geminiThinkingLevel,
-                hedgeMs: mode === "fast" ? preset.hedgeMs : Math.min(preset.hedgeMs, 6500),
+                hedgeMs:
+                  mode === "fast"
+                    ? preset.hedgeMs
+                    : mode === "accurate"
+                      ? Math.min(preset.hedgeMs, 6000)
+                      : Math.min(preset.hedgeMs, 4500),
                 totalBudgetMs: anchoredBudgetMs,
               }
             );

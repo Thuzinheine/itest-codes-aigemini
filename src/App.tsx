@@ -5341,7 +5341,7 @@ export default function App() {
   const MIN_SCAN_IMAGE_WIDTH = 1600;
   // Vercel's serverless request body limit is 4.5 MB, and the image travels as
   // base64 inside JSON (+33%). Keep the encoded payload comfortably below it.
-  const MAX_SCAN_IMAGE_BYTES = 2_200_000;
+  const MAX_SCAN_IMAGE_BYTES = 3_500_000;
   // Cap canvas dimensions so extremely tall scrolling screenshots cannot stay
   // 1290x7000+ and trigger Vercel 413 payload errors or vision timeouts.
   const MAX_SCAN_CANVAS_SIDE = 4096;
@@ -5864,10 +5864,10 @@ export default function App() {
     if (!dataUrl || !/^data:image\/[a-z0-9.+-]+;base64,/i.test(dataUrl)) {
       return Promise.resolve(dataUrl);
     }
-    const maxSide = mode === "fast" ? 2000 : 2560;
-    const minWidth = mode === "fast" ? 1280 : 1500;
-    const quality = mode === "fast" ? 0.76 : mode === "balanced" ? 0.78 : 0.8;
-    const targetBytes = mode === "fast" ? 750_000 : mode === "balanced" ? 1_300_000 : 1_800_000;
+    const maxSide = mode === "fast" ? 2000 : mode === "accurate" ? 3200 : 2560;
+    const minWidth = mode === "fast" ? 1280 : mode === "accurate" ? 1600 : 1500;
+    const quality = mode === "fast" ? 0.76 : mode === "balanced" ? 0.82 : 0.9;
+    const targetBytes = mode === "fast" ? 750_000 : mode === "balanced" ? 1_600_000 : 3_000_000;
 
     return new Promise((resolve) => {
       const img = new Image();
@@ -6149,12 +6149,15 @@ export default function App() {
     try {
       response = await sendScanRequest(preparedImage, scanMode);
     } catch (err: any) {
-      if (isFetchDrop(err) && image) {
+      const shouldRetry =
+        Boolean(image) && (isFetchDrop(err) || (err?.name === "AbortError" && scanMode !== "fast"));
+      if (shouldRetry) {
         // One automatic retry with a smaller image & faster mode recovers from
-        // proxy payload drops or idle mobile connection resets without user friction.
+        // timeouts, proxy payload drops, or idle mobile connection resets.
         try {
           const compactImage = await downscaleDataUrlForMode(image, "fast", type);
-          response = await sendScanRequest(compactImage, scanMode === "accurate" ? "balanced" : scanMode);
+          const fallbackMode = "fast";
+          response = await sendScanRequest(compactImage, fallbackMode);
         } catch (retryErr: any) {
           if (retryErr?.name === "AbortError") {
             throw new Error(

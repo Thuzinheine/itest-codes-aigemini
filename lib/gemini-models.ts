@@ -40,7 +40,7 @@ export function pruneRetiredGeminiModels(models: string[]): string[] {
  *
  *   fast      lite → helium → hydrogen                 minimal thinking, no name re-read
  *   balanced  helium → hydrogen → 3.8-flash → lite     low thinking, name re-read on
- *   accurate  hydrogen → 3.8-flash → helium → lite     low thinking, full sheet
+ *   accurate  hydrogen → 3.8-flash → helium → lite     medium thinking, full sheet
  *
  * `gemini-3.8-flash` sits second on accurate because it is the strongest reader
  * that is still cheap ($0.83/1M vs $1.50 for helium); helium leads balanced
@@ -71,7 +71,7 @@ export const SCAN_MODE_PRESETS: Record<ScanMode, ScanModePreset> = {
   },
   accurate: {
     models: ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-helium", "gemini-3.5-flash-lite"],
-    thinkingLevel: "low",
+    thinkingLevel: "medium",
     fastFallback: true,
     hedgeMs: 7000,
     runNameCheck: true,
