@@ -10672,11 +10672,44 @@ export default function App() {
     const localSavedAt = Number(window.localStorage.getItem("odds_local_scanned_at") || 0);
     const localFresh = isScanDataFreshToday(localScanned, Number.isFinite(localSavedAt) ? localSavedAt : 0);
     const mix555Fresh = isScanDataFreshToday(mix555Scanned, mix555UpdatedAt);
-    const source: "local" | "mix555" | null = localFresh
-      ? "local"
-      : mix555Fresh
-      ? "mix555"
-      : null;
+    const canLinkLive = activeTab === "dashboard" && !!(liveDay && homeLiveNowCount > 0);
+    const localLiveHits =
+      canLinkLive && localFresh && Array.isArray(localScanned) && localScanned.length > 0
+        ? linkScannedFixtures({
+            rows: localScanned,
+            registry: activeLiveRegistry,
+            fixtures: liveDay!.matches,
+            leagues: liveDay!.leagues,
+            companions: mix555Scanned,
+          }).hits
+        : null;
+    const mix555LiveHits =
+      canLinkLive && mix555Fresh && Array.isArray(mix555Scanned) && mix555Scanned.length > 0
+        ? linkScannedFixtures({
+            rows: mix555Scanned,
+            registry: activeLiveRegistry,
+            fixtures: liveDay!.matches,
+            leagues: liveDay!.leagues,
+          }).hits
+        : null;
+    const localLiveCount = localLiveHits
+      ? Array.from(localLiveHits.values()).filter((hit) => hit?.fixture?.status === "live").length
+      : 0;
+    const mix555LiveCount = mix555LiveHits
+      ? Array.from(mix555LiveHits.values()).filter((hit) => hit?.fixture?.status === "live").length
+      : 0;
+    // Prefer Local only when it actually has live matches; if Local has no live but
+    // 555mix does, show 555mix live. Otherwise keep freshness priority (Local first).
+    const source: "local" | "mix555" | null =
+      localFresh && localLiveCount > 0
+        ? "local"
+        : mix555Fresh && mix555LiveCount > 0
+        ? "mix555"
+        : localFresh
+        ? "local"
+        : mix555Fresh
+        ? "mix555"
+        : null;
     const sourceRows = source === "local" ? localScanned : source === "mix555" ? mix555Scanned : [];
     const sourceUpdatedAt =
       source === "local"
@@ -10765,15 +10798,7 @@ export default function App() {
     };
 
     const liveMap =
-      liveDay && homeLiveNowCount > 0
-        ? linkScannedFixtures({
-            rows: sourceRows,
-            registry: activeLiveRegistry,
-            fixtures: liveDay.matches,
-            leagues: liveDay.leagues,
-            companions: source === "local" ? mix555Scanned : undefined,
-          }).hits
-        : null;
+      source === "local" ? localLiveHits : source === "mix555" ? mix555LiveHits : null;
 
     const candidates = sourceRows.map((row, index) => {
       const fixture = liveMap?.get(index)?.fixture ?? null;
