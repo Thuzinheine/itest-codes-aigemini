@@ -10819,16 +10819,24 @@ export default function App() {
       const m = check.match;
       const source =
         check.fixtureRowIndex === null ? undefined : unmatchedMix555Pool[check.fixtureRowIndex];
+      const nextHome = String(m.homeTeam || r.homeTeam || "").trim();
+      const nextAway = String(m.awayTeam || r.awayTeam || "").trim();
+      const namesReplaced =
+        nextHome !== String(r.homeTeam || "").trim() ||
+        nextAway !== String(r.awayTeam || "").trim();
       const next: ScannedMatch = {
         ...r,
-        homeTeam: String(m.homeTeam || r.homeTeam || "").trim(),
-        awayTeam: String(m.awayTeam || r.awayTeam || "").trim(),
+        homeTeam: nextHome,
+        awayTeam: nextAway,
         homeTeamEn: String(m.homeTeamEn || m.homeTeam || r.homeTeamEn || "").trim(),
         awayTeamEn: String(m.awayTeamEn || m.awayTeam || r.awayTeamEn || "").trim(),
         league: String(m.league || r.league || "").trim(),
         leagueEn: String(m.leagueEn || m.league || r.leagueEn || "").trim(),
         startTime: source?.startTime || r.startTime,
         ...(source && Number.isFinite(source.mix555Id) ? { mix555Id: source.mix555Id } : {}),
+        ...(namesReplaced
+          ? { nameCheck: "ok" as const, nameAltHome: "", nameAltAway: "" }
+          : {}),
       };
       // 555mix is authoritative for league/team names and kick-off time only.
       // Never stamp 555mix prices into Local sheet odds cells, so OCR issues

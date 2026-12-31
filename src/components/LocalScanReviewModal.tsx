@@ -813,12 +813,34 @@ export function LocalScanReviewModal({
                           {formatOddsLine(check.scanned)}
                         </div>
                       )}
-                      {(check.nameAltHome || check.nameAltAway) && check.nameCheck === "diff" && (
-                        <div className={`text-[11px] ${inkMuted}`}>
-                          {language === "mm" ? "နှစ်ခါဖတ်ရလဒ် — " : "Second read — "}
-                          {check.nameAltHome || "-"} <span>vs</span> {check.nameAltAway || "-"}
-                        </div>
-                      )}
+                      {check.nameCheck === "diff" &&
+                        (() => {
+                          const altHome =
+                            check.nameAltHome &&
+                            String(check.nameAltHome).trim() !== String(check.scanned.homeTeam || "").trim()
+                              ? String(check.nameAltHome).trim()
+                              : "";
+                          const altAway =
+                            check.nameAltAway &&
+                            String(check.nameAltAway).trim() !== String(check.scanned.awayTeam || "").trim()
+                              ? String(check.nameAltAway).trim()
+                              : "";
+                          if (!altHome && !altAway) return null;
+                          return (
+                            <div className={`text-[11px] ${inkMuted}`}>
+                              {language === "mm" ? "နှစ်ခါဖတ်ရလဒ် — " : "Second read — "}
+                              {altHome && altAway ? (
+                                <>
+                                  {altHome} <span>vs</span> {altAway}
+                                </>
+                              ) : altHome ? (
+                                <>Home: {altHome}</>
+                              ) : (
+                                <>Away: {altAway}</>
+                              )}
+                            </div>
+                          );
+                        })()}
                       <div className="pt-0.5">
                         <button
                           type="button"

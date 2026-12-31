@@ -4354,6 +4354,14 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
       const startParallelNameCheck = () => {
         if (!shouldRunNameCheck || !image || parallelNameCheckPromise) return;
         const namesBudgetMs = Math.min(nameCheckMs + 2000, 18_000);
+        const nameCheckVocabPrompt = lowQualityHint
+          ? ""
+          : localEngine === "anchored"
+            ? anchoredVocabularyPrompt
+            : vocabularyPrompt;
+        const nameCheckText = nameCheckVocabPrompt
+          ? `${localNamesPrompt}\n\n${nameCheckVocabPrompt}`
+          : localNamesPrompt;
         if (apiProvider === "openrouter") {
           const connections = resolveOpenRouterConnections(req.body);
           if (connections.length === 0) return;
@@ -4370,9 +4378,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
                 content: [
                   {
                     type: "text",
-                    text: vocabularyPrompt
-                      ? `${localNamesPrompt}\n\n${vocabularyPrompt}`
-                      : localNamesPrompt,
+                    text: nameCheckText,
                   },
                   { type: "image_url", image_url: { url: image } },
                 ],
@@ -4393,9 +4399,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
         const mimeMatch = image.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
         const nameContents: any[] = [
           {
-            text: vocabularyPrompt
-              ? `${localNamesPrompt}\n\n${vocabularyPrompt}`
-              : localNamesPrompt,
+            text: nameCheckText,
           },
           {
             inlineData: {
@@ -4405,6 +4409,10 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
           },
           { text: "[Above is LOCAL ODDS SHEET]" },
         ];
+        const useStrongNameCheck = localEngine === "anchored" && mode !== "fast";
+        const nameCheckModels = useStrongNameCheck
+          ? scanModelChain(mode, getGeminiModelChain())
+          : fastTextModels;
         parallelNameCheckPromise = callGeminiWithKeys(
           keys,
           {
@@ -4413,15 +4421,16 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
               responseMimeType: "application/json",
               responseSchema: namesResponseSchema,
               maxOutputTokens: 8192,
+              ...(useStrongNameCheck ? { mediaResolution: "MEDIA_RESOLUTION_HIGH" } : {}),
               systemInstruction:
                 "You read team-name cells from a Burmese football odds sheet. Output ONLY valid JSON.",
             },
           },
           {
-            models: fastTextModels,
-            thinkingLevel: "minimal",
+            models: nameCheckModels,
+            thinkingLevel: useStrongNameCheck ? "low" : "minimal",
             maxRetries: 1,
-            hedgeMs: mode === "accurate" ? undefined : 4000,
+            hedgeMs: mode === "accurate" ? undefined : useStrongNameCheck ? 7500 : 4000,
             totalBudgetMs: namesBudgetMs,
           }
         )
