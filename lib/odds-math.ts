@@ -45,6 +45,13 @@ export interface MatchComparisonItem {
   status: "MATCHED" | "UNMATCHED_ONLINE";
   hasDiscrepancy: boolean;
   discrepancyNote: string;
+  /** Myanmar body diff (units) vs local handicap (home/upper) side. */
+  bodyGapHomeUnits?: number | null;
+  /** Myanmar body diff (units) vs local awayOdds (away/lower) side. */
+  bodyGapAwayUnits?: number | null;
+  /** The 555mix/online body value used for comparison. */
+  bodyOnlineRaw?: string | null;
+  /** Legacy fields (kept for compatibility). */
   bodyGapWater?: number | null;
   goalGapWater?: number | null;
   bodyAdvantageSide?: "local" | "online" | "even" | "flip" | null;
@@ -259,6 +266,9 @@ function formatWaterGap(points: number, language: "mm" | "en" = "mm"): string {
 
 export interface PairEvaluation {
   hasDiscrepancy: boolean;
+  bodyGapHomeUnits: number | null;
+  bodyGapAwayUnits: number | null;
+  bodyOnlineRaw: string | null;
   bodyGapWater: number | null;
   goalGapWater: number | null;
   bodyAdvantageSide: "local" | "online" | "even" | "flip" | null;
@@ -273,165 +283,136 @@ export interface PairEvaluation {
  * Evaluates Body + Goal Line differences between a Local baseline row and an
  * Online direct-odds row. Deterministic and exact.
  */
+interface MyanmarParsedToken {
+  level: number;
+  water: number; // signed: +30, -50, 0
+  isDrawLose: boolean; // "=-" special base
+}
+
+/**
+ * Parses a Myanmar odds token into level+signed-water for the Myanmar diff rule.
+ * "1 +5" -> {level:1,water:+5}, "1 =" / "1 -" -> {level:1,water:0}, "=" -> level 0.
+ */
+export function parseMyanmarToken(raw?: string | null): MyanmarParsedToken | null {
+  const cleaned = String(raw ?? "").replace(/\s+/g, " ").trim();
+  if (!cleaned) return null;
+  const m = cleaned.match(/^(\d+|=)\s*([+\-=])?\s*(\d+)?$/);
+  if (!m) return null;
+  const level = m[1] === "=" ? 0 : Number(m[1]);
+  if (!Number.isFinite(level)) return null;
+  const op = m[2] ?? "";
+  const pts = m[3] != null ? Number(m[3]) : 0;
+  if (!Number.isFinite(pts)) return null;
+  const isDrawLose = m[1] === "=" && (op === "-" || op === "=") && pts === 0;
+  const water = op === "+" ? pts : op === "-" ? -pts : 0;
+  return { level, water, isDrawLose };
+}
+
+/**
+ * Myanmar odds difference in units (1 chet = 10 units).
+ * - Level တူ: |wA - wB|
+ * - Level ကျော် (adjacent): distToNext(A) + distToNext(B), =- contributes 0
+ * - Non-adjacent: linear position diff
+ * Falls back to 200-scale magnitude diff for Asian/decimal formats.
+ */
+export function myanmarOddsDiffUnits(aRaw?: string | null, bRaw?: string | null): number | null {
+  const a = parseMyanmarToken(aRaw);
+  const b = parseMyanmarToken(bRaw);
+  if (a && b) {
+    if (a.level === b.level) {
+      return Math.abs(a.water - b.water);
+    }
+    const levelDiff = Math.abs(a.level - b.level);
+    if (levelDiff === 1) {
+      if (a.water < 0 || b.water < 0) {
+        const pos = (t: MyanmarParsedToken) => t.level * 100 + t.water;
+        return Math.abs(pos(a) - pos(b));
+      }
+      const da = a.isDrawLose ? 0 : 100 - a.water;
+      const db = b.isDrawLose ? 0 : 100 - b.water;
+      return da + db;
+    }
+    const pos = (t: MyanmarParsedToken) => t.level * 100 + t.water;
+    return Math.abs(pos(a) - pos(b));
+  }
+  // Fallback: Asian/decimal/mixed formats use the 200-scale magnitude.
+  const pa = parseOddsLine(aRaw);
+  const pb = parseOddsLine(bRaw);
+  if (!pa || !pb) return null;
+  return Math.abs(pa.score200 - pb.score200);
+}
+
+function pickOnlineBodyRaw(row: Partial<ScannedMatchRow>): string {
+  const h = String(row.handicap ?? "").trim();
+  const a = String(row.awayOdds ?? "").trim();
+  if (row.homeHasArrow && h) return h;
+  if (row.awayHasArrow && a) return a;
+  if (h) return h;
+  if (a) return a;
+  return "";
+}
+
+/**
+ * Body comparison (Myanmar method) — per-side, Arzin example:
+ *   555mix 1+5 vs Local 1= => 5 units, vs Local 1-20 => 25 units.
+ * Goal comparison intentionally omitted for now.
+ */
 export function evaluateOddsPair(
   localRow: Partial<ScannedMatchRow>,
   onlineRow: Partial<ScannedMatchRow>,
   language: "mm" | "en" = "mm"
 ): PairEvaluation {
-  const localBody = extractBodyPosition(localRow);
-  const onlineBody = extractBodyPosition(onlineRow);
-  const localGoal = extractGoalPosition(localRow);
-  const onlineGoal = extractGoalPosition(onlineRow);
-
   const notes: string[] = [];
   let hasDiscrepancy = false;
+
+  const localHome = String(localRow.handicap ?? "").trim();
+  const localAway = String(localRow.awayOdds ?? "").trim();
+  const onlineBody = pickOnlineBodyRaw(onlineRow);
+
+  const bodyGapHomeUnits = onlineBody && localHome ? myanmarOddsDiffUnits(onlineBody, localHome) : null;
+  const bodyGapAwayUnits = onlineBody && localAway ? myanmarOddsDiffUnits(onlineBody, localAway) : null;
+
   let bodyGapWater: number | null = null;
-  let goalGapWater: number | null = null;
-  let bodyAdvantageSide: "local" | "online" | "even" | "flip" | null = null;
-  let bodyAdvantagePct: number | null = null;
-  let bodyFavSide: "home" | "away" | "level" | null = localBody.upperSide ?? null;
-  let goalAdvantageSide: "local" | "online" | "even" | null = null;
-  let goalAdvantagePct: number | null = null;
+  if (localRow.homeHasArrow && bodyGapHomeUnits !== null) bodyGapWater = bodyGapHomeUnits;
+  else if (localRow.awayHasArrow && bodyGapAwayUnits !== null) bodyGapWater = bodyGapAwayUnits;
+  else if (bodyGapHomeUnits !== null) bodyGapWater = bodyGapHomeUnits;
+  else if (bodyGapAwayUnits !== null) bodyGapWater = bodyGapAwayUnits;
 
-  // ── 1. Body Comparison ──
-  if (localBody.upperSigned200 !== null && onlineBody.upperSigned200 !== null) {
-    const diffSigned = onlineBody.upperSigned200 - localBody.upperSigned200;
-    bodyGapWater = diffSigned;
+  const bodyAdvantagePct = bodyGapWater !== null ? Math.round(Math.abs(bodyGapWater)) : null;
+  const bodyAdvantageSide: "local" | "online" | "even" | "flip" | null =
+    bodyGapWater === null ? null : bodyGapWater === 0 ? "even" : "online";
 
-    const flippedUpper =
-      localBody.upperSide !== "level" &&
-      onlineBody.upperSide !== "level" &&
-      localBody.upperSide !== onlineBody.upperSide &&
-      (Math.abs(localBody.upperSigned200) > 0 || Math.abs(onlineBody.upperSigned200) > 0);
-
-    // Check if Online sits inside Local's two-sided spread (when both Body 1 & Body 2 exist)
-    let outsideSpread = true;
-    if (localBody.lowerSigned200 !== null && !flippedUpper) {
-      const lo = Math.min(localBody.upperSigned200, localBody.lowerSigned200);
-      const hi = Math.max(localBody.upperSigned200, localBody.lowerSigned200);
-      if (onlineBody.upperSigned200 >= lo && onlineBody.upperSigned200 <= hi) {
-        outsideSpread = false;
-      }
-    }
-
-    const absGap = Math.abs(diffSigned);
-    const bodyDiscrepant = flippedUpper || (absGap >= DISCREPANCY_THRESHOLD_WATER && outsideSpread) || absGap >= 25;
-    bodyFavSide = localBody.upperSide;
-    bodyAdvantagePct = Math.round(absGap);
-    if (flippedUpper) {
-      bodyAdvantageSide = "flip";
-    } else if (absGap === 0) {
-      bodyAdvantageSide = "even";
-    } else {
-      const onlineEasierForFav = localBody.upperSide === "away" ? diffSigned > 0 : diffSigned < 0;
-      bodyAdvantageSide = onlineEasierForFav ? "online" : "local";
-    }
-
-    if (flippedUpper) {
-      hasDiscrepancy = true;
-      notes.push(
-        language === "mm"
-          ? `Body အပေါ်အသင်းပြောင်း (Local: ${localBody.upperSide === "home" ? "အိမ် ↑" : "ဧည့် ↑"} ${localBody.upperRaw} vs Online: ${onlineBody.upperSide === "home" ? "အိမ် ↑" : "ဧည့် ↑"} ${onlineBody.upperRaw}, ကွာဟချက် ${formatWaterGap(diffSigned, language)})`
-          : `Body favorite flipped (Local ${localBody.upperSide} ${localBody.upperRaw} vs Online ${onlineBody.upperSide} ${onlineBody.upperRaw}, ${formatWaterGap(diffSigned, language)} swing)`
-      );
-    } else if (bodyDiscrepant) {
-      hasDiscrepancy = true;
-      const onlineEasierForFav =
-        localBody.upperSide === "away" ? diffSigned > 0 : diffSigned < 0;
-      const favorText =
-        language === "mm"
-          ? onlineEasierForFav
-            ? "Online ကြေးပိုသက်သာ"
-            : "Local ကြေးပိုသက်သာ"
-          : onlineEasierForFav
-          ? "Online cheaper for favorite"
-          : "Local cheaper for favorite";
-      notes.push(
-        language === "mm"
-          ? `Body ${formatWaterGap(diffSigned, language)} ကွာ (${localBody.upperRaw || "-"} vs ${onlineBody.upperRaw || "-"} — ${favorText})`
-          : `Body ${formatWaterGap(diffSigned, language)} gap (${localBody.upperRaw || "-"} vs ${onlineBody.upperRaw || "-"} — ${favorText})`
-      );
-    } else if (absGap > 0) {
-      notes.push(
-        language === "mm"
-          ? `Body တူညီနီးပါး (${formatWaterGap(diffSigned, language)} ကွာ, Local ဘောင်အတွင်း)`
-          : `Body aligned (${formatWaterGap(diffSigned, language)} within Local spread)`
-      );
-    } else {
-      notes.push(language === "mm" ? "Body တူညီ (0%)" : "Body matched (0%)");
-    }
-  } else if (localBody.upperRaw || onlineBody.upperRaw) {
-    notes.push(
-      language === "mm"
-        ? `Body ဂဏန်းတစ်ဖက်သာရှိ (${localBody.upperRaw || "-"} vs ${onlineBody.upperRaw || "-"})`
-        : `Body partial (${localBody.upperRaw || "-"} vs ${onlineBody.upperRaw || "-"})`
-    );
+  const parts: string[] = [];
+  if (bodyGapHomeUnits !== null) {
+    parts.push(`${localHome || "-"} နှင့် ${onlineBody} = ${bodyGapHomeUnits}`);
   }
-
-  // ── 2. Goal Line Comparison ──
-  if (localGoal.over200 !== null && onlineGoal.over200 !== null) {
-    const goalDiff = onlineGoal.over200 - localGoal.over200;
-    goalGapWater = goalDiff;
-
-    let outsideGoalSpread = true;
-    if (localGoal.underEquiv200 !== null) {
-      const lo = Math.min(localGoal.over200, localGoal.underEquiv200);
-      const hi = Math.max(localGoal.over200, localGoal.underEquiv200);
-      if (onlineGoal.over200 >= lo && onlineGoal.over200 <= hi) {
-        outsideGoalSpread = false;
-      }
-    }
-
-    const absGoalGap = Math.abs(goalDiff);
-    const goalDiscrepant = (absGoalGap >= DISCREPANCY_THRESHOLD_WATER && outsideGoalSpread) || absGoalGap >= 25;
-    goalAdvantagePct = Math.round(absGoalGap);
-    goalAdvantageSide = absGoalGap === 0 ? "even" : goalDiff < 0 ? "online" : "local";
-    const localGLabel = localRow.goalDown
-      ? `${localRow.goalLine || "-"} / ${localRow.goalDown}`
-      : localRow.goalLine || "-";
-    const onlineGLabel = onlineRow.goalLine || onlineRow.overOdds || "-";
-
-    if (goalDiscrepant) {
-      hasDiscrepancy = true;
-      const valueHint =
-        language === "mm"
-          ? goalDiff < 0
-            ? "Online ဂိုးပေါ်ကြေး ပိုနိမ့်/သက်သာ"
-            : "Local ဂိုးပေါ်ကြေး ပိုနိမ့်/သက်သာ"
-          : goalDiff < 0
-          ? "Online Over cheaper"
-          : "Local Over cheaper";
-      notes.push(
-        language === "mm"
-          ? `Goal ${formatWaterGap(goalDiff, language)} ကွာ (${localGLabel} vs ${onlineGLabel} — ${valueHint})`
-          : `Goal ${formatWaterGap(goalDiff, language)} gap (${localGLabel} vs ${onlineGLabel} — ${valueHint})`
-      );
-    } else if (absGoalGap > 0) {
-      notes.push(
-        language === "mm"
-          ? `Goal တူညီနီးပါး (${formatWaterGap(goalDiff, language)} ကွာ)`
-          : `Goal aligned (${formatWaterGap(goalDiff, language)})`
-      );
-    } else {
-      notes.push(language === "mm" ? "Goal တူညီ (0%)" : "Goal matched (0%)");
-    }
-  } else if (localRow.goalLine || onlineRow.goalLine) {
+  if (bodyGapAwayUnits !== null) {
+    parts.push(`${localAway || "-"} နှင့် ${onlineBody} = ${bodyGapAwayUnits}`);
+  }
+  if (parts.length > 0) {
+    const label = language === "mm" ? "Body ကွာဟချက်" : "Body gap";
+    notes.push(`${label}: ${parts.join(" | ")} (units)`);
+    if ((bodyGapHomeUnits ?? 0) >= 15 || (bodyGapAwayUnits ?? 0) >= 15) hasDiscrepancy = true;
+  } else if (localHome || localAway || onlineBody) {
     notes.push(
       language === "mm"
-        ? `Goal ဂဏန်းတစ်ဖက်သာရှိ (${localRow.goalLine || "-"} vs ${onlineRow.goalLine || "-"})`
-        : `Goal partial (${localRow.goalLine || "-"} vs ${onlineRow.goalLine || "-"})`
+        ? `Body ဂဏန်းတစ်ဖက်သာရှိ (${localHome || localAway || "-"} vs ${onlineBody || "-"})`
+        : `Body partial (${localHome || localAway || "-"} vs ${onlineBody || "-"})`
     );
   }
 
   return {
     hasDiscrepancy,
+    bodyGapHomeUnits,
+    bodyGapAwayUnits,
+    bodyOnlineRaw: onlineBody || null,
     bodyGapWater,
-    goalGapWater,
+    goalGapWater: null,
     bodyAdvantageSide,
     bodyAdvantagePct,
-    bodyFavSide,
-    goalAdvantageSide,
-    goalAdvantagePct,
+    bodyFavSide: localRow.homeHasArrow ? "home" : localRow.awayHasArrow ? "away" : null,
+    goalAdvantageSide: null,
+    goalAdvantagePct: null,
     discrepancyNote: notes.join(" | "),
   };
 }
@@ -647,6 +628,9 @@ export function buildDeterministicComparison(
       status: "MATCHED",
       hasDiscrepancy: evalResult.hasDiscrepancy,
       discrepancyNote: evalResult.discrepancyNote,
+      bodyGapHomeUnits: evalResult.bodyGapHomeUnits,
+      bodyGapAwayUnits: evalResult.bodyGapAwayUnits,
+      bodyOnlineRaw: evalResult.bodyOnlineRaw,
       bodyGapWater: evalResult.bodyGapWater,
       goalGapWater: evalResult.goalGapWater,
       bodyAdvantageSide: evalResult.bodyAdvantageSide,
