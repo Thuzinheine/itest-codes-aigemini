@@ -23,7 +23,6 @@ import {
   type LocalScanEngine,
   type ScannedMatchRow,
 } from "./lib/scan-utils.ts";
-import { callCloudVisionOcr } from "./lib/vision-ocr.ts";
 import {
   applyRegistryAutoCorrection,
   applyStrictLocalNameNormalization,
@@ -4295,7 +4294,6 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
       let extractedOcrText = "";
       let usedPipeline:
         | "local-anchored"
-        | "cloud-vision"
         | "two-step-fast"
         | "two-step"
         | "single-pass" = "single-pass";
@@ -4670,48 +4668,6 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
         }
       }
 
-      // Dedicated OCR Engine (Google Cloud Vision DOCUMENT_TEXT_DETECTION):
-      // When GOOGLE_CLOUD_VISION_API_KEY is configured on the server, run exact
-      // Burmese bounding-box OCR first (~1–3s, zero club-name hallucination).
-      // Falls back seamlessly to Gemini/OpenRouter if unset or if Vision fails.
-      const cloudVisionKey = String(process.env.GOOGLE_CLOUD_VISION_API_KEY || "").trim();
-      let cloudVisionDiag: {
-        status: "not-configured" | "used" | "no-rows" | "error" | "blocked";
-        words?: number;
-        rows?: number;
-        error?: string;
-      } = { status: cloudVisionKey ? (serverApiKeysAllowed() ? "no-rows" : "blocked") : "not-configured" };
-
-      if (!rawResponseText && image && cloudVisionKey && serverApiKeysAllowed()) {
-        try {
-          const cvStartedAt = Date.now();
-          const cvResult = await callCloudVisionOcr(
-            cloudVisionKey,
-            image,
-            sheetType,
-            Math.min(20_000, totalScanBudgetMs - 5000)
-          );
-          if (cvResult.rows.length > 0) {
-            extractedOcrText = cvResult.rawText;
-            rawResponseText = JSON.stringify({ scannedMatches: cvResult.rows });
-            usedPipeline = "cloud-vision";
-            cloudVisionDiag = { status: "used", words: cvResult.wordCount, rows: cvResult.rows.length };
-            console.log(
-              `[scan ${sheetType}/${mode}] cloud-vision ok: ` +
-                `time=${Date.now() - cvStartedAt}ms, words=${cvResult.wordCount}, rows=${cvResult.rows.length}`
-            );
-          } else {
-            cloudVisionDiag = { status: "no-rows", words: cvResult.wordCount, rows: 0 };
-            console.warn(
-              `[scan ${sheetType}/${mode}] cloud-vision returned 0 rows (${cvResult.wordCount} words); falling back to AI OCR`
-            );
-          }
-        } catch (cvErr: any) {
-          const safeMsg = String(cvErr?.message || cvErr).replace(cloudVisionKey, "[REDACTED]").slice(0, 400);
-          cloudVisionDiag = { status: "error", error: safeMsg };
-          console.warn(`[scan ${sheetType}/${mode}] cloud-vision fallback to AI OCR:`, safeMsg);
-        }
-      }
 
       let effectiveProvider = apiProvider;
       if (!rawResponseText && anchoredQuotaError && apiProvider !== "openrouter") {
@@ -4722,9 +4678,8 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
           );
           effectiveProvider = "openrouter";
         } else {
-          // Anchored primary already hit Gemini quota/rate limit and Cloud Vision
-          // (if configured) could not produce a result. Legacy retry would hit the
-          // same quota, so surface the original error clearly.
+          // Anchored primary already hit Gemini quota/rate limit and no other
+          // provider fallback is configured. Surface the original error clearly.
           throw anchoredQuotaError;
         }
       } else if (!rawResponseText && anchoredQuotaError) {
@@ -4733,7 +4688,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
       }
 
       if (rawResponseText) {
-        // Already extracted by local-anchored or dedicated Cloud Vision OCR — skip legacy LLM providers.
+        // Already extracted by local-anchored OCR — skip legacy LLM providers.
       } else if (effectiveProvider === "openrouter") {
         const openRouterConnections = resolveOpenRouterConnections(req.body);
         if (openRouterConnections.length === 0) {
@@ -5364,7 +5319,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
           fs.mkdirSync(dumpDir, { recursive: true });
           fs.writeFileSync(
             path.join(dumpDir, `last-scan-${sheetType}.json`),
-            JSON.stringify({ at: new Date().toISOString(), mode, cloudVisionDiag, ...parsed }, null, 2),
+            JSON.stringify({ at: new Date().toISOString(), mode, ...parsed }, null, 2),
             "utf8"
           );
         } catch {}
