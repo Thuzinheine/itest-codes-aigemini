@@ -185,7 +185,7 @@
   --tone-bad: #EF4444;
   --tone-fill: #f5f5f7;
   --tone-on-fill: #09090b;
-  --tone-good-ink: #6ee7b7;
+  --tone-good-ink: #10B981;
   --tone-info-ink: #f5f5f7;
   --tone-info-fill: rgba(255, 255, 255, 0.16);
   --tone-on-info-fill: #ffffff;
@@ -207,34 +207,34 @@
   --color-slate-900: #1c1c1e;
   --color-slate-950: #09090b;
 
-  /* Option A: ONE unified Good green ramp (emerald + green + teal). */
+  /* Option A: ONE unified Good green ramp (#10B981 — zero pale/washed-out green). */
   --color-emerald-50: #ecfdf5;
   --color-emerald-100: #d1fae5;
   --color-emerald-200: #a7f3d0;
-  --color-emerald-300: #6ee7b7;
-  --color-emerald-400: #34d399;
+  --color-emerald-300: #10B981;
+  --color-emerald-400: #10B981;
   --color-emerald-500: #10B981;
-  --color-emerald-600: #059669;
-  --color-emerald-700: #047857;
-  --color-emerald-800: #065f46;
-  --color-emerald-900: #064e3b;
+  --color-emerald-600: #10B981;
+  --color-emerald-700: #10B981;
+  --color-emerald-800: #10B981;
+  --color-emerald-900: #10B981;
 
   --color-green-50: #ecfdf5;
   --color-green-100: #d1fae5;
   --color-green-200: #a7f3d0;
-  --color-green-300: #6ee7b7;
-  --color-green-400: #34d399;
+  --color-green-300: #10B981;
+  --color-green-400: #10B981;
   --color-green-500: #10B981;
-  --color-green-600: #059669;
-  --color-green-700: #047857;
-  --color-green-800: #065f46;
-  --color-green-900: #064e3b;
+  --color-green-600: #10B981;
+  --color-green-700: #10B981;
+  --color-green-800: #10B981;
+  --color-green-900: #10B981;
 
   --color-teal-200: #a7f3d0;
-  --color-teal-300: #6ee7b7;
-  --color-teal-400: #34d399;
+  --color-teal-300: #10B981;
+  --color-teal-400: #10B981;
   --color-teal-500: #10B981;
-  --color-teal-600: #059669;
+  --color-teal-600: #10B981;
 
   /* Option A: Collapse sky / blue / violet / indigo to neutral graphite glass. */
   --color-sky-50: #f5f5f7;
@@ -333,34 +333,34 @@
   --color-slate-900: #1c1c1e;
   --color-slate-950: #09090b;
 
-  /* Option A: ONE unified Good green ramp (emerald + green + teal). */
+  /* Option A: ONE unified Good green ramp (#10B981 — zero pale/washed-out green). */
   --color-emerald-50: #ecfdf5;
   --color-emerald-100: #d1fae5;
   --color-emerald-200: #a7f3d0;
-  --color-emerald-300: #6ee7b7;
-  --color-emerald-400: #34d399;
+  --color-emerald-300: #10B981;
+  --color-emerald-400: #10B981;
   --color-emerald-500: #10B981;
-  --color-emerald-600: #059669;
-  --color-emerald-700: #047857;
-  --color-emerald-800: #065f46;
-  --color-emerald-900: #064e3b;
+  --color-emerald-600: #10B981;
+  --color-emerald-700: #10B981;
+  --color-emerald-800: #10B981;
+  --color-emerald-900: #10B981;
 
   --color-green-50: #ecfdf5;
   --color-green-100: #d1fae5;
   --color-green-200: #a7f3d0;
-  --color-green-300: #6ee7b7;
-  --color-green-400: #34d399;
+  --color-green-300: #10B981;
+  --color-green-400: #10B981;
   --color-green-500: #10B981;
-  --color-green-600: #059669;
-  --color-green-700: #047857;
-  --color-green-800: #065f46;
-  --color-green-900: #064e3b;
+  --color-green-600: #10B981;
+  --color-green-700: #10B981;
+  --color-green-800: #10B981;
+  --color-green-900: #10B981;
 
   --color-teal-200: #a7f3d0;
-  --color-teal-300: #6ee7b7;
-  --color-teal-400: #34d399;
+  --color-teal-300: #10B981;
+  --color-teal-400: #10B981;
   --color-teal-500: #10B981;
-  --color-teal-600: #059669;
+  --color-teal-600: #10B981;
 
   /* Option A: Collapse sky / blue / violet / indigo to neutral graphite glass. */
   --color-sky-50: #f2f2f7;
@@ -711,13 +711,13 @@ body {
 .glass-tint-emerald {
   background:
     radial-gradient(90% 82% at 100% 0%, rgba(16, 185, 129, 0.24) 0%, transparent 66%),
-    radial-gradient(60% 55% at 0% 100%, rgba(52, 211, 153, 0.09) 0%, transparent 65%),
+    radial-gradient(60% 55% at 0% 100%, rgba(16, 185, 129, 0.09) 0%, transparent 65%),
     linear-gradient(145deg, rgba(16, 185, 129, 0.12) 0%, transparent 58%);
 }
 :root[data-theme="light"] .glass-tint-emerald {
   background:
     radial-gradient(90% 82% at 100% 0%, rgba(16, 185, 129, 0.18) 0%, transparent 66%),
-    radial-gradient(60% 55% at 0% 100%, rgba(5, 150, 105, 0.06) 0%, transparent 65%),
+    radial-gradient(60% 55% at 0% 100%, rgba(16, 185, 129, 0.06) 0%, transparent 65%),
     linear-gradient(145deg, rgba(16, 185, 129, 0.095) 0%, transparent 58%);
 }
 

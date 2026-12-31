@@ -125,13 +125,13 @@ function rowGoalCompact(row: PreviewMatchRow | null): string {
 }
 
 function moveColorClass(dir: Mix555MoveDirection, isLight: boolean): string {
-  if (dir === "up") return isLight ? "text-[#10B981]" : "text-emerald-400";
+  if (dir === "up") return isLight ? "text-[#10B981]" : "text-[#10B981]";
   if (dir === "down") return isLight ? "text-[#EF4444]" : "text-[#EF4444]";
   return isLight ? "text-slate-600" : "text-slate-300";
 }
 
 function movePillClass(dir: Mix555MoveDirection, isLight: boolean): string {
-  if (dir === "up") return isLight ? "bg-[#10B981]/[0.08] text-[#10B981] ring-1 ring-[#10B981]/20" : "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/25";
+  if (dir === "up") return isLight ? "bg-[#10B981]/[0.08] text-[#10B981] ring-1 ring-[#10B981]/20" : "bg-[#10B981]/15 text-[#10B981] ring-1 ring-[#10B981]/25";
   if (dir === "down") return isLight ? "bg-red-50 text-[#EF4444] ring-1 ring-red-200/70" : "bg-[#EF4444]/15 text-[#EF4444] ring-1 ring-[#EF4444]/25";
   return isLight ? "bg-slate-100 text-slate-700" : "bg-slate-800 text-slate-200";
 }
@@ -469,7 +469,7 @@ export function UserAppPreview({
                   isLive
                     ? isLight
                       ? "bg-[#10B981]/[0.08] text-[#10B981]"
-                      : "bg-emerald-500/15 text-emerald-400"
+                      : "bg-[#10B981]/15 text-[#10B981]"
                     : isFinished
                     ? isLight
                       ? "bg-slate-100 text-slate-600"
@@ -623,7 +623,7 @@ export function UserAppPreview({
                   item.localRow && item.mix555Row
                     ? isLight
                       ? "text-[#10B981]"
-                      : "text-emerald-400"
+                      : "text-[#10B981]"
                     : mutedText
                 }`}
               >
@@ -804,7 +804,7 @@ export function UserAppPreview({
           selected
             ? isLight
               ? "border-slate-400 ring-1 ring-slate-900/10 shadow-sm"
-              : "border-emerald-500/45 ring-1 ring-emerald-500/20 bg-[#121c2e]"
+              : "border-[#10B981]/45 ring-1 ring-[#10B981]/20 bg-[#121c2e]"
             : isLight
             ? "hover:border-slate-300 hover:shadow-sm"
             : "hover:border-white/[0.15] hover:bg-[#121b2d]"
@@ -817,7 +817,7 @@ export function UserAppPreview({
               isLive
                 ? isLight
                   ? "font-bold text-[#10B981]"
-                  : "font-bold text-emerald-400"
+                  : "font-bold text-[#10B981]"
                 : isFinished
                 ? "font-semibold"
                 : mutedText
@@ -933,7 +933,7 @@ export function UserAppPreview({
                   : item.localRow && item.mix555Row
                   ? isLight
                     ? "bg-[#10B981]/[0.08] text-[#10B981]"
-                    : "bg-emerald-500/[0.09] text-emerald-400"
+                    : "bg-[#10B981]/[0.09] text-[#10B981]"
                   : mutedText
               }`}
             >
@@ -1015,13 +1015,13 @@ export function UserAppPreview({
                     : "text-slate-400 hover:text-slate-200"
                 }`}
               >
-                <Icon className={`h-3.5 w-3.5 ${nt.live && counts.live > 0 ? "text-emerald-500" : ""}`} />
+                <Icon className={`h-3.5 w-3.5 ${nt.live && counts.live > 0 ? "text-[#10B981]" : ""}`} />
                 <span>{nt.label}</span>
                 {typeof nt.badge === "number" && (
                   <span
                     className={`font-mono text-[10px] font-bold tabular-nums ${
                       nt.live
-                        ? "text-emerald-500"
+                        ? "text-[#10B981]"
                         : active
                         ? isLight
                           ? "text-slate-600"
@@ -1078,7 +1078,7 @@ export function UserAppPreview({
               tab === "account"
                 ? isLight
                   ? "border-slate-900 bg-slate-900 text-white"
-                  : "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                  : "border-[#10B981]/40 bg-[#10B981]/15 text-[#10B981]"
                 : isLight
                 ? "border-slate-200 text-slate-600 hover:bg-slate-100"
                 : "border-white/[0.08] text-slate-300 hover:bg-white/[0.06]"
@@ -1173,8 +1173,8 @@ export function UserAppPreview({
                 <div
                   className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ring-1 ${
                     isLight
-                      ? "from-[#10B981]/18 via-[#34d399]/10 to-white/80 ring-[#10B981]/25 text-[#10B981]"
-                      : "from-[#10B981]/24 via-[#34d399]/10 to-white/[0.04] ring-[#10B981]/30 text-[#6ee7b7]"
+                      ? "from-[#10B981]/18 via-[#10B981]/10 to-white/80 ring-[#10B981]/25 text-[#10B981]"
+                      : "from-[#10B981]/24 via-[#10B981]/10 to-white/[0.04] ring-[#10B981]/30 text-[#10B981]"
                   }`}
                 >
                   <User className="h-5 w-5" />
@@ -1278,7 +1278,7 @@ export function UserAppPreview({
                           active
                             ? isLight
                               ? "border-slate-900 bg-slate-900 text-white"
-                              : "border-emerald-500/45 bg-emerald-500/15 text-white"
+                              : "border-[#10B981]/45 bg-[#10B981]/15 text-white"
                             : isLight
                             ? "border-slate-200 bg-white hover:border-slate-300"
                             : "border-white/[0.07] bg-[#101828] hover:border-white/[0.15]"
@@ -1322,7 +1322,7 @@ export function UserAppPreview({
                         <span>{f.label}</span>
                         <span className="ml-1 font-mono text-[10.5px] tabular-nums opacity-65">{f.count}</span>
                         {active && (
-                          <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-emerald-500" />
+                          <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-[#10B981]" />
                         )}
                       </button>
                     );
@@ -1428,7 +1428,7 @@ export function UserAppPreview({
                 {typeof nt.badge === "number" && (
                   <span
                     className={`absolute -right-2.5 -top-1 rounded-full px-1 font-mono text-[9px] font-bold leading-tight ${
-                      nt.live ? "bg-[#10B981] text-[#064e3b]" : "bg-[#ffd60a] text-[#261f00]"
+                      nt.live ? "bg-[#10B981] text-[#09090b]" : "bg-[#ffd60a] text-[#261f00]"
                     }`}
                   >
                     {nt.badge > 99 ? "99" : nt.badge}

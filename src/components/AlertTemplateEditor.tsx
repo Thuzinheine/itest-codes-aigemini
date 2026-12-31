@@ -272,8 +272,8 @@ export function AlertTemplateEditor({
     ? "border-transparent bg-amber-500/[0.12] text-[#9a5200]"
     : "border-transparent bg-amber-500/[0.16] text-warn";
   const chipOk = isLight
-    ? "border-transparent bg-emerald-500/[0.12] text-[#10B981]"
-    : "border-transparent bg-emerald-500/[0.16] text-good";
+    ? "border-transparent bg-[#10B981]/[0.12] text-[#10B981]"
+    : "border-transparent bg-[#10B981]/[0.16] text-good";
   const emojiTile = isLight
     ? "border-transparent bg-white/90 hover:bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
     : "border-transparent bg-white/[0.07] hover:bg-white/[0.14]";
@@ -1121,7 +1121,7 @@ export function AlertTemplateEditor({
                 savedMsg.kind === "ok"
                   ? isLight
                     ? "border-[#10B981]/25 bg-[#10B981]/[0.08] text-[#10B981]"
-                    : "border-emerald-500/30 bg-emerald-500/10 text-good"
+                    : "border-[#10B981]/30 bg-[#10B981]/10 text-good"
                   : isLight
                   ? "border-red-200 bg-red-50 text-red-700"
                   : "border-red-500/30 bg-red-500/10 text-red-300"

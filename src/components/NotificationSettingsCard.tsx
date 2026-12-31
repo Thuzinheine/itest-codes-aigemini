@@ -52,7 +52,7 @@ export function NotificationSettingsCard({
   const inkSecondary = isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]";
   const mutedText = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
   const subtleBorder = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
-  const greenText = isLight ? "text-[#10B981]" : "text-[#6ee7b7]";
+  const greenText = isLight ? "text-[#10B981]" : "text-[#10B981]";
   const crimsonText = isLight ? "text-[#EF4444]" : "text-[#EF4444]";
   const trackBg = isLight ? "bg-black/[0.05]" : "bg-white/[0.07]";
   const switchOff = isLight ? "bg-black/[0.16]" : "bg-white/[0.2]";
@@ -289,7 +289,7 @@ export function NotificationSettingsCard({
                       active
                         ? isLight
                           ? "bg-[#10B981]/12 text-[#10B981]"
-                          : "bg-[#10B981]/18 text-[#6ee7b7]"
+                          : "bg-[#10B981]/18 text-[#10B981]"
                         : isLight
                         ? "bg-black/[0.05] text-[#6e6e73]"
                         : "bg-white/[0.07] text-[#8e8e93]"

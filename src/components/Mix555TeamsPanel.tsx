@@ -1,5 +1,6 @@
 import React, { startTransition, useDeferredValue, useMemo, useState } from "react";
 import {
+  ArrowDownAZ,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -75,6 +76,8 @@ export interface Mix555TeamsPanelProps {
   language: "mm" | "en";
   viewMode: "list" | "grid";
   onChangeViewMode: (next: "list" | "grid") => void;
+  sortMode: "default" | "az";
+  onChangeSortMode: (next: "default" | "az") => void;
   onRefresh: () => void;
   onAddAlias: (aliasKey: string, alias: string) => void;
   onRemoveAlias: (aliasKey: string, alias: string) => void;
@@ -297,6 +300,16 @@ function findSuggestionsInIndex(
 
 const DEFAULT_TEAM_RENDER_LIMIT = 80;
 
+const LATIN_START_RE = /^[A-Za-z0-9]/;
+function compareAzLabel(rawA: string, rawB: string): number {
+  const a = String(rawA ?? "").trim();
+  const b = String(rawB ?? "").trim();
+  const aLatin = LATIN_START_RE.test(a);
+  const bLatin = LATIN_START_RE.test(b);
+  if (aLatin !== bLatin) return aLatin ? -1 : 1;
+  return a.localeCompare(b, ["en", "my"], { sensitivity: "base", numeric: true });
+}
+
 const EMPTY_LIVE_MATCHES: LiveFixtureLike[] = [];
 const EMPTY_LIVE_LEAGUES: Array<LiveLeagueLike & { badgeUrl?: string | null }> = [];
 
@@ -313,6 +326,8 @@ export function Mix555TeamsPanel({
   language,
   viewMode,
   onChangeViewMode,
+  sortMode,
+  onChangeSortMode,
   onRefresh,
   onAddAlias,
   onRemoveAlias,
@@ -390,10 +405,19 @@ export function Mix555TeamsPanel({
       });
       if (matchedTeams.length === 0) continue;
       const newCount = matchedTeams.filter((t) => isNewToday(t.firstSeenAt)).length;
-      out.push({ key, league, leagueMatched, teams: matchedTeams, newCount });
+      const orderedTeams =
+        sortMode === "az"
+          ? [...matchedTeams].sort((a, b) => compareAzLabel(a.engName || a.name, b.engName || b.name))
+          : matchedTeams;
+      out.push({ key, league, leagueMatched, teams: orderedTeams, newCount });
+    }
+    if (sortMode === "az") {
+      out.sort((a, b) =>
+        compareAzLabel(a.league.engName || a.league.league, b.league.engName || b.league.league)
+      );
     }
     return out;
-  }, [leagues, activeLeagueKey, queryText, newOnly, customAliases, todayStamp]);
+  }, [leagues, activeLeagueKey, queryText, newOnly, customAliases, todayStamp, sortMode]);
 
   const activeLeague = useMemo(
     () => leagues.find((l) => (l.engName || l.league).toLowerCase() === activeLeagueKey) ?? null,
@@ -717,7 +741,7 @@ export function Mix555TeamsPanel({
                     : `Matched LiveScores name: ${linkStatus.matchedName}`
                 }
                 className={`inline-flex items-center gap-1 text-[11.5px] font-medium leading-[1.4] ${
-                  isLight ? "text-[#10B981]" : "text-[#6ee7b7]"
+                  isLight ? "text-[#10B981]" : "text-[#10B981]"
                 }`}
               >
                 <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${isLight ? "bg-[#10B981]" : "bg-[#10B981]"}`} aria-hidden="true" />
@@ -994,6 +1018,36 @@ export function Mix555TeamsPanel({
             {searchHitCount} {language === "mm" ? "ခု" : "found"}
           </span>
         )}
+
+        <div
+          className={`inline-flex items-center rounded-full p-1 ${isLight ? "bg-black/[0.045]" : "bg-white/[0.06]"}`}
+          role="group"
+          aria-label={language === "mm" ? "စီရန် အစီအစဉ်" : "Sort order"}
+        >
+          <button
+            type="button"
+            onClick={() => onChangeSortMode("default")}
+            title={language === "mm" ? "မူလအစီအစဉ်" : "Default order"}
+            aria-pressed={sortMode === "default"}
+            className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold leading-[1.45] whitespace-nowrap transition-all ${
+              sortMode === "default" ? "liquid-active-item" : inkSecondary
+            }`}
+          >
+            <span>{language === "mm" ? "မူလ" : "Default"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeSortMode("az")}
+            title={language === "mm" ? "A–Z အစဉ်လိုက်" : "Sort A–Z"}
+            aria-pressed={sortMode === "az"}
+            className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold leading-[1.45] whitespace-nowrap transition-all ${
+              sortMode === "az" ? "liquid-active-item" : inkSecondary
+            }`}
+          >
+            <ArrowDownAZ className="w-3.5 h-3.5 shrink-0" />
+            <span>A–Z</span>
+          </button>
+        </div>
 
         <div className={`inline-flex items-center rounded-full p-1 ${isLight ? "bg-black/[0.045]" : "bg-white/[0.06]"}`}>
           <button

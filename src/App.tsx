@@ -54,7 +54,8 @@ import {
   Megaphone,
   User,
   Eye,
-  EyeOff
+  EyeOff,
+  ArrowDownAZ
 } from "lucide-react";
 import { Sidebar, type AppTab } from "./components/Sidebar";
 import { Mix555NoticePanel, type NoticeFilter } from "./components/Mix555NoticePanel";
@@ -1189,6 +1190,23 @@ const TEAM_NAMES_KEY = "odds_team_names_v2";
 const TEAM_NAMES_CACHE_KEY = "odds_team_names_cache_v3";
 /** Remembers whether the Team Names page was last left in list or grid view. */
 const TEAM_VIEW_KEY = "odds_team_view_mode";
+/** Remembers whether Team Names is sorted in default registry order or A–Z. */
+const TEAM_SORT_KEY = "odds_team_sort_mode";
+const LATIN_START_RE = /^[A-Za-z0-9]/;
+function compareAzLabel(rawA: string, rawB: string): number {
+  const a = String(rawA ?? "").trim();
+  const b = String(rawB ?? "").trim();
+  const aLatin = LATIN_START_RE.test(a);
+  const bLatin = LATIN_START_RE.test(b);
+  if (aLatin !== bLatin) return aLatin ? -1 : 1;
+  return a.localeCompare(b, ["en", "my"], { sensitivity: "base", numeric: true });
+}
+function localTeamSortKey(team: { name: string; aliases: string[] }): string {
+  const name = team.name.trim();
+  if (LATIN_START_RE.test(name)) return name;
+  const englishAlias = team.aliases.find((alias) => LATIN_START_RE.test(alias.trim()));
+  return (englishAlias ?? name).trim();
+}
 const SETTINGS_KEY = "odds_app_settings";
 /**
  * First-paint theme. Read once before React mounts so a saved light theme
@@ -3998,6 +4016,21 @@ export default function App() {
     setTeamViewMode(mode);
     try {
       localStorage.setItem(TEAM_VIEW_KEY, mode);
+    } catch {}
+  };
+  /** Sort order shared by Local and 555mix Team Names views. */
+  const [teamSortMode, setTeamSortMode] = useState<"default" | "az">(() => {
+    try {
+      const saved = localStorage.getItem(TEAM_SORT_KEY);
+      return saved === "az" ? "az" : "default";
+    } catch {
+      return "default";
+    }
+  });
+  const changeTeamSort = (mode: "default" | "az") => {
+    setTeamSortMode(mode);
+    try {
+      localStorage.setItem(TEAM_SORT_KEY, mode);
     } catch {}
   };
   /** Free-text filter across every league, so a name can be found without
@@ -7027,8 +7060,18 @@ export default function App() {
     const pool = activeTeamLeague
       ? leagueTeams.filter((g) => leagueKey(g.league) === activeKey)
       : leagueTeams;
+    const sortTeams = (teams: TeamName[]) =>
+      teamSortMode === "az"
+        ? [...teams].sort((a, b) => compareAzLabel(localTeamSortKey(a), localTeamSortKey(b)))
+        : teams;
+    const finalize = <T extends { league: string; teams: TeamName[] }>(groups: T[]): T[] =>
+      teamSortMode === "az"
+        ? [...groups].sort((a, b) => compareAzLabel(a.league, b.league))
+        : groups;
     if (!teamSearchText) {
-      return pool.map((g) => ({ league: g.league, teams: g.teams, leagueMatched: false }));
+      return finalize(
+        pool.map((g) => ({ league: g.league, teams: sortTeams(g.teams), leagueMatched: false }))
+      );
     }
     const extraAliasesByLeague = new Map<string, string[]>();
     for (const [aliasKey, canonical] of Object.entries(leagueAliasesMap)) {
@@ -7046,30 +7089,34 @@ export default function App() {
       return false;
     };
     const hintedKey = hintedSearchLeague ? leagueKey(hintedSearchLeague.league) : "";
-    return pool
-      .map((g) => {
-        const gKey = leagueKey(g.league);
-        const leagueCandidates = [
-          g.league,
-          ...(g.leagueAliases ?? []),
-          ...(extraAliasesByLeague.get(gKey) ?? []),
-        ];
-        const leagueMatched =
-          Boolean(hintedKey && hintedKey === gKey) ||
-          leagueCandidates.some(matchesQuery);
-        return {
-          league: g.league,
-          leagueMatched,
-          teams: leagueMatched
-            ? g.teams
-            : g.teams.filter(
-                (team) =>
-                  matchesQuery(team.name) || team.aliases.some(matchesQuery)
-              ),
-        };
-      })
-      .filter((g) => g.leagueMatched || g.teams.length > 0);
-  }, [leagueTeams, activeTeamLeague, teamSearchText, teamSearchCompact, leagueAliasesMap, hintedSearchLeague]);
+    return finalize(
+      pool
+        .map((g) => {
+          const gKey = leagueKey(g.league);
+          const leagueCandidates = [
+            g.league,
+            ...(g.leagueAliases ?? []),
+            ...(extraAliasesByLeague.get(gKey) ?? []),
+          ];
+          const leagueMatched =
+            Boolean(hintedKey && hintedKey === gKey) ||
+            leagueCandidates.some(matchesQuery);
+          return {
+            league: g.league,
+            leagueMatched,
+            teams: sortTeams(
+              leagueMatched
+                ? g.teams
+                : g.teams.filter(
+                    (team) =>
+                      matchesQuery(team.name) || team.aliases.some(matchesQuery)
+                  )
+            ),
+          };
+        })
+        .filter((g) => g.leagueMatched || g.teams.length > 0)
+    );
+  }, [leagueTeams, activeTeamLeague, teamSearchText, teamSearchCompact, leagueAliasesMap, hintedSearchLeague, teamSortMode]);
   const searchHitCount = useMemo(
     () => filteredLeagueGroups.reduce((sum, g) => sum + g.teams.length, 0),
     [filteredLeagueGroups]
@@ -11971,7 +12018,7 @@ export default function App() {
   const warnText = accent("text-warn", WARN);
   const goodChip = isLight
     ? "bg-[#10B981]/[0.08] text-good-ink border-[#10B981]/30"
-    : "bg-fill/15 text-good border-emerald-500/30";
+    : "bg-fill/15 text-good border-[#10B981]/30";
   const warnChip = isLight
     ? "bg-amber-50 text-warn border-amber-300"
     : "bg-amber-500/15 text-warn border-amber-500/30";
@@ -12541,7 +12588,7 @@ export default function App() {
                   googleAuthUser
                     ? isLight
                       ? "bg-[#10B981]/12 text-[#10B981]"
-                      : "bg-[#10B981]/18 text-[#6ee7b7]"
+                      : "bg-[#10B981]/18 text-[#10B981]"
                     : ""
                 }`}
               >
@@ -12926,7 +12973,7 @@ export default function App() {
                   }}
                   className={`group relative overflow-hidden liquid-glass-card rounded-2xl p-3.5 sm:p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg active:translate-y-0 active:scale-[0.985] flex flex-col justify-between min-h-[104px] ${
                     homeLocalMix555LiveCount > 0
-                      ? (isLight ? "ring-1 ring-emerald-500/20 hover:bg-[#10B981]/[0.06]" : "ring-1 ring-emerald-400/20 hover:bg-emerald-400/[0.06]")
+                      ? (isLight ? "ring-1 ring-[#10B981]/20 hover:bg-[#10B981]/[0.06]" : "ring-1 ring-[#10B981]/20 hover:bg-[#10B981]/[0.06]")
                       : (isLight ? "hover:bg-white/90" : "hover:bg-white/[0.08]")
                   }`}
                 >
@@ -12946,7 +12993,7 @@ export default function App() {
                     <span
                       className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ring-1 ${
                         homeLocalMix555LiveCount > 0
-                          ? (isLight ? "bg-emerald-500/12 text-[#10B981] ring-emerald-500/20" : "bg-emerald-400/14 text-emerald-300 ring-emerald-300/20")
+                          ? (isLight ? "bg-[#10B981]/12 text-[#10B981] ring-[#10B981]/20" : "bg-[#10B981]/14 text-[#10B981] ring-[#10B981]/20")
                           : (isLight ? "bg-black/[0.04] text-[#3a3a3c] ring-black/[0.06]" : "bg-white/[0.06] text-[#d1d1d6] ring-white/[0.08]")
                       }`}
                     >
@@ -12956,7 +13003,7 @@ export default function App() {
                   <div className="relative mt-3">
                     <div className={`font-mono text-[28px] sm:text-[30px] font-bold tabular-nums leading-none tracking-[-0.02em] ${
                       homeLocalMix555LiveCount > 0
-                        ? (isLight ? "text-[#10B981]" : "text-emerald-300")
+                        ? (isLight ? "text-[#10B981]" : "text-[#10B981]")
                         : (isLight ? "text-[#111113]" : "text-[#ffffff]")
                     }`}>
                       {homeLocalMix555LiveCount > 0 ? homeLocalMix555LiveCount : "-"}
@@ -14125,12 +14172,12 @@ export default function App() {
                       isLight ? "border-black/[0.06] bg-[#10B981]/[0.05]" : "border-white/[0.07] bg-[#10B981]/[0.06]"
                     }`}
                   >
-                    <span className={`inline-flex items-center gap-2 text-[13px] font-semibold ${isLight ? "text-[#10B981]" : "text-[#6ee7b7]"}`}>
+                    <span className={`inline-flex items-center gap-2 text-[13px] font-semibold ${isLight ? "text-[#10B981]" : "text-[#10B981]"}`}>
                       <Sparkles className="w-4 h-4 animate-spin shrink-0" />
                       {language === "mm" ? "Local ဒေတာ ဖတ်နေသည်..." : "Loading Local data..."}
                       {localBatchStatus ? ` (${localBatchStatus.current}/${localBatchStatus.total})` : ""}
                     </span>
-                    <span className={`font-mono text-[12.5px] tabular-nums ${isLight ? "text-[#10B981]/80" : "text-[#6ee7b7]/80"}`}>
+                    <span className={`font-mono text-[12.5px] tabular-nums ${isLight ? "text-[#10B981]" : "text-[#10B981]"}`}>
                       {scanElapsed}s
                     </span>
                   </div>
@@ -15014,7 +15061,7 @@ export default function App() {
                                             className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold leading-none tabular-nums ${
                                               isLight
                                                 ? "bg-[#10B981]/[0.14] text-[#10B981]"
-                                                : "bg-[#10B981]/[0.16] text-[#6ee7b7]"
+                                                : "bg-[#10B981]/[0.16] text-[#10B981]"
                                             }`}
                                           >
                                             <span
@@ -15705,8 +15752,8 @@ export default function App() {
                               onClick={handleRecheckUnmatchedWithMix555}
                               className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus ${
                                 isLight
-                                  ? "bg-[#10B981]/12 text-[#0d8a61] hover:bg-[#10B981]/20"
-                                  : "bg-[#10B981]/18 text-[#6ee7b7] hover:bg-[#10B981]/26"
+                                  ? "bg-[#10B981]/12 text-[#10B981] hover:bg-[#10B981]/20"
+                                  : "bg-[#10B981]/18 text-[#10B981] hover:bg-[#10B981]/26"
                               }`}
                             >
                               <Link2 className="w-3.5 h-3.5" />
@@ -15871,11 +15918,11 @@ export default function App() {
                                     className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-focus ${
                                       unmatchedMix555PickRow === index
                                         ? isLight
-                                          ? "bg-[#10B981]/18 text-[#0d8a61]"
-                                          : "bg-[#10B981]/24 text-[#6ee7b7]"
+                                          ? "bg-[#10B981]/18 text-[#10B981]"
+                                          : "bg-[#10B981]/24 text-[#10B981]"
                                         : isLight
-                                        ? "bg-[#10B981]/10 text-[#0d8a61] hover:bg-[#10B981]/18"
-                                        : "bg-[#10B981]/14 text-[#6ee7b7] hover:bg-[#10B981]/22"
+                                        ? "bg-[#10B981]/10 text-[#10B981] hover:bg-[#10B981]/18"
+                                        : "bg-[#10B981]/14 text-[#10B981] hover:bg-[#10B981]/22"
                                     }`}
                                   >
                                     <Link2 className="w-3 h-3 shrink-0" />
@@ -16069,7 +16116,7 @@ export default function App() {
                         : badge.tone === "local"
                         ? isLight
                           ? "bg-[#10B981]/[0.12] text-[#10B981]"
-                          : "bg-[#10B981]/[0.15] text-[#6ee7b7]"
+                          : "bg-[#10B981]/[0.15] text-[#10B981]"
                         : isLight
                         ? "bg-black/[0.05] text-[#1c1c1e]"
                         : "bg-white/[0.09] text-[#e5e5ea]";
@@ -16786,49 +16833,19 @@ export default function App() {
 
             return (
               <div className="space-y-4 sm:space-y-5 animate-fadeIn max-w-5xl mx-auto">
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                  <div className="min-w-0 space-y-0.5">
-                    <h2 className={`text-lg sm:text-xl font-bold tracking-[-0.015em] leading-[1.45] ${inkPrimary}`}>
-                      {language === "mm" ? "အသင်းနာမည်များ" : "Team Names"}
-                    </h2>
-                    <p className={`text-[13px] leading-[1.6] ${inkMuted}`}>
-                      {language === "mm"
-                        ? "Local စာရင်းနှင့် 555mix API အသင်းနာမည်များ စီမံရန်"
-                        : "Manage Local registry and auto-collected 555mix API team names"}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => openAddTeamModal()}
-                      className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold leading-[1.45] whitespace-nowrap transition-opacity duration-150 ${primaryPill}`}
-                    >
-                      <Plus className="w-3.5 h-3.5 shrink-0" />
-                      <span>{language === "mm" ? "အသင်းထည့်ရန်" : "Add team"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void syncTeamNames(true)}
-                      disabled={registryLoading}
-                      className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium leading-[1.45] whitespace-nowrap transition-colors duration-150 disabled:cursor-wait disabled:opacity-60 ${tonalPill}`}
-                    >
-                      <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${registryLoading ? "animate-spin" : ""}`} />
-                      <span>
-                        {registryLoading
-                          ? language === "mm"
-                            ? "Sync လုပ်နေသည်…"
-                            : "Syncing…"
-                          : language === "mm"
-                          ? "ယခု Sync"
-                          : "Sync now"}
-                      </span>
-                    </button>
-                  </div>
+                <div className="min-w-0 space-y-0.5">
+                  <h2 className={`text-lg sm:text-xl font-bold tracking-[-0.015em] leading-[1.45] ${inkPrimary}`}>
+                    {language === "mm" ? "အသင်းနာမည်များ" : "Team Names"}
+                  </h2>
+                  <p className={`text-[13px] leading-[1.6] ${inkMuted}`}>
+                    {language === "mm"
+                      ? "Local စာရင်းနှင့် 555mix API အသင်းနာမည်များ စီမံရန်"
+                      : "Manage Local registry and auto-collected 555mix API team names"}
+                  </p>
                 </div>
 
-                {/* Liquid Glass Segmented Source Switch */}
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                {/* Liquid Glass Segmented Source Switch + Primary Actions */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
                   <div
                     className={`flex w-full sm:w-auto items-center gap-1 rounded-full p-1 ${
                       isLight ? "bg-black/[0.045]" : "bg-white/[0.06]"
@@ -16876,6 +16893,34 @@ export default function App() {
                       )}
                     </button>
                   </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openAddTeamModal()}
+                      className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold leading-[1.45] whitespace-nowrap transition-opacity duration-150 ${primaryPill}`}
+                    >
+                      <Plus className="w-3.5 h-3.5 shrink-0" />
+                      <span>{language === "mm" ? "အသင်းထည့်ရန်" : "Add team"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void syncTeamNames(true)}
+                      disabled={registryLoading}
+                      className={`inline-flex h-10 sm:h-9 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium leading-[1.45] whitespace-nowrap transition-colors duration-150 disabled:cursor-wait disabled:opacity-60 ${tonalPill}`}
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${registryLoading ? "animate-spin" : ""}`} />
+                      <span>
+                        {registryLoading
+                          ? language === "mm"
+                            ? "Sync လုပ်နေသည်…"
+                            : "Syncing…"
+                          : language === "mm"
+                          ? "ယခု Sync"
+                          : "Sync now"}
+                      </span>
+                    </button>
+                  </div>
                 </div>
 
                 {teamNamesSubTab === "mix555" ? (
@@ -16892,6 +16937,8 @@ export default function App() {
                     language={language}
                     viewMode={teamViewMode}
                     onChangeViewMode={changeTeamView}
+                    sortMode={teamSortMode}
+                    onChangeSortMode={changeTeamSort}
                     onRefresh={() => void fetchMix555Catalog(true)}
                     onAddAlias={addMix555CustomAlias}
                     onRemoveAlias={removeMix555CustomAlias}
@@ -17067,7 +17114,7 @@ export default function App() {
                       className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-[12.5px] leading-[1.6] ${
                         isLight
                           ? "bg-[#10B981]/[0.1] text-[#10B981]"
-                          : "bg-[#10B981]/[0.14] text-[#6ee7b7]"
+                          : "bg-[#10B981]/[0.14] text-[#10B981]"
                       }`}
                     >
                       <span>{teamSaveMessage}</span>
@@ -17915,6 +17962,42 @@ export default function App() {
                     className={`inline-flex items-center rounded-full p-1 ${
                       isLight ? "bg-black/[0.045]" : "bg-white/[0.06]"
                     }`}
+                    role="group"
+                    aria-label={language === "mm" ? "စီရန် အစီအစဉ်" : "Sort order"}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => changeTeamSort("default")}
+                      title={language === "mm" ? "မူလအစီအစဉ်" : "Default order"}
+                      aria-pressed={teamSortMode === "default"}
+                      className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold leading-[1.45] whitespace-nowrap transition-all ${
+                        teamSortMode === "default"
+                          ? "liquid-active-item"
+                          : inkSecondary
+                      }`}
+                    >
+                      <span>{language === "mm" ? "မူလ" : "Default"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => changeTeamSort("az")}
+                      title={language === "mm" ? "A–Z အစဉ်လိုက်" : "Sort A–Z"}
+                      aria-pressed={teamSortMode === "az"}
+                      className={`flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold leading-[1.45] whitespace-nowrap transition-all ${
+                        teamSortMode === "az"
+                          ? "liquid-active-item"
+                          : inkSecondary
+                      }`}
+                    >
+                      <ArrowDownAZ className="w-3.5 h-3.5 shrink-0" />
+                      <span>A–Z</span>
+                    </button>
+                  </div>
+
+                  <div
+                    className={`inline-flex items-center rounded-full p-1 ${
+                      isLight ? "bg-black/[0.045]" : "bg-white/[0.06]"
+                    }`}
                   >
                     <button
                       type="button"
@@ -17993,7 +18076,7 @@ export default function App() {
                           </button>
                         </div>
                         <div
-                          key={teamViewMode}
+                          key={`${teamViewMode}-${teamSortMode}`}
                           className={`fade-swap ${
                             teamViewMode === "grid"
                               ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"
@@ -18021,7 +18104,7 @@ export default function App() {
                 ) : !activeTeamLeague ? (
                   <div className="liquid-glass-card rounded-2xl p-3 sm:p-4">
                     <div
-                      key={teamViewMode}
+                      key={`${teamViewMode}-${teamSortMode}`}
                       className={`fade-swap ${
                         teamViewMode === "grid"
                           ? "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2"
@@ -18152,7 +18235,7 @@ export default function App() {
                         </div>
                       ) : (
                         <div
-                          key={teamViewMode}
+                          key={`${teamViewMode}-${teamSortMode}`}
                           className={`fade-swap ${
                             teamViewMode === "grid" ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2" : "space-y-2"
                           }`}
@@ -18505,7 +18588,7 @@ export default function App() {
                           : draftOpenRouterConnections.length > 0)
                           ? isLight
                             ? "bg-[#10B981]/10 text-[#10B981] border-[#10B981]/25"
-                            : "bg-[#10B981]/14 text-[#6ee7b7] border-[#10B981]/30"
+                            : "bg-[#10B981]/14 text-[#10B981] border-[#10B981]/30"
                           : isLight
                           ? "bg-[#ff9f0a]/10 text-[#9a5200] border-[#ff9f0a]/25"
                           : "bg-[#ff9f0a]/12 text-[#ffd60a] border-[#ff9f0a]/25"
@@ -18669,7 +18752,7 @@ export default function App() {
                               draftOpenRouterConnections.length > 0
                                 ? isLight
                                   ? "bg-[#10B981]/10 text-[#10B981] border-[#10B981]/25"
-                                  : "bg-[#10B981]/14 text-[#6ee7b7] border-[#10B981]/30"
+                                  : "bg-[#10B981]/14 text-[#10B981] border-[#10B981]/30"
                                 : isLight
                                 ? "bg-black/[0.04] text-[#6e6e73] border-black/[0.08]"
                                 : "bg-white/[0.05] text-[#8e8e93] border-white/[0.1]"
@@ -19068,7 +19151,7 @@ export default function App() {
                                             selected
                                               ? isLight
                                                 ? "bg-[#10B981]/12 text-[#10B981]"
-                                                : "bg-[#10B981]/16 text-[#6ee7b7]"
+                                                : "bg-[#10B981]/16 text-[#10B981]"
                                               : isLight
                                               ? "text-[#3a3a3c] hover:bg-black/[0.04]"
                                               : "text-[#d1d1d6] hover:bg-white/[0.06]"
@@ -19186,7 +19269,7 @@ export default function App() {
                         testResult.ok
                           ? isLight
                             ? "bg-[#10B981]/10 text-[#10B981] border-[#10B981]/30"
-                            : "bg-[#10B981]/14 text-[#6ee7b7] border-[#10B981]/35"
+                            : "bg-[#10B981]/14 text-[#10B981] border-[#10B981]/35"
                           : isLight
                           ? "bg-[#EF4444]/[0.08] text-[#EF4444] border-[#EF4444]/25"
                           : "bg-[#EF4444]/[0.14] text-[#EF4444] border-[#EF4444]/30"
@@ -19205,7 +19288,7 @@ export default function App() {
                                   key.ok
                                     ? isLight
                                       ? "text-[#10B981]"
-                                      : "text-[#6ee7b7]"
+                                      : "text-[#10B981]"
                                     : isLight
                                     ? "text-[#EF4444]"
                                     : "text-[#EF4444]"
@@ -20016,7 +20099,7 @@ export default function App() {
         const first = mix555NoticeToast.items[0];
         const count = mix555NoticeToast.items.length;
         const firstIsMatch = isMatchNoticeItem(first);
-        const greenText = isLight ? "text-[#10B981]" : "text-[#6ee7b7]";
+        const greenText = isLight ? "text-[#10B981]" : "text-[#10B981]";
         const crimsonText = isLight ? "text-[#EF4444]" : "text-[#EF4444]";
         const warnText = isLight ? "text-[#9a5200]" : "text-[#ffd60a]";
         const dirColor = firstIsMatch
@@ -20197,7 +20280,7 @@ export default function App() {
                   : liveBroadcastToast.tone === "important"
                   ? isLight ? "text-[#9a5200]" : "text-[#ffd60a]"
                   : liveBroadcastToast.tone === "promo"
-                  ? isLight ? "text-[#10B981]" : "text-[#6ee7b7]"
+                  ? isLight ? "text-[#10B981]" : "text-[#10B981]"
                   : "opacity-75"
               }`}
             />
@@ -20211,7 +20294,7 @@ export default function App() {
                   href={liveBroadcastToast.linkUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`mt-1.5 inline-flex items-center gap-1 text-[12px] font-semibold underline underline-offset-2 ${isLight ? "text-[#10B981]" : "text-[#6ee7b7]"}`}
+                  className={`mt-1.5 inline-flex items-center gap-1 text-[12px] font-semibold underline underline-offset-2 ${isLight ? "text-[#10B981]" : "text-[#10B981]"}`}
                 >
                   {language === "mm" ? "ဆက်ကြည့်ရန်" : "Open link"}
                   <ExternalLink className="h-3 w-3" />

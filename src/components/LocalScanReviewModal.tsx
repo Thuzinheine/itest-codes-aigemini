@@ -261,7 +261,7 @@ export function LocalScanReviewModal({
   const inkSecondary = isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]";
   const inkMuted = isLight ? "text-[#6e6e73]" : "text-[#8e8e93]";
   const hairline = isLight ? "border-black/[0.06]" : "border-white/[0.07]";
-  const greenText = isLight ? "text-[#10B981]" : "text-[#6ee7b7]";
+  const greenText = isLight ? "text-[#10B981]" : "text-[#10B981]";
   const warnText = isLight ? "text-[#9a5200]" : "text-[#ffd60a]";
   const cardBg = isLight ? "bg-black/[0.03]" : "bg-white/[0.04]";
   const inputBg = isLight
@@ -427,7 +427,7 @@ export function LocalScanReviewModal({
       label: language === "mm" ? "ကိုက်" : "Matched",
       cls: isLight
         ? "bg-[#10B981]/12 text-[#10B981]"
-        : "bg-[#10B981]/18 text-[#6ee7b7]",
+        : "bg-[#10B981]/18 text-[#10B981]",
     };
   };
 
@@ -513,7 +513,7 @@ export function LocalScanReviewModal({
                     : `${filterCounts.scanIssue} scan warning${filterCounts.scanIssue === 1 ? "" : "s"}`}
                 </span>
               ) : rowChecks.length > 0 ? (
-                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${isLight ? "bg-[#10B981]/12 text-[#10B981]" : "bg-[#10B981]/18 text-[#6ee7b7]"}`}>
+                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${isLight ? "bg-[#10B981]/12 text-[#10B981]" : "bg-[#10B981]/18 text-[#10B981]"}`}>
                   <CircleCheck className="w-3 h-3" />
                   {language === "mm" ? "Scan အမှားမတွေ့" : "Scan clean"}
                 </span>
@@ -523,7 +523,7 @@ export function LocalScanReviewModal({
                   className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${
                     isLight
                       ? "bg-[#10B981]/12 text-[#10B981]"
-                      : "bg-[#10B981]/18 text-[#6ee7b7]"
+                      : "bg-[#10B981]/18 text-[#10B981]"
                   }`}
                 >
                   <Check className="w-3 h-3" />
@@ -533,7 +533,7 @@ export function LocalScanReviewModal({
                 </span>
               )}
               {autoLinkedTeams > 0 && (
-                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${isLight ? "bg-[#10B981]/10 text-[#10B981]" : "bg-[#10B981]/14 text-[#6ee7b7]"}`}>
+                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${isLight ? "bg-[#10B981]/10 text-[#10B981]" : "bg-[#10B981]/14 text-[#10B981]"}`}>
                   <Link2 className="w-3 h-3" />
                   {language === "mm" ? `အသင်း ${autoLinkedTeams} ခု` : `${autoLinkedTeams} teams`}
                 </span>
@@ -662,8 +662,8 @@ export function LocalScanReviewModal({
                           ? "bg-[#ff9f0a]/18 text-[#9a5200] ring-1 ring-[#ff9f0a]/40"
                           : "bg-[#ff9f0a]/22 text-[#ffd60a] ring-1 ring-[#ff9f0a]/40"
                         : isLight
-                        ? "bg-[#10B981]/14 text-[#0d8a61] ring-1 ring-[#10B981]/35"
-                        : "bg-[#10B981]/20 text-[#6ee7b7] ring-1 ring-[#10B981]/40";
+                        ? "bg-[#10B981]/14 text-[#10B981] ring-1 ring-[#10B981]/35"
+                        : "bg-[#10B981]/20 text-[#10B981] ring-1 ring-[#10B981]/40";
                     const idleCls = isLight
                       ? "bg-black/[0.04] text-[#3a3a3c] hover:bg-black/[0.08]"
                       : "bg-white/[0.06] text-[#d1d1d6] hover:bg-white/[0.11]";
@@ -956,7 +956,7 @@ export function LocalScanReviewModal({
                                 adopted
                                   ? isLight
                                     ? "bg-[#10B981]/15 text-[#10B981]"
-                                    : "bg-[#10B981]/20 text-[#6ee7b7]"
+                                    : "bg-[#10B981]/20 text-[#10B981]"
                                   : isLight
                                   ? "bg-black/[0.05] text-[#3a3a3c] hover:bg-black/[0.09]"
                                   : "bg-white/[0.08] text-[#d1d1d6] hover:bg-white/[0.14]"

@@ -276,8 +276,8 @@ export const Mix555AdminConfigCard: React.FC<Mix555AdminConfigCardProps> = ({
           className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-semibold border shrink-0 ${
             source !== "none"
               ? isLight
-                ? "bg-[#10B981]/10 border-[#10B981]/30 text-[#047857]"
-                : "bg-[#10B981]/14 border-[#10B981]/30 text-[#6ee7b7]"
+                ? "bg-[#10B981]/10 border-[#10B981]/30 text-[#10B981]"
+                : "bg-[#10B981]/14 border-[#10B981]/30 text-[#10B981]"
               : "bg-[#EF4444]/10 border-[#EF4444]/30 text-[#EF4444]"
           }`}
         >
@@ -347,8 +347,8 @@ export const Mix555AdminConfigCard: React.FC<Mix555AdminConfigCardProps> = ({
           className={`rounded-2xl border px-3.5 py-2.5 text-[12.5px] font-medium leading-relaxed ${
             feedback.kind === "ok"
               ? isLight
-                ? "border-[#10B981]/30 bg-[#10B981]/10 text-[#047857]"
-                : "border-[#10B981]/30 bg-[#10B981]/14 text-[#6ee7b7]"
+                ? "border-[#10B981]/30 bg-[#10B981]/10 text-[#10B981]"
+                : "border-[#10B981]/30 bg-[#10B981]/14 text-[#10B981]"
               : "border-[#EF4444]/30 bg-[#EF4444]/10 text-[#EF4444]"
           }`}
         >

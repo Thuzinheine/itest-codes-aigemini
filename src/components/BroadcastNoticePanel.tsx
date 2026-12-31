@@ -1347,8 +1347,8 @@ export function BroadcastNoticePanel({
                     className={`flex items-start gap-2 rounded-2xl px-4 py-3 text-[12px] leading-[1.6] ${
                       feedback.kind === "ok"
                         ? isLight
-                          ? "bg-emerald-500/[0.1] text-[#10B981]"
-                          : "bg-emerald-500/[0.14] text-good"
+                          ? "bg-[#10B981]/[0.1] text-[#10B981]"
+                          : "bg-[#10B981]/[0.14] text-good"
                         : isLight
                         ? "bg-red-500/[0.1] text-[#EF4444]"
                         : "bg-[#EF4444]/[0.14] text-[#EF4444]"

@@ -410,7 +410,7 @@ export function Sidebar({
                     keyActive
                       ? isLight
                         ? "text-[#10B981]"
-                        : "text-[#6ee7b7]"
+                        : "text-[#10B981]"
                       : isLight
                       ? "text-[#6e6e73]"
                       : "text-[#8e8e93]"

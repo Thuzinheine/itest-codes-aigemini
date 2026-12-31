@@ -65,7 +65,7 @@ export function HomeGreeting({
           profile
             ? isLight
               ? "bg-[#10B981]/14 text-[#10B981] ring-1 ring-[#10B981]/35"
-              : "bg-[#10B981]/20 text-[#6ee7b7] ring-1 ring-[#10B981]/40"
+              : "bg-[#10B981]/20 text-[#10B981] ring-1 ring-[#10B981]/40"
             : isLight
             ? "bg-black/[0.06] text-[#3a3a3c] ring-1 ring-black/[0.08]"
             : "bg-white/[0.08] text-[#e5e5ea] ring-1 ring-white/[0.12]"
