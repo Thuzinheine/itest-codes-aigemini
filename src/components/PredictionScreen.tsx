@@ -508,6 +508,7 @@ export default function PredictionScreen({
           defaultAway={pickedMatch?.awayTeam || matchOptions[0]?.awayTeam || ""}
           defaultLeague={pickedMatch?.league || matchOptions[0]?.league || ""}
           refreshKey={refreshKey}
+          onRefresh={() => setRefreshKey((k) => k + 1)}
         />
       )}
     </div>

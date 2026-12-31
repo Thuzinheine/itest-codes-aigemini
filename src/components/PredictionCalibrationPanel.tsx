@@ -33,6 +33,7 @@ type Props = {
   defaultLeague?: string;
   refreshKey?: number;
   embedded?: boolean;
+  onRefresh?: () => void;
 };
 
 const clampGoal = (raw: string): number => {
@@ -49,6 +50,7 @@ export default function PredictionCalibrationPanel({
   defaultLeague = "",
   refreshKey = 0,
   embedded = false,
+  onRefresh,
 }: Props) {
   const mm = language === "mm";
   const [open, setOpen] = useState(embedded);
@@ -208,7 +210,9 @@ export default function PredictionCalibrationPanel({
   };
 
   const handleDeleteRow = (id: string) => {
-    setRows(deletePredictionSnapshot(id));
+    const next = deletePredictionSnapshot(id);
+    setRows(next);
+    onRefresh?.();
   };
 
   const handleExport = () => {
@@ -227,6 +231,7 @@ export default function PredictionCalibrationPanel({
     setConfirmClear(false);
     setSyncMessage(null);
     refresh();
+    onRefresh?.();
   };
 
   // Monochrome Apple Liquid Glass + Pitch Emerald analytics palette (matches index.css)
