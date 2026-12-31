@@ -104,6 +104,57 @@ describe("evaluateOddsPair (Myanmar body diff)", () => {
     assert.equal(res.bodyGapHomeUnits, 0);
     assert.equal(res.goalGapWater, null);
   });
+
+  it("flags Body handicap line mismatch even when water magnitude diff is 0", () => {
+    const res = evaluateOddsPair(
+      { handicap: "1 -20", awayOdds: "1 =", homeHasArrow: true, awayHasArrow: false },
+      { handicap: "2 -20", awayOdds: "", homeHasArrow: true, awayHasArrow: false },
+      "mm"
+    );
+    assert.equal(res.bodyLineDiff, 1);
+    assert.equal(res.bodyFavGapUnits, 0);
+    assert.equal(res.bodyGapWater, 0);
+    assert.equal(res.hasDiscrepancy, true);
+    assert.equal(res.bodyAdvantageSide, "online");
+    assert.match(res.discrepancyNote, /Body မျဉ်း 1 လုံး ကွာ/);
+  });
+
+  it("detects arrow-side flip without mislabeling home/away values and aligns bodyGapWater", () => {
+    const res = evaluateOddsPair(
+      { handicap: "1 =", awayOdds: "1 -20", homeHasArrow: false, awayHasArrow: true },
+      { handicap: "1 +5", awayOdds: "", homeHasArrow: true, awayHasArrow: false },
+      "mm"
+    );
+    assert.equal(res.bodyFavGapUnits, 5);
+    assert.equal(res.bodyGapWater, 5);
+    assert.equal(res.bodyAdvantageSide, "flip");
+    assert.equal(res.hasDiscrepancy, true);
+    assert.match(res.discrepancyNote, /Body အပေါ် 1 = နှင့် 1 \+5 = 5 ပြား/);
+    assert.match(res.discrepancyNote, /↑ ဘက်ပြောင်းနေ/);
+    assert.doesNotMatch(res.discrepancyNote, /အောက် 1 -20 နှင့် 1 \+5 = 5 ပြား/);
+  });
+
+  it("flags closed (ပိတ်) Body and Goal lines explicitly", () => {
+    const openVsClosed = evaluateOddsPair(
+      { handicap: "ပိတ်", awayOdds: "ပိတ်", goalLine: "ပိတ်", goalDown: "ပိတ်" },
+      { handicap: "1 +5", awayOdds: "", homeHasArrow: true, goalLine: "2 -95" },
+      "mm"
+    );
+    assert.equal(openVsClosed.isClosedBody, true);
+    assert.equal(openVsClosed.isClosedGoal, true);
+    assert.equal(openVsClosed.hasDiscrepancy, true);
+    assert.match(openVsClosed.discrepancyNote, /Body Local ပိတ်/);
+    assert.match(openVsClosed.discrepancyNote, /Goal Local ပိတ်/);
+
+    const bothClosed = evaluateOddsPair(
+      { handicap: "ပိတ်", awayOdds: "ပိတ်", goalLine: "ပိတ်", goalDown: "ပိတ်" },
+      { handicap: "ပိတ်", goalLine: "ပိတ်" },
+      "mm"
+    );
+    assert.equal(bothClosed.isClosedBody, true);
+    assert.equal(bothClosed.isClosedGoal, true);
+    assert.equal(bothClosed.hasDiscrepancy, false);
+  });
 });
 
 describe("matchRowsDeterministically & buildDeterministicComparison", () => {

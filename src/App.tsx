@@ -431,9 +431,12 @@ interface MatchComparison {
   bodyGapAwayUnits?: number | null;
   bodyOnlineRaw?: string | null;
   bodyFavGapUnits?: number | null;
+  bodyLineDiff?: number | null;
+  isClosedBody?: boolean;
   goalGapOverUnits?: number | null;
   goalGapUnderUnits?: number | null;
   goalLineDiff?: number | null;
+  isClosedGoal?: boolean;
   goalOnlineRaw?: string | null;
   bodyGapWater?: number | null;
   goalGapWater?: number | null;
@@ -1044,30 +1047,67 @@ function resolveWaterBadges(m: MatchComparison, language: "mm" | "en"): WaterBad
   if (m.status === "UNMATCHED_ONLINE") return [];
   const badges: WaterBadgeInfo[] = [];
 
-  const bodyGap = m.bodyFavGapUnits ?? (typeof m.bodyGapHomeUnits === "number" ? m.bodyGapHomeUnits : null) ?? (typeof m.bodyGapAwayUnits === "number" ? m.bodyGapAwayUnits : null);
-  if (bodyGap !== null) {
+  const bodyGap =
+    m.bodyFavGapUnits ??
+    (typeof m.bodyGapHomeUnits === "number" ? m.bodyGapHomeUnits : null) ??
+    (typeof m.bodyGapAwayUnits === "number" ? m.bodyGapAwayUnits : null);
+  const bodyLineDiff = typeof m.bodyLineDiff === "number" ? m.bodyLineDiff : null;
+  if (m.isClosedBody) {
+    badges.push({
+      label: "Body",
+      value: language === "mm" ? "ပိတ်" : "Closed",
+      tone: m.hasDiscrepancy ? "flip" : "even",
+    });
+  } else if (bodyGap !== null || (bodyLineDiff !== null && bodyLineDiff > 0) || m.bodyAdvantageSide === "flip") {
+    const bodyParts: string[] = [];
+    if (m.bodyAdvantageSide === "flip") bodyParts.push(language === "mm" ? "ဘက်ပြောင်း" : "flip");
+    if (bodyLineDiff !== null && bodyLineDiff > 0) {
+      bodyParts.push(language === "mm" ? `မျဉ်း ${bodyLineDiff}လုံး` : `line ${bodyLineDiff}`);
+    }
+    if (bodyGap !== null) {
+      bodyParts.push(language === "mm" ? `${bodyGap} ပြား` : `${bodyGap}u`);
+    }
     badges.push({
       label: language === "mm" ? "Body ကွာဟ" : "Body gap",
-      value: `${bodyGap} ${language === "mm" ? "ပြား" : "u"}`,
-      tone: bodyGap === 0 ? "even" : "online",
+      value: bodyParts.join(" · "),
+      tone:
+        m.bodyAdvantageSide === "flip"
+          ? "flip"
+          : (bodyGap ?? 0) === 0 && (bodyLineDiff ?? 0) === 0
+          ? "even"
+          : "online",
     });
   } else if (typeof m.bodyGapWater === "number") {
     const v = Math.abs(m.bodyGapWater);
-    badges.push({ label: language === "mm" ? "Body ကွာဟ" : "Body gap", value: `${v}u`, tone: v === 0 ? "even" : "online" });
+    badges.push({
+      label: language === "mm" ? "Body ကွာဟ" : "Body gap",
+      value: language === "mm" ? `${v} ပြား` : `${v}u`,
+      tone: v === 0 ? "even" : "online",
+    });
   }
 
   const gOver = typeof m.goalGapOverUnits === "number" ? m.goalGapOverUnits : null;
   const gUnder = typeof m.goalGapUnderUnits === "number" ? m.goalGapUnderUnits : null;
   const lineDiff = typeof m.goalLineDiff === "number" ? m.goalLineDiff : null;
-  if (gOver !== null || gUnder !== null || (lineDiff !== null && lineDiff !== 0)) {
+  if (m.isClosedGoal && gOver === null && gUnder === null && (lineDiff === null || lineDiff === 0)) {
+    badges.push({
+      label: "Goal",
+      value: language === "mm" ? "ပိတ်" : "Closed",
+      tone: m.hasDiscrepancy ? "flip" : "even",
+    });
+  } else if (gOver !== null || gUnder !== null || (lineDiff !== null && lineDiff !== 0) || m.isClosedGoal) {
     const parts: string[] = [];
+    if (m.isClosedGoal) parts.push(language === "mm" ? "ပိတ်" : "Closed");
     if (lineDiff !== null && lineDiff !== 0) parts.push(language === "mm" ? `မျဉ်း ${lineDiff}လုံး` : `line ${lineDiff}`);
-    if (gOver !== null) parts.push(`G↑ ${gOver}`);
-    if (gUnder !== null) parts.push(`G↓ ${gUnder}`);
+    if (gOver !== null) parts.push(language === "mm" ? `G↑ ${gOver} ပြား` : `G↑ ${gOver}u`);
+    if (gUnder !== null) parts.push(language === "mm" ? `G↓ ${gUnder} ပြား` : `G↓ ${gUnder}u`);
     badges.push({
       label: language === "mm" ? "Goal ကွာဟ" : "Goal gap",
-      value: parts.join(" / ") + (language === "mm" ? " ပြား" : " u"),
-      tone: (gOver ?? 0) === 0 && (gUnder ?? 0) === 0 && (lineDiff ?? 0) === 0 ? "even" : "online",
+      value: parts.join(" · "),
+      tone:
+        !m.isClosedGoal && (gOver ?? 0) === 0 && (gUnder ?? 0) === 0 && (lineDiff ?? 0) === 0
+          ? "even"
+          : "online",
     });
   }
 
@@ -6850,6 +6890,7 @@ export default function App() {
             aliases: ov.aliases,
             updatedAtMs: ov.updatedAtMs ?? 0,
           })),
+          mix555CustomAliases: mix555AliasesRef.current,
         }),
       });
 

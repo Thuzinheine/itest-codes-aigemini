@@ -5366,6 +5366,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
         apiProvider = "gemini",
         language = "mm",
         teamOverrides,
+        mix555CustomAliases,
       } = req.body as {
         localScanned?: any[];
         onlineScanned?: any[];
@@ -5373,6 +5374,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
         apiProvider?: ApiProvider;
         language?: "mm" | "en";
         teamOverrides?: unknown;
+        mix555CustomAliases?: unknown;
       };
 
       if (!Array.isArray(localScanned) || localScanned.length === 0) {
@@ -5415,12 +5417,35 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
       const compareStartedAt = Date.now();
 
       // 1. Deterministic matching using exact keys, team-name registry aliases
-      //    (including per-user Firestore overrides), and high-confidence fuzzy matching.
+      //    (including per-user Firestore overrides & 555mix custom aliases), and
+      //    high-confidence fuzzy matching.
       const registry = loadRegistry();
       const effectiveRegistry = registry.registry
         ? buildEffectiveRegistry(registry.registry, teamOverrides).registry
         : null;
-      const leagues = effectiveRegistry?.leagues || [];
+      const leagues = (effectiveRegistry?.leagues || []).map((lg) => ({
+        ...lg,
+        teams: lg.teams.map((t) => ({ name: t.name, aliases: [...(t.aliases ?? [])] })),
+      }));
+      if (mix555CustomAliases && typeof mix555CustomAliases === "object" && !Array.isArray(mix555CustomAliases)) {
+        const extraTeams: Array<{ name: string; aliases: string[] }> = [];
+        let keyCount = 0;
+        for (const [rawKey, rawList] of Object.entries(mix555CustomAliases as Record<string, unknown>)) {
+          if (keyCount >= 400) break;
+          const teamName = String(rawKey ?? "").trim().slice(0, 120);
+          if (!teamName || !Array.isArray(rawList)) continue;
+          const aliases = rawList
+            .map((a) => String(a ?? "").trim().slice(0, 120))
+            .filter(Boolean)
+            .slice(0, 12);
+          if (aliases.length === 0) continue;
+          extraTeams.push({ name: teamName, aliases });
+          keyCount += 1;
+        }
+        if (extraTeams.length > 0) {
+          leagues.push({ league: "555mix Custom Aliases", leagueAliases: [], teams: extraTeams });
+        }
+      }
       const plan = matchRowsDeterministically(localRows, onlineRows, leagues);
       const finalMatches = new Map<
         number,
