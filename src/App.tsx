@@ -14418,7 +14418,9 @@ export default function App() {
                                           <span className="truncate">{m.league}</span>
                                         </span>
                                       )}
-                                      {m.nameCheck === "diff" && m.nameAltHome && (
+                                      {m.nameCheck === "diff" &&
+                                        m.nameAltHome &&
+                                        String(m.nameAltHome).trim() !== String(m.homeTeam).trim() && (
                                         <span
                                           className="block mt-0.5 text-[11.5px] leading-tight text-warn/90"
                                           title={
@@ -14511,7 +14513,9 @@ export default function App() {
                                             </div>
                                           );
                                         })()}
-                                      {m.nameCheck === "diff" && m.nameAltAway && (
+                                      {m.nameCheck === "diff" &&
+                                        m.nameAltAway &&
+                                        String(m.nameAltAway).trim() !== String(m.awayTeam).trim() && (
                                         <span
                                           className="block mt-0.5 text-[11.5px] leading-tight text-warn/90"
                                           title={
@@ -15138,7 +15142,9 @@ export default function App() {
                                                     }
                                                   />
                                                 </div>
-                                                {m.nameCheck === "diff" && m.nameAltHome && (
+                                                {m.nameCheck === "diff" &&
+                                                  m.nameAltHome &&
+                                                  String(m.nameAltHome).trim() !== String(m.homeTeam).trim() && (
                                                   <p className="pl-12 text-[11.5px] leading-tight text-warn/90">
                                                     2nd: {m.nameAltHome}
                                                   </p>
@@ -15178,7 +15184,9 @@ export default function App() {
                                                     }
                                                   />
                                                 </div>
-                                                {m.nameCheck === "diff" && m.nameAltAway && (
+                                                {m.nameCheck === "diff" &&
+                                                  m.nameAltAway &&
+                                                  String(m.nameAltAway).trim() !== String(m.awayTeam).trim() && (
                                                   <p className="pl-12 text-[11.5px] leading-tight text-warn/90">
                                                     2nd: {m.nameAltAway}
                                                   </p>
@@ -15403,11 +15411,26 @@ export default function App() {
                                               </div>
 
                                               {/* Second-read mismatch notes (kept under teams so scores stay locked to team rows) */}
-                                              {m.nameCheck === "diff" && (m.nameAltHome || m.nameAltAway) && (
-                                                <p className="pl-[68px] text-[11.5px] leading-tight text-warn/90">
-                                                  2nd: {m.nameAltHome || "-"} / {m.nameAltAway || "-"}
-                                                </p>
-                                              )}
+                                              {(() => {
+                                                const altHome =
+                                                  m.nameCheck === "diff" &&
+                                                  m.nameAltHome &&
+                                                  String(m.nameAltHome).trim() !== String(m.homeTeam).trim()
+                                                    ? String(m.nameAltHome)
+                                                    : "";
+                                                const altAway =
+                                                  m.nameCheck === "diff" &&
+                                                  m.nameAltAway &&
+                                                  String(m.nameAltAway).trim() !== String(m.awayTeam).trim()
+                                                    ? String(m.nameAltAway)
+                                                    : "";
+                                                if (!altHome && !altAway) return null;
+                                                return (
+                                                  <p className="pl-[68px] text-[11.5px] leading-tight text-warn/90">
+                                                    2nd: {altHome || "-"} / {altAway || "-"}
+                                                  </p>
+                                                );
+                                              })()}
 
                                               {/* Concise warning line */}
                                               {rowWarnings.length > 0 && (

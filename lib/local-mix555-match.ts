@@ -349,15 +349,19 @@ function resolveLocalTeam(
   const preferred = preferredLeague
     ? findMatchingLeague(preferredLeague, registry.leagues)
     : null;
-  const orderedLeagues = preferred
-    ? [preferred, ...registry.leagues.filter((lg) => lg !== preferred)]
-    : registry.leagues;
+  // When a preferred league is known, stay inside it to avoid cross-league
+  // alias collisions (e.g. "စက်ဗင်အေ" is a Stevenage alias in another league
+  // but can appear as bad OCR on an EPL row). Fall back to all leagues only
+  // when no preferred league was identified.
+  const orderedLeagues = preferred ? [preferred] : registry.leagues;
 
-  for (const raw of cleaned) {
-    const norm = normKey(raw);
-    const skel = comparisonSkeleton(normalizeMyanmarText(raw));
-    if (!norm && skel.length < 2) continue;
-    for (const lg of orderedLeagues) {
+  // League-first: prefer a match in the preferred (row's) league over a
+  // cross-league alias collision. Within a league, earlier candidates (scanned name) still win.
+  for (const lg of orderedLeagues) {
+    for (const raw of cleaned) {
+      const norm = normKey(raw);
+      const skel = comparisonSkeleton(normalizeMyanmarText(raw));
+      if (!norm && skel.length < 2) continue;
       for (const team of lg.teams ?? []) {
         const all = [team.name, ...(team.aliases ?? [])];
         for (const s of all) {
@@ -677,21 +681,34 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
             else if (fx.homeTeam && homeExact) row.homeTeam = fx.homeTeam;
             if (!row.homeTeamEn) row.homeTeamEn = localHit.englishAlias || localTeam?.englishAlias || "";
           } else if (scannedHome && fx.homeTeam) {
-            homeDone = true;
-            pushSuggestion({
-              rowIndex,
-              side: "home",
-              scannedName: scannedHome,
-              scannedLeague,
-              canonicalTeam: localTeam?.name || fx.homeTeam,
-              engName: homeEn || localTeam?.englishAlias || "",
-              canonicalLeague: localTeam?.league || canonicalLeagueName,
-              leagueEn: fxLeagueEn,
-              source: "mix555-pair",
-              confidence: best.homeScore,
-              leagueInLocal,
-              autoSelect: (best.pairType === "both" || best.clockMatch) && !conflict,
-            });
+            const fixtureName = String((best.swapped ? fx.awayTeam : fx.homeTeam) ?? fx.homeTeam).trim();
+            const fixtureNameEn = String((best.swapped ? fx.awayTeamEn : fx.homeTeamEn) ?? homeEn).trim();
+            // Unambiguous fixture anchor (time+league+one side confirmed) means we
+            // know which match this is; trust the fixture for the OCR-broken side.
+            const fixtureTrusted = (best.pairType === "both" || best.clockMatch) && !conflict && Boolean(fixtureName);
+            if (fixtureTrusted) {
+              homeDone = true;
+              autoLinkedTeams += 1;
+              const resolved = resolveLocalTeam(localRegistry, [fixtureName, fixtureNameEn], canonicalLeagueName);
+              row.homeTeam = resolved?.name || fixtureName;
+              if (!row.homeTeamEn) row.homeTeamEn = fixtureNameEn || resolved?.englishAlias || "";
+            } else {
+              homeDone = true;
+              pushSuggestion({
+                rowIndex,
+                side: "home",
+                scannedName: scannedHome,
+                scannedLeague,
+                canonicalTeam: localTeam?.name || fixtureName,
+                engName: fixtureNameEn || localTeam?.englishAlias || "",
+                canonicalLeague: localTeam?.league || canonicalLeagueName,
+                leagueEn: fxLeagueEn,
+                source: "mix555-pair",
+                confidence: best.homeScore,
+                leagueInLocal,
+                autoSelect: (best.pairType === "both" || best.clockMatch) && !conflict,
+              });
+            }
           }
         }
 
@@ -713,21 +730,32 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
             else if (fx.awayTeam && awayExact) row.awayTeam = fx.awayTeam;
             if (!row.awayTeamEn) row.awayTeamEn = localHit.englishAlias || localTeam?.englishAlias || "";
           } else if (scannedAway && fx.awayTeam) {
-            awayDone = true;
-            pushSuggestion({
-              rowIndex,
-              side: "away",
-              scannedName: scannedAway,
-              scannedLeague,
-              canonicalTeam: localTeam?.name || fx.awayTeam,
-              engName: awayEn || localTeam?.englishAlias || "",
-              canonicalLeague: localTeam?.league || canonicalLeagueName,
-              leagueEn: fxLeagueEn,
-              source: "mix555-pair",
-              confidence: best.awayScore,
-              leagueInLocal,
-              autoSelect: (best.pairType === "both" || best.clockMatch) && !conflict,
-            });
+            const fixtureName = String((best.swapped ? fx.homeTeam : fx.awayTeam) ?? fx.awayTeam).trim();
+            const fixtureNameEn = String((best.swapped ? fx.homeTeamEn : fx.awayTeamEn) ?? awayEn).trim();
+            const fixtureTrusted = (best.pairType === "both" || best.clockMatch) && !conflict && Boolean(fixtureName);
+            if (fixtureTrusted) {
+              awayDone = true;
+              autoLinkedTeams += 1;
+              const resolved = resolveLocalTeam(localRegistry, [fixtureName, fixtureNameEn], canonicalLeagueName);
+              row.awayTeam = resolved?.name || fixtureName;
+              if (!row.awayTeamEn) row.awayTeamEn = fixtureNameEn || resolved?.englishAlias || "";
+            } else {
+              awayDone = true;
+              pushSuggestion({
+                rowIndex,
+                side: "away",
+                scannedName: scannedAway,
+                scannedLeague,
+                canonicalTeam: localTeam?.name || fixtureName,
+                engName: fixtureNameEn || localTeam?.englishAlias || "",
+                canonicalLeague: localTeam?.league || canonicalLeagueName,
+                leagueEn: fxLeagueEn,
+                source: "mix555-pair",
+                confidence: best.awayScore,
+                leagueInLocal,
+                autoSelect: (best.pairType === "both" || best.clockMatch) && !conflict,
+              });
+            }
           }
         }
       }

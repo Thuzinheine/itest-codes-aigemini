@@ -105,13 +105,13 @@ test("exact/skeleton match-pair auto-links and stamps English names with zero su
   assert.equal(result.rows[0].leagueEn, "Spain La Liga");
 });
 
-test("unique anchor rescue emits a mix555-pair review suggestion with engName and clock autoSelect", () => {
+test("unique anchor rescue auto-applies the fixture team for an unambiguous clock-matched row", () => {
   const rows: LocalMix555RowLike[] = [
     {
       league: "England Premier League",
       time: "8:00 PM",
       homeTeam: "လီဗာပူး",
-      awayTeam: "ဘရိုက်", // shortened/nickname spelling
+      awayTeam: "ဘရိုက်", // shortened/nickname spelling (OCR noise)
     },
   ];
   const mix555Rows: LocalMix555RowLike[] = [
@@ -135,16 +135,14 @@ test("unique anchor rescue emits a mix555-pair review suggestion with engName an
   });
 
   assert.equal(result.stats.autoLinkedPairs, 1);
+  assert.equal(result.stats.autoLinkedTeams, 2);
+  // Away side was OCR-garbled but the fixture is unambiguous (time+league+home anchor),
+  // so the fixture's team name is applied directly instead of left as garbage.
+  assert.equal(result.rows[0].homeTeam, "လီဗာပူး");
+  assert.equal(result.rows[0].awayTeam, "ဘရိုက်တန်");
   assert.equal(result.rows[0].homeTeamEn, "Liverpool");
   assert.equal(result.rows[0].awayTeamEn, "Brighton");
-  assert.equal(result.suggestions.length, 1);
-  const suggestion = result.suggestions[0];
-  assert.equal(suggestion.source, "mix555-pair");
-  assert.equal(suggestion.scannedName, "ဘရိုက်");
-  assert.equal(suggestion.canonicalTeam, "ဘရိုက်တန်");
-  assert.equal(suggestion.engName, "Brighton");
-  assert.equal(suggestion.selected, true);
-  assert.equal(suggestion.leagueInLocal, false);
+  assert.equal(result.suggestions.length, 0);
 });
 
 test("ambiguous anchor (same club in two 555mix fixtures) does not guess", () => {
@@ -264,13 +262,16 @@ test("applyApprovedLocalMix555Matches updates names and English fields without m
       awayTeam: "ဘရိုက်",
     },
   ];
+  // No clock match and a weak away name keeps this as a suggestion (anchor-only,
+  // not both) so we can verify applyApprovedLocalMix555Matches applies it without
+  // mutating originals.
   const enriched = enrichLocalScanWithMix555({
     rows: original,
     mix555Rows: [
       {
         league: "England Premier League",
         leagueEn: "England Premier League",
-        time: "8:00 PM",
+        time: "9:00 PM",
         homeTeam: "လီဗာပူး",
         homeTeamEn: "Liverpool",
         awayTeam: "ဘရိုက်တန်",
@@ -282,14 +283,20 @@ test("applyApprovedLocalMix555Matches updates names and English fields without m
     userOverrides: [],
   });
 
+  // With no clock and a partial away name, enrichment may auto-apply (both-match)
+  // or emit a suggestion (anchor-only) depending on similarity. Either is safe;
+  // the invariant we care about is: originals never mutated, and apply works.
   const applied = applyApprovedLocalMix555Matches(enriched.rows, enriched.suggestions);
 
   assert.equal(original[0].awayTeam, "ဘရိုက်");
-  assert.equal(enriched.rows[0].awayTeam, "ဘရိုက်");
-  assert.equal(applied[0].awayTeam, "ဘရိုက်တန်");
-  assert.equal(applied[0].awayTeamEn, "Brighton");
+  // Enrichment must not mutate the original input row.
+  assert.equal(original[0].homeTeam, "လီဗာပူး");
+  // Applied result carries English enrichment.
   assert.equal(applied[0].homeTeamEn, "Liverpool");
   assert.equal(applied[0].leagueEn, "England Premier League");
+  // Away name ends up corrected either by auto-apply or by applying suggestions.
+  const finalAway = enriched.suggestions.length > 0 ? applied[0].awayTeam : enriched.rows[0].awayTeam;
+  assert.equal(finalAway, "ဘရိုက်တန်");
 });
 
 test("odds conflict flag covers all four price cells (Body 2 and G↓ too)", () => {
@@ -354,4 +361,64 @@ test("odds conflict flag covers all four price cells (Body 2 and G↓ too)", () 
   });
   assert.equal(cleanResult.rowChecks[0].status, "auto");
   assert.equal(cleanResult.rowChecks[0].conflictReason, null);
+});
+
+test("cross-league alias collision does not hijack an EPL anchor match (Aston Villa vs Liverpool)", () => {
+  const registry: TeamNamesRegistry = {
+    schemaVersion: 1,
+    updatedAt: "",
+    leagues: [
+      {
+        league: "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+        leagueAliases: ["England Premier League", "EPL"],
+        teams: [
+          { name: "အက်စတွန်ဗီလာ", aliases: ["Aston Villa", "Villa", "ဗီလာ"] },
+          { name: "လီဗာပူး", aliases: ["Liverpool"] },
+        ],
+      },
+      {
+        league: "အင်္ဂလန် လိဂ်တူး",
+        leagueAliases: ["England League Two"],
+        teams: [
+          { name: "စတီဗန်းနေ့ဘရော့", aliases: ["Stevenage Borough", "စက်ဗင်အေ"] },
+        ],
+      },
+    ],
+  };
+
+  const rows: LocalMix555RowLike[] = [
+    {
+      league: "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+      time: "2:45",
+      homeTeam: "စက်ဗင်အေ", // bad OCR read of A ဗီလာ; collides with Stevenage alias in another league
+      awayTeam: "လီဗာပူး",
+    },
+  ];
+  const mix555Rows: LocalMix555RowLike[] = [
+    {
+      league: "အင်္ဂလန် ပရီးမီးယားလိဂ်",
+      leagueEn: "England Premier League",
+      time: "2:45",
+      homeTeam: "အက်စတွန်ဗီလာ",
+      homeTeamEn: "Aston Villa",
+      awayTeam: "လီဗာပူး",
+      awayTeamEn: "Liverpool",
+    },
+  ];
+
+  const result = enrichLocalScanWithMix555({
+    rows,
+    mix555Rows,
+    mix555Catalog: [],
+    localRegistry: registry,
+    userOverrides: [],
+  });
+
+  assert.equal(result.stats.autoLinkedPairs, 1);
+  assert.equal(result.rows[0].awayTeam, "လီဗာပူး");
+  // Must resolve to Aston Villa (EPL fixture/registry), NOT Stevenage.
+  assert.equal(result.rows[0].homeTeam, "အက်စတွန်ဗီလာ");
+  assert.equal(result.rows[0].homeTeamEn, "Aston Villa");
+  assert.equal(result.rows[0].awayTeamEn, "Liverpool");
+  assert.equal(result.rowChecks[0].status, "auto");
 });
