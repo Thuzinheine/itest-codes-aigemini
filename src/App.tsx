@@ -13783,25 +13783,101 @@ export default function App() {
               <div className="space-y-3">
                 {/* Compact header: typographic title + crystal Tools button */}
                 <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h2
-                        className={`text-[17px] sm:text-[18px] font-bold tracking-[-0.015em] leading-[1.35] truncate ${
-                          isLight ? "text-[#111113]" : "text-[#f5f5f7]"
+                  <div>
+                    <h2
+                      className={`text-[17px] sm:text-[18px] font-bold tracking-[-0.015em] leading-[1.35] truncate ${
+                        isLight ? "text-[#111113]" : "text-[#f5f5f7]"
+                      }`}
+                    >
+                      {language === "mm" ? "စကန်ဖတ်ထားသော ဇယား" : "Scan Results"}
+                    </h2>
+                    <p
+                      className={`hidden sm:block mt-0.5 text-[12.5px] sm:text-[13px] leading-[1.5] truncate ${
+                        isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
+                      }`}
+                    >
+                      {language === "mm"
+                        ? "စာရွက်မှားဖတ်မိပါက Edit ကိုနှိပ်၍ အတန်းများကို တိုက်ရိုက်ပြင်ဆင်/ထပ်ထည့်နိုင်သည်"
+                        : "Tap Edit to correct the sheet in place"}
+                    </p>
+                  </div>
+
+                  {/* Compact Team Names-style segmented tab switcher + Tools on one row */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+                    <div
+                      className={`flex max-w-full items-center gap-1 rounded-full p-1 ${
+                        isLight ? "bg-black/[0.045]" : "bg-white/[0.06]"
+                      }`}
+                      role="tablist"
+                      aria-label={language === "mm" ? "စကန်ဇယား ရင်းမြစ်" : "Scan results source"}
+                    >
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={scanSubTab === "local"}
+                        onClick={() => {
+                          setScanSubTab("local");
+                          setRefImageIdx(0);
+                        }}
+                        className={`inline-flex h-9 items-center justify-center gap-1.5 sm:gap-2 rounded-full px-3 sm:px-4 text-[12px] sm:text-[12.5px] font-semibold leading-[1.45] whitespace-nowrap transition-all duration-150 ${
+                          scanSubTab === "local"
+                            ? "liquid-active-item"
+                            : isLight
+                            ? "text-[#3a3a3c] opacity-80 hover:opacity-100"
+                            : "text-[#d1d1d6] opacity-80 hover:opacity-100"
                         }`}
                       >
-                        {language === "mm" ? "စကန်ဖတ်ထားသော ဇယား" : "Scan Results"}
-                      </h2>
-                      <p
-                        className={`hidden sm:block mt-0.5 text-[12.5px] sm:text-[13px] leading-[1.5] truncate ${
-                          isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"
+                        <span>Local</span>
+                        <span className="font-mono text-[11.5px] tabular-nums opacity-70">
+                          {localScanned.length}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={scanSubTab === "mix555"}
+                        onClick={() => {
+                          setScanSubTab("mix555");
+                          setRefImageIdx(0);
+                        }}
+                        className={`inline-flex h-9 items-center justify-center gap-1.5 sm:gap-2 rounded-full px-3 sm:px-4 text-[12px] sm:text-[12.5px] font-semibold leading-[1.45] whitespace-nowrap transition-all duration-150 ${
+                          scanSubTab === "mix555"
+                            ? "liquid-active-item"
+                            : isLight
+                            ? "text-[#3a3a3c] opacity-80 hover:opacity-100"
+                            : "text-[#d1d1d6] opacity-80 hover:opacity-100"
                         }`}
                       >
-                        {language === "mm"
-                          ? "စာရွက်မှားဖတ်မိပါက Edit ကိုနှိပ်၍ အတန်းများကို တိုက်ရိုက်ပြင်ဆင်/ထပ်ထည့်နိုင်သည်"
-                          : "Tap Edit to correct the sheet in place"}
-                      </p>
+                        <span>555mix</span>
+                        <span className="font-mono text-[11.5px] tabular-nums opacity-70">
+                          {mix555Scanned.length}
+                        </span>
+                      </button>
+                      {showOnlineTab && (
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={scanSubTab === "online"}
+                          onClick={() => {
+                            setScanSubTab("online");
+                            setRefImageIdx(0);
+                          }}
+                          className={`inline-flex h-9 items-center justify-center gap-1.5 sm:gap-2 rounded-full px-3 sm:px-4 text-[12px] sm:text-[12.5px] font-semibold leading-[1.45] whitespace-nowrap transition-all duration-150 ${
+                            scanSubTab === "online"
+                              ? "liquid-active-item"
+                              : isLight
+                              ? "text-[#3a3a3c] opacity-80 hover:opacity-100"
+                              : "text-[#d1d1d6] opacity-80 hover:opacity-100"
+                          }`}
+                        >
+                          <span>Online</span>
+                          <span className="font-mono text-[11.5px] tabular-nums opacity-70">
+                            {onlineScanned.length}
+                          </span>
+                        </button>
+                      )}
                     </div>
+
                     <button
                       type="button"
                       onClick={() => setScanToolsOpen((open) => !open)}
@@ -13817,71 +13893,6 @@ export default function App() {
                       <span>{language === "mm" ? "လုပ်ဆောင်ချက်" : "Tools"}</span>
                       <ChevronDown className={`w-3.5 h-3.5 opacity-75 transition-transform duration-150 ${scanToolsOpen ? "rotate-180" : ""}`} />
                     </button>
-                  </div>
-
-                  {/* Unified Liquid Glass segmented control */}
-                  <div
-                    className={`liquid-glass-card grid ${showOnlineTab ? "grid-cols-3" : "grid-cols-2"} gap-1 p-1 rounded-full`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setScanSubTab("local");
-                        setRefImageIdx(0);
-                      }}
-                      className={`inline-flex min-w-0 h-10 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12.5px] sm:text-[13px] font-semibold transition ${
-                        scanSubTab === "local"
-                          ? "liquid-active-item"
-                          : isLight
-                          ? "text-[#6e6e73] hover:text-[#111113]"
-                          : "text-[#8e8e93] hover:text-[#f5f5f7]"
-                      }`}
-                    >
-                      <span className="truncate">Local</span>
-                      <span className="font-mono text-[12px] font-medium tabular-nums opacity-70">
-                        {localScanned.length}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setScanSubTab("mix555");
-                        setRefImageIdx(0);
-                      }}
-                      className={`inline-flex min-w-0 h-10 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12.5px] sm:text-[13px] font-semibold transition ${
-                        scanSubTab === "mix555"
-                          ? "liquid-active-item"
-                          : isLight
-                          ? "text-[#6e6e73] hover:text-[#111113]"
-                          : "text-[#8e8e93] hover:text-[#f5f5f7]"
-                      }`}
-                    >
-                      <span className="truncate">555mix</span>
-                      <span className="font-mono text-[12px] font-medium tabular-nums opacity-70">
-                        {mix555Scanned.length}
-                      </span>
-                    </button>
-                    {showOnlineTab && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setScanSubTab("online");
-                          setRefImageIdx(0);
-                        }}
-                        className={`inline-flex min-w-0 h-10 md:h-9 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[12.5px] sm:text-[13px] font-semibold transition ${
-                          scanSubTab === "online"
-                            ? "liquid-active-item"
-                            : isLight
-                            ? "text-[#6e6e73] hover:text-[#111113]"
-                            : "text-[#8e8e93] hover:text-[#f5f5f7]"
-                        }`}
-                      >
-                        <span className="truncate">Online</span>
-                        <span className="font-mono text-[12px] font-medium tabular-nums opacity-70">
-                          {onlineScanned.length}
-                        </span>
-                      </button>
-                    )}
                   </div>
 
                   {/* Live Only filter bar for Local (555mix places Live Only inside its toolbar row) */}
