@@ -4300,6 +4300,7 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
         | "two-step"
         | "single-pass" = "single-pass";
       let anchoredFallbackUsed = false;
+      let anchoredQuotaError: any = null;
       let modelRemapNotes: string[] = [];
       let parallelNameCheckPromise: Promise<
         Map<number, { homeTeam: string; awayTeam: string; homeShort: string; awayShort: string }> | null
@@ -4501,14 +4502,23 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
             }
           } catch (ancErr: any) {
             const st = Number(ancErr?.status ?? ancErr?.code);
-            if (ancErr?.fatal || ancErr?.network || st === 400 || st === 401 || st === 403 || st === 429) {
+            const isQuota = st === 429 || /resource_exhausted|quota|rate limit|too many requests/i.test(String(ancErr?.message || ""));
+            if (isQuota) {
+              anchoredQuotaError = ancErr;
+              anchoredFallbackUsed = true;
+              console.warn(
+                `[scan local/${mode}] local-anchored openrouter quota/rate-limited; falling back:`,
+                String(ancErr?.message || ancErr).slice(0, 180)
+              );
+            } else if (ancErr?.fatal || ancErr?.network || st === 400 || st === 401 || st === 403) {
               throw ancErr;
+            } else {
+              anchoredFallbackUsed = true;
+              console.warn(
+                `[scan local/${mode}] local-anchored openrouter fallback to legacy:`,
+                String(ancErr?.message || ancErr).slice(0, 180)
+              );
             }
-            anchoredFallbackUsed = true;
-            console.warn(
-              `[scan local/${mode}] local-anchored openrouter fallback to legacy:`,
-              String(ancErr?.message || ancErr).slice(0, 180)
-            );
           }
         } else {
           const geminiKeys = resolveGeminiKeys(customApiKey);
@@ -4637,14 +4647,25 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
               st === 401 ||
               st === 403 ||
               /api key not valid|invalid api key|unauthenticated|permission denied|unauthorized/i.test(msg);
-            if (ancErr?.network || isAuth || st === 429) {
+            const isQuota =
+              st === 429 ||
+              /resource_exhausted|quota|rate limit|too many requests/i.test(msg);
+            if (isQuota) {
+              anchoredQuotaError = ancErr;
+              anchoredFallbackUsed = true;
+              console.warn(
+                `[scan local/${mode}] local-anchored gemini quota/rate-limited; falling back:`,
+                msg.slice(0, 180)
+              );
+            } else if (ancErr?.network || isAuth) {
               throw ancErr;
+            } else {
+              anchoredFallbackUsed = true;
+              console.warn(
+                `[scan local/${mode}] local-anchored gemini fallback to legacy:`,
+                msg.slice(0, 180)
+              );
             }
-            anchoredFallbackUsed = true;
-            console.warn(
-              `[scan local/${mode}] local-anchored gemini fallback to legacy:`,
-              msg.slice(0, 180)
-            );
           }
         }
       }
@@ -4692,9 +4713,28 @@ Never strip "=" from "= -65". Copy every fixture from top to bottom. Do not skip
         }
       }
 
+      let effectiveProvider = apiProvider;
+      if (!rawResponseText && anchoredQuotaError && apiProvider !== "openrouter") {
+        const fallbackOr = resolveOpenRouterConnections(req.body);
+        if (fallbackOr.length > 0) {
+          console.warn(
+            `[scan ${sheetType}/${mode}] Gemini quota exhausted; auto-falling back to OpenRouter (${fallbackOr.length} connection(s))`
+          );
+          effectiveProvider = "openrouter";
+        } else {
+          // Anchored primary already hit Gemini quota/rate limit and Cloud Vision
+          // (if configured) could not produce a result. Legacy retry would hit the
+          // same quota, so surface the original error clearly.
+          throw anchoredQuotaError;
+        }
+      } else if (!rawResponseText && anchoredQuotaError) {
+        // OpenRouter anchored already quota/rate-limited and no fallback result.
+        throw anchoredQuotaError;
+      }
+
       if (rawResponseText) {
         // Already extracted by local-anchored or dedicated Cloud Vision OCR — skip legacy LLM providers.
-      } else if (apiProvider === "openrouter") {
+      } else if (effectiveProvider === "openrouter") {
         const openRouterConnections = resolveOpenRouterConnections(req.body);
         if (openRouterConnections.length === 0) {
           return res.status(400).json({
