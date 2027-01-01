@@ -13520,34 +13520,20 @@ export default function App() {
                             </p>
                           </div>
 
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            {!isLocalSrc && (
-                              <button
-                                type="button"
-                                onClick={() => void pullMix555Ref.current()}
-                                disabled={mix555Loading}
-                                title={language === "mm" ? "555mix ပြန်ဆွဲရန်" : "Refresh 555mix"}
-                                aria-label={language === "mm" ? "555mix ပြန်ဆွဲရန်" : "Refresh 555mix"}
-                                className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition disabled:opacity-50 ${tonalPillBtn}`}
-                              >
-                                <RefreshCw className={`h-3.5 w-3.5 ${mix555Loading ? "animate-spin" : ""}`} />
-                              </button>
-                            )}
-                            {homeMix555Highlights.sourceRowsCount > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setScanSubTab(isLocalSrc ? "local" : "mix555");
-                                  setActiveTab("scan");
-                                }}
-                                className={`shrink-0 whitespace-nowrap inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition ${tonalPillBtn}`}
-                              >
-                                {srcLabel && <span className="opacity-75">{srcLabel}</span>}
-                                <span className="tabular-nums font-semibold">{homeMix555Highlights.sourceRowsCount}</span>
-                                <ChevronRight className="h-3 w-3 opacity-70" />
-                              </button>
-                            )}
-                          </div>
+                          {homeMix555Highlights.sourceRowsCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setScanSubTab(isLocalSrc ? "local" : "mix555");
+                                setActiveTab("scan");
+                              }}
+                              aria-label={`${srcLabel ? `${srcLabel} ` : ""}${homeMix555Highlights.sourceRowsCount}`}
+                              className={`shrink-0 whitespace-nowrap inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-semibold tabular-nums transition ${tonalPillBtn}`}
+                            >
+                              <span>{homeMix555Highlights.sourceRowsCount}</span>
+                              <ChevronRight className="h-3 w-3 opacity-70" />
+                            </button>
+                          )}
                         </div>
 
                         {/* Live-first, famous leagues/clubs first, raw API order fallback */}
