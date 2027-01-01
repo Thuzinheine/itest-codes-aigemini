@@ -965,7 +965,6 @@ function scoreText(match) {
 function goalScoreText(home, away, scorerSide) {
   if (scorerSide === "home") return `[${home}] - ${away}`;
   if (scorerSide === "away") return `${home} - [${away}]`;
-  if (scorerSide === "both") return `[${home}] - [${away}]`;
   return `${home} - ${away}`;
 }
 async function evaluateAndSend(env, nowMs = Date.now(), opts = {}) {
@@ -1047,14 +1046,15 @@ async function evaluateAndSend(env, nowMs = Date.now(), opts = {}) {
           }
         });
       }
-      if (sub.score && status !== "scheduled" && home !== null && away !== null && (prevHome !== null && prevAway !== null && (home !== prevHome || away !== prevAway) || prevHome === null && prevAway === null && prevStatus === "live" && (home > 0 || away > 0))) {
-        const baseHome = prevHome ?? 0;
-        const baseAway = prevAway ?? 0;
+      if (sub.score && status !== "scheduled" && home !== null && away !== null && prevHome !== null && prevAway !== null && (home !== prevHome || away !== prevAway)) {
+        const baseHome = prevHome;
+        const baseAway = prevAway;
         const homeDiff = home - baseHome;
         const awayDiff = away - baseAway;
         const scorerSide = homeDiff > 0 && awayDiff > 0 ? "both" : homeDiff > 0 ? "home" : awayDiff > 0 ? "away" : null;
         const fromText = `${baseHome} - ${baseAway}`;
         const toText = goalScoreText(home, away, scorerSide);
+        const kindLabel = scorerSide === "both" ? "Score" : homeDiff < 0 || awayDiff < 0 ? "Corrected" : "Goal";
         const scVars = {
           home: homeTeam,
           away: awayTeam,
@@ -1063,7 +1063,7 @@ async function evaluateAndSend(env, nowMs = Date.now(), opts = {}) {
           from: fromText,
           to: toText,
           minute: minLabel,
-          kind: "Goal"
+          kind: kindLabel
         };
         pushes.push({
           sub,

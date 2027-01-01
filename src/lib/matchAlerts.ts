@@ -86,8 +86,84 @@ function fmtGoalScore(
   const a = typeof away === "number" ? away : 0;
   if (scorerSide === "home") return `[${h}] - ${a}`;
   if (scorerSide === "away") return `${h} - [${a}]`;
-  if (scorerSide === "both") return `[${h}] - [${a}]`;
   return `${h} - ${a}`;
+}
+
+export interface GoalScoreDisplay {
+  homeFrom: number | null;
+  awayFrom: number | null;
+  homeTo: number | null;
+  awayTo: number | null;
+  homeDelta: number | null;
+  awayDelta: number | null;
+  scorerSide: "home" | "away" | "both" | null;
+  homeScored: boolean;
+  awayScored: boolean;
+  isMultiSide: boolean;
+  isScoreCorrection: boolean;
+  cleanFrom: string;
+  cleanTo: string;
+}
+
+export function parseScorePair(raw: string | null | undefined): [number, number] | null {
+  if (!raw) return null;
+  const cleaned = String(raw).replace(/[\[\]]/g, "").trim();
+  const m = cleaned.match(/^(\d+)\s*[-–:]\s*(\d+)$/);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const a = Number(m[2]);
+  if (!Number.isFinite(h) || !Number.isFinite(a)) return null;
+  return [h, a];
+}
+
+export function resolveGoalScoreDisplay(
+  item: Pick<MatchNoticeItem, "from" | "to" | "scorerSide">
+): GoalScoreDisplay {
+  const fromPair = parseScorePair(item.from);
+  const toPair = parseScorePair(item.to);
+  const homeFrom = fromPair ? fromPair[0] : null;
+  const awayFrom = fromPair ? fromPair[1] : null;
+  const homeTo = toPair ? toPair[0] : null;
+  const awayTo = toPair ? toPair[1] : null;
+  const homeDelta = homeFrom !== null && homeTo !== null ? homeTo - homeFrom : null;
+  const awayDelta = awayFrom !== null && awayTo !== null ? awayTo - awayFrom : null;
+
+  let scorerSide: "home" | "away" | "both" | null = item.scorerSide ?? null;
+  let isScoreCorrection = false;
+  if (homeDelta !== null && awayDelta !== null) {
+    if (homeDelta > 0 && awayDelta > 0) {
+      scorerSide = "both";
+    } else if (homeDelta > 0 && awayDelta === 0) {
+      scorerSide = "home";
+    } else if (awayDelta > 0 && homeDelta === 0) {
+      scorerSide = "away";
+    } else if (homeDelta < 0 || awayDelta < 0) {
+      scorerSide = null;
+      isScoreCorrection = true;
+    }
+  }
+
+  const isMultiSide = scorerSide === "both";
+  const homeScored = !isMultiSide && !isScoreCorrection && scorerSide === "home";
+  const awayScored = !isMultiSide && !isScoreCorrection && scorerSide === "away";
+  const cleanFrom = fromPair ? `${fromPair[0]} - ${fromPair[1]}` : String(item.from || "").replace(/[\[\]]/g, "").trim();
+  const cleanTo = toPair ? `${toPair[0]} - ${toPair[1]}` : String(item.to || "").replace(/[\[\]]/g, "").trim();
+
+  return {
+    homeFrom,
+    awayFrom,
+    homeTo,
+    awayTo,
+    homeDelta,
+    awayDelta,
+    scorerSide,
+    homeScored,
+    awayScored,
+    isMultiSide,
+    isScoreCorrection,
+    cleanFrom,
+    cleanTo,
+  };
 }
 
 /**
@@ -209,18 +285,20 @@ export function detectMatchEventAlerts(params: {
       }
     }
 
-    // 2. Goal / score change (while live or right at whistle before status flips)
+    // 2. Goal / score change (require known previous numeric scores so a first
+    // populated score like 2 - 2 never masquerades as a fake 0 - 0 -> 2 - 2 jump).
     const prevHome = prev.homeScore;
     const prevAway = prev.awayScore;
     const hasCurrScore = homeScore !== null && awayScore !== null;
     const scoreChanged =
       hasCurrScore &&
-      ((prevHome !== null && prevAway !== null && (homeScore !== prevHome || awayScore !== prevAway)) ||
-        (prevHome === null && prevAway === null && prev.status === "live" && (homeScore > 0 || awayScore > 0)));
+      prevHome !== null &&
+      prevAway !== null &&
+      (homeScore !== prevHome || awayScore !== prevAway);
 
-    if (scoreChanged && homeScore !== null && awayScore !== null) {
-      const baseHome = prevHome ?? 0;
-      const baseAway = prevAway ?? 0;
+    if (scoreChanged && homeScore !== null && awayScore !== null && prevHome !== null && prevAway !== null) {
+      const baseHome = prevHome;
+      const baseAway = prevAway;
       const homeDiff = homeScore - baseHome;
       const awayDiff = awayScore - baseAway;
       const scorerSide: "home" | "away" | "both" | null =

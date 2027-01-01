@@ -23,6 +23,7 @@ import {
 import type { NoticeFilter } from "./Mix555NoticePanel";
 import {
   isMatchNoticeItem,
+  resolveGoalScoreDisplay,
   type MatchAlertPreferences,
   type UnifiedNoticeItem,
 } from "../lib/matchAlerts";
@@ -1352,7 +1353,12 @@ export function SettingsView({
     const historyKindLabel = (item: UnifiedNoticeItem): string => {
       if (isMatchNoticeItem(item)) {
         if (item.kind === "kickoff") return mm ? "ပွဲစ" : "Kick-off";
-        if (item.kind === "score") return mm ? "ဂိုး" : "Goal";
+        if (item.kind === "score") {
+          const scoreInfo = resolveGoalScoreDisplay(item);
+          if (scoreInfo.isMultiSide) return mm ? "ရလဒ်" : "Score";
+          if (scoreInfo.isScoreCorrection) return mm ? "ပြင်ဆင်" : "Corrected";
+          return mm ? "ဂိုး" : "Goal";
+        }
         return mm ? "ပွဲပြီး" : "Full-time";
       }
       if (item.kind === "body") return "Body";
@@ -1508,7 +1514,7 @@ export function SettingsView({
                   </div>
                   <div className="shrink-0 text-right">
                     <span
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      className={`inline-flex shrink-0 whitespace-nowrap items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                         isLight
                           ? "bg-black/[0.05] text-[#3a3a3c]"
                           : "bg-white/[0.08] text-[#d1d1d6]"

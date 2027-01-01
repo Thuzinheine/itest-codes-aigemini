@@ -4,6 +4,7 @@ import { formatMix555ClockFromMs, type Mix555NoticeItem } from "../../lib/mix555
 import {
   formatMatchAlertSource,
   isMatchNoticeItem,
+  resolveGoalScoreDisplay,
   type MatchNoticeItem,
   type UnifiedNoticeItem,
 } from "../lib/matchAlerts";
@@ -175,22 +176,42 @@ export function Mix555NoticePanel({
     return isLight ? "bg-[#ff9f0a]/15 text-[#9a5200]" : "bg-[#ff9f0a]/18 text-[#ffd60a]";
   };
 
-  const matchDotClass = (kind: MatchNoticeItem["kind"]) => {
-    if (kind === "kickoff") return "bg-[#10B981]";
-    if (kind === "score") return "bg-[#10B981]";
+  const matchDotClass = (item: MatchNoticeItem) => {
+    if (item.kind === "kickoff") return "bg-[#10B981]";
+    if (item.kind === "score") {
+      const info = resolveGoalScoreDisplay(item);
+      if (info.isMultiSide) return "bg-[#ff9f0a]";
+      if (info.isScoreCorrection) return isLight ? "bg-black/30" : "bg-white/35";
+      return "bg-[#10B981]";
+    }
     return isLight ? "bg-black/30" : "bg-white/35";
   };
 
-  const matchTagClass = (kind: MatchNoticeItem["kind"]) => {
-    if (kind === "kickoff" || kind === "score") {
+  const matchTagClass = (item: MatchNoticeItem) => {
+    if (item.kind === "kickoff") {
+      return isLight ? "bg-[#10B981]/12 text-[#10B981]" : "bg-[#10B981]/18 text-[#10B981]";
+    }
+    if (item.kind === "score") {
+      const info = resolveGoalScoreDisplay(item);
+      if (info.isMultiSide) {
+        return isLight ? "bg-[#ff9f0a]/15 text-[#9a5200]" : "bg-[#ff9f0a]/18 text-[#ffd60a]";
+      }
+      if (info.isScoreCorrection) {
+        return isLight ? "bg-black/[0.06] text-[#3a3a3c]" : "bg-white/[0.1] text-[#d1d1d6]";
+      }
       return isLight ? "bg-[#10B981]/12 text-[#10B981]" : "bg-[#10B981]/18 text-[#10B981]";
     }
     return isLight ? "bg-black/[0.06] text-[#3a3a3c]" : "bg-white/[0.1] text-[#d1d1d6]";
   };
 
-  const matchTagLabel = (kind: MatchNoticeItem["kind"]) => {
-    if (kind === "kickoff") return mm ? "ပွဲစ" : "Kick-off";
-    if (kind === "score") return mm ? "ဂိုး" : "Goal";
+  const matchTagLabel = (item: MatchNoticeItem) => {
+    if (item.kind === "kickoff") return mm ? "ပွဲစ" : "Kick-off";
+    if (item.kind === "score") {
+      const info = resolveGoalScoreDisplay(item);
+      if (info.isMultiSide) return mm ? "ရလဒ်" : "Score";
+      if (info.isScoreCorrection) return mm ? "ပြင်ဆင်" : "Corrected";
+      return mm ? "ဂိုး" : "Goal";
+    }
     return mm ? "ပွဲပြီး" : "FT";
   };
 
@@ -471,8 +492,19 @@ export function Mix555NoticePanel({
                 const item = entry.notice;
                 if (isMatchNoticeItem(item)) {
                   const sourceText = formatMatchAlertSource(item.source, language);
-                  const homeScored = item.kind === "score" && (item.scorerSide === "home" || item.scorerSide === "both");
-                  const awayScored = item.kind === "score" && (item.scorerSide === "away" || item.scorerSide === "both");
+                  const scoreInfo = item.kind === "score" ? resolveGoalScoreDisplay(item) : null;
+                  const homeScored = Boolean(scoreInfo?.homeScored);
+                  const awayScored = Boolean(scoreInfo?.awayScored);
+                  const hasSplitScore =
+                    scoreInfo !== null &&
+                    scoreInfo.homeTo !== null &&
+                    scoreInfo.awayTo !== null;
+                  const singleDelta =
+                    scoreInfo && homeScored && scoreInfo.homeDelta && scoreInfo.homeDelta > 1
+                      ? scoreInfo.homeDelta
+                      : scoreInfo && awayScored && scoreInfo.awayDelta && scoreInfo.awayDelta > 1
+                      ? scoreInfo.awayDelta
+                      : null;
                   return (
                     <li key={entry.key}>
                       <button
@@ -482,7 +514,7 @@ export function Mix555NoticePanel({
                       >
                         <span
                           aria-hidden="true"
-                          className={`mt-2 h-2 w-2 shrink-0 rounded-full ${matchDotClass(item.kind)} ${
+                          className={`mt-2 h-2 w-2 shrink-0 rounded-full ${matchDotClass(item)} ${
                             item.read ? "opacity-40" : ""
                           }`}
                         />
@@ -503,31 +535,75 @@ export function Mix555NoticePanel({
                           </div>
                           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span
-                              className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11.5px] font-semibold leading-tight ${matchTagClass(
-                                item.kind
+                              className={`inline-flex shrink-0 whitespace-nowrap items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold leading-tight ${matchTagClass(
+                                item
                               )}`}
                             >
-                              {matchTagLabel(item.kind)}
+                              {matchTagLabel(item)}
                             </span>
-                            {item.kind === "score" && item.from ? (
-                              <span className="inline-flex items-center gap-1.5 font-mono text-[12.5px] tabular-nums">
-                                <span className={inkMuted}>{item.from}</span>
+                            {item.kind === "score" && scoreInfo && scoreInfo.cleanFrom ? (
+                              <span className="inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 font-mono text-[12.5px] tabular-nums">
+                                <span className={inkMuted}>{scoreInfo.cleanFrom}</span>
                                 <span aria-hidden="true" className={isLight ? "text-black/25" : "text-white/25"}>
                                   →
                                 </span>
-                                <span className={`font-bold ${greenText}`}>{item.to}</span>
+                                {hasSplitScore ? (
+                                  <span className="inline-flex items-center gap-1 font-bold">
+                                    <span
+                                      className={
+                                        homeScored
+                                          ? `${greenText} font-extrabold`
+                                          : inkPrimary
+                                      }
+                                    >
+                                      {homeScored ? `[${scoreInfo.homeTo}]` : scoreInfo.homeTo}
+                                    </span>
+                                    <span className={inkMuted}>-</span>
+                                    <span
+                                      className={
+                                        awayScored
+                                          ? `${greenText} font-extrabold`
+                                          : inkPrimary
+                                      }
+                                    >
+                                      {awayScored ? `[${scoreInfo.awayTo}]` : scoreInfo.awayTo}
+                                    </span>
+                                  </span>
+                                ) : (
+                                  <span
+                                    className={`font-bold ${
+                                      scoreInfo.isMultiSide || scoreInfo.isScoreCorrection
+                                        ? inkPrimary
+                                        : greenText
+                                    }`}
+                                  >
+                                    {scoreInfo.cleanTo}
+                                  </span>
+                                )}
+                                {scoreInfo.isMultiSide &&
+                                  scoreInfo.homeDelta !== null &&
+                                  scoreInfo.awayDelta !== null && (
+                                    <span className={`text-[11px] font-semibold ${warnText}`}>
+                                      (+{scoreInfo.homeDelta}/+{scoreInfo.awayDelta})
+                                    </span>
+                                  )}
+                                {singleDelta !== null && (
+                                  <span className={`text-[11px] font-semibold ${greenText}`}>
+                                    (+{singleDelta})
+                                  </span>
+                                )}
                               </span>
                             ) : (
-                              <span className={`font-mono text-[12.5px] font-bold tabular-nums ${inkPrimary}`}>
+                              <span className={`shrink-0 whitespace-nowrap font-mono text-[12.5px] font-bold tabular-nums ${inkPrimary}`}>
                                 {item.to || "0 - 0"}
                               </span>
                             )}
                             {typeof item.minute === "number" && item.kind !== "finished" && (
-                              <span className={`font-mono text-[11.5px] tabular-nums ${inkMuted}`}>
+                              <span className={`shrink-0 whitespace-nowrap font-mono text-[11.5px] tabular-nums ${inkMuted}`}>
                                 {item.minute}&apos;
                               </span>
                             )}
-                            <span className={`text-[11.5px] truncate ${inkMuted}`}>
+                            <span className={`min-w-0 text-[11.5px] truncate ${inkMuted}`}>
                               · {sourceText}
                               {item.league ? ` · ${item.league}` : ""}
                             </span>
@@ -569,7 +645,7 @@ export function Mix555NoticePanel({
                         </div>
                         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span
-                            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11.5px] font-semibold leading-tight ${marketTagClass(
+                            className={`inline-flex shrink-0 whitespace-nowrap items-center rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold leading-tight ${marketTagClass(
                               item.kind
                             )}`}
                           >

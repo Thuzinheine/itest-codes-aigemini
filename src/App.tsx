@@ -139,6 +139,7 @@ import {
   formatMatchAlertSource,
   isMatchNoticeItem,
   normalizeMatchAlertPrefs,
+  resolveGoalScoreDisplay,
   type FixtureSnapshot,
   type MatchAlertPreferences,
   type MatchNoticeItem,
@@ -2506,19 +2507,34 @@ export default function App() {
         bodyLine = renderAlertTemplate(tpl.kickoffBody, vars);
       } else if (first.kind === "score") {
         const minText = first.minute ? `${first.minute}'` : "";
+        const scoreInfo = resolveGoalScoreDisplay(first);
+        const kindText = scoreInfo.isMultiSide
+          ? isMm ? "ရလဒ်" : "Score"
+          : scoreInfo.isScoreCorrection
+          ? isMm ? "ပြင်ဆင်" : "Corrected"
+          : isMm ? "ဂိုး" : "Goal";
+        const displayTo =
+          scoreInfo.homeScored && scoreInfo.homeTo !== null && scoreInfo.awayTo !== null
+            ? `[${scoreInfo.homeTo}] - ${scoreInfo.awayTo}`
+            : scoreInfo.awayScored && scoreInfo.homeTo !== null && scoreInfo.awayTo !== null
+            ? `${scoreInfo.homeTo} - [${scoreInfo.awayTo}]`
+            : scoreInfo.cleanTo;
         const vars = {
           home: first.homeTeam,
           away: first.awayTeam,
           league: first.league,
-          from: first.from,
-          to: first.to,
-          score: first.to,
+          from: scoreInfo.cleanFrom || first.from,
+          to: displayTo,
+          score: displayTo,
           minute: minText,
-          kind: isMm ? "ဂိုး" : "Goal",
+          kind: kindText,
         };
+        const fallbackEmoji = scoreInfo.isMultiSide ? "🔄" : scoreInfo.isScoreCorrection ? "↩️" : "🥅";
         title =
           renderAlertTemplate(tpl.scoreTitle, vars) ||
-          (isMm ? `🥅 ဂိုး — ${first.homeTeam} vs ${first.awayTeam}` : `🥅 Goal — ${first.homeTeam} vs ${first.awayTeam}`);
+          (isMm
+            ? `${fallbackEmoji} ${kindText} — ${first.homeTeam} vs ${first.awayTeam}`
+            : `${fallbackEmoji} ${kindText} — ${first.homeTeam} vs ${first.awayTeam}`);
         bodyLine = renderAlertTemplate(tpl.scoreBody, vars);
       } else {
         const vars = {
@@ -20233,9 +20249,19 @@ export default function App() {
         const greenText = isLight ? "text-[#10B981]" : "text-[#10B981]";
         const crimsonText = isLight ? "text-[#EF4444]" : "text-[#EF4444]";
         const warnText = isLight ? "text-[#9a5200]" : "text-[#ffd60a]";
+        const firstScoreInfo =
+          firstIsMatch && first.kind === "score" ? resolveGoalScoreDisplay(first) : null;
         const dirColor = firstIsMatch
-          ? first.kind === "score" || first.kind === "kickoff"
+          ? first.kind === "kickoff"
             ? greenText
+            : first.kind === "score"
+            ? firstScoreInfo?.isMultiSide
+              ? warnText
+              : firstScoreInfo?.isScoreCorrection
+              ? isLight
+                ? "text-[#3a3a3c]"
+                : "text-[#d1d1d6]"
+              : greenText
             : isLight
             ? "text-[#3a3a3c]"
             : "text-[#d1d1d6]"
@@ -20247,8 +20273,16 @@ export default function App() {
           ? crimsonText
           : warnText;
         const dotColor = firstIsMatch
-          ? first.kind === "kickoff" || first.kind === "score"
+          ? first.kind === "kickoff"
             ? "bg-[#10B981]"
+            : first.kind === "score"
+            ? firstScoreInfo?.isMultiSide
+              ? "bg-[#ff9f0a]"
+              : firstScoreInfo?.isScoreCorrection
+              ? isLight
+                ? "bg-black/30"
+                : "bg-white/35"
+              : "bg-[#10B981]"
             : isLight
             ? "bg-black/30"
             : "bg-white/35"
@@ -20285,19 +20319,34 @@ export default function App() {
               >
                 {count === 1 ? (
                   firstIsMatch ? (() => {
+                    const displayTo = firstScoreInfo
+                      ? firstScoreInfo.homeScored &&
+                        firstScoreInfo.homeTo !== null &&
+                        firstScoreInfo.awayTo !== null
+                        ? `[${firstScoreInfo.homeTo}] - ${firstScoreInfo.awayTo}`
+                        : firstScoreInfo.awayScored &&
+                          firstScoreInfo.homeTo !== null &&
+                          firstScoreInfo.awayTo !== null
+                        ? `${firstScoreInfo.homeTo} - [${firstScoreInfo.awayTo}]`
+                        : firstScoreInfo.cleanTo
+                      : first.to;
                     const tplVars = {
                       home: first.homeTeam,
                       away: first.awayTeam,
                       league: first.league,
-                      from: first.from,
-                      to: first.to,
-                      score: first.to || "0 - 0",
+                      from: firstScoreInfo?.cleanFrom || first.from,
+                      to: displayTo,
+                      score: displayTo || "0 - 0",
                       minute: first.minute ? `${first.minute}'` : "",
                       kind:
                         first.kind === "kickoff"
                           ? language === "mm" ? "ပွဲစ" : "Kick-off"
                           : first.kind === "score"
-                          ? language === "mm" ? "ဂိုး" : "Goal"
+                          ? firstScoreInfo?.isMultiSide
+                            ? language === "mm" ? "ရလဒ်" : "Score"
+                            : firstScoreInfo?.isScoreCorrection
+                            ? language === "mm" ? "ပြင်ဆင်" : "Corrected"
+                            : language === "mm" ? "ဂိုး" : "Goal"
                           : language === "mm" ? "ပွဲပြီး" : "FT",
                     };
                     const tplTitle = renderAlertTemplate(
