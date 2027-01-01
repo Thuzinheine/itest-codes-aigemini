@@ -13470,170 +13470,258 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Primary column (order-1): 555mix auto-sync card OR expanded Online upload */}
+                {/* Primary column (order-1): Local & 555mix live summary card OR expanded Online upload */}
                 {!showFullOnlineCard ? (
-                  <div className="order-1 liquid-glass-card rounded-2xl p-4 sm:p-5 flex flex-col">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                          <h3 className={`font-bold text-[15px] leading-snug ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
-                            Local & 555mix
-                          </h3>
-                          <span className={`inline-flex items-center gap-1 text-[10.5px] font-medium uppercase tracking-wider whitespace-nowrap ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
-                            {mix555Loading && <RefreshCw className="h-3 w-3 animate-spin opacity-80" />}
-                            <span>
-                              {homeMix555Highlights.source === "local"
-                                ? "Local Scan"
-                                : "Auto-sync · 15s"}
-                            </span>
-                          </span>
+                  (() => {
+                    const isLocalSrc = homeMix555Highlights.source === "local";
+                    const isMixSrc = homeMix555Highlights.source === "mix555";
+                    const showMixSpinner = mix555Loading && !isLocalSrc;
+                    const showMixError = Boolean(mix555Error) && !isLocalSrc;
+                    const srcLabel = isLocalSrc ? "Local" : isMixSrc ? "555mix" : null;
+                    const updatedLabel = homeMix555Highlights.sourceUpdatedAt
+                      ? isLocalSrc
+                        ? `${language === "mm" ? "စကန်ဖတ်ချိန်" : "Scanned"} ${formatMix555ClockFromMs(homeMix555Highlights.sourceUpdatedAt)}`
+                        : `${language === "mm" ? "နောက်ဆုံးရယူချိန်" : "Updated"} ${formatMix555ClockFromMs(homeMix555Highlights.sourceUpdatedAt)}${mix555SyncSource === "cloud" ? " · Cloud" : mix555SyncSource === "direct" ? " · Proxy" : ""}`
+                      : isLocalSrc
+                      ? (language === "mm" ? "Local Scan data" : "Local Scan data")
+                      : (language === "mm" ? "Screenshot မလိုဘဲ တိုက်ရိုက်ကြေးများ" : "Live odds feed — no screenshot needed");
+                    return (
+                      <div className="order-1 liquid-glass-card rounded-2xl p-4 sm:p-5 flex flex-col">
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <h3 className={`font-bold text-[15px] leading-snug ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                                Local &amp; 555mix
+                              </h3>
+                              {srcLabel && (
+                                <span
+                                  className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold leading-none ${
+                                    isMixSrc
+                                      ? isLight
+                                        ? "bg-[#10B981]/12 text-[#10B981]"
+                                        : "bg-[#10B981]/18 text-[#10B981]"
+                                      : isLight
+                                      ? "bg-black/[0.06] text-[#3a3a3c]"
+                                      : "bg-white/[0.1] text-[#d1d1d6]"
+                                  }`}
+                                >
+                                  {srcLabel}
+                                </span>
+                              )}
+                              {!isLocalSrc && (
+                                <span className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1 text-[10.5px] font-medium uppercase tracking-wider ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                                  {showMixSpinner && <RefreshCw className="h-3 w-3 animate-spin opacity-80" />}
+                                  <span>Auto-sync · 15s</span>
+                                </span>
+                              )}
+                            </div>
+                            <p className={`text-[12px] mt-1 leading-[1.55] tabular-nums ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
+                              {updatedLabel}
+                            </p>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            {!isLocalSrc && (
+                              <button
+                                type="button"
+                                onClick={() => void pullMix555Ref.current()}
+                                disabled={mix555Loading}
+                                title={language === "mm" ? "555mix ပြန်ဆွဲရန်" : "Refresh 555mix"}
+                                aria-label={language === "mm" ? "555mix ပြန်ဆွဲရန်" : "Refresh 555mix"}
+                                className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition disabled:opacity-50 ${tonalPillBtn}`}
+                              >
+                                <RefreshCw className={`h-3.5 w-3.5 ${mix555Loading ? "animate-spin" : ""}`} />
+                              </button>
+                            )}
+                            {homeMix555Highlights.sourceRowsCount > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setScanSubTab(isLocalSrc ? "local" : "mix555");
+                                  setActiveTab("scan");
+                                }}
+                                className={`shrink-0 whitespace-nowrap inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition ${tonalPillBtn}`}
+                              >
+                                {srcLabel && <span className="opacity-75">{srcLabel}</span>}
+                                <span className="tabular-nums font-semibold">{homeMix555Highlights.sourceRowsCount}</span>
+                                <ChevronRight className="h-3 w-3 opacity-70" />
+                              </button>
+                            )}
+                          </div>
                         </div>
-                        <p className={`text-[12px] mt-1 leading-[1.6] tabular-nums ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
-                          {homeMix555Highlights.sourceUpdatedAt
-                            ? `${language === "mm" ? "နောက်ဆုံးရယူချိန်" : "Updated"} ${formatMix555ClockFromMs(homeMix555Highlights.sourceUpdatedAt)}${homeMix555Highlights.source === "mix555" && mix555SyncSource === "cloud" ? " · Cloud" : homeMix555Highlights.source === "mix555" && mix555SyncSource === "direct" ? " · Proxy" : ""}`
-                            : homeMix555Highlights.source === "local"
-                            ? (language === "mm" ? "Local Scan data" : "Local Scan data")
-                            : (language === "mm" ? "Screenshot မလိုဘဲ တိုက်ရိုက်ကြေးများ" : "Live odds feed — no screenshot needed")}
-                        </p>
-                      </div>
-                      {homeMix555Highlights.sourceRowsCount > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setScanSubTab(homeMix555Highlights.source === "local" ? "local" : "mix555");
-                            setActiveTab("scan");
-                          }}
-                          className={`shrink-0 inline-flex items-center gap-0.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${tonalPillBtn}`}>
-                          <span className="tabular-nums">{homeMix555Highlights.sourceRowsCount}</span>
-                          <ChevronRight className="h-3 w-3 opacity-70" />
-                        </button>
-                      )}
-                    </div>
 
-                    {/* Live-first, famous leagues/clubs first, raw API order fallback */}
+                        {/* Live-first, famous leagues/clubs first, raw API order fallback */}
+                        {homeMix555Highlights.items.length > 0 ? (
+                          <div
+                            className={`mt-3.5 rounded-xl overflow-hidden ${
+                              isLight ? "bg-black/[0.025]" : "bg-white/[0.04]"
+                            }`}
+                          >
+                            <div className={`divide-y ${isLight ? "divide-black/[0.05]" : "divide-white/[0.06]"}`}>
+                              {homeMix555Highlights.items.map(({ index, row, isLive, liveScore, liveState }) => {
+                                const homeFav = Boolean(row.homeHasArrow && !row.awayHasArrow);
+                                const awayFav = Boolean(row.awayHasArrow && !row.homeHasArrow);
+                                const bodyOdds = awayFav
+                                  ? row.awayOdds || row.handicap || "—"
+                                  : row.handicap || row.awayOdds || "—";
+                                const goalOdds = row.goalLine || row.goalDown || "";
+                                return (
+                                  <button
+                                    key={row.mix555Id ?? `${row.homeTeam}-${row.awayTeam}-${index}`}
+                                    type="button"
+                                    onClick={() => {
+                                      setScanSubTab(isLocalSrc ? "local" : "mix555");
+                                      setScanLiveOnly(isLive);
+                                      setActiveTab("scan");
+                                    }}
+                                    className={`w-full px-3 sm:px-3.5 py-2.5 flex items-center gap-2.5 text-left transition ${
+                                      isLight ? "hover:bg-black/[0.035]" : "hover:bg-white/[0.05]"
+                                    }`}
+                                  >
+                                    <div className="w-[56px] sm:w-[68px] shrink-0 text-[11px] font-mono tabular-nums leading-snug">
+                                      {isLive ? (
+                                        <span className={`inline-flex items-start gap-1.5 font-semibold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                                          <span
+                                            className={`live-blink-dot mt-[5px] ${isLight ? "" : "live-blink-dot-dark"}`}
+                                            aria-hidden="true"
+                                          />
+                                          <span className="min-w-0 break-words">{liveState}</span>
+                                        </span>
+                                      ) : (
+                                        <span className={`whitespace-nowrap ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
+                                          {row.time || "—"}
+                                        </span>
+                                      )}
+                                    </div>
 
-                    {/* Live-first, famous leagues/clubs first, raw API order fallback */}
-                    {homeMix555Highlights.items.length > 0 && (
-                      <div
-                        className={`mt-3.5 rounded-xl overflow-hidden ${
-                          isLight ? "bg-black/[0.025]" : "bg-white/[0.04]"
-                        }`}
-                      >
-                        <div className={`divide-y ${isLight ? "divide-black/[0.05]" : "divide-white/[0.06]"}`}>
-                          {homeMix555Highlights.items.map(({ index, row, isLive, liveScore, liveState }) => (
-                            <button
-                              key={row.mix555Id ?? `${row.homeTeam}-${row.awayTeam}-${index}`}
-                              type="button"
-                              onClick={() => {
-                                setScanSubTab(homeMix555Highlights.source === "local" ? "local" : "mix555");
-                                setScanLiveOnly(isLive);
-                                setActiveTab("scan");
-                              }}
-                              className={`w-full px-3.5 py-2.5 flex items-center gap-2.5 text-left transition ${
-                                isLight ? "hover:bg-black/[0.035]" : "hover:bg-white/[0.05]"
-                              }`}
-                            >
-                              <div className="min-w-[58px] max-w-[92px] shrink-0 text-[11px] font-mono tabular-nums leading-snug">
-                                {isLive ? (
-                                  <span className={`inline-flex items-start gap-1.5 font-semibold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
-                                    <span
-                                      className={`live-blink-dot mt-[5px] ${isLight ? "" : "live-blink-dot-dark"}`}
-                                      aria-hidden="true"
-                                    />
-                                    <span className="min-w-0 break-words">{liveState}</span>
-                                  </span>
-                                ) : (
-                                  <span className={`whitespace-nowrap ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
-                                    {row.time || "—"}
-                                  </span>
-                                )}
-                              </div>
-
-                              <div className="min-w-0 flex-1 py-0.5">
-                                <div className={`text-[13px] font-semibold leading-[1.55] break-words ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
-                                  {row.homeTeam} <span className={`font-normal ${isLight ? "text-[#8e8e93]" : "text-[#6e6e73]"}`}>vs</span> {row.awayTeam}
-                                </div>
-                                {row.league && (
-                                  <div className={`mt-0.5 text-[11.5px] leading-[1.5] break-words ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
-                                    {row.league}
-                                  </div>
-                                )}
-                                {(() => {
-                                  const bodyP = impliedFromWaterPair(row.handicap, row.awayOdds);
-                                  const ouP = impliedFromOverUnder(row.overOdds, row.underOdds);
-                                  if (!bodyP && !ouP) return null;
-                                  return (
-                                    <div className={`mt-1 text-[11px] leading-snug break-words ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
-                                      {bodyP ? `Mkt ${formatPct(bodyP.homeFairPct)}-${formatPct(bodyP.awayFairPct)}%` : ""}
-                                      {bodyP && ouP ? " · " : ""}
-                                      {ouP ? `O/U ${formatPct(ouP.homeFairPct)}-${formatPct(ouP.awayFairPct)}%` : ""}
-                                    </div>
-                                  );
-                                })()}
-                              </div>
-
-                              <div className="shrink-0 text-right font-mono tabular-nums leading-snug">
-                                {isLive ? (
-                                  <>
-                                    <div className={`whitespace-nowrap text-[12.5px] font-bold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
-                                      {liveScore || "LIVE"}
-                                    </div>
-                                    <div className={`whitespace-nowrap text-[11px] ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`}>
-                                      {row.handicap || row.awayOdds || "—"}
-                                      {(row.goalLine || row.goalDown) ? ` · G ${row.goalLine || row.goalDown}` : ""}
-                                    </div>
-                                  </>
-                                ) : (
-                                  <>
-                                    <div className={`whitespace-nowrap text-[11.5px] font-medium ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
-                                      {row.handicap || row.awayOdds || "—"}
-                                    </div>
-                                    {(row.goalLine || row.goalDown) && (
-                                      <div className={`whitespace-nowrap text-[11px] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
-                                        G {row.goalLine || row.goalDown}
+                                    <div className="min-w-0 flex-1 py-0.5">
+                                      <div className={`text-[13px] font-semibold leading-[1.5] break-words ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                                        <span className={homeFav ? "text-[#10B981] font-bold" : ""}>
+                                          {homeFav ? "↑ " : ""}{row.homeTeam}
+                                        </span>{" "}
+                                        <span className={`font-normal ${isLight ? "text-[#8e8e93]" : "text-[#6e6e73]"}`}>vs</span>{" "}
+                                        <span className={awayFav ? "text-[#10B981] font-bold" : ""}>
+                                          {awayFav ? "↑ " : ""}{row.awayTeam}
+                                        </span>
                                       </div>
-                                    )}
-                                  </>
-                                )}
-                              </div>
-                            </button>
-                          ))}
+                                      {row.league && (
+                                        <div className={`mt-0.5 text-[11.5px] leading-[1.45] truncate ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                                          {row.league}
+                                        </div>
+                                      )}
+                                      {(() => {
+                                        const bodyP = impliedFromWaterPair(row.handicap, row.awayOdds);
+                                        const ouP = impliedFromOverUnder(row.overOdds, row.underOdds);
+                                        if (!bodyP && !ouP) return null;
+                                        return (
+                                          <div className={`mt-0.5 text-[10.5px] leading-snug truncate ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                                            {bodyP ? `Mkt ${formatPct(bodyP.homeFairPct)}-${formatPct(bodyP.awayFairPct)}%` : ""}
+                                            {bodyP && ouP ? " · " : ""}
+                                            {ouP ? `O/U ${formatPct(ouP.homeFairPct)}-${formatPct(ouP.awayFairPct)}%` : ""}
+                                          </div>
+                                        );
+                                      })()}
+                                    </div>
+
+                                    <div className="shrink-0 text-right font-mono tabular-nums leading-[1.35]">
+                                      {isLive && (
+                                        <div className={`whitespace-nowrap text-[12.5px] font-bold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                                          {liveScore || "LIVE"}
+                                        </div>
+                                      )}
+                                      <div className={`whitespace-nowrap text-[11.5px] font-medium ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
+                                        {bodyOdds}
+                                      </div>
+                                      {goalOdds && (
+                                        <div className={`whitespace-nowrap text-[10.5px] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                                          G {goalOdds}
+                                        </div>
+                                      )}
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ) : (
+                          <div
+                            className={`mt-3.5 flex flex-1 flex-col items-center justify-center rounded-xl px-4 py-7 text-center ${
+                              isLight ? "bg-black/[0.025]" : "bg-white/[0.035]"
+                            }`}
+                          >
+                            {showMixSpinner ? (
+                              <>
+                                <RefreshCw className={`h-5 w-5 animate-spin mb-2 ${isLight ? "text-[#57575c]" : "text-[#a1a1aa]"}`} />
+                                <p className={`text-[12.5px] font-medium ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
+                                  {language === "mm" ? "555mix ကြေးများ ဆွဲယူနေသည်..." : "Loading 555mix odds..."}
+                                </p>
+                              </>
+                            ) : showMixError ? (
+                              <>
+                                <p className="text-[12px] font-medium text-[#EF4444] leading-relaxed max-w-xs">
+                                  {mix555Error}
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() => void pullMix555Ref.current()}
+                                  className={`mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition ${tonalPillBtn}`}
+                                >
+                                  <RefreshCw className="h-3.5 w-3.5" />
+                                  <span>{language === "mm" ? "ပြန်ကြိုးစားရန်" : "Retry"}</span>
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <p className={`text-[13px] font-medium ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
+                                  {language === "mm" ? "ယနေ့အတွက် ကြေးစာရင်း မရှိသေးပါ" : "No fixtures available today"}
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() => void pullMix555Ref.current()}
+                                  className={`mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition ${tonalPillBtn}`}
+                                >
+                                  <RefreshCw className="h-3.5 w-3.5" />
+                                  <span>{language === "mm" ? "555mix ဆွဲယူမည်" : "Sync 555mix"}</span>
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        )}
+
+                        {showMixError && homeMix555Highlights.items.length > 0 && (
+                          <p className="mt-2.5 text-[11px] text-[#EF4444]">{mix555Error}</p>
+                        )}
+
+                        {/* Compact footer trigger for optional Online Website OCR */}
+                        <div
+                          className={`mt-auto pt-3 border-t ${
+                            isLight ? "border-black/[0.06]" : "border-white/[0.07]"
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setHomeOnlineExpanded(true)}
+                            className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-[11.5px] font-medium transition ${
+                              isLight
+                                ? "text-[#57575c] hover:bg-black/[0.04] hover:text-[#111113]"
+                                : "text-[#a1a1aa] hover:bg-white/[0.06] hover:text-[#f5f5f7]"
+                            }`}
+                          >
+                            <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                              <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-70" />
+                              <span className="truncate">
+                                {language === "mm"
+                                  ? "Online Website Screenshot တင်မည်"
+                                  : "Upload Online Website screenshot"}
+                                {onlineScanned.length > 0 ? ` (${onlineScanned.length})` : ""}
+                              </span>
+                            </span>
+                            <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
+                          </button>
                         </div>
                       </div>
-                    )}
-
-                    {mix555Error && (
-                      <p className="mt-2.5 text-[11px] text-bad">{mix555Error}</p>
-                    )}
-
-                    {/* Subtle expandable trigger for optional Online Website OCR */}
-                    <div
-                      className={`mt-auto pt-4 flex items-center justify-between gap-2 border-t ${
-                        isLight ? "border-black/[0.06]" : "border-white/[0.07]"
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setHomeOnlineExpanded(true)}
-                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition ${
-                          isLight
-                            ? "text-[#3a3a3c] hover:bg-black/[0.04]"
-                            : "text-[#d1d1d6] hover:bg-white/[0.06]"
-                        }`}
-                      >
-                        <span className="inline-flex items-center gap-2 min-w-0 truncate">
-                          <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-70" />
-                          <span className="truncate">
-                            {language === "mm"
-                              ? "Online Website Screenshot တင်မည်"
-                              : "Upload Online Website screenshot"}
-                            {onlineScanned.length > 0 ? ` (${onlineScanned.length})` : ""}
-                          </span>
-                        </span>
-                        <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
-                      </button>
-                    </div>
-                  </div>
+                    );
+                  })()
                 ) : (
                   <div
                     onPaste={(e) => handleImagePaste(e, "online")}
