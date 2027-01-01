@@ -419,6 +419,16 @@ interface ScannedMatch {
   mix555FeedIndex?: number;
 }
 
+interface OutcomePayoutRow {
+  market: "body" | "goal";
+  label: string;
+  localPct: number | null;
+  localAltPct?: number | null;
+  onlinePct: number | null;
+  diffPct: number | null;
+  perspective?: "home" | "away" | "over";
+}
+
 interface MatchComparison {
   id: string;
   time: string;
@@ -435,11 +445,16 @@ interface MatchComparison {
   bodyFavGapUnits?: number | null;
   bodyLineDiff?: number | null;
   isClosedBody?: boolean;
+  bodyOutsideLocalSpread?: boolean;
+  bodyOutsideUnits?: number | null;
   goalGapOverUnits?: number | null;
   goalGapUnderUnits?: number | null;
   goalLineDiff?: number | null;
   isClosedGoal?: boolean;
+  goalOutsideLocalSpread?: boolean;
+  goalOutsideUnits?: number | null;
   goalOnlineRaw?: string | null;
+  outcomeRows?: OutcomePayoutRow[];
   bodyGapWater?: number | null;
   goalGapWater?: number | null;
   bodyAdvantageSide?: "local" | "online" | "even" | "flip" | null;
@@ -1079,6 +1094,13 @@ function resolveWaterBadges(m: MatchComparison, language: "mm" | "en"): WaterBad
           ? "even"
           : "online",
     });
+    if (m.bodyOutsideLocalSpread && typeof m.bodyOutsideUnits === "number" && m.bodyOutsideUnits > 0) {
+      badges.push({
+        label: language === "mm" ? "Body Local အပြင်" : "Body outside",
+        value: language === "mm" ? `${m.bodyOutsideUnits} ပြား` : `${m.bodyOutsideUnits}u`,
+        tone: "local",
+      });
+    }
   } else if (typeof m.bodyGapWater === "number") {
     const v = Math.abs(m.bodyGapWater);
     badges.push({
@@ -1111,6 +1133,13 @@ function resolveWaterBadges(m: MatchComparison, language: "mm" | "en"): WaterBad
           ? "even"
           : "online",
     });
+    if (m.goalOutsideLocalSpread && typeof m.goalOutsideUnits === "number" && m.goalOutsideUnits > 0) {
+      badges.push({
+        label: language === "mm" ? "Goal Local အပြင်" : "Goal outside",
+        value: language === "mm" ? `${m.goalOutsideUnits} ပြား` : `${m.goalOutsideUnits}u`,
+        tone: "local",
+      });
+    }
   }
 
   return badges;
@@ -16199,7 +16228,7 @@ export default function App() {
                       <span
                         key={bIdx}
                         title={badge.sub ? formatBadgeLabel(badge.sub) : undefined}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] leading-[1.4] tabular-nums ${cls}`}
+                        className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] leading-[1.4] tabular-nums ${cls}`}
                       >
                         <span className="font-sans font-medium">{formatBadgeLabel(badge.label)}</span>
                         <span className="font-mono font-bold">{badge.value}</span>
@@ -16207,6 +16236,86 @@ export default function App() {
                     );
                   })}
                 </div>
+              );
+            };
+
+            const renderOutcomeBreakdownBlock = (m: MatchComparison) => {
+              const rows = Array.isArray(m.outcomeRows) ? m.outcomeRows : [];
+              if (rows.length === 0) return null;
+              const fmtSignedPct = (v: number | null | undefined) => {
+                if (typeof v !== "number") return "—";
+                return `${v > 0 ? "+" : ""}${v}%`;
+              };
+              const pctColor = (v: number | null | undefined) => {
+                if (typeof v !== "number") return inkMuted;
+                if (v > 0) return "text-[#10B981]";
+                if (v < 0) return "text-[#EF4444]";
+                return inkSecondary;
+              };
+              return (
+                <details className="mt-2 group">
+                  <summary
+                    className={`inline-flex cursor-pointer list-none items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition-colors select-none ${
+                      isLight
+                        ? "bg-black/[0.045] text-[#3a3a3c] hover:bg-black/[0.08]"
+                        : "bg-white/[0.07] text-[#d1d1d6] hover:bg-white/[0.12]"
+                    }`}
+                  >
+                    <span>{language === "mm" ? "ရလဒ် % ကြည့်ရန်" : "Outcome %"}</span>
+                    <span className="font-mono text-[10px] opacity-70">{rows.length}</span>
+                  </summary>
+                  <div
+                    className={`mt-1.5 rounded-xl border px-2.5 py-2 space-y-1.5 text-[11px] font-mono tabular-nums ${
+                      isLight
+                        ? "border-black/[0.07] bg-black/[0.025]"
+                        : "border-white/[0.08] bg-white/[0.03]"
+                    }`}
+                  >
+                    {rows.map((row, rIdx) => {
+                      const mktLabel = row.market === "body" ? "Body" : "Goal";
+                      const sideTag =
+                        row.perspective === "away"
+                          ? language === "mm" ? "အဝေး" : "A"
+                          : row.perspective === "home"
+                          ? language === "mm" ? "အိမ်" : "H"
+                          : "G↑";
+                      return (
+                        <div
+                          key={`${row.market}-${rIdx}`}
+                          className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 leading-[1.45]"
+                        >
+                          <span className={`font-sans font-semibold ${inkSecondary}`}>
+                            {mktLabel} ({sideTag}) · {row.label}
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                            <span className={inkMuted}>L:</span>
+                            <span className={`font-semibold ${pctColor(row.localPct)}`}>
+                              {fmtSignedPct(row.localPct)}
+                            </span>
+                            <span className="opacity-35">|</span>
+                            <span className={inkMuted}>{targetShort}:</span>
+                            <span className={`font-semibold ${pctColor(row.onlinePct)}`}>
+                              {fmtSignedPct(row.onlinePct)}
+                            </span>
+                            {typeof row.diffPct === "number" && row.diffPct > 0 && (
+                              <span
+                                className={`ml-0.5 font-bold ${
+                                  row.diffPct >= 15
+                                    ? isLight
+                                      ? "text-[#9a5200]"
+                                      : "text-[#ffd60a]"
+                                    : inkMuted
+                                }`}
+                              >
+                                ({row.diffPct}%)
+                              </span>
+                            )}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </details>
               );
             };
 
@@ -16630,6 +16739,7 @@ export default function App() {
                                     <p className={`text-[12.5px] leading-[1.65] break-words ${inkSecondary}`}>
                                       {m.discrepancyNote || "—"}
                                     </p>
+                                    {renderOutcomeBreakdownBlock(m)}
                                     {renderFairOddsBlock(m)}
                                   </td>
                                 </tr>
@@ -16709,6 +16819,7 @@ export default function App() {
                               <p className={`text-[12.5px] leading-[1.65] break-words ${inkSecondary}`}>
                                 {m.discrepancyNote || "—"}
                               </p>
+                              {renderOutcomeBreakdownBlock(m)}
                               {renderFairOddsBlock(m)}
                             </div>
                           </div>

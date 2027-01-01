@@ -4,21 +4,36 @@ import {
   buildDeterministicComparison,
   evaluateOddsPair,
   matchRowsDeterministically,
+  myanmarOddsDiffUnits,
   parseGoalUnderOverEquivalent,
+  parseMyanmarToken,
   parseOddsLine,
+  payoutPctFromPos200,
 } from "../lib/odds-math.ts";
 import type { LeagueTeamNames } from "../lib/team-names-types.ts";
 
-describe("parseOddsLine", () => {
+describe("parseOddsLine & parseMyanmarToken", () => {
   it("maps Myanmar handicap notation onto a continuous 200-pt-per-goal scale", () => {
     assert.equal(parseOddsLine("=")?.score200, 0);
     assert.equal(parseOddsLine("= -50")?.score200, 50);
+    assert.equal(parseOddsLine("= -")?.score200, 100);
+    assert.equal(parseOddsLine("1 +100")?.score200, 100);
     assert.equal(parseOddsLine("1 +50")?.score200, 150);
     assert.equal(parseOddsLine("1 =")?.score200, 200);
     assert.equal(parseOddsLine("1 -50")?.score200, 250);
     assert.equal(parseOddsLine("2 +65")?.score200, 335);
+    assert.equal(parseOddsLine("2 -100")?.score200, 500);
+    assert.equal(parseOddsLine("3 +100")?.score200, 500);
     assert.equal(parseOddsLine("3 -20")?.score200, 620);
-    assert.equal(parseOddsLine("3 -")?.score200, 600);
+    assert.equal(parseOddsLine("3 -")?.score200, 700);
+  });
+
+  it("parses bare minus (= - and 3 -) as full -100 ပြား", () => {
+    assert.equal(parseMyanmarToken("= -")?.water, -100);
+    assert.equal(parseMyanmarToken("3 -")?.water, -100);
+    assert.equal(parseMyanmarToken("= =")?.water, 0);
+    assert.equal(parseMyanmarToken("= -0")?.water, 0);
+    assert.equal(myanmarOddsDiffUnits("= -", "= -95"), 5);
   });
 
   it("matches equivalent Asian Handicap and split-goal notations", () => {
@@ -30,72 +45,108 @@ describe("parseOddsLine", () => {
   it("converts Goal Under (G ↓) into Over-equivalent scale", () => {
     assert.equal(parseGoalUnderOverEquivalent("3 +30")?.score200, 630);
     assert.equal(parseGoalUnderOverEquivalent("3 -80")?.score200, 520);
+    assert.equal(parseGoalUnderOverEquivalent("3 -")?.score200, 500);
+  });
+
+  it("clamps per-outcome payout % strictly within [-100, +100]", () => {
+    assert.equal(payoutPctFromPos200(220, 0), -100);
+    assert.equal(payoutPctFromPos200(220, 1), -20);
+    assert.equal(payoutPctFromPos200(220, 2), 100);
+    assert.equal(payoutPctFromPos200(220, 4), 100); // never +200% or +300%
+    assert.equal(payoutPctFromPos200(500, 2), -100);
+    assert.equal(payoutPctFromPos200(500, 3), 100);
   });
 });
 
-describe("evaluateOddsPair (Myanmar body diff)", () => {
-  it("computes per-side body diff per doc (1+5 vs 1= / 1-20 => 5 / 15 magnitude)", () => {
+describe("evaluateOddsPair (continuous Myanmar payout math)", () => {
+  it("computes true signed diff across = (1 -20 vs 1 +5 => 25 ပြား, 1 +50 vs 1 -50 => 100 ပြား)", () => {
+    const r1 = evaluateOddsPair(
+      { handicap: "1 -20", awayOdds: "1 =", homeHasArrow: true, awayHasArrow: false },
+      { handicap: "1 +5", awayOdds: "", homeHasArrow: true, awayHasArrow: false },
+      "mm"
+    );
+    assert.equal(r1.bodyFavGapUnits, 25);
+    assert.equal(r1.bodyGapAwayUnits, 5);
+    assert.equal(r1.bodyOutsideLocalSpread, true);
+    assert.equal(r1.bodyOutsideUnits, 5);
+    assert.equal(r1.hasDiscrepancy, true);
+    const bodyOutcome = r1.outcomeRows.find((o) => o.market === "body");
+    assert.equal(bodyOutcome?.localPct, -20);
+    assert.equal(bodyOutcome?.onlinePct, 5);
+    assert.equal(bodyOutcome?.diffPct, 25);
+
+    const r2 = evaluateOddsPair(
+      { handicap: "1 +50", awayOdds: "", homeHasArrow: true, awayHasArrow: false },
+      { handicap: "1 -50", awayOdds: "", homeHasArrow: true, awayHasArrow: false },
+      "mm"
+    );
+    assert.equal(r2.bodyFavGapUnits, 100);
+    assert.equal(r2.hasDiscrepancy, true);
+  });
+
+  it("crosses the half-goal seam seamlessly (G↑ 3+80 / G↓ 3- vs 2-95 => 25 / 5 ပြား, line diff 0)", () => {
     const res = evaluateOddsPair(
       {
         handicap: "1 =",
         awayOdds: "1 -20",
         homeHasArrow: false,
         awayHasArrow: true,
+        goalLine: "3 +80",
+        goalDown: "3 -",
       },
-      {
-        handicap: "1 +5",
-        awayOdds: "",
-        homeHasArrow: true,
-        awayHasArrow: false,
-      },
-      "mm"
-    );
-    assert.equal(res.bodyGapHomeUnits, 5);
-    assert.equal(res.bodyGapAwayUnits, 15);
-    assert.equal(res.bodyFavGapUnits, 5);
-  });
-
-  it("computes same-level same-side diff (1+50 vs 1+30 => 20)", () => {
-    const res = evaluateOddsPair(
-      { handicap: "1 +30", awayOdds: "", homeHasArrow: true, awayHasArrow: false },
-      { handicap: "1 +50", awayOdds: "", homeHasArrow: true, awayHasArrow: false },
-      "en"
-    );
-    assert.equal(res.bodyGapHomeUnits, 20);
-  });
-
-  it("computes same-level opposite-sign magnitude diff (1+5 vs 1-20 => 15 per doc)", () => {
-    const res = evaluateOddsPair(
-      { handicap: "1 -20", awayOdds: "", homeHasArrow: true, awayHasArrow: false },
-      { handicap: "1 +5", awayOdds: "", homeHasArrow: true, awayHasArrow: false },
-      "en"
-    );
-    assert.equal(res.bodyGapHomeUnits, 15);
-  });
-
-  it("computes goal diff per doc (G↑ 3+80 vs 2-95 => 15, G↓ 3- vs 2-95 => 5, line diff 1)", () => {
-    const res = evaluateOddsPair(
-      { handicap: "1 =", awayOdds: "1 -20", homeHasArrow: false, awayHasArrow: true, goalLine: "3 +80", goalDown: "3 -" },
       { handicap: "", awayOdds: "1 +5", homeHasArrow: false, awayHasArrow: true, goalLine: "2 -95", goalDown: "" },
       "mm"
     );
-    assert.equal(res.bodyFavGapUnits, 15);
-    assert.equal(res.goalGapOverUnits, 15);
+    assert.equal(res.bodyFavGapUnits, 25);
+    assert.equal(res.bodyGapHomeUnits, 5);
+    assert.equal(res.goalGapOverUnits, 25);
     assert.equal(res.goalGapUnderUnits, 5);
-    assert.equal(res.goalLineDiff, 1);
+    assert.equal(res.goalLineDiff, 0);
+    assert.equal(res.goalOutsideLocalSpread, true);
+    assert.equal(res.goalOutsideUnits, 5);
+    assert.equal(res.goalGapWater, 25);
+
+    const gRows = res.outcomeRows.filter((o) => o.market === "goal");
+    assert.equal(gRows.length, 2);
+    assert.deepEqual(
+      gRows.map((g) => ({ local: g.localPct, online: g.onlinePct, diff: g.diffPct })),
+      [
+        { local: -100, online: -95, diff: 5 },
+        { local: 80, online: 100, diff: 20 },
+      ]
+    );
   });
 
-  it("wraps cross-sign diff that exceeds 100 units (Arzin: 1-50/1+30 vs 1+70 => 20/40)", () => {
+  it("reports whole-goal line diff only when continuous gap >= 200 ပြား (3 = vs 2 =)", () => {
     const res = evaluateOddsPair(
-      { handicap: "1 -50", awayOdds: "1 +30", homeHasArrow: false, awayHasArrow: true },
-      { handicap: "", awayOdds: "1 +70", homeHasArrow: false, awayHasArrow: true },
+      { handicap: "1 =", awayOdds: "1 -20", homeHasArrow: true, awayHasArrow: false, goalLine: "3 =", goalDown: "" },
+      { handicap: "2 =", awayOdds: "", homeHasArrow: true, awayHasArrow: false, goalLine: "2 =", goalDown: "" },
       "mm"
     );
-    assert.equal(res.bodyGapHomeUnits, 20);
-    assert.equal(res.bodyGapAwayUnits, 40);
+    assert.equal(res.bodyFavGapUnits, 200);
+    assert.equal(res.bodyLineDiff, 1);
+    assert.equal(res.goalGapOverUnits, 200);
+    assert.equal(res.goalLineDiff, 1);
+    assert.equal(res.hasDiscrepancy, true);
   });
 
-  it("equates Asian -0.75 with Myanmar 1 +50 (fallback)", () => {
+  it("computes true signed gap on arrow-side flip (Local ↑Home = -20 vs 555mix ↑Away = -20 => 40 ပြား)", () => {
+    const res = evaluateOddsPair(
+      { handicap: "= -20", awayOdds: "= =", homeHasArrow: true, awayHasArrow: false },
+      { handicap: "", awayOdds: "= -20", homeHasArrow: false, awayHasArrow: true },
+      "mm"
+    );
+    assert.equal(res.bodyAdvantageSide, "flip");
+    assert.equal(res.bodyFavGapUnits, 40);
+    assert.equal(res.hasDiscrepancy, true);
+    assert.match(res.discrepancyNote, /↑ ဘက်ပြောင်းနေ/);
+    const drawRow = res.outcomeRows.find((o) => o.market === "body");
+    assert.equal(drawRow?.localPct, -20);
+    assert.equal(drawRow?.onlinePct, 20);
+    assert.equal(drawRow?.diffPct, 40);
+  });
+
+  it("equates Asian -0.75 with Myanmar 1 +50", () => {
     const res = evaluateOddsPair(
       { handicap: "1 +50", awayOdds: "1 -70", homeHasArrow: true, awayHasArrow: false },
       { handicap: "-0.75", awayOdds: "", homeHasArrow: true, awayHasArrow: false },
@@ -105,36 +156,7 @@ describe("evaluateOddsPair (Myanmar body diff)", () => {
     assert.equal(res.goalGapWater, null);
   });
 
-  it("flags Body handicap line mismatch even when water magnitude diff is 0", () => {
-    const res = evaluateOddsPair(
-      { handicap: "1 -20", awayOdds: "1 =", homeHasArrow: true, awayHasArrow: false },
-      { handicap: "2 -20", awayOdds: "", homeHasArrow: true, awayHasArrow: false },
-      "mm"
-    );
-    assert.equal(res.bodyLineDiff, 1);
-    assert.equal(res.bodyFavGapUnits, 0);
-    assert.equal(res.bodyGapWater, 0);
-    assert.equal(res.hasDiscrepancy, true);
-    assert.equal(res.bodyAdvantageSide, "online");
-    assert.match(res.discrepancyNote, /Body မျဉ်း 1 လုံး ကွာ/);
-  });
-
-  it("detects arrow-side flip without mislabeling home/away values and aligns bodyGapWater", () => {
-    const res = evaluateOddsPair(
-      { handicap: "1 =", awayOdds: "1 -20", homeHasArrow: false, awayHasArrow: true },
-      { handicap: "1 +5", awayOdds: "", homeHasArrow: true, awayHasArrow: false },
-      "mm"
-    );
-    assert.equal(res.bodyFavGapUnits, 5);
-    assert.equal(res.bodyGapWater, 5);
-    assert.equal(res.bodyAdvantageSide, "flip");
-    assert.equal(res.hasDiscrepancy, true);
-    assert.match(res.discrepancyNote, /Body အပေါ် 1 = နှင့် 1 \+5 = 5 ပြား/);
-    assert.match(res.discrepancyNote, /↑ ဘက်ပြောင်းနေ/);
-    assert.doesNotMatch(res.discrepancyNote, /အောက် 1 -20 နှင့် 1 \+5 = 5 ပြား/);
-  });
-
-  it("flags closed (ပိတ်) Body and Goal lines explicitly", () => {
+  it("handles full and partial closed (ပိတ်) lines accurately", () => {
     const openVsClosed = evaluateOddsPair(
       { handicap: "ပိတ်", awayOdds: "ပိတ်", goalLine: "ပိတ်", goalDown: "ပိတ်" },
       { handicap: "1 +5", awayOdds: "", homeHasArrow: true, goalLine: "2 -95" },
@@ -145,6 +167,15 @@ describe("evaluateOddsPair (Myanmar body diff)", () => {
     assert.equal(openVsClosed.hasDiscrepancy, true);
     assert.match(openVsClosed.discrepancyNote, /Body Local ပိတ်/);
     assert.match(openVsClosed.discrepancyNote, /Goal Local ပိတ်/);
+
+    const partialClosed = evaluateOddsPair(
+      { handicap: "1 =", awayOdds: "1 -20", homeHasArrow: true, goalLine: "3 +80", goalDown: "ပိတ်" },
+      { handicap: "1 =", awayOdds: "", homeHasArrow: true, goalLine: "ပိတ်" },
+      "mm"
+    );
+    assert.equal(partialClosed.isClosedGoal, true);
+    assert.match(partialClosed.discrepancyNote, /Goal 555mix ပိတ် \(Local: 3 \+80\)/);
+    assert.doesNotMatch(partialClosed.discrepancyNote, /Goal နှစ်ဖက်လုံး ပိတ်/);
 
     const bothClosed = evaluateOddsPair(
       { handicap: "ပိတ်", awayOdds: "ပိတ်", goalLine: "ပိတ်", goalDown: "ပိတ်" },

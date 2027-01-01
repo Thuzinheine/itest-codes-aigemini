@@ -35,6 +35,21 @@ export interface OddsComparisonDetail {
   underOdds: string;
 }
 
+export interface OutcomePayoutRow {
+  market: "body" | "goal";
+  label: string;
+  /** Local primary side payout % strictly clamped to [-100, +100]. */
+  localPct: number | null;
+  /** Local secondary side (G↓ or lower Body, same perspective) payout % in [-100, +100]. */
+  localAltPct?: number | null;
+  /** Online / 555mix payout % strictly clamped to [-100, +100]. */
+  onlinePct: number | null;
+  /** Payout difference between Local primary and Online on this outcome. */
+  diffPct: number | null;
+  /** Which side perspective is shown ("home" | "away" | "over"). */
+  perspective?: "home" | "away" | "over";
+}
+
 export interface MatchComparisonItem {
   id: string;
   time: string;
@@ -45,28 +60,38 @@ export interface MatchComparisonItem {
   status: "MATCHED" | "UNMATCHED_ONLINE";
   hasDiscrepancy: boolean;
   discrepancyNote: string;
-  /** Myanmar body diff (units) vs local handicap (home/upper) side. */
+  /** Continuous Myanmar body diff (ပြား) vs local home side. */
   bodyGapHomeUnits?: number | null;
-  /** Myanmar body diff (units) vs local awayOdds (away/lower) side. */
+  /** Continuous Myanmar body diff (ပြား) vs local away side. */
   bodyGapAwayUnits?: number | null;
   /** The 555mix/online body value used for comparison. */
   bodyOnlineRaw?: string | null;
-  /** Body diff on the favored/corresponding side (doc primary). */
+  /** Primary Body diff (ပြား) on the corresponding/favored side (or full flip diff). */
   bodyFavGapUnits?: number | null;
-  /** Body handicap line difference in goals (လုံး). */
+  /** True whole-goal Body line difference (≥ 200 ပြား = 1 လုံး). */
   bodyLineDiff?: number | null;
   /** True when either Body side is marked closed (ပိတ်). */
   isClosedBody?: boolean;
-  /** Goal diff (units) vs local over/upper side (G↑). */
+  /** True when 555mix Body falls outside Local's 2-sided spread. */
+  bodyOutsideLocalSpread?: boolean;
+  /** How many ပြား 555mix Body sits outside Local's spread (0 if inside). */
+  bodyOutsideUnits?: number | null;
+  /** Continuous Goal diff (ပြား) vs local G↑ (Over). */
   goalGapOverUnits?: number | null;
-  /** Goal diff (units) vs local under/lower side (G↓). */
+  /** Continuous Goal diff (ပြား) vs local G↓ (Under converted to Over-equivalent). */
   goalGapUnderUnits?: number | null;
-  /** Goal line difference in goals (လုံး). */
+  /** True whole-goal line difference (≥ 200 ပြား = 1 လုံး). */
   goalLineDiff?: number | null;
   /** True when either Goal side is marked closed (ပိတ်). */
   isClosedGoal?: boolean;
+  /** True when 555mix Goal falls outside Local's G↑/G↓ spread. */
+  goalOutsideLocalSpread?: boolean;
+  /** How many ပြား 555mix Goal sits outside Local's spread (0 if inside). */
+  goalOutsideUnits?: number | null;
   /** The 555mix/online goal value used for comparison. */
   goalOnlineRaw?: string | null;
+  /** Exact per-outcome payout % comparison rows (each payout in -100%..+100%). */
+  outcomeRows?: OutcomePayoutRow[];
   /** Legacy fields (kept for compatibility). */
   bodyGapWater?: number | null;
   goalGapWater?: number | null;
@@ -119,17 +144,20 @@ export function parseOddsLine(raw?: string | null): ParsedOddsValue | null {
     }
   }
 
-  // Myanmar zero-water shorthand: "=", "= =", "= -", "1 =", "2 -", "3 +"
+  // Myanmar zero-water or bare-dash shorthand: "=", "= =", "= -", "1 =", "2 -", "3 -"
+  // Note: bare "-" means full minus (-100 ပြား), e.g. "= -" = 0.50 (100), "3 -" = 3.50 (700).
   const mmZero = cleaned.match(/^(\d+|=)\s*([+\-=])?$/);
   if (mmZero) {
     const baseGoals = mmZero[1] === "=" ? 0 : Number(mmZero[1]);
+    const op = mmZero[2] ?? "";
     if (Number.isFinite(baseGoals)) {
+      const water = op === "-" ? -100 : 0;
       return {
         raw: cleaned,
         format: "myanmar",
         baseGoals,
-        water: 0,
-        score200: Math.round(baseGoals * 200),
+        water,
+        score200: Math.round(baseGoals * 200 - water),
         sign: 1,
       };
     }
@@ -288,11 +316,16 @@ export interface PairEvaluation {
   bodyFavGapUnits: number | null;
   bodyLineDiff: number | null;
   isClosedBody: boolean;
+  bodyOutsideLocalSpread: boolean;
+  bodyOutsideUnits: number | null;
   goalGapOverUnits: number | null;
   goalGapUnderUnits: number | null;
   goalLineDiff: number | null;
   isClosedGoal: boolean;
+  goalOutsideLocalSpread: boolean;
+  goalOutsideUnits: number | null;
   goalOnlineRaw: string | null;
+  outcomeRows: OutcomePayoutRow[];
   bodyGapWater: number | null;
   goalGapWater: number | null;
   bodyAdvantageSide: "local" | "online" | "even" | "flip" | null;
@@ -314,8 +347,9 @@ interface MyanmarParsedToken {
 }
 
 /**
- * Parses a Myanmar odds token into level+signed-water for the Myanmar diff rule.
- * "1 +5" -> {level:1,water:+5}, "1 =" / "1 -" -> {level:1,water:0}, "=" -> level 0.
+ * Parses a Myanmar odds token into level+signed-water.
+ * "1 +5" -> {level:1,water:+5}, "1 =" -> {level:1,water:0},
+ * "3 -" / "= -" -> {level:3/0,water:-100}, "= -0" -> {level:0,water:0}.
  */
 export function parseMyanmarToken(raw?: string | null): MyanmarParsedToken | null {
   const cleaned = String(raw ?? "").replace(/\s+/g, " ").trim();
@@ -327,53 +361,101 @@ export function parseMyanmarToken(raw?: string | null): MyanmarParsedToken | nul
   const op = m[2] ?? "";
   const pts = m[3] != null ? Number(m[3]) : 0;
   if (!Number.isFinite(pts)) return null;
-  const isDrawLose = m[1] === "=" && (op === "-" || op === "=") && m[3] == null;
   const isBareDash = op === "-" && m[3] == null;
+  const isDrawPush = m[1] === "=" && (op === "" || op === "=") && m[3] == null;
   let water = op === "+" ? pts : op === "-" ? -pts : 0;
-  if (isBareDash && !isDrawLose) water = -100; // "3 -" = -100 units (full minus)
-  return { level, water, isDrawLose };
+  if (isBareDash) water = -100; // "3 -" and "= -" both represent full minus (-100 ပြား)
+  if (water === 0) water = 0; // avoid -0
+  return { level, water, isDrawLose: isDrawPush };
 }
 
 /**
- * Myanmar odds difference in units (1 chet = 10 units).
- * - Level တူ: |wA - wB|
- * - Level ကျော် (adjacent): distToNext(A) + distToNext(B), =- contributes 0
- * - Non-adjacent: linear position diff
- * Falls back to 200-scale magnitude diff for Asian/decimal formats.
+ * Continuous Myanmar odds difference in ပြား on the 200-pt-per-goal scale.
+ * Seam rule: "2 -100" ("2 -") === "3 +100" === 500 (2.50 goals).
+ * Works cleanly for both Myanmar and Asian/decimal lines.
  */
 export function myanmarOddsDiffUnits(aRaw?: string | null, bRaw?: string | null): number | null {
-  const a = parseMyanmarToken(aRaw);
-  const b = parseMyanmarToken(bRaw);
-  if (a && b) {
-    if (a.level === b.level) {
-      return Math.abs(a.water - b.water);
-    }
-    const levelDiff = Math.abs(a.level - b.level);
-    if (levelDiff === 1) {
-      if (a.water < 0 || b.water < 0) {
-        const pos = (t: MyanmarParsedToken) => t.level * 100 + t.water;
-        return Math.abs(pos(a) - pos(b));
-      }
-      const da = a.isDrawLose ? 0 : 100 - a.water;
-      const db = b.isDrawLose ? 0 : 100 - b.water;
-      return da + db;
-    }
-    const pos = (t: MyanmarParsedToken) => t.level * 100 + t.water;
-    return Math.abs(pos(a) - pos(b));
-  }
-  // Fallback: Asian/decimal/mixed formats use the 200-scale magnitude.
   const pa = parseOddsLine(aRaw);
   const pb = parseOddsLine(bRaw);
   if (!pa || !pb) return null;
   return Math.abs(pa.score200 - pb.score200);
 }
 
+/**
+ * Returns the true payout percentage strictly clamped to [-100, +100] at an
+ * integer outcome `k` (total goals for Goal market, or goal margin for Body).
+ *
+ * Example:
+ * - pos200 = 220 ("1 -20"): k=0 -> -100%, k=1 -> -20%, k=2 -> +100%
+ * - pos200 = 195 ("1 +5"):  k=0 -> -100%, k=1 -> +5%,  k=2 -> +100%
+ * - pos200 = 500 ("2 -100" / "3 +100"): k=2 -> -100%, k=3 -> +100%
+ */
+export function payoutPctFromPos200(pos200: number, k: number): number {
+  const level = Math.round(pos200 / 200);
+  const rawWater = Math.round(level * 200 - pos200);
+  const water = Math.max(-100, Math.min(100, rawWater)) || 0;
+  if (k > level) return 100;
+  if (k < level) return -100;
+  return water;
+}
+
+function formatOutcomeLabel(market: "body" | "goal", k: number, language: "mm" | "en"): string {
+  if (market === "goal") {
+    return language === "mm" ? `${k} ဂိုး` : `${k} goals`;
+  }
+  if (k === 0) return language === "mm" ? "သရေ" : "Draw";
+  if (k > 0) return language === "mm" ? `+${k} ဂိုးကွာ` : `+${k} goal${k > 1 ? "s" : ""}`;
+  return language === "mm" ? `${k} ဂိုးကွာ` : `${k} goal${Math.abs(k) > 1 ? "s" : ""}`;
+}
+
+function buildOutcomePayoutRows(params: {
+  market: "body" | "goal";
+  localPos200: number | null;
+  localAltPos200?: number | null;
+  onlinePos200: number | null;
+  perspective: "home" | "away" | "over";
+  language: "mm" | "en";
+}): OutcomePayoutRow[] {
+  const { market, localPos200, localAltPos200 = null, onlinePos200, perspective, language } = params;
+  if (localPos200 === null || onlinePos200 === null) return [];
+
+  const minPos = Math.min(localPos200, onlinePos200, localAltPos200 ?? localPos200);
+  const maxPos = Math.max(localPos200, onlinePos200, localAltPos200 ?? localPos200);
+  const startK = Math.max(market === "goal" ? 0 : -6, Math.floor(minPos / 200) - 1);
+  const endK = Math.min(market === "goal" ? 12 : 6, Math.ceil(maxPos / 200) + 1);
+
+  const candidates: Array<OutcomePayoutRow & { sortWeight: number }> = [];
+  for (let k = startK; k <= endK; k++) {
+    const localPct = payoutPctFromPos200(localPos200, k);
+    const onlinePct = payoutPctFromPos200(onlinePos200, k);
+    const localAltPct = localAltPos200 !== null ? payoutPctFromPos200(localAltPos200, k) : null;
+    const diffPct = Math.abs(onlinePct - localPct);
+    const altDiff = localAltPct !== null ? Math.abs(onlinePct - localAltPct) : 0;
+    const sortWeight = Math.max(diffPct, altDiff);
+    if (sortWeight === 0) continue;
+    candidates.push({
+      market,
+      label: formatOutcomeLabel(market, k, language),
+      localPct,
+      localAltPct,
+      onlinePct,
+      diffPct,
+      perspective,
+      sortWeight,
+    });
+  }
+
+  return candidates.slice(0, 3).map(({ sortWeight: _w, ...row }) => row);
+}
+
 function pickOnlineBodyRaw(row: Partial<ScannedMatchRow>): string {
   const h = String(row.handicap ?? "").trim();
+  const ho = String(row.homeOdds ?? "").trim();
   const a = String(row.awayOdds ?? "").trim();
-  if (row.homeHasArrow && h) return h;
+  if (row.homeHasArrow && (h || ho)) return h || ho;
   if (row.awayHasArrow && a) return a;
   if (h) return h;
+  if (ho) return ho;
   if (a) return a;
   return "";
 }
@@ -386,34 +468,11 @@ function pickOnlineGoalRaw(row: Partial<ScannedMatchRow>): string {
   return "";
 }
 
-function myanmarWaterMagnitude(raw?: string | null): number | null {
-  const t = parseMyanmarToken(raw);
-  if (!t) return null;
-  return Math.abs(t.water);
-}
-
-function myanmarGoalLineNumber(raw?: string | null): number | null {
-  const t = parseMyanmarToken(raw);
-  if (!t) return null;
-  return t.level;
-}
-
-/**
- * Magnitude diff per Arzin spec:
- *   |mag(555mix) - mag(Local)|  =>  |20 - 5| = 15 (NOT 5 - (-20) = 25)
- * Uses the water/ပြား magnitude only (sign ignored for the diff, per doc).
- * Line/level difference is handled separately by the caller when needed.
- */
-function myanmarMagnitudeDiff(onlineRaw: string, localRaw: string): number | null {
-  const o = parseMyanmarToken(onlineRaw);
-  const l = parseMyanmarToken(localRaw);
-  if (!o || !l) {
-    const pa = parseOddsLine(onlineRaw);
-    const pb = parseOddsLine(localRaw);
-    if (!pa || !pb) return null;
-    return Math.abs(pa.score200 - pb.score200);
-  }
-  return Math.abs(Math.abs(o.water) - Math.abs(l.water));
+function parseBodyLowerEquivalent(raw?: string | null): number | null {
+  const parsed = parseOddsLine(raw);
+  if (!parsed) return null;
+  if (parsed.format !== "myanmar") return parsed.score200;
+  return Math.round(parsed.baseGoals * 200 + parsed.water);
 }
 
 function isClosedOddsToken(raw?: string | null): boolean {
@@ -434,6 +493,7 @@ export function evaluateOddsPair(
 ): PairEvaluation {
   const notes: string[] = [];
   let hasDiscrepancy = false;
+  const outcomeRows: OutcomePayoutRow[] = [];
 
   const localHome = String(localRow.handicap ?? "").trim();
   const localAway = String(localRow.awayOdds ?? "").trim();
@@ -441,44 +501,99 @@ export function evaluateOddsPair(
 
   const localHomeClosed = isClosedOddsToken(localHome);
   const localAwayClosed = isClosedOddsToken(localAway);
-  const localBodyClosed = localHomeClosed || localAwayClosed;
+  const hasAnyLocalBody = Boolean(localHome || localAway);
+  const localAllBodyClosed = hasAnyLocalBody && (!localHome || localHomeClosed) && (!localAway || localAwayClosed);
+  const localPartialBodyClosed = (localHomeClosed || localAwayClosed) && !localAllBodyClosed;
   const onlineBodyClosed = isClosedOddsToken(onlineBody);
-  const isClosedBody = localBodyClosed || onlineBodyClosed;
+  const isClosedBody = localAllBodyClosed || localPartialBodyClosed || onlineBodyClosed;
 
-  const localFavSide: "home" | "away" | null = localRow.homeHasArrow
+  const localFavSide: "home" | "away" | null = localRow.homeHasArrow && !localRow.awayHasArrow
     ? "home"
-    : localRow.awayHasArrow
+    : localRow.awayHasArrow && !localRow.homeHasArrow
+    ? "away"
+    : localHome && !localHomeClosed && (!localAway || localAwayClosed)
+    ? "home"
+    : localAway && !localAwayClosed && (!localHome || localHomeClosed)
     ? "away"
     : null;
-  const hasOnlineHome = Boolean(String(onlineRow.handicap ?? "").trim()) && !isClosedOddsToken(onlineRow.handicap);
-  const hasOnlineAway = Boolean(String(onlineRow.awayOdds ?? "").trim()) && !isClosedOddsToken(onlineRow.awayOdds);
-  const onlineFavSide: "home" | "away" | null = onlineRow.homeHasArrow
+
+  const hasOnlineHome =
+    Boolean(String(onlineRow.handicap ?? onlineRow.homeOdds ?? "").trim()) &&
+    !isClosedOddsToken(onlineRow.handicap || onlineRow.homeOdds);
+  const hasOnlineAway =
+    Boolean(String(onlineRow.awayOdds ?? "").trim()) && !isClosedOddsToken(onlineRow.awayOdds);
+  const onlineFavSide: "home" | "away" | null = onlineRow.homeHasArrow && !onlineRow.awayHasArrow
     ? "home"
-    : onlineRow.awayHasArrow
+    : onlineRow.awayHasArrow && !onlineRow.homeHasArrow
     ? "away"
     : hasOnlineHome && !hasOnlineAway
     ? "home"
     : hasOnlineAway && !hasOnlineHome
     ? "away"
     : null;
+
   const isBodySideFlip = Boolean(
-    !isClosedBody && localFavSide && onlineFavSide && localFavSide !== onlineFavSide
+    !localAllBodyClosed &&
+      !onlineBodyClosed &&
+      localFavSide &&
+      onlineFavSide &&
+      localFavSide !== onlineFavSide
   );
 
+  // Convert Body lines onto a continuous 200-pt-per-goal Home-perspective axis:
+  //   positive = Home gives goals / pays lower water; negative = Away gives goals.
+  const onlineParsed = !onlineBodyClosed && onlineBody ? parseOddsLine(onlineBody) : null;
+  let onlineSigned200: number | null = null;
+  if (onlineParsed) {
+    if (onlineFavSide === "away") onlineSigned200 = -onlineParsed.score200;
+    else if (onlineFavSide === "home") onlineSigned200 = onlineParsed.score200;
+    else if (onlineParsed.format === "asian") onlineSigned200 = onlineParsed.sign * onlineParsed.score200;
+    else if (localFavSide === "away") onlineSigned200 = -onlineParsed.score200;
+    else onlineSigned200 = onlineParsed.score200;
+  }
+
+  let localHomeSigned200: number | null = null;
+  let localAwaySigned200: number | null = null;
+  if (localFavSide === "away") {
+    const awayParsed = localAway && !localAwayClosed ? parseOddsLine(localAway) : null;
+    localAwaySigned200 = awayParsed ? -awayParsed.score200 : null;
+    const homeLower = localHome && !localHomeClosed ? parseBodyLowerEquivalent(localHome) : null;
+    localHomeSigned200 = homeLower !== null ? -homeLower : null;
+  } else {
+    const homeParsed = localHome && !localHomeClosed ? parseOddsLine(localHome) : null;
+    localHomeSigned200 = homeParsed ? homeParsed.score200 : null;
+    const awayLower = localAway && !localAwayClosed ? parseBodyLowerEquivalent(localAway) : null;
+    localAwaySigned200 = awayLower !== null ? awayLower : null;
+  }
+
   const bodyGapHomeUnits =
-    onlineBody && localHome && !localHomeClosed && !onlineBodyClosed
-      ? myanmarMagnitudeDiff(onlineBody, localHome)
+    onlineSigned200 !== null && localHomeSigned200 !== null
+      ? Math.abs(onlineSigned200 - localHomeSigned200)
       : null;
   const bodyGapAwayUnits =
-    onlineBody && localAway && !localAwayClosed && !onlineBodyClosed
-      ? myanmarMagnitudeDiff(onlineBody, localAway)
+    onlineSigned200 !== null && localAwaySigned200 !== null
+      ? Math.abs(onlineSigned200 - localAwaySigned200)
       : null;
 
-  // Primary Body side: always keep `bodyFavGapUnits` and `primarySide` paired to the
-  // SAME team side so notes and badges never mislabel home/away odds.
   let bodyFavGapUnits: number | null = null;
   let primarySide: "home" | "away" | null = null;
-  if (onlineFavSide === "home" && bodyGapHomeUnits !== null) {
+  if (isBodySideFlip) {
+    // On a side flip, compare each book's favored (↑) line in Home perspective so
+    // Local ↑Home (= -20) vs 555mix ↑Away (= -20) yields 40 ပြား (not 0).
+    if (localFavSide === "home" && bodyGapHomeUnits !== null) {
+      bodyFavGapUnits = bodyGapHomeUnits;
+      primarySide = "home";
+    } else if (localFavSide === "away" && bodyGapAwayUnits !== null) {
+      bodyFavGapUnits = bodyGapAwayUnits;
+      primarySide = "away";
+    } else if (bodyGapHomeUnits !== null) {
+      bodyFavGapUnits = bodyGapHomeUnits;
+      primarySide = "home";
+    } else if (bodyGapAwayUnits !== null) {
+      bodyFavGapUnits = bodyGapAwayUnits;
+      primarySide = "away";
+    }
+  } else if (onlineFavSide === "home" && bodyGapHomeUnits !== null) {
     bodyFavGapUnits = bodyGapHomeUnits;
     primarySide = "home";
   } else if (onlineFavSide === "away" && bodyGapAwayUnits !== null) {
@@ -498,108 +613,155 @@ export function evaluateOddsPair(
     primarySide = "home";
   }
 
-  const onlineBodyLevel = !onlineBodyClosed ? myanmarGoalLineNumber(onlineBody) : null;
-  const localBodyLevel =
-    primarySide === "away" && !localAwayClosed
-      ? myanmarGoalLineNumber(localAway)
-      : primarySide === "home" && !localHomeClosed
-      ? myanmarGoalLineNumber(localHome)
-      : (!localHomeClosed ? myanmarGoalLineNumber(localHome) : null) ??
-        (!localAwayClosed ? myanmarGoalLineNumber(localAway) : null);
-  const bodyLineDiff =
-    onlineBodyLevel !== null && localBodyLevel !== null
-      ? Math.abs(localBodyLevel - onlineBodyLevel)
-      : null;
+  let bodyOutsideLocalSpread = false;
+  let bodyOutsideUnits: number | null = null;
+  if (onlineSigned200 !== null && localHomeSigned200 !== null && localAwaySigned200 !== null) {
+    const low = Math.min(localHomeSigned200, localAwaySigned200);
+    const high = Math.max(localHomeSigned200, localAwaySigned200);
+    if (onlineSigned200 < low) {
+      bodyOutsideLocalSpread = true;
+      bodyOutsideUnits = low - onlineSigned200;
+    } else if (onlineSigned200 > high) {
+      bodyOutsideLocalSpread = true;
+      bodyOutsideUnits = onlineSigned200 - high;
+    }
+  }
 
-  // Keep bodyGapWater aligned with bodyFavGapUnits so UI badges match discrepancy notes.
+  const bodyLineDiff = bodyFavGapUnits !== null ? Math.floor(bodyFavGapUnits / 200) : null;
   const bodyGapWater: number | null = bodyFavGapUnits;
   const bodyAdvantagePct = bodyGapWater !== null ? Math.round(Math.abs(bodyGapWater)) : null;
   const bodyAdvantageSide: "local" | "online" | "even" | "flip" | null = isBodySideFlip
     ? "flip"
     : bodyGapWater === null && (bodyLineDiff === null || bodyLineDiff === 0)
     ? null
-    : (bodyGapWater ?? 0) === 0 && (bodyLineDiff ?? 0) === 0
+    : bodyGapWater === 0
     ? "even"
     : "online";
 
-  const bodyParts: string[] = [];
-  if (localBodyClosed && onlineBodyClosed) {
-    bodyParts.push(language === "mm" ? "Body နှစ်ဖက်လုံး ပိတ်" : "Body closed on both");
-  } else if (localBodyClosed) {
-    hasDiscrepancy = true;
-    bodyParts.push(
-      language === "mm"
-        ? `Body Local ပိတ်${onlineBody ? ` (555mix: ${onlineBody})` : ""}`
-        : `Body closed on Local${onlineBody ? ` (555mix: ${onlineBody})` : ""}`
-    );
-  } else if (onlineBodyClosed) {
-    hasDiscrepancy = true;
-    bodyParts.push(
-      language === "mm"
-        ? `Body 555mix ပိတ်${localHome || localAway ? ` (Local: ${localHome || localAway})` : ""}`
-        : `Body closed on 555mix${localHome || localAway ? ` (Local: ${localHome || localAway})` : ""}`
-    );
-  } else {
-    if (bodyLineDiff !== null && bodyLineDiff !== 0) {
-      hasDiscrepancy = true;
-      bodyParts.push(
-        language === "mm"
-          ? `Body မျဉ်း ${bodyLineDiff} လုံး ကွာ`
-          : `Body line diff ${bodyLineDiff}`
-      );
-    }
-    if (bodyFavGapUnits !== null && primarySide) {
-      const favLocal = primarySide === "away" ? localAway : localHome;
-      const sideLabel =
-        primarySide === "away"
-          ? language === "mm" ? "အောက်" : "away"
-          : language === "mm" ? "အပေါ်" : "home";
-      bodyParts.push(
-        language === "mm"
-          ? `Body ${sideLabel} ${favLocal || "-"} နှင့် ${onlineBody} = ${bodyFavGapUnits} ပြား`
-          : `Body ${sideLabel} ${favLocal || "-"} vs ${onlineBody} = ${bodyFavGapUnits} units`
-      );
-      if (primarySide === "away" && bodyGapHomeUnits !== null && bodyGapHomeUnits !== bodyFavGapUnits) {
-        bodyParts.push(
-          language === "mm"
-            ? `(အပေါ် ${localHome || "-"} နှင့် = ${bodyGapHomeUnits} ပြား)`
-            : `(home ${localHome || "-"} = ${bodyGapHomeUnits})`
-        );
-      } else if (primarySide === "home" && bodyGapAwayUnits !== null && bodyGapAwayUnits !== bodyFavGapUnits) {
-        bodyParts.push(
-          language === "mm"
-            ? `(အောက် ${localAway || "-"} နှင့် = ${bodyGapAwayUnits} ပြား)`
-            : `(away ${localAway || "-"} = ${bodyGapAwayUnits})`
-        );
-      }
-    } else {
-      if (bodyGapHomeUnits !== null) {
-        bodyParts.push(
-          language === "mm"
-            ? `Body အပေါ် ${localHome || "-"} နှင့် ${onlineBody} = ${bodyGapHomeUnits} ပြား`
-            : `Body home ${localHome || "-"} vs ${onlineBody} = ${bodyGapHomeUnits} units`
-        );
-      }
-      if (bodyGapAwayUnits !== null) {
-        bodyParts.push(
-          language === "mm"
-            ? `Body အောက် ${localAway || "-"} နှင့် ${onlineBody} = ${bodyGapAwayUnits} ပြား`
-            : `Body away ${localAway || "-"} vs ${onlineBody} = ${bodyGapAwayUnits} units`
-        );
-      }
-    }
+  // Build Body outcome payout breakdown (capped strictly in [-100, +100]%).
+  if (onlineSigned200 !== null && primarySide) {
     if (isBodySideFlip) {
-      hasDiscrepancy = true;
-      const lSide = localFavSide === "home" ? (language === "mm" ? "အိမ်" : "home") : (language === "mm" ? "အဝေး" : "away");
-      const oSide = onlineFavSide === "home" ? (language === "mm" ? "အိမ်" : "home") : (language === "mm" ? "အဝေး" : "away");
-      bodyParts.push(
-        language === "mm"
-          ? `↑ ဘက်ပြောင်းနေ (Local: ${lSide}, 555mix: ${oSide})`
-          : `↑ favorite flip (Local: ${lSide}, 555mix: ${oSide})`
+      const localPos = localFavSide === "away" ? localAwaySigned200 : localHomeSigned200;
+      const localAlt = localFavSide === "away" ? localHomeSigned200 : localAwaySigned200;
+      outcomeRows.push(
+        ...buildOutcomePayoutRows({
+          market: "body",
+          localPos200: localPos,
+          localAltPos200: localAlt,
+          onlinePos200: onlineSigned200,
+          perspective: "home",
+          language,
+        })
+      );
+    } else if (primarySide === "away") {
+      outcomeRows.push(
+        ...buildOutcomePayoutRows({
+          market: "body",
+          localPos200: localAwaySigned200 !== null ? -localAwaySigned200 : null,
+          localAltPos200: localHomeSigned200 !== null ? -localHomeSigned200 : null,
+          onlinePos200: -onlineSigned200,
+          perspective: "away",
+          language,
+        })
+      );
+    } else {
+      outcomeRows.push(
+        ...buildOutcomePayoutRows({
+          market: "body",
+          localPos200: localHomeSigned200,
+          localAltPos200: localAwaySigned200,
+          onlinePos200: onlineSigned200,
+          perspective: "home",
+          language,
+        })
       );
     }
-    if ((bodyFavGapUnits ?? bodyGapHomeUnits ?? 0) >= 15 || (bodyGapAwayUnits ?? 0) >= 15) {
+  }
+
+  const bodyParts: string[] = [];
+  if (localAllBodyClosed && onlineBodyClosed) {
+    bodyParts.push(language === "mm" ? "Body နှစ်ဖက်လုံး ပိတ်" : "Body closed on both");
+  } else {
+    if (localAllBodyClosed) {
       hasDiscrepancy = true;
+      bodyParts.push(
+        language === "mm"
+          ? `Body Local ပိတ်${onlineBody ? ` (555mix: ${onlineBody})` : ""}`
+          : `Body closed on Local${onlineBody ? ` (555mix: ${onlineBody})` : ""}`
+      );
+    } else if (onlineBodyClosed) {
+      hasDiscrepancy = true;
+      const openLocal = !localHomeClosed && localHome ? localHome : !localAwayClosed && localAway ? localAway : "";
+      bodyParts.push(
+        language === "mm"
+          ? `Body 555mix ပိတ်${openLocal ? ` (Local: ${openLocal})` : ""}`
+          : `Body closed on 555mix${openLocal ? ` (Local: ${openLocal})` : ""}`
+      );
+    } else {
+      if (localHomeClosed) {
+        hasDiscrepancy = true;
+        bodyParts.push(language === "mm" ? "Body အိမ် ပိတ်" : "Body home closed");
+      }
+      if (localAwayClosed) {
+        hasDiscrepancy = true;
+        bodyParts.push(language === "mm" ? "Body အဝေး ပိတ်" : "Body away closed");
+      }
+    }
+
+    if (!localAllBodyClosed && !onlineBodyClosed) {
+      if (bodyLineDiff !== null && bodyLineDiff > 0) {
+        hasDiscrepancy = true;
+        bodyParts.push(
+          language === "mm"
+            ? `Body မျဉ်း ${bodyLineDiff} လုံး ကွာ`
+            : `Body line diff ${bodyLineDiff}`
+        );
+      }
+      if (bodyFavGapUnits !== null && primarySide) {
+        const favLocal = primarySide === "away" ? localAway : localHome;
+        const sideLabel =
+          primarySide === "away"
+            ? language === "mm" ? "အောက်" : "away"
+            : language === "mm" ? "အပေါ်" : "home";
+        bodyParts.push(
+          language === "mm"
+            ? `Body ${sideLabel} ${favLocal || "-"} ↔ ${onlineBody} = ${bodyFavGapUnits} ပြား`
+            : `Body ${sideLabel} ${favLocal || "-"} vs ${onlineBody} = ${bodyFavGapUnits} units`
+        );
+        if (primarySide === "away" && bodyGapHomeUnits !== null && bodyGapHomeUnits !== bodyFavGapUnits) {
+          bodyParts.push(
+            language === "mm"
+              ? `(အိမ် ${localHome || "-"} ↔ ${bodyGapHomeUnits} ပြား)`
+              : `(home ${localHome || "-"} = ${bodyGapHomeUnits})`
+          );
+        } else if (primarySide === "home" && bodyGapAwayUnits !== null && bodyGapAwayUnits !== bodyFavGapUnits) {
+          bodyParts.push(
+            language === "mm"
+              ? `(အဝေး ${localAway || "-"} ↔ ${bodyGapAwayUnits} ပြား)`
+              : `(away ${localAway || "-"} = ${bodyGapAwayUnits})`
+          );
+        }
+      }
+      if (bodyOutsideLocalSpread && bodyOutsideUnits !== null && bodyOutsideUnits > 0) {
+        bodyParts.push(
+          language === "mm"
+            ? `Local ပြားကြားအပြင် ${bodyOutsideUnits} ပြား`
+            : `${bodyOutsideUnits}u outside Local spread`
+        );
+      }
+      if (isBodySideFlip) {
+        hasDiscrepancy = true;
+        const lSide = localFavSide === "home" ? (language === "mm" ? "အိမ်" : "home") : (language === "mm" ? "အဝေး" : "away");
+        const oSide = onlineFavSide === "home" ? (language === "mm" ? "အိမ်" : "home") : (language === "mm" ? "အဝေး" : "away");
+        bodyParts.push(
+          language === "mm"
+            ? `↑ ဘက်ပြောင်းနေ (Local: ${lSide}, 555mix: ${oSide})`
+            : `↑ favorite flip (Local: ${lSide}, 555mix: ${oSide})`
+        );
+      }
+      if ((bodyFavGapUnits ?? 0) >= DISCREPANCY_THRESHOLD_WATER) {
+        hasDiscrepancy = true;
+      }
     }
   }
   if (bodyParts.length > 0) {
@@ -612,38 +774,73 @@ export function evaluateOddsPair(
     );
   }
 
-  // --- Goal (per doc): compare 555mix single goal value vs Local G↑ and G↓ + line diff + closed (ပိတ်)
+  // --- Goal: continuous 200-pt Over-equivalent comparison (2 -100 === 3 +100 === 2.50 goals) ---
   const onlineGoal = pickOnlineGoalRaw(onlineRow);
   const localGoalUp = String(localRow.goalLine ?? "").trim();
   const localGoalDown = String(localRow.goalDown ?? "").trim();
   const localGoalUpClosed = isClosedOddsToken(localGoalUp);
   const localGoalDownClosed = isClosedOddsToken(localGoalDown);
-  const localGoalClosed = localGoalUpClosed || localGoalDownClosed;
+  const hasAnyLocalGoal = Boolean(localGoalUp || localGoalDown);
+  const localAllGoalClosed =
+    hasAnyLocalGoal && (!localGoalUp || localGoalUpClosed) && (!localGoalDown || localGoalDownClosed);
+  const localPartialGoalClosed = (localGoalUpClosed || localGoalDownClosed) && !localAllGoalClosed;
   const onlineGoalClosed = isClosedOddsToken(onlineGoal);
-  const isClosedGoal = localGoalClosed || onlineGoalClosed;
+  const isClosedGoal = localAllGoalClosed || localPartialGoalClosed || onlineGoalClosed;
 
-  const onlineGoalLevel = !onlineGoalClosed ? myanmarGoalLineNumber(onlineGoal) : null;
-  const localGoalLevel =
-    (!localGoalUpClosed ? myanmarGoalLineNumber(localGoalUp) : null) ??
-    (!localGoalDownClosed ? myanmarGoalLineNumber(localGoalDown) : null);
-  const goalLineDiff =
-    onlineGoalLevel !== null && localGoalLevel !== null
-      ? Math.abs(localGoalLevel - onlineGoalLevel)
-      : null;
+  const onlineOverParsed = !onlineGoalClosed && onlineGoal ? parseOddsLine(onlineGoal) : null;
+  const onlineOver200 = onlineOverParsed ? onlineOverParsed.score200 : null;
+  const localOverParsed = !localGoalUpClosed && localGoalUp ? parseOddsLine(localGoalUp) : null;
+  const localOver200 = localOverParsed ? localOverParsed.score200 : null;
+  const localUnderParsed =
+    !localGoalDownClosed && localGoalDown ? parseGoalUnderOverEquivalent(localGoalDown) : null;
+  const localUnderOver200 = localUnderParsed ? localUnderParsed.score200 : null;
+
   const goalGapOverUnits =
-    onlineGoal && localGoalUp && !localGoalUpClosed && !onlineGoalClosed
-      ? myanmarMagnitudeDiff(onlineGoal, localGoalUp)
-      : null;
+    onlineOver200 !== null && localOver200 !== null ? Math.abs(onlineOver200 - localOver200) : null;
   const goalGapUnderUnits =
-    onlineGoal && localGoalDown && !localGoalDownClosed && !onlineGoalClosed
-      ? myanmarMagnitudeDiff(onlineGoal, localGoalDown)
+    onlineOver200 !== null && localUnderOver200 !== null
+      ? Math.abs(onlineOver200 - localUnderOver200)
       : null;
+
+  let goalOutsideLocalSpread = false;
+  let goalOutsideUnits: number | null = null;
+  if (onlineOver200 !== null && localOver200 !== null && localUnderOver200 !== null) {
+    const low = Math.min(localOver200, localUnderOver200);
+    const high = Math.max(localOver200, localUnderOver200);
+    if (onlineOver200 < low) {
+      goalOutsideLocalSpread = true;
+      goalOutsideUnits = low - onlineOver200;
+    } else if (onlineOver200 > high) {
+      goalOutsideLocalSpread = true;
+      goalOutsideUnits = onlineOver200 - high;
+    }
+  }
+
+  const primaryGoalGap = goalGapOverUnits ?? goalGapUnderUnits;
+  const maxGoalGap =
+    goalGapOverUnits !== null || goalGapUnderUnits !== null
+      ? Math.max(goalGapOverUnits ?? 0, goalGapUnderUnits ?? 0)
+      : null;
+  const goalLineDiff = primaryGoalGap !== null ? Math.floor(primaryGoalGap / 200) : null;
+
+  if (onlineOver200 !== null && (localOver200 !== null || localUnderOver200 !== null)) {
+    outcomeRows.push(
+      ...buildOutcomePayoutRows({
+        market: "goal",
+        localPos200: localOver200 ?? localUnderOver200,
+        localAltPos200: localOver200 !== null ? localUnderOver200 : null,
+        onlinePos200: onlineOver200,
+        perspective: "over",
+        language,
+      })
+    );
+  }
 
   const goalParts: string[] = [];
-  if (localGoalClosed && onlineGoalClosed) {
+  if (localAllGoalClosed && onlineGoalClosed) {
     goalParts.push(language === "mm" ? "Goal နှစ်ဖက်လုံး ပိတ်" : "Goal closed on both");
   } else {
-    if (localGoalUpClosed && localGoalDownClosed) {
+    if (localAllGoalClosed) {
       hasDiscrepancy = true;
       goalParts.push(
         language === "mm"
@@ -652,10 +849,11 @@ export function evaluateOddsPair(
       );
     } else if (onlineGoalClosed) {
       hasDiscrepancy = true;
+      const openLocal = !localGoalUpClosed && localGoalUp ? localGoalUp : !localGoalDownClosed && localGoalDown ? localGoalDown : "";
       goalParts.push(
         language === "mm"
-          ? `Goal 555mix ပိတ်${localGoalUp || localGoalDown ? ` (Local: ${localGoalUp || localGoalDown})` : ""}`
-          : `Goal closed on 555mix${localGoalUp || localGoalDown ? ` (Local: ${localGoalUp || localGoalDown})` : ""}`
+          ? `Goal 555mix ပိတ်${openLocal ? ` (Local: ${openLocal})` : ""}`
+          : `Goal closed on 555mix${openLocal ? ` (Local: ${openLocal})` : ""}`
       );
     } else {
       if (localGoalUpClosed) {
@@ -667,17 +865,40 @@ export function evaluateOddsPair(
         goalParts.push(language === "mm" ? "G↓ ပိတ်" : "G↓ closed");
       }
     }
-    if (goalLineDiff !== null && goalLineDiff !== 0) {
-      goalParts.push(language === "mm" ? `Goal မျဉ်း ${goalLineDiff} လုံး ကွာ` : `Goal line diff ${goalLineDiff}`);
-    }
-    if (goalGapOverUnits !== null) {
-      goalParts.push(language === "mm" ? `G↑ ${localGoalUp} နှင့် ${onlineGoal} = ${goalGapOverUnits} ပြား` : `G↑ ${localGoalUp} vs ${onlineGoal} = ${goalGapOverUnits}`);
-    }
-    if (goalGapUnderUnits !== null) {
-      goalParts.push(language === "mm" ? `G↓ ${localGoalDown} နှင့် ${onlineGoal} = ${goalGapUnderUnits} ပြား` : `G↓ ${localGoalDown} vs ${onlineGoal} = ${goalGapUnderUnits}`);
-    }
-    if ((goalGapOverUnits ?? 0) >= 15 || (goalGapUnderUnits ?? 0) >= 15 || (goalLineDiff ?? 0) > 0) {
-      hasDiscrepancy = true;
+
+    if (!localAllGoalClosed && !onlineGoalClosed) {
+      if (goalLineDiff !== null && goalLineDiff > 0) {
+        hasDiscrepancy = true;
+        goalParts.push(
+          language === "mm"
+            ? `Goal မျဉ်း ${goalLineDiff} လုံး ကွာ`
+            : `Goal line diff ${goalLineDiff}`
+        );
+      }
+      if (goalGapOverUnits !== null) {
+        goalParts.push(
+          language === "mm"
+            ? `G↑ ${localGoalUp} ↔ ${onlineGoal} = ${goalGapOverUnits} ပြား`
+            : `G↑ ${localGoalUp} vs ${onlineGoal} = ${goalGapOverUnits}u`
+        );
+      }
+      if (goalGapUnderUnits !== null) {
+        goalParts.push(
+          language === "mm"
+            ? `G↓ ${localGoalDown} ↔ ${onlineGoal} = ${goalGapUnderUnits} ပြား`
+            : `G↓ ${localGoalDown} vs ${onlineGoal} = ${goalGapUnderUnits}u`
+        );
+      }
+      if (goalOutsideLocalSpread && goalOutsideUnits !== null && goalOutsideUnits > 0) {
+        goalParts.push(
+          language === "mm"
+            ? `Local ပြားကြားအပြင် ${goalOutsideUnits} ပြား`
+            : `${goalOutsideUnits}u outside Local spread`
+        );
+      }
+      if ((maxGoalGap ?? 0) >= DISCREPANCY_THRESHOLD_WATER || (goalLineDiff ?? 0) > 0) {
+        hasDiscrepancy = true;
+      }
     }
   }
   if (goalParts.length > 0) {
@@ -692,23 +913,28 @@ export function evaluateOddsPair(
     bodyFavGapUnits,
     bodyLineDiff,
     isClosedBody,
+    bodyOutsideLocalSpread,
+    bodyOutsideUnits,
     goalGapOverUnits,
     goalGapUnderUnits,
     goalLineDiff,
     isClosedGoal,
+    goalOutsideLocalSpread,
+    goalOutsideUnits,
     goalOnlineRaw: onlineGoal || null,
+    outcomeRows,
     bodyGapWater,
-    goalGapWater: goalGapOverUnits ?? goalGapUnderUnits ?? null,
+    goalGapWater: maxGoalGap,
     bodyAdvantageSide,
     bodyAdvantagePct,
     bodyFavSide: localFavSide,
     goalAdvantageSide:
-      (goalGapOverUnits ?? goalGapUnderUnits) === null && (goalLineDiff === null || goalLineDiff === 0)
+      maxGoalGap === null && (goalLineDiff === null || goalLineDiff === 0)
         ? null
-        : (goalGapOverUnits ?? 0) === 0 && (goalGapUnderUnits ?? 0) === 0 && (goalLineDiff ?? 0) === 0
+        : (maxGoalGap ?? 0) === 0 && (goalLineDiff ?? 0) === 0
         ? "even"
         : "online",
-    goalAdvantagePct: goalGapOverUnits ?? goalGapUnderUnits ?? null,
+    goalAdvantagePct: maxGoalGap,
     discrepancyNote: notes.join(" | "),
   };
 }
@@ -930,11 +1156,16 @@ export function buildDeterministicComparison(
       bodyFavGapUnits: evalResult.bodyFavGapUnits,
       bodyLineDiff: evalResult.bodyLineDiff,
       isClosedBody: evalResult.isClosedBody,
+      bodyOutsideLocalSpread: evalResult.bodyOutsideLocalSpread,
+      bodyOutsideUnits: evalResult.bodyOutsideUnits,
       goalGapOverUnits: evalResult.goalGapOverUnits,
       goalGapUnderUnits: evalResult.goalGapUnderUnits,
       goalLineDiff: evalResult.goalLineDiff,
       isClosedGoal: evalResult.isClosedGoal,
+      goalOutsideLocalSpread: evalResult.goalOutsideLocalSpread,
+      goalOutsideUnits: evalResult.goalOutsideUnits,
       goalOnlineRaw: evalResult.goalOnlineRaw,
+      outcomeRows: evalResult.outcomeRows,
       bodyGapWater: evalResult.bodyGapWater,
       goalGapWater: evalResult.goalGapWater,
       bodyAdvantageSide: evalResult.bodyAdvantageSide,
