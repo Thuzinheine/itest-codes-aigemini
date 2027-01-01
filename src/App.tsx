@@ -14535,20 +14535,20 @@ export default function App() {
                         </colgroup>
                         <thead>
                           <tr
-                            className={`border-b text-[12px] font-semibold tracking-[0.01em] ${
+                            className={`border-b text-[13.5px] leading-[1.45] font-semibold tracking-[0.005em] ${
                               isLight
                                 ? "bg-black/[0.025] text-[#6e6e73] border-black/[0.06]"
                                 : "bg-white/[0.03] text-[#8e8e93] border-white/[0.07]"
                             }`}
                           >
-                            <th className="py-3 px-2 text-center font-semibold">အချိန်</th>
-                            <th className="py-3 px-3 font-semibold">အိမ်ရှင် (Home)</th>
-                            <th className="py-3 px-3 font-semibold">ဧည့်သည် (Away)</th>
-                            <th className="py-3 px-2 text-center font-semibold">Body 1</th>
-                            <th className="py-3 px-2 text-center font-semibold">Body 2</th>
-                            <th className="py-3 px-2 text-center font-semibold">G ↑</th>
-                            <th className="py-3 px-2 text-center font-semibold">G ↓</th>
-                            <th className="py-3 px-2 text-center font-semibold">
+                            <th className="py-3 px-2 text-center font-semibold whitespace-nowrap">အချိန်</th>
+                            <th className="py-3 px-3 font-semibold whitespace-nowrap">အိမ်ရှင် (Home)</th>
+                            <th className="py-3 px-3 font-semibold whitespace-nowrap">ဧည့်သည် (Away)</th>
+                            <th className="py-3 px-2 text-center font-semibold whitespace-nowrap">Body 1</th>
+                            <th className="py-3 px-2 text-center font-semibold whitespace-nowrap">Body 2</th>
+                            <th className="py-3 px-2 text-center font-semibold whitespace-nowrap">G ↑</th>
+                            <th className="py-3 px-2 text-center font-semibold whitespace-nowrap">G ↓</th>
+                            <th className="py-3 px-2 text-center font-semibold whitespace-nowrap">
                               <span className="inline-flex items-center gap-1.5">
                                 {hasLiveNow && (
                                   <span
