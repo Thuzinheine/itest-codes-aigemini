@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   BellRing,
+  ChevronLeft,
+  ChevronRight,
   CircleAlert,
   CircleCheck,
   Clock,
@@ -384,6 +386,8 @@ export function BroadcastNoticePanel({
   const titleRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const composerRef = useRef<HTMLElement>(null);
+  const presetStripRef = useRef<HTMLDivElement | null>(null);
+  const [presetEdges, setPresetEdges] = useState({ left: false, right: false });
 
   // Unified Apple Liquid Glass tokens
   const inkPrimary = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
@@ -412,6 +416,54 @@ export function BroadcastNoticePanel({
   useEffect(() => {
     if (pageTab === "send") setCustomEmojis(loadCustomEmojis());
   }, [pageTab]);
+
+  useEffect(() => {
+    if (pageTab !== "send") return;
+    const strip = presetStripRef.current;
+    if (!strip) return;
+
+    const syncEdges = () => {
+      const maxScroll = strip.scrollWidth - strip.clientWidth;
+      setPresetEdges({
+        left: strip.scrollLeft > 4,
+        right: maxScroll > 4 && strip.scrollLeft < maxScroll - 4,
+      });
+    };
+    syncEdges();
+
+    const onWheel = (event: WheelEvent) => {
+      if (event.shiftKey) return;
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+      const maxScroll = strip.scrollWidth - strip.clientWidth;
+      if (maxScroll <= 0) return;
+      const next = Math.min(maxScroll, Math.max(0, strip.scrollLeft + event.deltaY));
+      if (next === strip.scrollLeft) return;
+      event.preventDefault();
+      strip.scrollLeft = next;
+    };
+
+    strip.addEventListener("wheel", onWheel, { passive: false });
+    strip.addEventListener("scroll", syncEdges, { passive: true });
+    const observer = new ResizeObserver(syncEdges);
+    observer.observe(strip);
+
+    return () => {
+      strip.removeEventListener("wheel", onWheel);
+      strip.removeEventListener("scroll", syncEdges);
+      observer.disconnect();
+    };
+  }, [pageTab, language, isAdmin]);
+
+  const scrollPresets = (direction: -1 | 1) => {
+    const strip = presetStripRef.current;
+    if (!strip) return;
+    strip.scrollBy({ left: direction * Math.max(160, strip.clientWidth * 0.7), behavior: "smooth" });
+  };
+
+  const presetEdgeFade = (side: "left" | "right") =>
+    side === "left"
+      ? `bg-gradient-to-r ${isLight ? "from-[#f9fafc] via-[#f9fafc]/85" : "from-[#1a1a1e] via-[#1a1a1e]/85"} to-transparent`
+      : `bg-gradient-to-l ${isLight ? "from-[#f9fafc] via-[#f9fafc]/85" : "from-[#1a1a1e] via-[#1a1a1e]/85"} to-transparent`;
 
   useEffect(() => {
     try {
@@ -866,22 +918,55 @@ export function BroadcastNoticePanel({
               </div>
 
               <form onSubmit={(e) => void handleSubmit(e)} className="p-4 space-y-3">
-                {/* Single-row quick presets */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                  {PRESETS.map((preset) => {
-                    const PIcon = preset.icon;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => applyPreset(preset)}
-                        className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-medium whitespace-nowrap transition active:scale-[0.97] ${tonalBtn}`}
-                      >
-                        <PIcon className="h-3 w-3 shrink-0 opacity-75" />
-                        <span>{mm ? preset.labelMm : preset.labelEn}</span>
-                      </button>
-                    );
-                  })}
+                {/* Single-row quick presets with LiveScores-style scroll arrows */}
+                <div className="relative w-full max-w-full min-w-0">
+                  <div
+                    ref={presetStripRef}
+                    tabIndex={0}
+                    role="group"
+                    aria-label={mm ? "အမြန် Notice ပုံစံများ" : "Quick notice presets"}
+                    className="flex w-full max-w-full items-center gap-1.5 overflow-x-auto overscroll-x-contain pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus/60 rounded-full"
+                  >
+                    {PRESETS.map((preset) => {
+                      const PIcon = preset.icon;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => applyPreset(preset)}
+                          className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-medium whitespace-nowrap transition active:scale-[0.97] ${tonalBtn}`}
+                        >
+                          <PIcon className="h-3 w-3 shrink-0 opacity-75" />
+                          <span>{mm ? preset.labelMm : preset.labelEn}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {presetEdges.left && (
+                    <button
+                      type="button"
+                      onClick={() => scrollPresets(-1)}
+                      aria-label={mm ? "ဘယ်ဘက်သို့ ရွှေ့ရန်" : "Scroll presets left"}
+                      className={`absolute inset-y-0 left-0 flex w-10 items-center justify-start pl-0.5 ${presetEdgeFade("left")}`}
+                    >
+                      <span className="liquid-glass-card inline-flex h-7 w-7 items-center justify-center rounded-full transition-transform hover:scale-105">
+                        <ChevronLeft className={`h-3.5 w-3.5 ${inkPrimary}`} strokeWidth={2.2} />
+                      </span>
+                    </button>
+                  )}
+                  {presetEdges.right && (
+                    <button
+                      type="button"
+                      onClick={() => scrollPresets(1)}
+                      aria-label={mm ? "ညာဘက်သို့ ရွှေ့ရန်" : "Scroll presets right"}
+                      className={`absolute inset-y-0 right-0 flex w-10 items-center justify-end pr-0.5 ${presetEdgeFade("right")}`}
+                    >
+                      <span className="liquid-glass-card inline-flex h-7 w-7 items-center justify-center rounded-full transition-transform hover:scale-105">
+                        <ChevronRight className={`h-3.5 w-3.5 ${inkPrimary}`} strokeWidth={2.2} />
+                      </span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Compact Type segmented strip */}
