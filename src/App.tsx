@@ -256,6 +256,7 @@ import {
 } from "../lib/myanmar-ocr-fix";
 import {
   applyBaselineToScan,
+  hasForeignScript,
   isValidOddsToken,
   snapshotBaselineRows,
   validateScannedRow,
@@ -749,16 +750,15 @@ function mergeScannedBatches(batches: ScannedMatch[][]): ScannedMatch[] {
 
   for (const batch of batches) {
     for (const row of batch) {
-      const home = normalizeTeamKey(row.homeTeam).toLowerCase();
-      const away = normalizeTeamKey(row.awayTeam).toLowerCase();
+      const home = comparisonSkeleton(normalizeTeamKey(row.homeTeam).toLowerCase()) || normalizeTeamKey(row.homeTeam).toLowerCase();
+      const away = comparisonSkeleton(normalizeTeamKey(row.awayTeam).toLowerCase()) || normalizeTeamKey(row.awayTeam).toLowerCase();
       if (!home && !away) continue;
       const clock = localTimeOnly(row.time).toLowerCase();
-      const pairKey = `${home}::${away}`;
+      const pairKey = home < away ? `${home}::${away}` : `${away}::${home}`;
       const timedKey = clock ? `${pairKey}::${clock}` : pairKey;
       const existingIdx =
         indexByKey.get(timedKey) ??
-        (!clock ? indexByKey.get(pairKey) : undefined) ??
-        (clock && indexByKey.has(pairKey) ? indexByKey.get(pairKey) : undefined);
+        indexByKey.get(pairKey);
 
       if (existingIdx !== undefined) {
         const prev = merged[existingIdx];
@@ -6441,7 +6441,8 @@ export default function App() {
   ): Promise<ScannedMatch[]> => {
     if (images.length <= 1) {
       if (images.length === 1) onProgress?.(1, 1);
-      return executeScan(images[0] ?? null, text, type);
+      const single = await executeScan(images[0] ?? null, text, type);
+      return mergeScannedBatches([single]);
     }
     const batches: ScannedMatch[][] = [];
     for (let i = 0; i < images.length; i++) {
@@ -6607,13 +6608,16 @@ export default function App() {
       }
       updated = patched;
     }
-    // Only rows the user explicitly marked "skip" are left out; 555mix
-    // no-match/conflict never blocks saving the scanned rows.
+    // Strictly exclude rows held back by the review gate (foreign-script,
+    // wrong/unknown-league, duplicate, missing-team, no-match, or user-skipped).
     const skippedRows = excludedRowIndices.length;
     if (skippedRows > 0) {
       const excluded = new Set(excludedRowIndices);
       updated = updated.filter((_, idx) => !excluded.has(idx));
     }
+    // Always deduplicate AFTER canonical 555mix names are applied so two OCR
+    // variants resolving to the same fixture never appear twice in one league.
+    updated = mergeScannedBatches([updated]);
     const compared = applyBaselineToScan(localScanned, updated);
     setLocalScanned(compared);
     safeSetLocalStorage("odds_local_scanned", JSON.stringify(compared));
@@ -11115,10 +11119,11 @@ export default function App() {
       return next;
     });
     if (linkedCount === 0) return { nextRows: baseRows, linkedCount: 0 };
-    setLocalScanned(nextRows);
-    safeSetLocalStorage("odds_local_scanned", JSON.stringify(nextRows));
+    const dedupedRows = mergeScannedBatches([nextRows]);
+    setLocalScanned(dedupedRows);
+    safeSetLocalStorage("odds_local_scanned", JSON.stringify(dedupedRows));
     safeSetLocalStorage("odds_local_scanned_at", String(Date.now()));
-    return { nextRows, linkedCount };
+    return { nextRows: dedupedRows, linkedCount };
   };
 
   const handleRecheckUnmatchedWithMix555 = () => {
@@ -14663,6 +14668,15 @@ export default function App() {
                                       rowWarnings.push(language === "mm" ? "လိဂ်မှားအသင်း" : "wrong-league team");
                                     if (codes.has("unknown-league-team"))
                                       rowWarnings.push(language === "mm" ? "လိဂ်ထဲ မရှိ" : "not in league");
+                                    if (codes.has("foreign-script"))
+                                      rowWarnings.push(language === "mm" ? "ဘာသာစကားမှား" : "foreign script");
+                                    if (codes.has("duplicate-fixture"))
+                                      rowWarnings.push(language === "mm" ? "ပွဲထပ်နေ" : "duplicate");
+                                  }
+                                  if (hasForeignScript(m.league) || hasForeignScript(m.homeTeam) || hasForeignScript(m.awayTeam)) {
+                                    if (!rowWarnings.some((w) => w.includes("ဘာသာစကား") || w.includes("foreign"))) {
+                                      rowWarnings.push(language === "mm" ? "ဘာသာစကားမှား (Foreign script)" : "Invalid foreign script");
+                                    }
                                   }
                                   const rowLeagueGroup = findLeagueGroupCached(m.league || "", leagueTeamsRef.current);
                                   if (rowLeagueGroup && (rowLeagueGroup.teams?.length ?? 0) >= 6) {
@@ -15318,6 +15332,15 @@ export default function App() {
                                             rowWarnings.push(language === "mm" ? "လိဂ်မှားအသင်း" : "wrong-league team");
                                           if (codes.has("unknown-league-team"))
                                             rowWarnings.push(language === "mm" ? "လိဂ်ထဲ မရှိ" : "not in league");
+                                          if (codes.has("foreign-script"))
+                                            rowWarnings.push(language === "mm" ? "ဘာသာစကားမှား" : "foreign script");
+                                          if (codes.has("duplicate-fixture"))
+                                            rowWarnings.push(language === "mm" ? "ပွဲထပ်နေ" : "duplicate");
+                                        }
+                                        if (hasForeignScript(m.league) || hasForeignScript(m.homeTeam) || hasForeignScript(m.awayTeam)) {
+                                          if (!rowWarnings.some((w) => w.includes("ဘာသာစကား") || w.includes("foreign"))) {
+                                            rowWarnings.push(language === "mm" ? "ဘာသာစကားမှား" : "foreign script");
+                                          }
                                         }
                                         const rowLeagueGroup = findLeagueGroupCached(m.league || "", leagueTeamsRef.current);
                                         if (rowLeagueGroup && (rowLeagueGroup.teams?.length ?? 0) >= 6) {

@@ -19,7 +19,9 @@ export type ScanIssueCode =
   | "base-mismatch"
   | "price-gap"
   | "wrong-league-team"
-  | "unknown-league-team";
+  | "unknown-league-team"
+  | "foreign-script"
+  | "duplicate-fixture";
 
 export interface ScanRowIssue {
   code: ScanIssueCode;
@@ -455,6 +457,21 @@ export function localPairSpread(upperRaw: string, lowerRaw: string): number | nu
 }
 
 /**
+ * Detects non-Myanmar, non-Latin script characters (e.g. Malayalam `റെඩ්`,
+ * Tamil, Telugu, Kannada, Devanagari, Bengali, Thai, Lao, Khmer, CJK, Arabic,
+ * Cyrillic) that OCR can accidentally hallucinate on Burmese odds sheets.
+ * Allows Myanmar (`U+1000–U+109F`, Extended-A/B), Latin (`Basic/Ext`), digits,
+ * standard punctuation, and arrows.
+ */
+const FOREIGN_SCRIPT_RE =
+  /[\u0400-\u0BFF\u0C00-\u0FFF\u1100-\u1DFF\u1F00-\u1FFF\u2E80-\u9FFF\uA000-\uA9DF\uAA80-\uD7FF\uF900-\uFAFF]/;
+
+export function hasForeignScript(value: unknown): boolean {
+  const s = String(value ?? "");
+  return s.length > 0 && FOREIGN_SCRIPT_RE.test(s);
+}
+
+/**
  * Flags missing or internally inconsistent cells on a normalized row. Purely
  * advisory: it never changes a price, it only tells a human (or the review UI)
  * which cells are worth a second look.
@@ -464,6 +481,7 @@ export function validateScannedRow(
   sheetType: "local" | "online"
 ): ScanRowIssue[] {
   const issues: ScanRowIssue[] = [];
+  const league = String(row.league ?? "").trim();
   const home = String(row.homeTeam ?? "").trim();
   const away = String(row.awayTeam ?? "").trim();
   if (!home || !away) {
@@ -472,6 +490,19 @@ export function validateScannedRow(
       field: !home && !away ? "team" : !home ? "homeTeam" : "awayTeam",
       detail: `missing ${!home && !away ? "team names" : !home ? "home team" : "away team"}`,
     });
+  }
+  for (const [field, value] of [
+    ["league", league],
+    ["homeTeam", home],
+    ["awayTeam", away],
+  ] as const) {
+    if (value && hasForeignScript(value)) {
+      issues.push({
+        code: "foreign-script",
+        field,
+        detail: `invalid non-Myanmar/Latin script in "${value}"`,
+      });
+    }
   }
   if (!String(row.time ?? "").trim()) {
     issues.push({ code: "missing-time", field: "time", detail: "missing match time" });

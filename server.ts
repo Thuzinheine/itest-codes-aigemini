@@ -4181,7 +4181,7 @@ STEP 4 — ARROW (↑), PRICE UPDATES, CLOSED LINES (ပိတ်), ZERO-WATER &
 - Blank cells — NEVER copy from neighbouring rows:
   * If G ↑ or G ↓ is visually empty, return "".
 - Team names & short keys:
-  * Burmese stays Myanmar Unicode (U+1000–U+109F). Never emit Khmer/Thai/Lao/Devanagari.
+  * Burmese stays Myanmar Unicode (U+1000–U+109F). Never emit Malayalam (e.g. റെඩ්), Tamil, Telugu, Kannada, Bengali, Sinhala, Khmer, Thai, Lao, Devanagari, CJK, Arabic, or Cyrillic characters.
   * Latin tokens printed on the sheet stay Latin ("Utd", "FC", "B", "A", "FAR", "FUS", "QPR", "AC", "RB").
   * Read every team name STRICTLY from what is printed on the sheet. NEVER replace an unfamiliar club (e.g. ဘူရီရမ်, ဒန်ဒီး Utd, ဝိုင်ဒက်, ဂျာဒီဒါ) with a more famous club from another league (e.g. ဘရန့်ဖို့ဒ်) or from REFERENCE LEAGUES & TEAMS.
   * Never repeat the same club for both Home and Away.

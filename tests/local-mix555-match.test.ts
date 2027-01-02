@@ -641,3 +641,84 @@ test("flags unknown-league-team on awayTeam စက်ဗင်အေ even when h
   assert.equal(issues.some((i) => i.code === "unknown-league-team" && i.field === "awayTeam"), true);
   assert.equal(issues.some((i) => i.field === "homeTeam"), false);
 });
+
+test("flags Malayalam foreign-script team name (റെඩ්စတား) and duplicate fixture rows", () => {
+  const registry: TeamNamesRegistry = {
+    schemaVersion: 1,
+    updatedAt: "",
+    leagues: [
+      {
+        league: "Portugal Primeira Liga",
+        leagueAliases: ["Primeira Liga"],
+        teams: [
+          { name: "စပို့တင်း လစ္စဘွန်း", aliases: ["Sporting CP", "Sporting Lisbon"] },
+          { name: "ဆန်တာကလာရာ", aliases: ["Santa Clara"] },
+          { name: "ပေါ်တို", aliases: ["Porto"] },
+          { name: "ဘင်ဖီကာ", aliases: ["Benfica"] },
+          { name: "ဘရာဂါ", aliases: ["Braga"] },
+          { name: "ဗစ်တိုးရီးယား", aliases: ["Vitoria SC"] },
+        ],
+      },
+      {
+        league: "Italy Serie A",
+        leagueAliases: ["Serie A"],
+        teams: [
+          { name: "ကယ်လီယာရီ", aliases: ["Cagliari"] },
+          { name: "ဂျီနိုအာ", aliases: ["Genoa"] },
+          { name: "အင်တာမီလန်", aliases: ["Inter"] },
+          { name: "အေစီမီလန်", aliases: ["AC Milan"] },
+          { name: "ဂျူဗင်တပ်စ်", aliases: ["Juventus"] },
+          { name: "ရိုးမား", aliases: ["Roma"] },
+        ],
+      },
+    ],
+  };
+
+  const result = enrichLocalScanWithMix555({
+    rows: [
+      {
+        league: "France Ligue 2",
+        time: "2:00",
+        homeTeam: "ရိုဒက်ဇ်",
+        awayTeam: "റെඩ්စတား",
+      },
+      {
+        league: "Portugal Primeira Liga",
+        time: "3:00",
+        homeTeam: "စပို့တင်း လစ္စဘွန်း",
+        awayTeam: "ဆန်တာကလာရာ",
+      },
+      {
+        league: "Portugal Primeira Liga",
+        time: "3:00",
+        homeTeam: "စပို့တင်း လစ္စဘွန်း",
+        awayTeam: "ဆန်တာကလာရာ",
+      },
+      {
+        league: "Italy Serie A",
+        time: "1:30",
+        homeTeam: "ကယ်လီယားရို",
+        awayTeam: "ဂျီနိုအာ",
+      },
+    ],
+    mix555Rows: [],
+    mix555Catalog: [],
+    localRegistry: registry,
+    userOverrides: [],
+  });
+
+  // Row 0: Malayalam foreign script flagged on awayTeam
+  const r0Issues = result.rowChecks[0].scanIssues ?? [];
+  assert.equal(r0Issues.some((i) => i.code === "foreign-script" && i.field === "awayTeam"), true);
+  assert.equal(result.rowStatuses[0], "no-match");
+
+  // Row 2: Duplicate Sporting Lisbon vs Santa Clara flagged
+  assert.equal((result.rowChecks[1].scanIssues ?? []).some((i) => i.code === "duplicate-fixture"), false);
+  assert.equal((result.rowChecks[2].scanIssues ?? []).some((i) => i.code === "duplicate-fixture"), true);
+
+  // Row 3: Serie A typo ကယ်လီယားရို flagged as unknown-league-team while ဂျီနိုအာ passes
+  const r3Issues = result.rowChecks[3].scanIssues ?? [];
+  assert.equal(r3Issues.some((i) => i.code === "unknown-league-team" && i.field === "homeTeam"), true);
+  assert.equal(r3Issues.some((i) => i.field === "awayTeam"), false);
+});
+

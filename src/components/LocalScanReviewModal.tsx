@@ -102,6 +102,19 @@ function hasScanIssue(check: LocalMix555RowCheck): boolean {
   );
 }
 
+const BLOCKING_ISSUE_CODES = new Set([
+  "foreign-script",
+  "wrong-league-team",
+  "unknown-league-team",
+  "duplicate-fixture",
+  "missing-team",
+]);
+
+function hasBlockingIdentityIssue(check: LocalMix555RowCheck): boolean {
+  if (check.status === "no-match") return true;
+  return Boolean(check.scanIssues?.some((i) => BLOCKING_ISSUE_CODES.has(i.code)));
+}
+
 type VerifyFilter = "all" | "attention" | "scan-issue" | "conflict" | "no-match";
 
 function verifyPriority(check: LocalMix555RowCheck): number {
@@ -156,7 +169,16 @@ export function LocalScanReviewModal({
     setAdoptedOddsRows(new Set());
     setPriceEdits(new Map());
     setOpenPriceEditors(new Set());
-    setSkippedRows(new Set());
+    // Strict gate: keep unverified, foreign-script, wrong-league, unknown-league,
+    // missing-team, and duplicate rows OUT of Local Odds Sheet by default until
+    // matched to a verified 555mix fixture or explicitly kept by the user.
+    const autoExcluded = new Set<number>();
+    for (const c of rowChecks) {
+      if (hasBlockingIdentityIssue(c)) {
+        autoExcluded.add(c.rowIndex);
+      }
+    }
+    setSkippedRows(autoExcluded);
     const scanIssueTotal = rowChecks.filter(hasScanIssue).length;
     const attentionTotal = rowChecks.filter(
       (c) =>
@@ -244,8 +266,8 @@ export function LocalScanReviewModal({
       ),
     [riskyRows, pickedOptions, resolvedRows, adoptedOddsRows]
   );
-  // Saving never depends on 555mix: every scanned row is saved unless the user
-  // explicitly ticks "skip" on that row.
+  // Strictly exclude every row in skippedRows (auto-seeded with foreign-script,
+  // wrong/unknown-league, duplicate, missing-team, and no-match rows).
   const excludedRowIndices = useMemo(
     () => Array.from(skippedRows).sort((a, b) => a - b),
     [skippedRows]
@@ -299,6 +321,13 @@ export function LocalScanReviewModal({
       return next;
     });
     setResolvedRows((prev) => {
+      if (!prev.has(rowIndex)) return prev;
+      const next = new Set(prev);
+      next.delete(rowIndex);
+      return next;
+    });
+    // Picking a verified 555mix fixture automatically clears the strict hold-back.
+    setSkippedRows((prev) => {
       if (!prev.has(rowIndex)) return prev;
       const next = new Set(prev);
       next.delete(rowIndex);
@@ -444,6 +473,8 @@ export function LocalScanReviewModal({
       "name-diff": { mm: "နာမည် နှစ်ခါ မတူ", en: "Name differs" },
       "wrong-league-team": { mm: "လိဂ်မှားနေသော အသင်း", en: "Wrong-league team" },
       "unknown-league-team": { mm: "လိဂ်ထဲ မရှိသော အသင်း", en: "Unknown club in league" },
+      "foreign-script": { mm: "ဘာသာစကားမှား (Foreign script)", en: "Invalid foreign script" },
+      "duplicate-fixture": { mm: "ပွဲထပ်နေသည်", en: "Duplicate fixture" },
     };
     const entry = map[code];
     if (!entry) return code;
@@ -1128,15 +1159,15 @@ export function LocalScanReviewModal({
           <span className={`text-[12px] ${inkMuted}`}>
             {excludedRowIndices.length > 0
               ? language === "mm"
-                ? `Confirm ရင် ရွေးထားတဲ့ row ${excludedRowIndices.length} ခု ချန်ပြီး ကျန် ${saveRowCount} ပွဲ သိမ်းမည်။`
-                : `Confirm saves ${saveRowCount} row${saveRowCount === 1 ? "" : "s"} and skips ${excludedRowIndices.length} row${excludedRowIndices.length === 1 ? "" : "s"} you marked.`
+                ? `စစ်ဆေးပြီးသား ${saveRowCount} ပွဲသာ Local Odds Sheet ထဲ ထည့်မည် — မသေချာ/မှားယွင်း/ထပ်နေသော ${excludedRowIndices.length} ပွဲကို ချန်ထားပါမည်။`
+                : `Saves ${saveRowCount} verified row${saveRowCount === 1 ? "" : "s"} only — holds back ${excludedRowIndices.length} unverified/invalid/duplicate row${excludedRowIndices.length === 1 ? "" : "s"}.`
               : unresolvedRisky.length > 0
               ? language === "mm"
-                ? `Confirm ရင် row ${saveRowCount} ခုလုံး သိမ်းမည် — 555mix မကိုက်/မတွေ့ ${unresolvedRisky.length} ခုလည်း စာရွက်အတိုင်း ပါမည်။`
-                : `Confirm saves all ${saveRowCount} row${saveRowCount === 1 ? "" : "s"} — including ${unresolvedRisky.length} row${unresolvedRisky.length === 1 ? "" : "s"} without a 555mix match, as scanned.`
+                ? `သတိပြုရန် ${unresolvedRisky.length} ပွဲ ရှိသေးသည် — စစ်ဆေးပြီးမှ Confirm နှိပ်ပါ။`
+                : `${unresolvedRisky.length} row${unresolvedRisky.length === 1 ? "" : "s"} still need attention — review before confirming.`
               : language === "mm"
-              ? `Confirm နှိပ်မှ row ${saveRowCount} ခု Local Odds Sheet ထဲ ဝင်ပါမည်။`
-              : `Confirm adds all ${saveRowCount} row${saveRowCount === 1 ? "" : "s"} to Local Odds Sheet.`}
+              ? `Confirm နှိပ်မှ စစ်ဆေးပြီးသား row ${saveRowCount} ခု Local Odds Sheet ထဲ ဝင်ပါမည်။`
+              : `Confirm adds ${saveRowCount} verified row${saveRowCount === 1 ? "" : "s"} to Local Odds Sheet.`}
           </span>
           <div className="flex items-center gap-2 ml-auto">
             <button

@@ -21,7 +21,7 @@ import {
 import type { Mix555CatalogLeague } from "./mix555.ts";
 import type { TeamNamesRegistry } from "./team-names-types.ts";
 import type { TeamOverride } from "./team-overrides.ts";
-import type { ScanRowIssue } from "./scan-utils.ts";
+import { hasForeignScript, type ScanRowIssue } from "./scan-utils.ts";
 
 export interface LocalMix555RowLike {
   league?: string;
@@ -1014,15 +1014,36 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
   }
   const oddsConflicts = rowConflict.filter(Boolean).length;
   const noMatchRows = rowStatuses.filter((s) => s === "no-match").length;
+  const seenFixtureKey = new Map<string, number>();
   const rowChecks: LocalMix555RowCheck[] = updatedRows.map((row, rowIndex) => {
+    // Re-evaluate foreign-script against the FINAL resolved names: clear a
+    // stale flag if 555mix replaced Malayalam/Thai/Khmer OCR with a clean name,
+    // and flag any remaining non-Myanmar/Latin text.
+    const baseIssues: ScanRowIssue[] = (
+      Array.isArray((row as any).scanIssues)
+        ? ((row as any).scanIssues as ScanRowIssue[])
+        : []
+    ).filter((issue) => issue.code !== "foreign-script" && issue.code !== "duplicate-fixture");
+
+    for (const [field, value] of [
+      ["league", row.league],
+      ["homeTeam", row.homeTeam],
+      ["awayTeam", row.awayTeam],
+    ] as const) {
+      if (value && hasForeignScript(value)) {
+        baseIssues.push({
+          code: "foreign-script",
+          field,
+          detail: `invalid non-Myanmar/Latin script in "${value}"`,
+        });
+      }
+    }
+
     // Strict league-membership integrity check: whenever the row's league is
     // known in Team Names, verify BOTH final team names belong to that league
     // (regardless of whether the other side matched or a partial 555mix link
     // existed). Flag clubs belonging to another league (`wrong-league-team`)
     // and unrecognized clubs inside full leagues (`unknown-league-team`).
-    const baseIssues: ScanRowIssue[] = Array.isArray((row as any).scanIssues)
-      ? [...((row as any).scanIssues as ScanRowIssue[])]
-      : [];
     const matchedLeague = findMatchingLeague(String(row.league ?? ""), localLeagues);
     if (matchedLeague && !rowMatchInfo[rowIndex] && row.league !== matchedLeague.league) {
       row.league = matchedLeague.league;
@@ -1057,8 +1078,28 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
       checkSide("homeTeam", row.homeTeam);
       checkSide("awayTeam", row.awayTeam);
     }
+
+    // Duplicate-fixture detection after canonical names have been applied.
+    const hk = comparisonSkeleton(normalizeMyanmarText(row.homeTeam));
+    const ak = comparisonSkeleton(normalizeMyanmarText(row.awayTeam));
+    if (hk.length >= 2 && ak.length >= 2) {
+      const pairKey = hk < ak ? `${hk}::${ak}` : `${ak}::${hk}`;
+      const firstIdx = seenFixtureKey.get(pairKey);
+      if (firstIdx !== undefined) {
+        baseIssues.push({
+          code: "duplicate-fixture",
+          field: "team",
+          detail: `duplicate of row #${firstIdx + 1} (${row.homeTeam} vs ${row.awayTeam})`,
+        });
+      } else {
+        seenFixtureKey.set(pairKey, rowIndex);
+      }
+    }
+
     if (baseIssues.length > 0) {
       (row as any).scanIssues = baseIssues;
+    } else {
+      delete (row as any).scanIssues;
     }
 
     return {
