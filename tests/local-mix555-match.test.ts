@@ -803,3 +803,67 @@ test("replaces unknown OCR home team ဝမ်ပယ် via unique same-league 5
   assert.equal(issues.some((i) => i.code === "unknown-league-team"), false);
   assert.equal(issues.some((i) => i.code === "wrong-league-team"), false);
 });
+
+test("keeps home/away order intact when 555mix fixture is swapped and does not falsely flag 555mix-verified club names", () => {
+  const registry: TeamNamesRegistry = {
+    schemaVersion: 1,
+    updatedAt: "",
+    leagues: [
+      {
+        league: "England Premier League",
+        leagueAliases: ["English Premier League"],
+        teams: [
+          { name: "မန်ချက်စတာ ယူနိုက်တက်", aliases: ["Manchester United", "Man Utd", "မန်ယူ"] },
+          { name: "အာဆင်နယ်", aliases: ["Arsenal"] },
+          { name: "ချဲလ်ဆီး", aliases: ["Chelsea"] },
+          { name: "လီဗာပူး", aliases: ["Liverpool"] },
+          { name: "မန်စီးတီး", aliases: ["Manchester City"] },
+          { name: "တော့တင်ဟမ်", aliases: ["Tottenham"] },
+        ],
+      },
+    ],
+  };
+
+  const rows: LocalMix555RowLike[] = [
+    {
+      league: "England Premier League",
+      time: "2:00",
+      homeTeam: "မန်ယူ",
+      awayTeam: "ဝမ်ပယ်",
+      handicap: "1 -40",
+    },
+  ];
+
+  const result = enrichLocalScanWithMix555({
+    rows,
+    mix555Rows: [
+      {
+        league: "England Premier League",
+        leagueEn: "England Premier League",
+        time: "2:00",
+        // Reversed order compared to Local row
+        homeTeam: "ဝုဗ်ဗာဟမ်တန်",
+        homeTeamEn: "Wolves",
+        awayTeam: "မန်ချက်စတာ ယူနိုက်တက်",
+        awayTeamEn: "Man Utd",
+        handicap: "= -10",
+      },
+    ],
+    mix555Catalog: [],
+    localRegistry: registry,
+    userOverrides: [],
+  });
+
+  // Home stays Man Utd, Away becomes 555mix's exact authoritative name (Wolves)
+  assert.equal(result.rows[0].homeTeam, "မန်ချက်စတာ ယူနိုက်တက်");
+  assert.equal(result.rows[0].awayTeam, "ဝုဗ်ဗာဟမ်တန်");
+  assert.equal(result.rows[0].homeTeamEn, "Man Utd");
+  assert.equal(result.rows[0].awayTeamEn, "Wolves");
+  // Local price untouched
+  assert.equal(result.rows[0].handicap, "1 -40");
+  // Authoritative 555mix API club must NOT be falsely flagged unknown-league-team
+  const issues = result.rowChecks[0].scanIssues ?? [];
+  assert.equal(issues.some((i) => i.code === "unknown-league-team"), false);
+  assert.equal(issues.some((i) => i.code === "wrong-league-team"), false);
+});
+

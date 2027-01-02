@@ -876,48 +876,50 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
         };
         rowFixtureIndex[rowIndex] = best.fixtureIndex;
 
+        const fxHome = String((best.swapped ? fx.awayTeam : fx.homeTeam) ?? "").trim();
+        const fxHomeEn = String((best.swapped ? fx.awayTeamEn : fx.homeTeamEn) ?? "").trim();
+        const fxAway = String((best.swapped ? fx.homeTeam : fx.awayTeam) ?? "").trim();
+        const fxAwayEn = String((best.swapped ? fx.homeTeamEn : fx.awayTeamEn) ?? "").trim();
+
         if (!homeDone) {
-          const homeEn = String(fx.homeTeamEn ?? "").trim();
           const localTeam = resolveLocalTeam(
             localRegistry,
-            [scannedHome, fx.homeTeam, homeEn],
+            [scannedHome, fxHome, fxHomeEn],
             canonicalLeagueName
           );
-          const homeExact = isExactOrSkeleton(scannedHome, [fx.homeTeam, homeEn]);
+          const homeExact = isExactOrSkeleton(scannedHome, [fxHome, fxHomeEn]);
           const localHit = isKnownInLocalRegistry(localRegistry, scannedLeague, scannedHome);
-          if (homeEn && !row.homeTeamEn) row.homeTeamEn = homeEn;
+          if (fxHomeEn && !row.homeTeamEn) row.homeTeamEn = fxHomeEn;
           const autoMatched = homeExact || localHit.known || Boolean(localTeam);
           if (autoMatched) {
             homeDone = true;
             autoLinkedTeams += 1;
             if (localTeam?.name) row.homeTeam = localTeam.name;
-            else if (fx.homeTeam && homeExact) row.homeTeam = fx.homeTeam;
+            else if (fxHome && homeExact) row.homeTeam = fxHome;
             if (!row.homeTeamEn) row.homeTeamEn = localHit.englishAlias || localTeam?.englishAlias || "";
-          } else if (scannedHome && fx.homeTeam) {
-            const fixtureName = String((best.swapped ? fx.awayTeam : fx.homeTeam) ?? fx.homeTeam).trim();
-            const fixtureNameEn = String((best.swapped ? fx.awayTeamEn : fx.homeTeamEn) ?? homeEn).trim();
+          } else if (scannedHome && fxHome) {
             // Trust the authoritative 555mix API fixture name when both sides
             // matched OR when a unique same-league anchor links the match and
             // the OCR side is unknown/garbage (even if odds moved slightly).
             const homeCorroborated =
               best.homeScore >= 0.28 ||
-              shortCodeMatches(row.homeShort, [fixtureName, fixtureNameEn]);
+              shortCodeMatches(row.homeShort, [fxHome, fxHomeEn]);
             const scannedHomeIsUnknown = !isKnownInLocalRegistry(
               localRegistry,
               canonicalLeagueName,
               scannedHome
             ).known;
             const fixtureTrusted =
-              Boolean(fixtureName) &&
+              Boolean(fxHome) &&
               (best.pairType === "both" ||
                 (best.uniqueSameLeagueAnchor && scannedHomeIsUnknown) ||
                 (!conflict && best.clockMatch && best.leagueMatch && homeCorroborated));
             if (fixtureTrusted) {
               homeDone = true;
               autoLinkedTeams += 1;
-              const resolved = resolveLocalTeam(localRegistry, [fixtureName, fixtureNameEn], canonicalLeagueName);
-              row.homeTeam = resolved?.name || fixtureName;
-              if (!row.homeTeamEn) row.homeTeamEn = fixtureNameEn || resolved?.englishAlias || "";
+              const resolved = resolveLocalTeam(localRegistry, [fxHome, fxHomeEn], canonicalLeagueName);
+              row.homeTeam = resolved?.name || fxHome;
+              if (!row.homeTeamEn) row.homeTeamEn = fxHomeEn || resolved?.englishAlias || "";
             } else {
               homeDone = true;
               pushSuggestion({
@@ -925,8 +927,8 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
                 side: "home",
                 scannedName: scannedHome,
                 scannedLeague,
-                canonicalTeam: localTeam?.name || fixtureName,
-                engName: fixtureNameEn || localTeam?.englishAlias || "",
+                canonicalTeam: localTeam?.name || fxHome,
+                engName: fxHomeEn || localTeam?.englishAlias || "",
                 canonicalLeague: localTeam?.league || canonicalLeagueName,
                 leagueEn: fxLeagueEn,
                 source: "mix555-pair",
@@ -939,44 +941,41 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
         }
 
         if (!awayDone) {
-          const awayEn = String(fx.awayTeamEn ?? "").trim();
           const localTeam = resolveLocalTeam(
             localRegistry,
-            [scannedAway, fx.awayTeam, awayEn],
+            [scannedAway, fxAway, fxAwayEn],
             canonicalLeagueName
           );
-          const awayExact = isExactOrSkeleton(scannedAway, [fx.awayTeam, awayEn]);
+          const awayExact = isExactOrSkeleton(scannedAway, [fxAway, fxAwayEn]);
           const localHit = isKnownInLocalRegistry(localRegistry, scannedLeague, scannedAway);
-          if (awayEn && !row.awayTeamEn) row.awayTeamEn = awayEn;
+          if (fxAwayEn && !row.awayTeamEn) row.awayTeamEn = fxAwayEn;
           const autoMatched = awayExact || localHit.known || Boolean(localTeam);
           if (autoMatched) {
             awayDone = true;
             autoLinkedTeams += 1;
             if (localTeam?.name) row.awayTeam = localTeam.name;
-            else if (fx.awayTeam && awayExact) row.awayTeam = fx.awayTeam;
+            else if (fxAway && awayExact) row.awayTeam = fxAway;
             if (!row.awayTeamEn) row.awayTeamEn = localHit.englishAlias || localTeam?.englishAlias || "";
-          } else if (scannedAway && fx.awayTeam) {
-            const fixtureName = String((best.swapped ? fx.homeTeam : fx.awayTeam) ?? fx.awayTeam).trim();
-            const fixtureNameEn = String((best.swapped ? fx.homeTeamEn : fx.awayTeamEn) ?? awayEn).trim();
+          } else if (scannedAway && fxAway) {
             const awayCorroborated =
               best.awayScore >= 0.28 ||
-              shortCodeMatches(row.awayShort, [fixtureName, fixtureNameEn]);
+              shortCodeMatches(row.awayShort, [fxAway, fxAwayEn]);
             const scannedAwayIsUnknown = !isKnownInLocalRegistry(
               localRegistry,
               canonicalLeagueName,
               scannedAway
             ).known;
             const fixtureTrusted =
-              Boolean(fixtureName) &&
+              Boolean(fxAway) &&
               (best.pairType === "both" ||
                 (best.uniqueSameLeagueAnchor && scannedAwayIsUnknown) ||
                 (!conflict && best.clockMatch && best.leagueMatch && awayCorroborated));
             if (fixtureTrusted) {
               awayDone = true;
               autoLinkedTeams += 1;
-              const resolved = resolveLocalTeam(localRegistry, [fixtureName, fixtureNameEn], canonicalLeagueName);
-              row.awayTeam = resolved?.name || fixtureName;
-              if (!row.awayTeamEn) row.awayTeamEn = fixtureNameEn || resolved?.englishAlias || "";
+              const resolved = resolveLocalTeam(localRegistry, [fxAway, fxAwayEn], canonicalLeagueName);
+              row.awayTeam = resolved?.name || fxAway;
+              if (!row.awayTeamEn) row.awayTeamEn = fxAwayEn || resolved?.englishAlias || "";
             } else {
               awayDone = true;
               pushSuggestion({
@@ -984,8 +983,8 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
                 side: "away",
                 scannedName: scannedAway,
                 scannedLeague,
-                canonicalTeam: localTeam?.name || fixtureName,
-                engName: fixtureNameEn || localTeam?.englishAlias || "",
+                canonicalTeam: localTeam?.name || fxAway,
+                engName: fxAwayEn || localTeam?.englishAlias || "",
                 canonicalLeague: localTeam?.league || canonicalLeagueName,
                 leagueEn: fxLeagueEn,
                 source: "mix555-pair",
@@ -1168,11 +1167,20 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
       row.league = matchedLeague.league;
     }
     if (matchedLeague) {
+      const apiMatch = rowMatchInfo[rowIndex];
       const checkSide = (field: "homeTeam" | "awayTeam", rawName: string) => {
         const name = normalizeMyanmarText(rawName);
         if (!name) return;
         if (findUserOverride(overrideIndex, name, matchedLeague.league, localRegistry)) return;
         if (isKnownInLocalRegistry(localRegistry, matchedLeague.league, name).known) return;
+        // 555mix Odds Sheet is API-fed and authoritative for team names; if the
+        // final name already matches the linked 555mix fixture on this side, do
+        // not falsely reject it just because the local registry lacks a spelling.
+        if (apiMatch) {
+          const apiTeam = field === "homeTeam" ? apiMatch.homeTeam : apiMatch.awayTeam;
+          const apiTeamEn = field === "homeTeam" ? apiMatch.homeTeamEn : apiMatch.awayTeamEn;
+          if (isExactOrSkeleton(name, [apiTeam, apiTeamEn])) return;
+        }
         const alreadyFlagged = baseIssues.some(
           (issue) =>
             issue.field === field &&

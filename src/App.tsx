@@ -6615,13 +6615,36 @@ export default function App() {
       const excluded = new Set(excludedRowIndices);
       updated = updated.filter((_, idx) => !excluded.has(idx));
     }
+    // Hard final safety gate: never save foreign-script text (e.g. Malayalam/
+    // Thai/Khmer) into Local Odds Sheet even if a row bypassed review exclusion.
+    const safeUpdated = updated.filter(
+      (r) =>
+        !hasForeignScript(r.league) &&
+        !hasForeignScript(r.homeTeam) &&
+        !hasForeignScript(r.awayTeam)
+    );
+    const foreignDropped = updated.length - safeUpdated.length;
+    const revalidated = safeUpdated.map((r) => {
+      const nextIssues = validateScannedRow(r, "local");
+      const preservedLeagueIssues = (r.scanIssues ?? []).filter(
+        (iss) => iss.code === "wrong-league-team" || iss.code === "unknown-league-team"
+      );
+      const mergedIssues = [...nextIssues];
+      for (const li of preservedLeagueIssues) {
+        if (!mergedIssues.some((iss) => iss.code === li.code && iss.field === li.field)) {
+          mergedIssues.push(li);
+        }
+      }
+      return mergedIssues.length > 0 ? { ...r, scanIssues: mergedIssues } : { ...r, scanIssues: undefined };
+    });
     // Always deduplicate AFTER canonical 555mix names are applied so two OCR
     // variants resolving to the same fixture never appear twice in one league.
-    updated = mergeScannedBatches([updated]);
+    updated = mergeScannedBatches([revalidated]);
     const compared = applyBaselineToScan(localScanned, updated);
     setLocalScanned(compared);
     safeSetLocalStorage("odds_local_scanned", JSON.stringify(compared));
     safeSetLocalStorage("odds_local_scanned_at", String(Date.now()));
+    void foreignDropped;
 
     const closeDraft = (msg: string, ms = 4000) => {
       setLocalScanReviewOpen(false);
@@ -11136,18 +11159,52 @@ export default function App() {
       );
       return;
     }
-    const targetIndices = Array.from(liveHits.reasons.keys());
-    if (targetIndices.length === 0) return;
+    const activeGroups = leagueTeamsRef.current;
+    const targetIdxSet = new Set<number>(liveHits.reasons.keys());
+    for (let i = 0; i < localScanned.length; i += 1) {
+      const row = localScanned[i];
+      if (!row) continue;
+      if (
+        row.scanIssues?.some(
+          (iss) =>
+            iss.code === "foreign-script" ||
+            iss.code === "wrong-league-team" ||
+            iss.code === "unknown-league-team"
+        ) ||
+        hasForeignScript(row.homeTeam) ||
+        hasForeignScript(row.awayTeam) ||
+        hasForeignScript(row.league)
+      ) {
+        targetIdxSet.add(i);
+        continue;
+      }
+      if (activeGroups.length > 0) {
+        const leagueLabel = String(row.league || row.leagueEn || "").trim();
+        const group = leagueLabel ? findLeagueGroupCached(leagueLabel, activeGroups) : null;
+        if (group) {
+          const homeKnown = row.homeTeam
+            ? Boolean(findRegistryTeam(row.homeTeam, leagueLabel, activeGroups)) ||
+              Boolean(row.homeTeamEn && findRegistryTeam(row.homeTeamEn, leagueLabel, activeGroups))
+            : true;
+          const awayKnown = row.awayTeam
+            ? Boolean(findRegistryTeam(row.awayTeam, leagueLabel, activeGroups)) ||
+              Boolean(row.awayTeamEn && findRegistryTeam(row.awayTeamEn, leagueLabel, activeGroups))
+            : true;
+          if (!homeKnown || !awayKnown) targetIdxSet.add(i);
+        }
+      }
+    }
+    if (targetIdxSet.size === 0) return;
     const enriched = enrichLocalScanWithMix555({
       rows: localScanned,
       mix555Rows: unmatchedMix555Pool,
       mix555Catalog: mix555CatalogLeaguesRef.current,
-      localRegistry: { schemaVersion: 1, updatedAt: "", leagues: leagueTeamsRef.current },
+      localRegistry: { schemaVersion: 1, updatedAt: "", leagues: activeGroups },
       userOverrides: teamOverridesRef.current,
     });
     const matchedByRow = new Map<number, LocalMix555RowCheck>();
     for (const check of enriched.rowChecks ?? []) {
-      if (check.match && liveHits.reasons.has(check.rowIndex)) {
+      if (check.match && targetIdxSet.has(check.rowIndex)) {
         matchedByRow.set(check.rowIndex, check);
       }
     }
@@ -11203,13 +11260,12 @@ export default function App() {
    */
   const autoMix555RunSigRef = useRef<string>("");
   useEffect(() => {
-    if (scanSubTab !== "local") return;
     if (isEditMode || loadingLocal || mix555Loading || localScanReviewOpen) return;
-    if (liveSettledList !== localScanned) return;
     if (localScanned.length === 0 || unmatchedMix555Pool.length === 0) {
       autoMix555RunSigRef.current = "";
       return;
     }
+    const useLiveReasons = scanSubTab === "local" && liveSettledList === localScanned;
     const identityRepairIndices = new Set<number>();
     const activeGroups = leagueTeamsRef.current;
     for (let i = 0; i < localScanned.length; i += 1) {
@@ -11247,16 +11303,21 @@ export default function App() {
         }
       }
     }
-    const targetIdxSet = new Set<number>([...liveHits.reasons.keys(), ...identityRepairIndices]);
+    const targetIdxSet = new Set<number>([
+      ...(useLiveReasons ? liveHits.reasons.keys() : []),
+      ...identityRepairIndices,
+    ]);
     if (targetIdxSet.size === 0) return;
-    const reasonRows = Array.from(liveHits.reasons.entries())
-      .sort((a, b) => a[0] - b[0])
-      .map(([idx, reason]) => {
-        const row = localScanned[idx];
-        return `${idx}:${reason}:${row?.homeTeamEn ?? ""}:${row?.awayTeamEn ?? ""}:${row?.leagueEn ?? ""}:${
-          row?.startTime ?? ""
-        }`;
-      });
+    const reasonRows = useLiveReasons
+      ? Array.from(liveHits.reasons.entries())
+          .sort((a, b) => a[0] - b[0])
+          .map(([idx, reason]) => {
+            const row = localScanned[idx];
+            return `${idx}:${reason}:${row?.homeTeamEn ?? ""}:${row?.awayTeamEn ?? ""}:${row?.leagueEn ?? ""}:${
+              row?.startTime ?? ""
+            }`;
+          })
+      : [];
     const repairRows = Array.from(identityRepairIndices)
       .sort((a, b) => a - b)
       .map((idx) => {
@@ -11291,11 +11352,6 @@ export default function App() {
         localRegistry: { schemaVersion: 1, updatedAt: "", leagues: leagueTeamsRef.current },
         userOverrides: teamOverridesRef.current,
       });
-      const targetIdxs = Array.from(targetIdxSet).sort((a, b) => a - b);
-      const sampleChecks = (enriched.rowChecks ?? [])
-        .filter((c) => targetIdxSet.has(c.rowIndex))
-        .slice(0, 8)
-        .map((c) => ({ rowIndex: c.rowIndex, status: c.status, match: c.match ? { h: c.match.homeTeam, a: c.match.awayTeam } : null }));
       const matchedByRow = new Map<number, LocalMix555RowCheck>();
       for (const check of enriched.rowChecks ?? []) {
         if (!check.match) continue;
@@ -11303,13 +11359,6 @@ export default function App() {
         if (check.status !== "auto" && check.status !== "conflict" && check.status !== "review") continue;
         matchedByRow.set(check.rowIndex, check);
       }
-      console.warn("[auto-mix555-debug]", {
-        targetIdxs,
-        poolCount: unmatchedMix555Pool.length,
-        samplePool: unmatchedMix555Pool.slice(0, 6).map((r) => ({ h: r.homeTeam, a: r.awayTeam, t: r.time })),
-        sampleChecks,
-        matchedCount: matchedByRow.size,
-      });
       if (matchedByRow.size === 0) return;
       const { linkedCount } = mergeMix555LinksIntoLocalRows(localScanned, matchedByRow);
       if (linkedCount === 0) return;
@@ -11319,7 +11368,7 @@ export default function App() {
           : `Auto-checked with 555mix and linked ${linkedCount} row${linkedCount === 1 ? "" : "s"}`,
         3800
       );
-    }, 500);
+    }, 350);
     return () => clearTimeout(timer);
   }, [
     scanSubTab,
@@ -11331,6 +11380,7 @@ export default function App() {
     localScanned,
     unmatchedMix555Pool,
     liveHits,
+    leagueTeams,
     mix555CatalogUpdatedAt,
   ]);
 
