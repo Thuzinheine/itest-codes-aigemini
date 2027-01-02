@@ -6720,7 +6720,8 @@ export default function App() {
       const findExistingTeam = (canonicalTeam: string, engName: string, scannedName: string, canonicalLeague: string) => {
         const groups = leagueTeamsRef.current;
         const preferred = findMatchingLeague(canonicalLeague, groups);
-        const ordered = preferred ? [preferred, ...groups.filter((g) => g !== preferred)] : groups;
+        // Never leak alias approval into a different league when the row's league exists.
+        const ordered = preferred ? [preferred] : groups;
         const exactKey = teamKey(canonicalTeam);
         for (const g of ordered) {
           const hit = g.teams.find((t) => teamKey(t.name) === exactKey);
@@ -14658,6 +14659,27 @@ export default function App() {
                                       rowWarnings.push(language === "mm" ? "base မကိုက်" : "base mismatch");
                                     if (codes.has("price-gap"))
                                       rowWarnings.push(language === "mm" ? "price gap ကြီး" : "large price gap");
+                                    if (codes.has("wrong-league-team"))
+                                      rowWarnings.push(language === "mm" ? "လိဂ်မှားအသင်း" : "wrong-league team");
+                                    if (codes.has("unknown-league-team"))
+                                      rowWarnings.push(language === "mm" ? "လိဂ်ထဲ မရှိ" : "not in league");
+                                  }
+                                  const rowLeagueGroup = findLeagueGroupCached(m.league || "", leagueTeamsRef.current);
+                                  if (rowLeagueGroup && (rowLeagueGroup.teams?.length ?? 0) >= 6) {
+                                    const homeMissing = Boolean(m.homeTeam && !findRegistryTeam(m.homeTeam, rowLeagueGroup.league, leagueTeamsRef.current));
+                                    const awayMissing = Boolean(m.awayTeam && !findRegistryTeam(m.awayTeam, rowLeagueGroup.league, leagueTeamsRef.current));
+                                    if (homeMissing || awayMissing) {
+                                      const badNames = [homeMissing ? m.homeTeam : "", awayMissing ? m.awayTeam : ""].filter(Boolean).join(", ");
+                                      const otherHit =
+                                        (homeMissing ? findTeamInOtherLeague({ leagues: leagueTeamsRef.current }, rowLeagueGroup.league, m.homeTeam) : null) ||
+                                        (awayMissing ? findTeamInOtherLeague({ leagues: leagueTeamsRef.current }, rowLeagueGroup.league, m.awayTeam) : null);
+                                      const msg = otherHit
+                                        ? (language === "mm" ? `လိဂ်မှားအသင်း: ${badNames} (${otherHit.league})` : `Wrong league: ${badNames} (${otherHit.league})`)
+                                        : (language === "mm" ? `လိဂ်ထဲ မရှိ: ${badNames}` : `Not in league: ${badNames}`);
+                                      if (!rowWarnings.some((w) => w.includes(badNames))) {
+                                        rowWarnings.push(msg);
+                                      }
+                                    }
                                   }
                                 }
                                 return (
@@ -15292,6 +15314,27 @@ export default function App() {
                                             rowWarnings.push(language === "mm" ? "base မကိုက်" : "base mismatch");
                                           if (codes.has("price-gap"))
                                             rowWarnings.push(language === "mm" ? "price gap ကြီး" : "large price gap");
+                                          if (codes.has("wrong-league-team"))
+                                            rowWarnings.push(language === "mm" ? "လိဂ်မှားအသင်း" : "wrong-league team");
+                                          if (codes.has("unknown-league-team"))
+                                            rowWarnings.push(language === "mm" ? "လိဂ်ထဲ မရှိ" : "not in league");
+                                        }
+                                        const rowLeagueGroup = findLeagueGroupCached(m.league || "", leagueTeamsRef.current);
+                                        if (rowLeagueGroup && (rowLeagueGroup.teams?.length ?? 0) >= 6) {
+                                          const homeMissing = Boolean(m.homeTeam && !findRegistryTeam(m.homeTeam, rowLeagueGroup.league, leagueTeamsRef.current));
+                                          const awayMissing = Boolean(m.awayTeam && !findRegistryTeam(m.awayTeam, rowLeagueGroup.league, leagueTeamsRef.current));
+                                          if (homeMissing || awayMissing) {
+                                            const badNames = [homeMissing ? m.homeTeam : "", awayMissing ? m.awayTeam : ""].filter(Boolean).join(", ");
+                                            const otherHit =
+                                              (homeMissing ? findTeamInOtherLeague({ leagues: leagueTeamsRef.current }, rowLeagueGroup.league, m.homeTeam) : null) ||
+                                              (awayMissing ? findTeamInOtherLeague({ leagues: leagueTeamsRef.current }, rowLeagueGroup.league, m.awayTeam) : null);
+                                            const msg = otherHit
+                                              ? (language === "mm" ? `လိဂ်မှား: ${badNames} (${otherHit.league})` : `Wrong league: ${badNames} (${otherHit.league})`)
+                                              : (language === "mm" ? `လိဂ်ထဲ မရှိ: ${badNames}` : `Not in league: ${badNames}`);
+                                            if (!rowWarnings.some((w) => w.includes(badNames))) {
+                                              rowWarnings.push(msg);
+                                            }
+                                          }
                                         }
                                       }
                                       const arrowButtonClass = (on: boolean) =>

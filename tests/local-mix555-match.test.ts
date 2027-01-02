@@ -530,3 +530,114 @@ test("recovers Aston Villa from unique EPL Liverpool anchor on 12h clock wrap an
   assert.equal(result.rowChecks[0].scanIssues ?? undefined, undefined);
 });
 
+test("ignores cross-league user override and flags wrong-league စက်ဗင်အေ on EPL row", () => {
+  const registry: TeamNamesRegistry = {
+    schemaVersion: 1,
+    updatedAt: "",
+    leagues: [
+      {
+        league: "England Premier League",
+        leagueAliases: ["English Premier League", "အင်္ဂလန် ပရီးမီးယားလိဂ်"],
+        teams: [
+          { name: "ဘုန်းမောက်", aliases: ["Bournemouth", "AFC ဘုန်းမောက်"] },
+          { name: "ဘရိုက်တန်", aliases: ["Brighton"] },
+          { name: "အာဆင်နယ်", aliases: ["Arsenal"] },
+          { name: "ချဲလ်ဆီး", aliases: ["Chelsea"] },
+          { name: "လီဗာပူး", aliases: ["Liverpool"] },
+          { name: "မန်စီးတီး", aliases: ["Manchester City"] },
+        ],
+      },
+      {
+        league: "England League 1",
+        leagueAliases: ["EFL League One"],
+        teams: [
+          { name: "စတီဗန်းနေ့ဘရော့", aliases: ["Stevenage Borough", "စက်ဗင်အေ"] },
+        ],
+      },
+    ],
+  };
+
+  const result = enrichLocalScanWithMix555({
+    rows: [
+      {
+        league: "England Premier League",
+        time: "9:00",
+        homeTeam: "ဘုန်းမောက်",
+        awayTeam: "စက်ဗင်အေ",
+      },
+    ],
+    mix555Rows: [],
+    mix555Catalog: [],
+    localRegistry: registry,
+    userOverrides: [
+      {
+        id: "ov_1",
+        ownerId: "u1",
+        action: "upsert",
+        league: "England League 1",
+        teamName: "စတီဗန်းနေ့ဘရော့",
+        originalName: "စတီဗန်းနေ့ဘရော့",
+        aliases: ["Stevenage Borough", "စက်ဗင်အေ"],
+      },
+    ],
+  });
+
+  const issues = result.rowChecks[0].scanIssues ?? [];
+  assert.equal(issues.some((i) => i.code === "wrong-league-team" && i.field === "awayTeam"), true);
+  assert.equal(issues.some((i) => i.field === "homeTeam"), false);
+});
+
+test("flags unknown-league-team on awayTeam စက်ဗင်အေ even when homeTeam matched the catalog (status !== no-match)", () => {
+  const registry: TeamNamesRegistry = {
+    schemaVersion: 1,
+    updatedAt: "",
+    leagues: [
+      {
+        league: "England Premier League",
+        leagueAliases: ["English Premier League", "အင်္ဂလန် ပရီးမီးယားလိဂ်"],
+        teams: [
+          { name: "ဘုန်းမောက်", aliases: ["Bournemouth", "AFC ဘုန်းမောက်"] },
+          { name: "ဘရိုက်တန်", aliases: ["Brighton"] },
+          { name: "အာဆင်နယ်", aliases: ["Arsenal"] },
+          { name: "ချဲလ်ဆီး", aliases: ["Chelsea"] },
+          { name: "လီဗာပူး", aliases: ["Liverpool"] },
+          { name: "မန်စီးတီး", aliases: ["Manchester City"] },
+        ],
+      },
+    ],
+  };
+
+  const result = enrichLocalScanWithMix555({
+    rows: [
+      {
+        league: "England Premier League",
+        time: "9:00",
+        homeTeam: "ဘုန်းမောက်",
+        awayTeam: "စက်ဗင်အေ",
+        handicap: "1 -50",
+      },
+    ],
+    mix555Rows: [],
+    mix555Catalog: [
+      {
+        league: "England Premier League",
+        engName: "England Premier League",
+        aliases: ["English Premier League"],
+        firstSeenAt: 0,
+        lastSeenAt: 0,
+        teams: [
+          { name: "ဘုန်းမောက်", engName: "Bournemouth", aliases: ["AFC ဘုန်းမောက်"], firstSeenAt: 0, lastSeenAt: 0, matchCount: 1 },
+          { name: "ဘရိုက်တန်", engName: "Brighton", aliases: [], firstSeenAt: 0, lastSeenAt: 0, matchCount: 1 },
+        ],
+      },
+    ],
+    localRegistry: registry,
+    userOverrides: [],
+  });
+
+  assert.equal(result.rowStatuses[0], "auto");
+  assert.equal(result.rows[0].awayTeam, "စက်ဗင်အေ");
+  const issues = result.rowChecks[0].scanIssues ?? [];
+  assert.equal(issues.some((i) => i.code === "unknown-league-team" && i.field === "awayTeam"), true);
+  assert.equal(issues.some((i) => i.field === "homeTeam"), false);
+});

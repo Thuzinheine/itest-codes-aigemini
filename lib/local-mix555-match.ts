@@ -300,8 +300,34 @@ interface OverrideIndexEntry {
 
 const ASCII_RE = /[a-zA-Z]{2,}/;
 
-function buildUserOverrideIndex(overrides: TeamOverride[]): Map<string, OverrideIndexEntry> {
-  const index = new Map<string, OverrideIndexEntry>();
+function overrideBelongsToLeague(
+  ov: TeamOverride,
+  rowLeague: string,
+  localRegistry: LocalMix555RegistryLike | TeamNamesRegistry | null | undefined
+): boolean {
+  const rowLg = normKey(rowLeague);
+  if (!rowLg) return true;
+  const ovLg = normKey(ov.league);
+  if (!ovLg) return false;
+  if (ovLg === rowLg) return true;
+  const leagues = localRegistry?.leagues ?? [];
+  if (leagues.length > 0) {
+    const matchedRow = findMatchingLeague(rowLeague, leagues);
+    const matchedOv = findMatchingLeague(ov.league, leagues);
+    if (matchedRow) {
+      return Boolean(matchedOv && normKey(matchedOv.league) === normKey(matchedRow.league));
+    }
+  }
+  return false;
+}
+
+function buildUserOverrideIndex(overrides: TeamOverride[]): Map<string, OverrideIndexEntry[]> {
+  const index = new Map<string, OverrideIndexEntry[]>();
+  const push = (key: string, entry: OverrideIndexEntry) => {
+    const list = index.get(key);
+    if (list) list.push(entry);
+    else index.set(key, [entry]);
+  };
   for (const ov of overrides ?? []) {
     if (!ov || ov.action !== "upsert") continue;
     const aliases = Array.isArray(ov.aliases) ? ov.aliases : [];
@@ -309,26 +335,45 @@ function buildUserOverrideIndex(overrides: TeamOverride[]): Map<string, Override
     const entry: OverrideIndexEntry = { override: ov, englishAlias };
     for (const raw of [ov.teamName, ov.originalName, ...aliases]) {
       const k = normKey(raw);
-      if (k && !index.has(k)) index.set(k, entry);
+      if (k) push(k, entry);
       const skel = comparisonSkeleton(normalizeMyanmarText(raw));
-      if (skel.length >= 2 && !index.has(`skel:${skel}`)) index.set(`skel:${skel}`, entry);
+      if (skel.length >= 2) push(`skel:${skel}`, entry);
     }
   }
   return index;
 }
 
 function findUserOverride(
-  index: Map<string, OverrideIndexEntry>,
-  name: string
+  index: Map<string, OverrideIndexEntry[]>,
+  name: string,
+  rowLeague?: string,
+  localRegistry?: LocalMix555RegistryLike | TeamNamesRegistry | null
 ): OverrideIndexEntry | null {
+  const pick = (entries: OverrideIndexEntry[] | undefined): OverrideIndexEntry | null => {
+    if (!entries || entries.length === 0) return null;
+    if (!rowLeague) return entries[0];
+    const rowMatched =
+      localRegistry && localRegistry.leagues.length > 0
+        ? findMatchingLeague(rowLeague, localRegistry.leagues)
+        : null;
+    const scoped = entries.find((e) =>
+      overrideBelongsToLeague(e.override, rowLeague, localRegistry)
+    );
+    if (scoped) return scoped;
+    // When the row's league is a known league in Team Names, NEVER accept a
+    // user override saved under a different league (prevents cross-league
+    // aliases like Stevenage/League 1 from hijacking an EPL row).
+    if (rowMatched) return null;
+    return entries[0];
+  };
   const norm = normKey(name);
   if (norm) {
-    const hit = index.get(norm);
+    const hit = pick(index.get(norm));
     if (hit) return hit;
   }
   const skel = comparisonSkeleton(normalizeMyanmarText(name));
   if (skel.length >= 2) {
-    const hit = index.get(`skel:${skel}`);
+    const hit = pick(index.get(`skel:${skel}`));
     if (hit) return hit;
   }
   return null;
@@ -533,8 +578,8 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
         ? "south"
         : "";
 
-    const homeOverride = findUserOverride(overrideIndex, scannedHome);
-    const awayOverride = findUserOverride(overrideIndex, scannedAway);
+    const homeOverride = findUserOverride(overrideIndex, scannedHome, scannedLeague, localRegistry);
+    const awayOverride = findUserOverride(overrideIndex, scannedAway, scannedLeague, localRegistry);
     if (homeOverride) {
       keptLocalOverrides += 1;
       rowMatched[rowIndex] = true;
@@ -970,10 +1015,11 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
   const oddsConflicts = rowConflict.filter(Boolean).length;
   const noMatchRows = rowStatuses.filter((s) => s === "no-match").length;
   const rowChecks: LocalMix555RowCheck[] = updatedRows.map((row, rowIndex) => {
-    // League-membership integrity check: if the row's league is known in Team
-    // Names and a team name still isn't linked to 555mix or a user override,
-    // flag any club belonging to a DIFFERENT league (e.g. `စက်ဗင်အေ` from
-    // League 1 showing up on an EPL row) or an unrecognized club on a no-match row.
+    // Strict league-membership integrity check: whenever the row's league is
+    // known in Team Names, verify BOTH final team names belong to that league
+    // (regardless of whether the other side matched or a partial 555mix link
+    // existed). Flag clubs belonging to another league (`wrong-league-team`)
+    // and unrecognized clubs inside full leagues (`unknown-league-team`).
     const baseIssues: ScanRowIssue[] = Array.isArray((row as any).scanIssues)
       ? [...((row as any).scanIssues as ScanRowIssue[])]
       : [];
@@ -981,11 +1027,11 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
     if (matchedLeague && !rowMatchInfo[rowIndex] && row.league !== matchedLeague.league) {
       row.league = matchedLeague.league;
     }
-    if (matchedLeague && !rowMatchInfo[rowIndex]) {
+    if (matchedLeague) {
       const checkSide = (field: "homeTeam" | "awayTeam", rawName: string) => {
         const name = normalizeMyanmarText(rawName);
         if (!name) return;
-        if (findUserOverride(overrideIndex, name)) return;
+        if (findUserOverride(overrideIndex, name, matchedLeague.league, localRegistry)) return;
         if (isKnownInLocalRegistry(localRegistry, matchedLeague.league, name).known) return;
         const alreadyFlagged = baseIssues.some(
           (issue) =>
@@ -1000,10 +1046,7 @@ export function enrichLocalScanWithMix555<T extends LocalMix555RowLike>(
             field,
             detail: `${name} (${otherHit.league})`,
           });
-        } else if (
-          rowStatuses[rowIndex] === "no-match" &&
-          (matchedLeague.teams?.length ?? 0) >= 6
-        ) {
+        } else if ((matchedLeague.teams?.length ?? 0) >= 6) {
           baseIssues.push({
             code: "unknown-league-team",
             field,
