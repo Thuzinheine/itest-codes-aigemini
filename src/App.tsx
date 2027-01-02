@@ -270,6 +270,10 @@ import {
   type LocalMix555RowCheck,
 } from "../lib/local-mix555-match";
 import { impliedFromWaterPair, impliedFromOverUnder, formatPct } from "../lib/prediction";
+import {
+  buildDeterministicComparison,
+  matchRowsDeterministically,
+} from "../lib/odds-math";
 import { mergeLocalRegistryWithMix555 } from "../lib/local-registry-sync";
 import {
   MIX555_DEFAULT_ORDER,
@@ -470,6 +474,7 @@ interface ComparisonResult {
   summary: string;
   matches: MatchComparison[];
   comparedSource?: "online" | "mix555";
+  updatedAtMs?: number;
 }
 
 interface SavedHistoryItem {
@@ -1143,6 +1148,76 @@ function resolveWaterBadges(m: MatchComparison, language: "mm" | "en"): WaterBad
   }
 
   return badges;
+}
+
+type ComparisonGapType = "all" | "body" | "goal" | "outside";
+type ComparisonGapUnits = "all" | "15" | "20" | "30" | "35" | "40" | "45" | "50" | "50+";
+const COMPARISON_GAP_UNIT_OPTIONS: ComparisonGapUnits[] = [
+  "all",
+  "15",
+  "20",
+  "30",
+  "35",
+  "40",
+  "45",
+  "50",
+  "50+",
+];
+
+function extractMatchGapValues(m: MatchComparison): {
+  body: number[];
+  goal: number[];
+  outside: number[];
+  all: number[];
+} {
+  const body: number[] = [];
+  const bodyGap =
+    m.bodyFavGapUnits ??
+    (typeof m.bodyGapHomeUnits === "number" ? m.bodyGapHomeUnits : null) ??
+    (typeof m.bodyGapAwayUnits === "number" ? m.bodyGapAwayUnits : null) ??
+    (typeof m.bodyGapWater === "number" ? Math.abs(m.bodyGapWater) : null);
+  if (typeof bodyGap === "number" && Number.isFinite(bodyGap)) body.push(Math.round(bodyGap));
+
+  const goal: number[] = [];
+  if (typeof m.goalGapOverUnits === "number" && Number.isFinite(m.goalGapOverUnits)) {
+    goal.push(Math.round(m.goalGapOverUnits));
+  }
+  if (typeof m.goalGapUnderUnits === "number" && Number.isFinite(m.goalGapUnderUnits)) {
+    goal.push(Math.round(m.goalGapUnderUnits));
+  }
+
+  const outside: number[] = [];
+  if (m.bodyOutsideLocalSpread && typeof m.bodyOutsideUnits === "number" && m.bodyOutsideUnits > 0) {
+    outside.push(Math.round(m.bodyOutsideUnits));
+  }
+  if (m.goalOutsideLocalSpread && typeof m.goalOutsideUnits === "number" && m.goalOutsideUnits > 0) {
+    outside.push(Math.round(m.goalOutsideUnits));
+  }
+
+  return { body, goal, outside, all: [...body, ...goal, ...outside] };
+}
+
+function matchPassesGapFilter(
+  m: MatchComparison,
+  gapType: ComparisonGapType,
+  gapUnits: ComparisonGapUnits
+): boolean {
+  if (gapType === "all" && gapUnits === "all") return true;
+  if (m.status === "UNMATCHED_ONLINE") return false;
+  const gaps = extractMatchGapValues(m);
+  const vals =
+    gapType === "body"
+      ? gaps.body
+      : gapType === "goal"
+      ? gaps.goal
+      : gapType === "outside"
+      ? gaps.outside
+      : gaps.all;
+  if (vals.length === 0) return false;
+  if (gapUnits === "all") return vals.some((v) => v > 0);
+  if (gapUnits === "50+") return vals.some((v) => v >= 50);
+  const target = Number(gapUnits);
+  return vals.some((v) => v === target);
 }
 
 /**
@@ -3754,6 +3829,9 @@ export default function App() {
   }, [activeTab]);
   const [result, setResult] = useState<ComparisonResult | null>(null);
   const [comparisonFilter, setComparisonFilter] = useState<"all" | "discrepancy" | "matched" | "unmatched">("all");
+  const [comparisonGapType, setComparisonGapType] = useState<ComparisonGapType>("all");
+  const [comparisonGapUnits, setComparisonGapUnits] = useState<ComparisonGapUnits>("all");
+  const liveCompareSigRef = useRef<string>("");
   const [history, setHistory] = useState<SavedHistoryItem[]>([]);
   /** Base curated team spellings from `/api/team-names` (26 leagues, 452 teams). */
   const [baseLeagueTeams, setBaseLeagueTeams] = useState<LeagueTeamNames[]>([]);
@@ -7049,6 +7127,7 @@ export default function App() {
       const labeledResult: ComparisonResult = {
         ...data,
         comparedSource: targetSource,
+        updatedAtMs: Date.now(),
       };
       setResult(labeledResult);
       safeSetLocalStorage("odds_compare_result", JSON.stringify(labeledResult));
@@ -7072,6 +7151,118 @@ export default function App() {
       setCompareLoading(false);
     }
   };
+
+  /**
+   * Live 555mix auto-sync for the Comparison Table: whenever the 555mix feed
+   * (or Local baseline) changes odds, recompute gaps deterministically in the
+   * browser with zero API/AI calls while preserving previously matched AI pairs.
+   */
+  useEffect(() => {
+    if (result?.comparedSource !== "mix555") return;
+    if (compareLoading || localScanned.length === 0 || mix555Scanned.length === 0) return;
+
+    const MAX_ROWS = 300;
+    const localRowsForCompare =
+      localScanned.length > MAX_ROWS ? localScanned.slice(0, MAX_ROWS) : localScanned;
+
+    let targetRows = mix555Scanned;
+    if (mix555Scanned.length > MAX_ROWS) {
+      const localLeagueSet = new Set(
+        localRowsForCompare.map((r) => normalizeTeamKey(r.league || "")).filter(Boolean)
+      );
+      const localTeamSet = new Set<string>();
+      for (const r of localRowsForCompare) {
+        const h = normalizeTeamKey(r.homeTeam || "");
+        const a = normalizeTeamKey(r.awayTeam || "");
+        if (h) localTeamSet.add(h);
+        if (a) localTeamSet.add(a);
+      }
+      const scored = mix555Scanned.map((row, idx) => {
+        const h = normalizeTeamKey(row.homeTeam || "");
+        const a = normalizeTeamKey(row.awayTeam || "");
+        const lg = normalizeTeamKey(row.league || "");
+        const score =
+          (h && localTeamSet.has(h) ? 4 : 0) +
+          (a && localTeamSet.has(a) ? 4 : 0) +
+          (lg && localLeagueSet.has(lg) ? 2 : 0);
+        return { row, idx, score };
+      });
+      scored.sort((x, y) => y.score - x.score || x.idx - y.idx);
+      targetRows = scored.slice(0, MAX_ROWS).map((s) => s.row);
+    }
+
+    const rowSig = (r: ScannedMatch) =>
+      `${r.homeTeam}|${r.awayTeam}|${r.handicap}|${r.homeOdds ?? ""}|${r.awayOdds}|${r.goalLine}|${r.goalDown ?? ""}|${r.overOdds ?? ""}|${r.underOdds ?? ""}|${r.homeHasArrow ? 1 : 0}${r.awayHasArrow ? 1 : 0}`;
+    const sig = JSON.stringify({
+      lang: language,
+      local: localRowsForCompare.map(rowSig),
+      target: targetRows.map(rowSig),
+      leaguesCount: leagueTeams.length,
+    });
+    if (liveCompareSigRef.current === sig) return;
+    liveCompareSigRef.current = sig;
+
+    const leaguesForMatch = leagueTeams.map((lg) => ({
+      ...lg,
+      teams: lg.teams.map((t) => ({ name: t.name, aliases: [...(t.aliases ?? [])] })),
+    }));
+    const customAliases = mix555AliasesRef.current;
+    if (customAliases && typeof customAliases === "object") {
+      const extraTeams: Array<{ name: string; aliases: string[] }> = [];
+      for (const [teamName, rawList] of Object.entries(customAliases)) {
+        if (!teamName || !Array.isArray(rawList) || rawList.length === 0) continue;
+        extraTeams.push({ name: teamName, aliases: rawList.slice(0, 12) });
+      }
+      if (extraTeams.length > 0) {
+        leaguesForMatch.push({ league: "555mix Custom Aliases", leagueAliases: [], teams: extraTeams });
+      }
+    }
+
+    const plan = matchRowsDeterministically(localRowsForCompare, targetRows, leaguesForMatch);
+    const mergedMatches = new Map<
+      number,
+      { onlineIndex: number; method: "exact" | "registry" | "fuzzy" | "ai" }
+    >(plan.matched);
+
+    // Preserve any AI-matched pairs from the prior comparison when still present.
+    if (result.matches?.length) {
+      const usedTarget = new Set<number>(Array.from(mergedMatches.values()).map((v) => v.onlineIndex));
+      const targetByPair = new Map<string, number>();
+      targetRows.forEach((tr, ti) => {
+        const key = `${normalizeTeamKey(tr.homeTeam)}::${normalizeTeamKey(tr.awayTeam)}`;
+        if (key !== "::" && !targetByPair.has(key)) targetByPair.set(key, ti);
+      });
+      result.matches.forEach((prev, idx) => {
+        if (prev.matchMethod !== "ai" || prev.status !== "MATCHED" || mergedMatches.has(idx)) return;
+        const localRow = localRowsForCompare[idx];
+        if (!localRow) return;
+        const directKey = `${normalizeTeamKey(localRow.homeTeam)}::${normalizeTeamKey(localRow.awayTeam)}`;
+        const ti = targetByPair.get(directKey);
+        if (ti !== undefined && !usedTarget.has(ti)) {
+          mergedMatches.set(idx, { onlineIndex: ti, method: "ai" });
+          usedTarget.add(ti);
+        }
+      });
+    }
+
+    const nextComp = buildDeterministicComparison(
+      localRowsForCompare,
+      targetRows,
+      mergedMatches,
+      language
+    );
+    const prevSerialized = JSON.stringify(result.matches);
+    const nextSerialized = JSON.stringify(nextComp.matches);
+    if (prevSerialized === nextSerialized) return;
+
+    const updated: ComparisonResult = {
+      ...nextComp,
+      comparedSource: "mix555",
+      updatedAtMs: Date.now(),
+    };
+    setResult(updated);
+    safeSetLocalStorage("odds_compare_result", JSON.stringify(updated));
+  }, [mix555Scanned, localScanned, result?.comparedSource, compareLoading, language, leagueTeams]);
 
   const handleMatchFieldChange = (
     subTab: ScanSubTab,
@@ -16452,12 +16643,29 @@ export default function App() {
             const targetLabel = result?.comparedSource === "mix555" ? "555mix" : "Online Website";
             const targetShort = result?.comparedSource === "mix555" ? "555mix" : "Online";
 
-            const filteredMatches = allMatches.filter((m) => {
+            const statusFilteredMatches = allMatches.filter((m) => {
               if (comparisonFilter === "discrepancy") return m.hasDiscrepancy;
               if (comparisonFilter === "matched") return !m.hasDiscrepancy && m.status !== "UNMATCHED_ONLINE";
               if (comparisonFilter === "unmatched") return m.status === "UNMATCHED_ONLINE";
               return true;
             });
+            const hasActiveGapFilter = comparisonGapType !== "all" || comparisonGapUnits !== "all";
+            const filteredMatches = hasActiveGapFilter
+              ? statusFilteredMatches.filter((m) =>
+                  matchPassesGapFilter(m, comparisonGapType, comparisonGapUnits)
+                )
+              : statusFilteredMatches;
+            const gapUnitCounts = new Map<ComparisonGapUnits, number>();
+            for (const opt of COMPARISON_GAP_UNIT_OPTIONS) {
+              gapUnitCounts.set(
+                opt,
+                opt === "all" && comparisonGapType === "all"
+                  ? statusFilteredMatches.length
+                  : statusFilteredMatches.filter((m) =>
+                      matchPassesGapFilter(m, comparisonGapType, opt)
+                    ).length
+              );
+            }
 
             const inkPrimary = isLight ? "text-[#111113]" : "text-[#f5f5f7]";
             const inkSecondary = isLight ? "text-[#48484a]" : "text-[#c7c7cc]";
@@ -16956,10 +17164,115 @@ export default function App() {
                         })}
                       </div>
 
-                      <span className={`px-1 text-[11.5px] font-medium tabular-nums ${inkMuted}`}>
-                        Local vs {targetLabel}
+                      <span className={`px-1 inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] font-medium tabular-nums ${inkMuted}`}>
+                        <span>Local vs {targetLabel}</span>
+                        {result?.comparedSource === "mix555" && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#10B981]">
+                            {mix555Loading ? (
+                              <RefreshCw className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <span className="live-blink-dot !h-1.5 !w-1.5" aria-hidden="true" />
+                            )}
+                            <span>Auto-sync · 15s</span>
+                            {(result.updatedAtMs || mix555UpdatedAt) ? (
+                              <span className={`font-normal ${inkMuted}`}>
+                                · {formatMix555ClockFromMs((result.updatedAtMs || mix555UpdatedAt) as number)}
+                              </span>
+                            ) : null}
+                          </span>
+                        )}
                       </span>
                     </div>
+
+                    {/* Gap Type & Unit (ပြား) Filter Bar */}
+                    {totalCount > 0 && (
+                      <div className="liquid-glass-card rounded-2xl px-3 py-2.5 sm:px-3.5 sm:py-3 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1">
+                            {([
+                              ["all", language === "mm" ? "အားလုံး (Body/Goal)" : "All gaps"],
+                              ["body", language === "mm" ? "Body ကွာဟ" : "Body gap"],
+                              ["goal", language === "mm" ? "Goal ကွာဟ" : "Goal gap"],
+                              ["outside", language === "mm" ? "Local အပြင်" : "Outside"],
+                            ] as const).map(([key, label]) => {
+                              const active = comparisonGapType === key;
+                              return (
+                                <button
+                                  key={key}
+                                  type="button"
+                                  onClick={() => setComparisonGapType(key)}
+                                  className={`inline-flex h-7 items-center rounded-full px-2.5 text-[11.5px] font-semibold leading-none transition ${
+                                    active
+                                      ? isLight
+                                        ? "bg-[#111113] text-white"
+                                        : "bg-white text-[#111113]"
+                                      : isLight
+                                      ? "bg-black/[0.045] text-[#48484a] hover:bg-black/[0.08]"
+                                      : "bg-white/[0.07] text-[#c7c7cc] hover:bg-white/[0.12]"
+                                  }`}
+                                >
+                                  {label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {hasActiveGapFilter && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setComparisonGapType("all");
+                                setComparisonGapUnits("all");
+                              }}
+                              className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-semibold text-[#EF4444] hover:bg-[#EF4444]/[0.1] transition"
+                            >
+                              <X className="h-3 w-3" />
+                              <span>{language === "mm" ? "Filter ရှင်းရန်" : "Clear filter"}</span>
+                            </button>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                          {COMPARISON_GAP_UNIT_OPTIONS.map((opt) => {
+                            const active = comparisonGapUnits === opt;
+                            const count = gapUnitCounts.get(opt) ?? 0;
+                            const label =
+                              opt === "all"
+                                ? language === "mm"
+                                  ? "ပြား အားလုံး"
+                                  : "All units"
+                                : opt === "50+"
+                                ? language === "mm"
+                                  ? "50 ပြားနှင့်အထက်"
+                                  : "50+ u"
+                                : language === "mm"
+                                ? `${opt} ပြား`
+                                : `${opt}u`;
+                            return (
+                              <button
+                                key={opt}
+                                type="button"
+                                onClick={() => setComparisonGapUnits(opt)}
+                                className={`shrink-0 whitespace-nowrap inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold leading-none tabular-nums transition ${
+                                  active
+                                    ? "bg-[#10B981] text-white shadow-sm"
+                                    : count > 0
+                                    ? isLight
+                                      ? "bg-black/[0.05] text-[#111113] hover:bg-black/[0.09]"
+                                      : "bg-white/[0.09] text-[#f5f5f7] hover:bg-white/[0.15]"
+                                    : isLight
+                                    ? "bg-black/[0.025] text-[#8e8e93] hover:bg-black/[0.05]"
+                                    : "bg-white/[0.04] text-[#636366] hover:bg-white/[0.08]"
+                                }`}
+                              >
+                                <span>{label}</span>
+                                <span className={`font-mono text-[10.5px] ${active ? "text-white/90" : "opacity-65"}`}>
+                                  {count}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
 
                     {/* Desktop & Tablet Landscape Table (md and up) */}
                     <div className="hidden md:block liquid-glass-card rounded-2xl overflow-hidden">
@@ -16999,9 +17312,25 @@ export default function App() {
                             {filteredMatches.length === 0 ? (
                               <tr>
                                 <td colSpan={6} className={`py-14 px-4 text-center text-[13px] leading-[1.6] ${inkMuted}`}>
-                                  {language === "mm"
-                                    ? "ဤ filter နှင့် ကိုက်ညီသော ပွဲစဉ် မရှိပါ"
-                                    : "No matches in this filter"}
+                                  <div className="space-y-2.5">
+                                    <p>
+                                      {language === "mm"
+                                        ? "ဤ filter နှင့် ကိုက်ညီသော ပွဲစဉ် မရှိပါ"
+                                        : "No matches in this filter"}
+                                    </p>
+                                    {hasActiveGapFilter && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setComparisonGapType("all");
+                                          setComparisonGapUnits("all");
+                                        }}
+                                        className={`inline-flex h-8 items-center rounded-full px-3.5 text-[12px] font-semibold transition ${tonalPill}`}
+                                      >
+                                        {language === "mm" ? "ပြား Filter ရှင်းရန်" : "Reset gap filter"}
+                                      </button>
+                                    )}
+                                  </div>
                                 </td>
                               </tr>
                             ) : (
@@ -17057,10 +17386,24 @@ export default function App() {
                     {/* Phone & Compact Tablet Cards (below md) */}
                     <div className="md:hidden space-y-3">
                       {filteredMatches.length === 0 ? (
-                        <div className={`liquid-glass-card rounded-2xl px-4 py-12 text-center text-[13px] leading-[1.6] ${inkMuted}`}>
-                          {language === "mm"
-                            ? "ဤ filter နှင့် ကိုက်ညီသော ပွဲစဉ် မရှိပါ"
-                            : "No matches in this filter"}
+                        <div className={`liquid-glass-card rounded-2xl px-4 py-12 text-center text-[13px] leading-[1.6] space-y-2.5 ${inkMuted}`}>
+                          <p>
+                            {language === "mm"
+                              ? "ဤ filter နှင့် ကိုက်ညီသော ပွဲစဉ် မရှိပါ"
+                              : "No matches in this filter"}
+                          </p>
+                          {hasActiveGapFilter && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setComparisonGapType("all");
+                                setComparisonGapUnits("all");
+                              }}
+                              className={`inline-flex h-8 items-center rounded-full px-3.5 text-[12px] font-semibold transition ${tonalPill}`}
+                            >
+                              {language === "mm" ? "ပြား Filter ရှင်းရန်" : "Reset gap filter"}
+                            </button>
+                          )}
                         </div>
                       ) : (
                         filteredMatches.map((m, idx) => (
