@@ -17028,12 +17028,12 @@ export default function App() {
             return (
               <div className="space-y-4 sm:space-y-5 animate-fadeIn">
                 {/* Header & Calm Liquid Glass Actions */}
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <h2 className={`text-lg sm:text-xl font-bold tracking-[-0.015em] leading-[1.45] ${inkPrimary}`}>
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="min-w-0 flex-1">
+                    <h2 className={`text-lg sm:text-xl font-bold tracking-[-0.015em] leading-[1.4] ${inkPrimary}`}>
                       {t("compare")}
                     </h2>
-                    <p className={`mt-0.5 text-[12.5px] sm:text-[13px] leading-[1.6] ${inkMuted}`}>
+                    <p className={`mt-0.5 text-[12.5px] sm:text-[13px] leading-[1.55] ${inkMuted}`}>
                       {language === "mm"
                         ? result?.comparedSource === "mix555"
                           ? "Local Baseline နှင့် 555mix ကြေး နှိုင်းယှဉ်ဇယား"
@@ -17044,13 +17044,13 @@ export default function App() {
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-2 pt-0.5">
                     {result && (
                       <>
                         <button
                           type="button"
                           onClick={handleExportCompareCsv}
-                          className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition active:scale-[0.98] ${tonalPill}`}
+                          className={`hidden xl:inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium whitespace-nowrap transition active:scale-[0.98] ${tonalPill}`}
                         >
                           <Download className="h-3.5 w-3.5 opacity-80 shrink-0" />
                           <span>{language === "mm" ? "CSV ထုတ်" : "CSV"}</span>
@@ -17058,7 +17058,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={handleCopyComparisonSummary}
-                          className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition active:scale-[0.98] ${tonalPill}`}
+                          className={`hidden xl:inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium whitespace-nowrap transition active:scale-[0.98] ${tonalPill}`}
                         >
                           {copiedSummary ? (
                             <Check className="h-3.5 w-3.5 text-[#10B981] shrink-0" />
@@ -17083,7 +17083,7 @@ export default function App() {
                             }
                             void pushAppDataSlot("history", false);
                           }}
-                          className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition active:scale-[0.98] ${
+                          className={`inline-flex h-8 xl:h-9 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 xl:px-3.5 text-[12px] xl:text-[12.5px] font-medium whitespace-nowrap transition active:scale-[0.98] ${
                             isLight
                               ? "bg-[#EF4444]/[0.08] text-[#EF4444] hover:bg-[#EF4444]/[0.14]"
                               : "bg-[#EF4444]/[0.12] text-[#EF4444] hover:bg-[#EF4444]/[0.18]"
@@ -17097,7 +17097,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setActiveTab("scan")}
-                      className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition active:scale-[0.98] ${tonalPill}`}
+                      className={`hidden xl:inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium whitespace-nowrap transition active:scale-[0.98] ${tonalPill}`}
                     >
                       <ChevronLeft className="h-3.5 w-3.5 opacity-80 shrink-0" />
                       <span>{t("backToScan")}</span>
