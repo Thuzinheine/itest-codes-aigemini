@@ -13302,6 +13302,53 @@ export default function App() {
                       <p className={`text-xs mt-0.5 ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
                         {t("localSub")}
                       </p>
+                      <button
+                        type="button"
+                        onClick={() => openSettingsSection("scan")}
+                        title={
+                          language === "mm"
+                            ? "Scan အမြန်နှုန်း ပြောင်းရန် နှိပ်ပါ"
+                            : "Click to change Scan Speed"
+                        }
+                        className={`mt-1 inline-flex items-center gap-1.5 text-[11.5px] font-medium transition-opacity hover:opacity-80 cursor-pointer ${
+                          isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"
+                        }`}
+                      >
+                        <Zap
+                          className={`h-3 w-3 shrink-0 ${
+                            scanMode === "accurate"
+                              ? "text-[#10B981]"
+                              : scanMode === "fast"
+                              ? "text-sky-500"
+                              : "text-amber-500"
+                          }`}
+                          strokeWidth={2.2}
+                        />
+                        <span className={isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}>
+                          Scan Speed
+                        </span>
+                        <span className="opacity-50">·</span>
+                        <span
+                          className={
+                            scanMode === "accurate"
+                              ? "font-semibold text-[#10B981]"
+                              : scanMode === "fast"
+                              ? isLight
+                                ? "font-semibold text-sky-600"
+                                : "font-semibold text-sky-400"
+                              : isLight
+                              ? "font-semibold text-amber-600"
+                              : "font-semibold text-amber-400"
+                          }
+                        >
+                          {scanMode === "fast"
+                            ? t("scanModeFast")
+                            : scanMode === "accurate"
+                            ? t("scanModeAccurate")
+                            : t("scanModeBalanced")}
+                        </span>
+                        <ChevronRight className="h-3 w-3 opacity-50" />
+                      </button>
                     </div>
                     {localScanned.length > 0 && (
                       <button
@@ -13701,7 +13748,7 @@ export default function App() {
                                           {row.league}
                                         </div>
                                       )}
-                                      {(() => {
+                                      {!isLive && (() => {
                                         const bodyP = impliedFromWaterPair(row.handicap, row.awayOdds);
                                         const ouP = impliedFromOverUnder(row.overOdds, row.underOdds);
                                         if (!bodyP && !ouP) return null;
@@ -13716,18 +13763,21 @@ export default function App() {
                                     </div>
 
                                     <div className="shrink-0 text-right font-mono tabular-nums leading-[1.35]">
-                                      {isLive && (
-                                        <div className={`whitespace-nowrap text-[12.5px] font-bold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
+                                      {isLive ? (
+                                        <div className={`whitespace-nowrap text-[13.5px] font-bold ${isLight ? "text-[#111113]" : "text-[#f5f5f7]"}`}>
                                           {liveScore || "LIVE"}
                                         </div>
-                                      )}
-                                      <div className={`whitespace-nowrap text-[11.5px] font-medium ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
-                                        {bodyOdds}
-                                      </div>
-                                      {goalOdds && (
-                                        <div className={`whitespace-nowrap text-[10.5px] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
-                                          G {goalOdds}
-                                        </div>
+                                      ) : (
+                                        <>
+                                          <div className={`whitespace-nowrap text-[11.5px] font-medium ${isLight ? "text-[#3a3a3c]" : "text-[#d1d1d6]"}`}>
+                                            {bodyOdds}
+                                          </div>
+                                          {goalOdds && (
+                                            <div className={`whitespace-nowrap text-[10.5px] ${isLight ? "text-[#6e6e73]" : "text-[#8e8e93]"}`}>
+                                              G {goalOdds}
+                                            </div>
+                                          )}
+                                        </>
                                       )}
                                     </div>
                                   </button>
@@ -14826,7 +14876,24 @@ export default function App() {
                                           className={`${inputClass} text-center font-mono`}
                                         />
                                       ) : (
-                                        <span className="truncate">{localTimeOnly(m.time)}</span>
+                                        <div className="flex flex-col items-center justify-center gap-0.5">
+                                          <span className="truncate">{localTimeOnly(m.time)}</span>
+                                          {(() => {
+                                            const rowLiveHit = liveHits.hits.get(globalIndex);
+                                            if (rowLiveHit?.fixture.status !== "live") return null;
+                                            const rowLiveInfo = describeLiveFixture(rowLiveHit.fixture, language);
+                                            if (!rowLiveInfo.state) return null;
+                                            return (
+                                              <span className="inline-flex items-center justify-center gap-1 text-[11px] font-semibold leading-none text-[#10B981]">
+                                                <span
+                                                  className={`live-blink-dot !h-1.5 !w-1.5 ${isLight ? "" : "live-blink-dot-dark"}`}
+                                                  aria-hidden="true"
+                                                />
+                                                <span>{rowLiveInfo.state}</span>
+                                              </span>
+                                            );
+                                          })()}
+                                        </div>
                                       )}
                                       {rowWarnings.length > 0 && (
                                         <span
@@ -15790,16 +15857,13 @@ export default function App() {
                                                     {localTimeOnly(m.time) || "—"}
                                                   </span>
                                                   {isLiveNow ? (
-                                                    liveInfo?.state &&
-                                                    liveInfo.state.trim().toUpperCase() !== "LIVE" ? (
+                                                    <span className="inline-flex items-center justify-center gap-1 text-[11px] font-semibold leading-none truncate text-[#10B981]">
                                                       <span
-                                                        className={`text-[11px] font-semibold leading-none truncate ${
-                                                          isLight ? "text-[#10B981]" : "text-[#10B981]"
-                                                        }`}
-                                                      >
-                                                        {liveInfo.state}
-                                                      </span>
-                                                    ) : null
+                                                        className={`live-blink-dot !h-1.5 !w-1.5 ${isLight ? "" : "live-blink-dot-dark"}`}
+                                                        aria-hidden="true"
+                                                      />
+                                                      <span className="truncate">{liveInfo?.state || "LIVE"}</span>
+                                                    </span>
                                                   ) : liveInfo?.tone === "done" ? (
                                                     <span
                                                       className={`text-[11px] font-semibold leading-none ${
