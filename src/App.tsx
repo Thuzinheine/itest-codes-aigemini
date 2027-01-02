@@ -11210,7 +11210,45 @@ export default function App() {
       autoMix555RunSigRef.current = "";
       return;
     }
-    if (liveHits.reasons.size === 0) return;
+    const identityRepairIndices = new Set<number>();
+    const activeGroups = leagueTeamsRef.current;
+    for (let i = 0; i < localScanned.length; i += 1) {
+      const row = localScanned[i];
+      if (!row) continue;
+      if (
+        row.scanIssues?.some(
+          (iss) =>
+            iss.code === "foreign-script" ||
+            iss.code === "wrong-league-team" ||
+            iss.code === "unknown-league-team"
+        ) ||
+        hasForeignScript(row.homeTeam) ||
+        hasForeignScript(row.awayTeam) ||
+        hasForeignScript(row.league)
+      ) {
+        identityRepairIndices.add(i);
+        continue;
+      }
+      if (activeGroups.length > 0) {
+        const leagueLabel = String(row.league || row.leagueEn || "").trim();
+        const group = leagueLabel ? findLeagueGroupCached(leagueLabel, activeGroups) : null;
+        if (group) {
+          const homeKnown = row.homeTeam
+            ? Boolean(findRegistryTeam(row.homeTeam, leagueLabel, activeGroups)) ||
+              Boolean(row.homeTeamEn && findRegistryTeam(row.homeTeamEn, leagueLabel, activeGroups))
+            : true;
+          const awayKnown = row.awayTeam
+            ? Boolean(findRegistryTeam(row.awayTeam, leagueLabel, activeGroups)) ||
+              Boolean(row.awayTeamEn && findRegistryTeam(row.awayTeamEn, leagueLabel, activeGroups))
+            : true;
+          if (!homeKnown || !awayKnown) {
+            identityRepairIndices.add(i);
+          }
+        }
+      }
+    }
+    const targetIdxSet = new Set<number>([...liveHits.reasons.keys(), ...identityRepairIndices]);
+    if (targetIdxSet.size === 0) return;
     const reasonRows = Array.from(liveHits.reasons.entries())
       .sort((a, b) => a[0] - b[0])
       .map(([idx, reason]) => {
@@ -11219,8 +11257,20 @@ export default function App() {
           row?.startTime ?? ""
         }`;
       });
+    const repairRows = Array.from(identityRepairIndices)
+      .sort((a, b) => a - b)
+      .map((idx) => {
+        const row = localScanned[idx];
+        return `${idx}:${row?.league ?? ""}:${row?.homeTeam ?? ""}:${row?.awayTeam ?? ""}:${
+          row?.homeTeamEn ?? ""
+        }:${row?.awayTeamEn ?? ""}:${row?.startTime ?? ""}:${(row?.scanIssues ?? [])
+          .map((iss) => iss.code)
+          .join(",")}`;
+      });
     const sig = JSON.stringify({
       reasonRows,
+      repairRows,
+      leagueCount: activeGroups.length,
       rows: localScanned.length,
       poolCount: unmatchedMix555Pool.length,
       pool: unmatchedMix555Pool.map(
@@ -11241,15 +11291,15 @@ export default function App() {
         localRegistry: { schemaVersion: 1, updatedAt: "", leagues: leagueTeamsRef.current },
         userOverrides: teamOverridesRef.current,
       });
-      const targetIdxs = Array.from(liveHits.reasons.keys()).sort((a, b) => a - b);
+      const targetIdxs = Array.from(targetIdxSet).sort((a, b) => a - b);
       const sampleChecks = (enriched.rowChecks ?? [])
-        .filter((c) => liveHits.reasons.has(c.rowIndex))
+        .filter((c) => targetIdxSet.has(c.rowIndex))
         .slice(0, 8)
         .map((c) => ({ rowIndex: c.rowIndex, status: c.status, match: c.match ? { h: c.match.homeTeam, a: c.match.awayTeam } : null }));
       const matchedByRow = new Map<number, LocalMix555RowCheck>();
       for (const check of enriched.rowChecks ?? []) {
         if (!check.match) continue;
-        if (!liveHits.reasons.has(check.rowIndex)) continue;
+        if (!targetIdxSet.has(check.rowIndex)) continue;
         if (check.status !== "auto" && check.status !== "conflict" && check.status !== "review") continue;
         matchedByRow.set(check.rowIndex, check);
       }

@@ -722,3 +722,84 @@ test("flags Malayalam foreign-script team name (റെඩ්စတား) and du
   assert.equal(r3Issues.some((i) => i.field === "awayTeam"), false);
 });
 
+test("replaces unknown OCR home team ဝမ်ပယ် via unique same-league 555mix anchor မန်ယူ even with odds conflict and cross-league fixture", () => {
+  const registry: TeamNamesRegistry = {
+    schemaVersion: 1,
+    updatedAt: "",
+    leagues: [
+      {
+        league: "England Premier League",
+        leagueAliases: ["English Premier League", "အင်္ဂလန် ပရီးမီးယားလိဂ်"],
+        teams: [
+          {
+            name: "မန်ချက်စတာ ယူနိုက်တက်",
+            aliases: ["Manchester United", "Man Utd", "Man U", "မန်ယူ"],
+          },
+          {
+            name: "ဝူဗာဟမ်တန်",
+            aliases: ["Wolverhampton Wanderers", "Wolves", "ဝုဗ်ဗာဟမ်တန်", "ဝုဗ့်"],
+          },
+          { name: "အာဆင်နယ်", aliases: ["Arsenal"] },
+          { name: "လီဗာပူး", aliases: ["Liverpool"] },
+        ],
+      },
+      {
+        league: "England FA Cup",
+        leagueAliases: ["FA Cup"],
+        teams: [
+          { name: "မန်ချက်စတာ ယူနိုက်တက်", aliases: ["Manchester United", "Man Utd", "မန်ယူ"] },
+          { name: "ကော်ဗင်ထရီ", aliases: ["Coventry"] },
+        ],
+      },
+    ],
+  };
+
+  const rows: LocalMix555RowLike[] = [
+    {
+      league: "England Premier League",
+      time: "1:30",
+      homeTeam: "ဝမ်ပယ်",
+      awayTeam: "မန်ယူ",
+      handicap: "1 -50",
+    },
+  ];
+
+  const result = enrichLocalScanWithMix555({
+    rows,
+    mix555Rows: [
+      {
+        league: "England FA Cup",
+        leagueEn: "England FA Cup",
+        time: "1:30",
+        homeTeam: "ကော်ဗင်ထရီ",
+        homeTeamEn: "Coventry",
+        awayTeam: "မန်ချက်စတာ ယူနိုက်တက်",
+        awayTeamEn: "Man Utd",
+        handicap: "1 +20",
+      },
+      {
+        league: "England Premier League",
+        leagueEn: "England Premier League",
+        time: "1:30",
+        homeTeam: "ဝူဗာဟမ်တန်",
+        homeTeamEn: "Wolves",
+        awayTeam: "မန်ချက်စတာ ယူနိုက်တက်",
+        awayTeamEn: "Man Utd",
+        handicap: "= -20",
+      },
+    ],
+    mix555Catalog: [],
+    localRegistry: registry,
+    userOverrides: [],
+  });
+
+  assert.equal(result.rows[0].homeTeam, "ဝူဗာဟမ်တန်");
+  assert.equal(result.rows[0].awayTeam, "မန်ချက်စတာ ယူနိုက်တက်");
+  assert.equal(result.rows[0].homeTeamEn, "Wolves");
+  assert.equal(result.rows[0].awayTeamEn, "Man Utd");
+  // Local printed price must stay untouched.
+  assert.equal(result.rows[0].handicap, "1 -50");
+  const issues = result.rowChecks[0].scanIssues ?? [];
+  assert.equal(issues.some((i) => i.code === "unknown-league-team"), false);
+  assert.equal(issues.some((i) => i.code === "wrong-league-team"), false);
+});
