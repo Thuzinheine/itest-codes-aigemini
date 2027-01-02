@@ -3831,6 +3831,7 @@ export default function App() {
   const [comparisonFilter, setComparisonFilter] = useState<"all" | "discrepancy" | "matched" | "unmatched">("all");
   const [comparisonGapType, setComparisonGapType] = useState<ComparisonGapType>("all");
   const [comparisonGapUnits, setComparisonGapUnits] = useState<ComparisonGapUnits>("all");
+  const [expandedOutcomeRows, setExpandedOutcomeRows] = useState<Set<string>>(() => new Set());
   const liveCompareSigRef = useRef<string>("");
   const [history, setHistory] = useState<SavedHistoryItem[]>([]);
   /** Base curated team spellings from `/api/team-names` (26 leagues, 452 teams). */
@@ -16721,10 +16722,31 @@ export default function App() {
             const renderWaterBadgeRow = (m: MatchComparison) => {
               const badges = resolveWaterBadges(m, language);
               if (badges.length === 0) return null;
+              const classifyBadge = (label: string): "body" | "goal" | "outside" => {
+                if (label.includes("အပြင်") || label.toLowerCase().includes("outside")) return "outside";
+                if (label.includes("Goal")) return "goal";
+                return "body";
+              };
+              const segmentMatchesUnit = (seg: string): boolean => {
+                if (comparisonGapUnits === "all") {
+                  const anyNum = seg.match(/(\d+)\s*(?:ပြား|u)\b/);
+                  return anyNum ? Number(anyNum[1]) > 0 : false;
+                }
+                const match = seg.match(/(\d+)\s*(?:ပြား|u)\b/);
+                if (!match) return false;
+                const num = Number(match[1]);
+                if (!Number.isFinite(num)) return false;
+                return comparisonGapUnits === "50+" ? num >= 50 : num === Number(comparisonGapUnits);
+              };
               return (
                 <div className="flex flex-wrap items-center gap-1.5 mb-2">
                   {badges.map((badge, bIdx) => {
-                    const cls =
+                    const kind = classifyBadge(badge.label);
+                    const segments = badge.value.split(" · ");
+                    const typeMatches = comparisonGapType === "all" || comparisonGapType === kind;
+                    const unitMatches = segments.some(segmentMatchesUnit);
+                    const isHighlighted = hasActiveGapFilter && typeMatches && unitMatches;
+                    const baseCls =
                       badge.tone === "flip"
                         ? isLight
                           ? "bg-[#EF4444]/[0.12] text-[#EF4444]"
@@ -16736,14 +16758,37 @@ export default function App() {
                         : isLight
                         ? "bg-black/[0.05] text-[#1c1c1e]"
                         : "bg-white/[0.09] text-[#e5e5ea]";
+                    const cls = isHighlighted
+                      ? "bg-[#10B981] text-white shadow-sm ring-1 ring-[#10B981]/40"
+                      : baseCls;
                     return (
                       <span
                         key={bIdx}
                         title={badge.sub ? formatBadgeLabel(badge.sub) : undefined}
-                        className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] leading-[1.4] tabular-nums ${cls}`}
+                        className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] leading-[1.4] tabular-nums transition ${cls}`}
                       >
-                        <span className="font-sans font-medium">{formatBadgeLabel(badge.label)}</span>
-                        <span className="font-mono font-bold">{badge.value}</span>
+                        <span className={`font-sans ${isHighlighted ? "font-semibold text-white/95" : "font-medium"}`}>
+                          {formatBadgeLabel(badge.label)}
+                        </span>
+                        {isHighlighted && segments.length > 1 ? (
+                          <span className="font-mono inline-flex items-center gap-1">
+                            {segments.map((seg, sIdx) => {
+                              const segHit = segmentMatchesUnit(seg);
+                              return (
+                                <React.Fragment key={sIdx}>
+                                  {sIdx > 0 && <span className="opacity-55">·</span>}
+                                  <span className={segHit ? "font-extrabold text-white" : "font-medium text-white/60"}>
+                                    {seg}
+                                  </span>
+                                </React.Fragment>
+                              );
+                            })}
+                          </span>
+                        ) : (
+                          <span className={`font-mono ${isHighlighted ? "font-extrabold" : "font-bold"}`}>
+                            {badge.value}
+                          </span>
+                        )}
                       </span>
                     );
                   })}
@@ -16751,7 +16796,46 @@ export default function App() {
               );
             };
 
-            const renderOutcomeBreakdownBlock = (m: MatchComparison) => {
+            const toggleOutcomeRow = (rowKey: string) => {
+              setExpandedOutcomeRows((prev) => {
+                const next = new Set(prev);
+                if (next.has(rowKey)) next.delete(rowKey);
+                else next.add(rowKey);
+                return next;
+              });
+            };
+
+            const renderOutcomeToggleBtn = (m: MatchComparison, rowKey: string) => {
+              const rows = Array.isArray(m.outcomeRows) ? m.outcomeRows : [];
+              if (rows.length === 0) return null;
+              const isOpen = expandedOutcomeRows.has(rowKey);
+              return (
+                <button
+                  type="button"
+                  onClick={() => toggleOutcomeRow(rowKey)}
+                  aria-expanded={isOpen}
+                  className={`mt-2 inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-semibold transition select-none ${
+                    isOpen
+                      ? isLight
+                        ? "bg-[#111113] text-white"
+                        : "bg-white text-[#111113]"
+                      : isLight
+                      ? "bg-black/[0.055] text-[#1c1c1e] hover:bg-black/[0.1]"
+                      : "bg-white/[0.09] text-[#e5e5ea] hover:bg-white/[0.14]"
+                  }`}
+                >
+                  <span>{language === "mm" ? "ရလဒ် % ကြည့်ရန်" : "Outcome %"}</span>
+                  <span className={`font-mono text-[10.5px] tabular-nums ${isOpen ? "opacity-80" : "opacity-65"}`}>
+                    {rows.length}
+                  </span>
+                  <ChevronDown
+                    className={`h-3 w-3 shrink-0 transition-transform duration-150 ${isOpen ? "rotate-180" : ""}`}
+                  />
+                </button>
+              );
+            };
+
+            const renderOutcomeGridPanel = (m: MatchComparison, wide: boolean) => {
               const rows = Array.isArray(m.outcomeRows) ? m.outcomeRows : [];
               if (rows.length === 0) return null;
               const fmtSignedPct = (v: number | null | undefined) => {
@@ -16764,70 +16848,102 @@ export default function App() {
                 if (v < 0) return "text-[#EF4444]";
                 return inkSecondary;
               };
-              return (
-                <details className="mt-2 group">
-                  <summary
-                    className={`inline-flex cursor-pointer list-none items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition-colors select-none ${
-                      isLight
-                        ? "bg-black/[0.045] text-[#3a3a3c] hover:bg-black/[0.08]"
-                        : "bg-white/[0.07] text-[#d1d1d6] hover:bg-white/[0.12]"
-                    }`}
-                  >
-                    <span>{language === "mm" ? "ရလဒ် % ကြည့်ရန်" : "Outcome %"}</span>
-                    <span className="font-mono text-[10px] opacity-70">{rows.length}</span>
-                  </summary>
+              const bodyRows = rows.filter((r) => r.market === "body");
+              const goalRows = rows.filter((r) => r.market !== "body");
+              const renderGroupCard = (title: string, items: OutcomePayoutRow[]) => {
+                if (items.length === 0) return null;
+                return (
                   <div
-                    className={`mt-1.5 rounded-xl border px-2.5 py-2 space-y-1.5 text-[11px] font-mono tabular-nums ${
+                    className={`rounded-xl border overflow-hidden ${
                       isLight
-                        ? "border-black/[0.07] bg-black/[0.025]"
-                        : "border-white/[0.08] bg-white/[0.03]"
+                        ? "border-black/[0.07] bg-white/75"
+                        : "border-white/[0.08] bg-white/[0.035]"
                     }`}
                   >
-                    {rows.map((row, rIdx) => {
-                      const mktLabel = row.market === "body" ? "Body" : "Goal";
-                      const sideTag =
-                        row.perspective === "away"
-                          ? language === "mm" ? "အဝေး" : "A"
-                          : row.perspective === "home"
-                          ? language === "mm" ? "အိမ်" : "H"
-                          : "G↑";
-                      return (
-                        <div
-                          key={`${row.market}-${rIdx}`}
-                          className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 leading-[1.45]"
-                        >
-                          <span className={`font-sans font-semibold ${inkSecondary}`}>
-                            {mktLabel} ({sideTag}) · {row.label}
-                          </span>
-                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                            <span className={inkMuted}>L:</span>
-                            <span className={`font-semibold ${pctColor(row.localPct)}`}>
-                              {fmtSignedPct(row.localPct)}
-                            </span>
-                            <span className="opacity-35">|</span>
-                            <span className={inkMuted}>{targetShort}:</span>
-                            <span className={`font-semibold ${pctColor(row.onlinePct)}`}>
-                              {fmtSignedPct(row.onlinePct)}
-                            </span>
-                            {typeof row.diffPct === "number" && row.diffPct > 0 && (
+                    <div
+                      className={`grid grid-cols-[minmax(0,1fr)_58px_58px_52px] sm:grid-cols-[minmax(0,1fr)_68px_68px_60px] items-center gap-2 px-3 py-2 border-b text-[10.5px] font-semibold uppercase tracking-[0.03em] ${hairline} ${
+                        isLight ? "bg-black/[0.03] text-[#57575c]" : "bg-white/[0.04] text-[#a1a1aa]"
+                      }`}
+                    >
+                      <span className="truncate">{title}</span>
+                      <span className="text-right">Local</span>
+                      <span className="text-right truncate">{targetShort}</span>
+                      <span className="text-right">{language === "mm" ? "ကွာဟ" : "Diff"}</span>
+                    </div>
+                    <div className={`divide-y ${divideLine}`}>
+                      {items.map((row, rIdx) => {
+                        const sideTag =
+                          row.perspective === "away"
+                            ? language === "mm" ? "အဝေး" : "Away"
+                            : row.perspective === "home"
+                            ? language === "mm" ? "အိမ်" : "Home"
+                            : "G↑";
+                        const hasBigDiff = typeof row.diffPct === "number" && row.diffPct >= 15;
+                        return (
+                          <div
+                            key={`${title}-${rIdx}`}
+                            className={`grid grid-cols-[minmax(0,1fr)_58px_58px_52px] sm:grid-cols-[minmax(0,1fr)_68px_68px_60px] items-center gap-2 px-3 py-2 text-[12px] leading-[1.45] ${
+                              hasBigDiff
+                                ? isLight
+                                  ? "bg-[#ff9f0a]/[0.06]"
+                                  : "bg-[#ff9f0a]/[0.08]"
+                                : ""
+                            }`}
+                          >
+                            <div className="min-w-0 flex items-center gap-1.5">
                               <span
-                                className={`ml-0.5 font-bold ${
-                                  row.diffPct >= 15
-                                    ? isLight
-                                      ? "text-[#9a5200]"
-                                      : "text-[#ffd60a]"
-                                    : inkMuted
+                                className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
+                                  isLight ? "bg-black/[0.06] text-[#3a3a3c]" : "bg-white/[0.1] text-[#d1d1d6]"
                                 }`}
                               >
-                                ({row.diffPct}%)
+                                {sideTag}
                               </span>
-                            )}
-                          </span>
-                        </div>
-                      );
-                    })}
+                              <span className={`truncate font-medium ${inkPrimary}`}>{row.label}</span>
+                            </div>
+                            <span className={`text-right font-mono text-[12px] font-bold tabular-nums ${pctColor(row.localPct)}`}>
+                              {fmtSignedPct(row.localPct)}
+                            </span>
+                            <span className={`text-right font-mono text-[12px] font-bold tabular-nums ${pctColor(row.onlinePct)}`}>
+                              {fmtSignedPct(row.onlinePct)}
+                            </span>
+                            <span
+                              className={`text-right font-mono text-[11.5px] font-bold tabular-nums ${
+                                hasBigDiff
+                                  ? isLight
+                                    ? "text-[#9a5200]"
+                                    : "text-[#ffd60a]"
+                                  : typeof row.diffPct === "number" && row.diffPct > 0
+                                  ? inkSecondary
+                                  : inkMuted
+                              }`}
+                            >
+                              {typeof row.diffPct === "number" && row.diffPct > 0 ? `${row.diffPct}%` : "0%"}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                </details>
+                );
+              };
+              const bothMarkets = bodyRows.length > 0 && goalRows.length > 0;
+              return (
+                <div className={wide ? `grid gap-2.5 ${bothMarkets ? "grid-cols-2" : "grid-cols-1"}` : "mt-2 space-y-2"}>
+                  {renderGroupCard(language === "mm" ? "Body ရလဒ် %" : "Body Outcome %", bodyRows)}
+                  {renderGroupCard(language === "mm" ? "Goal ရလဒ် %" : "Goal Outcome %", goalRows)}
+                </div>
+              );
+            };
+
+            const renderOutcomeBreakdownBlock = (m: MatchComparison, rowKey: string) => {
+              const rows = Array.isArray(m.outcomeRows) ? m.outcomeRows : [];
+              if (rows.length === 0) return null;
+              const isOpen = expandedOutcomeRows.has(rowKey);
+              return (
+                <div>
+                  {renderOutcomeToggleBtn(m, rowKey)}
+                  {isOpen && renderOutcomeGridPanel(m, false)}
+                </div>
               );
             };
 
@@ -17217,28 +17333,51 @@ export default function App() {
                             })}
                           </div>
                           {hasActiveGapFilter && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setComparisonGapType("all");
-                                setComparisonGapUnits("all");
-                              }}
-                              className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-semibold text-[#EF4444] hover:bg-[#EF4444]/[0.1] transition"
-                            >
-                              <X className="h-3 w-3" />
-                              <span>{language === "mm" ? "Filter ရှင်းရန်" : "Clear filter"}</span>
-                            </button>
+                            <div className="flex items-center gap-2">
+                              <span className="text-[11.5px] font-semibold text-[#10B981] tabular-nums">
+                                {[
+                                  comparisonGapType === "body"
+                                    ? language === "mm" ? "Body ကွာဟ" : "Body"
+                                    : comparisonGapType === "goal"
+                                    ? language === "mm" ? "Goal ကွာဟ" : "Goal"
+                                    : comparisonGapType === "outside"
+                                    ? language === "mm" ? "Local အပြင်" : "Outside"
+                                    : "",
+                                  comparisonGapUnits === "50+"
+                                    ? language === "mm" ? "50 ပြားနှင့်အထက်" : "50+ u"
+                                    : comparisonGapUnits !== "all"
+                                    ? language === "mm" ? `${comparisonGapUnits} ပြား` : `${comparisonGapUnits}u`
+                                    : "",
+                                  language === "mm"
+                                    ? `${filteredMatches.length} ပွဲ`
+                                    : `${filteredMatches.length} match${filteredMatches.length === 1 ? "" : "es"}`,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setComparisonGapType("all");
+                                  setComparisonGapUnits("all");
+                                }}
+                                className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-semibold text-[#EF4444] hover:bg-[#EF4444]/[0.1] transition"
+                              >
+                                <X className="h-3 w-3" />
+                                <span>{language === "mm" ? "Filter ရှင်းရန်" : "Clear filter"}</span>
+                              </button>
+                            </div>
                           )}
                         </div>
-                        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                           {COMPARISON_GAP_UNIT_OPTIONS.map((opt) => {
                             const active = comparisonGapUnits === opt;
                             const count = gapUnitCounts.get(opt) ?? 0;
                             const label =
                               opt === "all"
                                 ? language === "mm"
-                                  ? "ပြား အားလုံး"
-                                  : "All units"
+                                  ? "အားလုံး"
+                                  : "All"
                                 : opt === "50+"
                                 ? language === "mm"
                                   ? "50 ပြားနှင့်အထက်"
@@ -17279,12 +17418,12 @@ export default function App() {
                       <div className="overflow-x-auto">
                         <table className="w-full min-w-[820px] table-fixed text-left border-collapse">
                           <colgroup>
-                            <col className="w-[9%]" />
-                            <col className="w-[22%]" />
-                            <col className="w-[18%]" />
-                            <col className="w-[18%]" />
-                            <col className="w-[12%]" />
+                            <col className="w-[8%]" />
                             <col className="w-[21%]" />
+                            <col className="w-[17%]" />
+                            <col className="w-[17%]" />
+                            <col className="w-[10%]" />
+                            <col className="w-[27%]" />
                           </colgroup>
                           <thead>
                             <tr className={`border-b ${hairline} ${isLight ? "bg-black/[0.025]" : "bg-white/[0.03]"}`}>
@@ -17334,49 +17473,68 @@ export default function App() {
                                 </td>
                               </tr>
                             ) : (
-                              filteredMatches.map((m, idx) => (
-                                <tr
-                                  key={m.id || idx}
-                                  className={`align-top transition-colors ${
-                                    m.hasDiscrepancy
-                                      ? isLight
-                                        ? "bg-[#ff9f0a]/[0.04] hover:bg-[#ff9f0a]/[0.075]"
-                                        : "bg-[#ff9f0a]/[0.045] hover:bg-[#ff9f0a]/[0.08]"
-                                      : isLight
-                                      ? "hover:bg-black/[0.02]"
-                                      : "hover:bg-white/[0.03]"
-                                  }`}
-                                >
-                                  <td className={`py-4 px-4 font-mono text-[12px] tabular-nums leading-[1.6] ${inkMuted}`}>
-                                    {m.time || "—"}
-                                  </td>
-                                  <td className="py-4 px-4">
-                                    <div className={`text-[13.5px] font-semibold leading-[1.55] break-words ${inkPrimary}`}>
-                                      {m.homeTeam}
-                                    </div>
-                                    <div className={`mt-0.5 text-[13.5px] font-semibold leading-[1.55] break-words ${inkPrimary}`}>
-                                      {m.awayTeam}
-                                    </div>
-                                  </td>
-                                  <td className="py-4 px-4">
-                                    {renderOddsSideCell(m.local, false)}
-                                  </td>
-                                  <td className="py-4 px-4">
-                                    {renderOddsSideCell(m.online, true)}
-                                  </td>
-                                  <td className="py-4 px-4">
-                                    {renderStatusBadge(m)}
-                                  </td>
-                                  <td className="py-4 px-4">
-                                    {renderWaterBadgeRow(m)}
-                                    <p className={`text-[12.5px] leading-[1.65] break-words ${inkSecondary}`}>
-                                      {m.discrepancyNote || "—"}
-                                    </p>
-                                    {renderOutcomeBreakdownBlock(m)}
-                                    {renderFairOddsBlock(m)}
-                                  </td>
-                                </tr>
-                              ))
+                              filteredMatches.map((m, idx) => {
+                                const rowKey = String(m.id || `${m.homeTeam}-${m.awayTeam}-${idx}`);
+                                const isOutcomeOpen =
+                                  expandedOutcomeRows.has(rowKey) &&
+                                  Array.isArray(m.outcomeRows) &&
+                                  m.outcomeRows.length > 0;
+                                return (
+                                  <React.Fragment key={rowKey}>
+                                    <tr
+                                      className={`align-top transition-colors ${
+                                        m.hasDiscrepancy
+                                          ? isLight
+                                            ? "bg-[#ff9f0a]/[0.04] hover:bg-[#ff9f0a]/[0.075]"
+                                            : "bg-[#ff9f0a]/[0.045] hover:bg-[#ff9f0a]/[0.08]"
+                                          : isLight
+                                          ? "hover:bg-black/[0.02]"
+                                          : "hover:bg-white/[0.03]"
+                                      }`}
+                                    >
+                                      <td className={`py-4 px-3.5 font-mono text-[12px] tabular-nums leading-[1.6] ${inkMuted}`}>
+                                        {m.time || "—"}
+                                      </td>
+                                      <td className="py-4 px-3.5">
+                                        <div className={`text-[13.5px] font-semibold leading-[1.55] break-words ${inkPrimary}`}>
+                                          {m.homeTeam}
+                                        </div>
+                                        <div className={`mt-0.5 text-[13.5px] font-semibold leading-[1.55] break-words ${inkPrimary}`}>
+                                          {m.awayTeam}
+                                        </div>
+                                      </td>
+                                      <td className="py-4 px-3.5">
+                                        {renderOddsSideCell(m.local, false)}
+                                      </td>
+                                      <td className="py-4 px-3.5">
+                                        {renderOddsSideCell(m.online, true)}
+                                      </td>
+                                      <td className="py-4 px-3.5">
+                                        {renderStatusBadge(m)}
+                                      </td>
+                                      <td className="py-4 px-3.5">
+                                        {renderWaterBadgeRow(m)}
+                                        <p className={`text-[12.5px] leading-[1.65] break-words ${inkSecondary}`}>
+                                          {m.discrepancyNote || "—"}
+                                        </p>
+                                        {renderOutcomeToggleBtn(m, rowKey)}
+                                        {renderFairOddsBlock(m)}
+                                      </td>
+                                    </tr>
+                                    {isOutcomeOpen && (
+                                      <tr
+                                        className={
+                                          isLight ? "bg-black/[0.02]" : "bg-white/[0.025]"
+                                        }
+                                      >
+                                        <td colSpan={6} className="px-4 pb-4 pt-2">
+                                          {renderOutcomeGridPanel(m, true)}
+                                        </td>
+                                      </tr>
+                                    )}
+                                  </React.Fragment>
+                                );
+                              })
                             )}
                           </tbody>
                         </table>
@@ -17466,7 +17624,7 @@ export default function App() {
                               <p className={`text-[12.5px] leading-[1.65] break-words ${inkSecondary}`}>
                                 {m.discrepancyNote || "—"}
                               </p>
-                              {renderOutcomeBreakdownBlock(m)}
+                              {renderOutcomeBreakdownBlock(m, String(m.id || `${m.homeTeam}-${m.awayTeam}-${idx}`))}
                               {renderFairOddsBlock(m)}
                             </div>
                           </div>
